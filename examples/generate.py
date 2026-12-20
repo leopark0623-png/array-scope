@@ -1,0 +1,96 @@
+"""Rebuild the offline inspector and an independent workload sweep from C++ output."""
+import argparse
+import csv
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from figure import render
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from planner import plan
+
+BINARY = HERE.parent / "build" / "arrayscope"
+ORDERS = ("snake", "row", "col")
+SHAPES = [(8, 8, 12), (5, 7, 10), (32, 16, 4), (4, 16, 32),
+          (17, 24, 9), (16, 32, 16), (7, 17, 29), (31, 32, 6)]
+
+
+def stimulus(m, k, n):
+    """Small signed operands for readable per-cycle arithmetic."""
+    a = [[((9*r + 7*q + 3*r*q + 4) % 17) - 8 for q in range(k)] for r in range(m)]
+    b = [[((5*q + 11*c + q*c + 3) % 19) - 9 for c in range(n)] for q in range(k)]
+    return '\n'.join(' '.join(map(str, row)) for row in [[m, k, n], *a, *b]) + '\n'
+
+
+def simulate(shape, order, *, trace=0, stalls=0, cache=2, bandwidth=8):
+    if order == 'optimal':
+        solution = plan(*shape, cache=cache, bandwidth=bandwidth)['optimal']
+        columns = (shape[2] + 3) // 4
+        ids = [(i//4)*columns + j//4 for i, j in solution['order']]
+        args = ['--path', ','.join(map(str, ids))]
+    else:
+        args = ['--order', order]
+    result = subprocess.run([str(BINARY), *args, '--trace', str(trace),
+                             '--stalls', str(stalls), '--cache', str(cache),
+                             '--bandwidth', str(bandwidth)], input=stimulus(*shape),
+                            check=True, text=True, capture_output=True)
+    run = json.loads(result.stdout)
+    if order == 'optimal':
+        observed = [[t['i'], t['j']] for t in run['tiles']]
+        for key, value in solution.items():
+            actual = observed if key == 'order' else run['stats'][key]
+            if key == 'cycles':
+                actual -= run['stats']['stall']
+            if actual != value:
+                raise ValueError(f'planner mismatch for {shape}, {key}')
+        run['order'] = 'optimal'
+    columns = list(zip(*run['b']))
+    reference = [[sum(x*y for x, y in zip(row, col)) for col in columns]
+                 for row in run['a']]
+    if run['c'] != reference:
+        raise ValueError(f'matrix mismatch for {shape}, {order}')
+    return run
+
+
+def outputs():
+    for shape in SHAPES[:2]:
+        yield 'x'.join(map(str, shape)) + '.txt', stimulus(*shape)
+    for capacity in (2, 4):
+        for stall in (0, 1):
+            runs = [simulate(s, order, trace=1, stalls=stall, cache=capacity)
+                    for s in SHAPES[:2] for order in (*ORDERS, 'optimal')]
+            if capacity == 2 and not stall:
+                yield 'traffic.svg', render(runs)
+            yield f'runs-{capacity}-{stall}.js', (
+                'window.ARRAYSCOPE_RUNS = (window.ARRAYSCOPE_RUNS || []).concat([\n'
+                + ',\n'.join(json.dumps(r, separators=(',', ':')) for r in runs) + '\n]);\n')
+    data = io.StringIO()
+    writer = csv.writer(data, lineterminator='\n')
+    writer.writerow(['m', 'k', 'n', 'panels', 'bytes_per_cycle', 'order', 'cycles',
+                     'read_bytes', 'write_bytes', 'compute', 'macs', 'hits', 'misses'])
+    for shape in SHAPES:
+        for capacity in (2, 4, 8):
+            for bw in (2, 8, 32):
+                for order in ORDERS:
+                    s = simulate(shape, order, cache=capacity, bandwidth=bw)['stats']
+                    writer.writerow([*shape, capacity, bw, order, s['cycles'], s['read_bytes'],
+                                     s['write_bytes'], s['compute'], s['macs'], s['hits'], s['misses']])
+    yield 'sweep.csv', data.getvalue()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--check', action='store_true')
+    args = parser.parse_args()
+    for name, text in outputs():
+        path = HERE / name
+        if args.check:
+            if path.read_bytes() != text.encode():
+                raise SystemExit(f'{name} differs; rerun make demo and review changes')
+            print('Verified', name)
+        else:
+            path.write_bytes(text.encode())

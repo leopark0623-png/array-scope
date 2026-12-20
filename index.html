@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ArrayScope • Systolic array inspector</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="examples/runs-2-0.js"></script>
+  <script defer src="examples/runs-2-1.js"></script>
+  <script defer src="examples/runs-4-0.js"></script>
+  <script defer src="examples/runs-4-1.js"></script>
+  <script defer src="inspector.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="identity">
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 34 34" fill="none">
+        <path d="M2 2h8v8H2zm11 0h8v8h-8zM2 13h8v8H2z" fill="#74e4f0"/>
+        <path d="M24 2h8v8h-8zM13 13h8v8h-8zM2 24h8v8H2z" fill="#ccfc77"/>
+        <path d="M25 14h6v6h-6zM14 25h6v6h-6zm11 0h6v6h-6z" stroke="#66808b" stroke-width="2"/>
+      </svg>
+      <h1>ArrayScope</h1><span>Systolic array inspector</span>
+    </div>
+    <div class="flag">Offline · synthetic trace</div>
+  </header>
+  <noscript>Enable JavaScript to inspect the included traces.</noscript>
+  <p id="error" hidden role="alert"></p>
+  <div id="app" hidden>
+    <section class="settings" aria-label="Experiment">
+      <label class="setting" for="shape"><span>Matrix pair</span>
+        <select id="shape"></select>
+      </label>
+      <div class="setting"><span id="orderLabel">Tile order</span>
+        <div id="order" class="segment" role="group" aria-labelledby="orderLabel">
+          <button data-order="row">Row</button>
+          <button data-order="snake">Snake</button>
+          <button data-order="col">Column</button>
+          <button data-order="optimal">Optimal</button>
+        </div>
+      </div>
+      <label class="setting" for="capacity"><span>Cache</span>
+        <select id="capacity"><option value="2">2 panels</option><option value="4">4 panels</option></select>
+      </label>
+      <button id="stalls" role="switch" aria-checked="false" title="One stall before each tile step 2, 7, 12, …">
+        <span class="toggle"></span>Inject stalls
+      </button>
+      <span id="hardware"></span>
+    </section>
+    <div class="workspace">
+      <section class="panel scope">
+        <div class="panel-title">
+          <h2>Processing elements</h2>
+          <span class="badge" id="active"></span>
+        </div>
+        <div class="board-bg">
+          <div id="board" role="group" aria-label="Processing elements, row and column indexed from zero"></div>
+        </div>
+        <div class="legend">
+          <span class="left-in">A moves right →</span>
+          <span class="top-in">B moves down ↓</span>
+          <span>Cell value = running sum</span>
+        </div>
+        <div class="transport">
+          <div class="playbar">
+            <div class="controls">
+              <button id="prev" aria-label="Previous cycle" title="Previous cycle (left arrow)"><svg viewBox="0 0 20 20"><path d="M5 4v12m10-12-8 6 8 6z"/></svg></button>
+              <button id="play" aria-label="Play" title="Play or pause (space)">
+                <svg viewBox="0 0 20 20"><path d="M5 3v14l12-7z" class="playIcon"/><path d="M5 4h3v12H5zm7 0h3v12h-3z" class="pauseIcon"/></svg>
+              </button>
+              <button id="next" aria-label="Next cycle" title="Next cycle (right arrow)"><svg viewBox="0 0 20 20"><path d="M15 4v12M5 4l8 6-8 6z"/></svg></button>
+            </div>
+            <div class="cycle">Cycle <strong id="tick"></strong> <span id="last"></span></div>
+            <div id="phase"></div>
+            <select id="speed" aria-label="Simulated cycles per second">
+              <option value="1">1 Hz</option><option value="4" selected>4 Hz</option><option value="12">12 Hz</option><option value="24">24 Hz</option>
+            </select>
+          </div>
+          <div class="scrub">
+            <div id="track" aria-hidden="true"></div>
+            <input type="range" min="0" value="0" id="seek" aria-label="Trace cycle">
+          </div>
+          <div class="phases" id="phases"></div>
+        </div>
+      </section>
+      <aside>
+        <section class="panel probe">
+          <div class="panel-title"><h2>Accumulator</h2><span id="coord"></span></div>
+          <div class="detail">
+            <div id="eq" aria-label="Current multiply and accumulate"></div>
+            <p id="sample"></p>
+            <div class="progress"><span id="target"></span><span id="depth"></span></div>
+            <div id="steps" aria-hidden="true"></div>
+          </div>
+        </section>
+        <section class="panel output">
+          <div class="panel-title"><h2>Output tiles</h2><span id="tile-num"></span></div>
+          <div class="out-content">
+            <div id="map" role="group" aria-label="Select a tile in output C. Tile labels show execution order."></div>
+            <div class="tile-info">
+              <div id="extent"></div>
+              <div class="cache"><span>A panel</span><strong id="hit-a"></strong></div>
+              <div class="cache"><span>B panel</span><strong id="hit-b"></strong></div>
+            </div>
+          </div>
+        </section>
+        <section class="panel cost">
+          <div class="panel-title"><h2>Schedule comparison</h2><span id="cost-unit"></span></div>
+          <div class="comparison">
+            <div class="cost-row labels"><span>Order</span><span>Cycles</span><span>Reads</span><span>PE use</span></div>
+            <div id="costs"></div>
+            <p id="finding"></p>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <details>
+      <summary>How to read this trace</summary>
+      <div class="notes">
+        <p><b>Follow a product.</b> Pick a processing element (PE) to track one output of C = A × B. Signed 8-bit inputs move across the array. Each PE keeps its own 32-bit sum. In each active cell the smaller numbers show the operands. Dashes mark idle inputs. Hatched cells lie outside a partial tile.</p>
+        <p><b>Replay the schedule.</b> Tile numbers start at 1. All matrix indices and cycle numbers start at 0. Select a tile to jump to its first multiply. Use the slider or arrow keys to step back into its loads. The space bar controls playback outside form fields. Playback speed only changes how fast you view the trace.</p>
+        <p><b>Try a counterexample.</b> Select the 5 × 7 and 7 × 10 matrices with two cache slots. Compare Snake to Optimal. Both miss seven times, but a miss on a short edge panel is cheaper. Optimal uses dynamic programming to minimize total cycles and then input bytes over all tile orders. Injected stalls add the same cost to every order.</p>
+        <p><b>Compare runs.</b> A load fetches a missing panel. A store writes a completed tile. The stall switch pauses the array before steps 2, 7, 12 and so on in each tile. Reads count input bytes. PE use divides useful multiply-accumulates by all available PE cycles, including memory transfers and stalls. Each row uses the same input pair and stall setting.</p>
+      </div>
+    </details>
+    <footer>ArrayScope &nbsp; / &nbsp; Output-stationary INT8 model <span>Computed offline · no device measurements</span></footer>
+  </div>
+</main>
+</body>
+</html>

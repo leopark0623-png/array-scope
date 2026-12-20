@@ -1,0 +1,135 @@
+#include "model.hpp"
+#include <charconv>
+#include <iostream>
+#include <set>
+#include <string_view>
+
+using namespace arrayscope;
+using std::cout;
+
+int number(std::string_view s, int lo, int hi, const std::string& name) {
+    int n = 0;
+    auto end = s.data()+s.size();
+    auto result = std::from_chars(s.data(), end, n);
+    if (result.ec != std::errc{} || result.ptr != end || n < lo || n > hi)
+        throw std::invalid_argument(name+" requires an integer in ["+
+                                    std::to_string(lo)+","+std::to_string(hi)+"]");
+    return n;
+}
+
+Config options(int argc, char** argv) {
+    Config c;
+    std::set<std::string> seen;
+    for (int i=1; i<argc; i+=2) {
+        std::string key(argv[i]);
+        if (!seen.insert(key).second) throw std::invalid_argument("duplicate "+key);
+        if (i+1 == argc) throw std::invalid_argument("missing option value");
+        std::string s(argv[i+1]);
+        if (key == "--size") c.size = number(s,1,16,key);
+        else if (key == "--cache") c.cache = number(s,2,128,key);
+        else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
+        else if (key == "--trace") c.trace = number(s,0,1,key);
+        else if (key == "--stalls") c.stalls = number(s,0,1,key);
+        else if (key == "--order" && (s=="snake" || s=="row" || s=="col")) c.order = s;
+        else if (key == "--path") {
+            std::string_view ids(s);
+            c.order = "custom";
+            while (true) {
+                auto comma = ids.find(',');
+                c.path.push_back(number(ids.substr(0, comma), 0, 16383, key));
+                if (comma == std::string_view::npos) break;
+                ids.remove_prefix(comma + 1);
+            }
+        }
+        else throw std::invalid_argument("invalid option or order: "+key);
+    }
+    if (seen.count("--order") && seen.count("--path"))
+        throw std::invalid_argument("choose either --order or --path");
+    return c;
+}
+
+Problem read_problem() {
+    std::string s;
+    auto next = [&](int low, int high, const char* field) {
+        if (!(std::cin >> s)) throw std::invalid_argument(std::string("missing ")+field);
+        return number(s,low,high,field);
+    };
+    auto matrix = [&](int rows, int cols, const char* field) {
+        Matrix x(rows, std::vector<int>(cols));
+        for (auto& row : x)
+            for (auto& v : row) v = next(-128,127,field);
+        return x;
+    };
+    int m = next(1,128,"M"), k = next(1,128,"K"), n = next(1,128,"N");
+    Problem p{m,k,n,matrix(m,k,"A"),matrix(k,n,"B")};
+    if (std::cin >> s) throw std::invalid_argument("unexpected trailing input");
+    return p;
+}
+
+void print_matrix(const Matrix& a) {
+    cout << '[';
+    for (const auto& row : a) {
+        if (&row != &a.front()) cout << ',';
+        cout << '[';
+        for (std::size_t j=0; j<row.size(); ++j) cout << (j ? "," : "") << row[j];
+        cout << ']';
+    }
+    cout << ']';
+}
+
+void frame(int cycle, const char* phase, int tile, int step, const Mesh* mesh, int slots) {
+    if (cycle) cout << ',';
+    cout << R"({"cycle":)" << cycle << R"(,"phase":")" << phase << R"(","tile":)" << tile
+         << R"(,"step":)" << step << R"(,"cells":[)";
+    for (int i=0; i<slots; ++i) {
+        if (i) cout << ',';
+        if (!mesh || mesh->cells()[i].east.q < 0) { cout << "null"; continue; }
+        const auto& cell = mesh->cells()[i];
+        cout << '[' << cell.east.q << ',' << cell.east.value << ',' << cell.south.value
+             << ',' << cell.sum << ']';
+    }
+    cout << "]}";
+}
+
+void run(const Config& cfg, const Problem& p) {
+    Plan plan = schedule(p,cfg);
+    cout << std::boolalpha << R"({"m":)" << p.m << R"(,"k":)" << p.k << R"(,"n":)" << p.n
+         << R"(,"size":)" << cfg.size << R"(,"order":")" << cfg.order
+         << R"(","cache":)" << cfg.cache << R"(,"bandwidth":)" << cfg.bandwidth
+         << R"(,"stalls":)" << cfg.stalls << R"(,"tiles":[)";
+    for (const auto& t : plan.tiles) {
+        if (t.begin) cout << ',';
+        cout << R"({"i":)" << t.i << R"(,"j":)" << t.j << R"(,"h":)" << t.h << R"(,"w":)" << t.w
+             << R"(,"a_hit":)" << t.a_hit << R"(,"b_hit":)" << t.b_hit
+             << R"(,"begin":)" << t.begin << R"(,"end":)" << t.end << '}';
+    }
+    cout << R"(],"trace":[)";
+    auto out = execute(p,cfg,plan,[&](int tick, const char* phase, int id, int step, const Mesh* m) {
+        frame(tick,phase,id,step,m,cfg.size*cfg.size);
+    });
+    const auto& s = plan.stats;
+    cout << R"(],"stats":{"cycles":)" << s.cycles << R"(,"compute":)" << s.compute
+         << R"(,"stall":)" << s.stall << R"(,"load":)" << s.load << R"(,"store":)" << s.store
+         << R"(,"macs":)" << s.macs << R"(,"hits":)" << s.hits << R"(,"misses":)" << s.misses
+         << R"(,"read_bytes":)" << s.read_bytes << R"(,"write_bytes":)" << s.write_bytes << '}';
+    cout << R"(,"a":)"; print_matrix(p.a);
+    cout << R"(,"b":)"; print_matrix(p.b);
+    cout << R"(,"c":)"; print_matrix(out);
+    cout << "}\n";
+}
+
+int main(int argc, char** argv) {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
+    try {
+        auto cfg = options(argc,argv);
+        run(cfg, read_problem());
+        return 0;
+    } catch (const std::invalid_argument& e) {
+        std::cerr << "Input error: " << e.what() << '\n';
+        return 2;
+    } catch (const std::exception& e) {
+        std::cerr << "Internal error: " << e.what() << '\n';
+        return 1;
+    }
+}
