@@ -32,7 +32,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Deadline lab](DEADLINES.md) compares a fixed schedule against every joint phase. Preserve the 12 B versus 18 B case where the worst achievable latency stays at 294 clocks for an optimal route, yet 180 additional routes meet the 300-clock deadline. The offset 9 witness moves one accepted beat from 134 to 78 and one store from 146 to 141.
 
-## Next experiment — hardware comparison and bounded stalls
+## Verified milestone — bounded stalls
+
+[Where stalls land](WAITS.md) computes tight fixed-route latency with a job-wide wait budget, replays nonperiodic beat delays and preserves the 28 versus 29 clock witness. All three exhaustive sweeps agree with the solver. Keep the browser timeline comparison and the reconstruction of a periodic mask from the same witness.
+
+## Next experiment — hardware comparison and route selection
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Move beyond a periodic phase shift. For a small job, derive a tight completion bound under a specified limit on consecutive blocked offers. Return an adversarial ready trace, replay it on the port and check the bound against exhaustive short traces. Test whether always taking the largest legal delay really maximizes latency when reads overlap computation.
+2. Choose a route that minimizes worst-case latency under a fixed total wait budget. Test whether the fastest zero-wait route misses a deadline that another order can guarantee. Preserve a small exhaustive comparison across both routes and wait placements. For larger jobs use bounds to prune only provably dominated candidates and report search effort separately from simulated clocks.

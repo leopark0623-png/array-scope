@@ -28,6 +28,7 @@ Config options(int argc, char** argv) {
         if (key == "--size") c.size = number(s,1,16,key);
         else if (key == "--cache") c.cache = number(s,2,128,key);
         else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
+        else if (key == "--delays") c.scripted = number(s,0,1,key);
         else if (key == "--resume") c.resume = number(s,0,1,key);
         else if (key == "--replace") c.replace = number(s,0,1,key);
         else if (key == "--reset-at") c.reset_at = number(s,0,1000000000,key);
@@ -64,6 +65,9 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--replace 1 requires --resume 1, --reset-at and a fixed order");
     if (!c.replace && seen.count("--commit-ready"))
         throw std::invalid_argument("--commit-ready requires --replace 1");
+    if (c.scripted && (!c.resume || seen.count("--reset-at") ||
+                       seen.count("--read-ready") || seen.count("--write-ready")))
+        throw std::invalid_argument("delay replay needs --resume 1 without reset or masks");
     return c;
 }
 
@@ -167,6 +171,21 @@ int main(int argc, char** argv) {
         auto cfg = options(argc,argv);
         Problem first = read_problem(), second{};
         if (cfg.replace) second = read_problem();
+        if (cfg.scripted) {
+            auto base = cfg;
+            base.stage = 0;
+            base.trace = false;
+            const auto stats = schedule(first,base).stats;
+            auto delays = [](int count, std::vector<int>& dest) {
+                std::string token;
+                for (int i=0; i<count; ++i) {
+                    if (!(std::cin >> token)) throw std::invalid_argument("missing beat delay");
+                    dest.push_back(number(token,0,63,"beat delay"));
+                }
+            };
+            delays(stats.load,cfg.read_waits);
+            delays(stats.store,cfg.write_waits);
+        }
         std::string extra;
         if (std::cin >> extra) throw std::invalid_argument("unexpected trailing input");
         run(cfg, first, cfg.replace ? &second : nullptr);

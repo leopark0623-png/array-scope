@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE.parent))
 from planner import plan
 import phase_study
 import uncertainty
+import wait_study
 
 BINARY = HERE.parent / "build" / "arrayscope"
 ORDERS = ("snake", "row", "col")
@@ -109,6 +110,7 @@ def outputs():
     yield from recovery.outputs(BINARY)
     yield from phase_study.outputs(BINARY,stimulus)
     yield from uncertainty.outputs(stimulus)
+    yield from wait_study.outputs(BINARY,stimulus)
 
 
 if __name__ == '__main__':

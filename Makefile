@@ -15,10 +15,13 @@ build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
 build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/sink.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/enumerate.cpp -o $@
-test: all build/sink-test build/enumerate
+build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/sink.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) tests/waits.cpp -o $@
+test: all build/sink-test build/enumerate build/waits
 	./build/sink-test
 	$(PYTHON) -B -m unittest discover -s tests -v
-demo: all
+demo: all build/waits
 	$(PYTHON) -B examples/generate.py
 viewer:
 	node tests/inspector.cjs
@@ -28,7 +31,9 @@ viewer:
 	node tests/recovery.cjs
 	node tests/phase.cjs
 	node tests/uncertainty.cjs
+	node tests/waits.cjs
 check: test viewer
+	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/arrayscope build/probe build/sink-test build/enumerate
+	rm -f build/arrayscope build/probe build/sink-test build/enumerate build/waits

@@ -17,6 +17,8 @@ struct Config {
     std::string read_ready = "1", write_ready = "1";
     std::string order = "row";
     std::vector<int> path;
+    bool scripted = false;
+    std::vector<int> read_waits, write_waits;
 };
 struct Problem {
     int m, k, n;

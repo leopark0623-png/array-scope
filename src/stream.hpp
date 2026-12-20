@@ -41,8 +41,25 @@ class Stream {
     Beat port;
     Panels staged;
 
-    bool handshake() const {
+    // Ordinals advance only on acceptance. A pending early beat keeps its
+    // delay counter when the mesh stops and the port starts draining.
+    std::size_t read_index = 0, write_index = 0;
+    int held = 0;
+
+    bool handshake() {
         if (!port.valid()) return false;
+        if (cfg.scripted) {
+            bool write = port.panel == 'C';
+            auto& index = write ? write_index : read_index;
+            const auto& waits = write ? cfg.write_waits : cfg.read_waits;
+            if (held < waits.at(index)) {
+                ++held;
+                return false;
+            }
+            held = 0;
+            ++index;
+            return true;
+        }
         const auto& pattern = port.panel == 'K' ? cfg.commit_ready :
                               port.panel == 'C' ? cfg.write_ready : cfg.read_ready;
         return pattern[s.cycles % pattern.size()] == '1';
@@ -195,11 +212,20 @@ public:
     Stream(const Problem& problem, const Config& config, const Plan& plan)
         : p(problem), cfg(config), tiles(plan.tiles) {}
 
+    const std::vector<Sample>& samples() const { return log; }
     const StreamStats& stats() const { return s; }
 
     Matrix run(const Problem* replacement) {
         if (cfg.replace != (replacement != nullptr))
             throw std::logic_error("missing or unexpected replacement");
+        if (cfg.scripted) {
+            if (replacement || cfg.reset_at >= 0)
+                throw std::invalid_argument("delay replay requires a single uninterrupted job");
+            Matrix result = attempt();
+            if (read_index != cfg.read_waits.size() || write_index != cfg.write_waits.size())
+                throw std::logic_error("unused beat delays");
+            return result;
+        }
         try { return attempt(); }
         catch (const Restart&) {
             if (replacement) {
@@ -216,8 +242,22 @@ public:
     void report(std::ostream& o) const {
         o << std::boolalpha
           << R"({"policy":"resume","stage":)" << cfg.stage
-          << R"(,"bandwidth":)" << cfg.bandwidth << R"(,"read_ready":")" << cfg.read_ready
-          << R"(","write_ready":")" << cfg.write_ready << R"(","reset_at":)" << cfg.reset_at
+          << R"(,"bandwidth":)" << cfg.bandwidth;
+        if (cfg.scripted) {
+            auto emit = [&](const std::vector<int>& waits) {
+                o << '[';
+                for (std::size_t i=0; i<waits.size(); ++i) o << (i ? "," : "") << waits[i];
+                o << ']';
+            };
+            o << R"(,"read_waits":)";
+            emit(cfg.read_waits);
+            o << R"(,"write_waits":)";
+            emit(cfg.write_waits);
+        } else {
+            o << R"(,"read_ready":")" << cfg.read_ready
+              << R"(","write_ready":")" << cfg.write_ready << '"';
+        }
+        o << R"(,"reset_at":)" << cfg.reset_at
           << R"(,"size":)" << cfg.size << R"(,"cache":)" << cfg.cache
           << R"(,"stalls":)" << cfg.stalls << R"(,"order":")" << cfg.order
           << R"(","m":)" << p.m << R"(,"k":)" << p.k << R"(,"n":)" << p.n

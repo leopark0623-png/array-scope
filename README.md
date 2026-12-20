@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can the same 13 waits meet or miss a deadline?
+
+Open [Where stalls land](waits.html) from the extracted ZIP. Switch **Spread** to **Concentrated**. The input, output and total wait count stay fixed. A read now crosses the end of computation and delays the first store. The job takes **29 clocks instead of 28**. Only three of the 1,084 legal placements with 13 waits miss this deadline.
+
+[Derive the bound](docs/WAITS.md) · [Generate a worst case](bounds.py) · [Replay the input](examples/wait-13.txt) · [See every budget](examples/waits.csv)
+
 ## Which orders meet a 300-clock deadline at every start?
 
 Open [Deadline lab](uncertainty.html) from the extracted ZIP and choose **300**. With a 12-byte staging buffer, 540 of 720 tile orders finish within 300 clocks at every possible starting offset. With 18 bytes, all 720 do. The fastest worst-case time stays at 294 clocks. The extra storage makes the choice of order less critical.
@@ -139,6 +145,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
 - [Deadline checks](tests/test_robust.py) compare every one of the 57,600 demo combinations with C++ and with the browser table. [Viewer tests](tests/uncertainty.cjs) check all four buffer sizes at 30 deadlines and 20 offsets.
 - [Phase checks](tests/test_phase.py) compare the resumable scheduler with 43,920 compiled C++ permutations and 48 randomized CLI replays. The [four-run viewer](tests/phase.cjs) covers all 54 offsets.
 - [Edge checks](tests/test_edges.py) verify the standalone probe across 128 seeded epochs and exercise ordered CSV import and failure reporting. [Viewer tests](tests/divergence.cjs) compare 504 cell selections. The example generator recompiles three independent C++ mutations and replays each failing prefix.
