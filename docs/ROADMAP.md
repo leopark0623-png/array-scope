@@ -56,7 +56,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Operand tracing and reduction](REDUCTION.md) connect the first bad mesh edge to accepted bytes. Preserve the 400 to 23 clock reduction, all 21 single-wait positions and the cold restart of source history on replacement.
 
-## Next experiment — hardware comparison and multi-cell failures
+## Verified milestone — packed reads and multi-cell failure isolation
+
+[Packed replay](PACKED.md) distinguishes corrupted input from a bad internal link. Preserve the 334, 218 and 68 clock comparisons, original coordinates, byte lanes and replacement after an aborted offer.
+
+## Next experiment — hardware comparison and reset-aware reduction
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Extend reduction beyond one PE. Keep the failing operand identity across cropped edge tiles and packed beats. Exercise a held transfer spanning a reset, check byte lanes after replacement and distinguish corrupted input from a wrong internal link. Keep reductions replayable from saved data.
+2. Reduce a failing two-job replay with periodic ready masks. Keep the interrupted offer, reset priority, generation and replacement byte identity stable when earlier clocks disappear. Compare against the independent replacement calendar and reject replay drift.

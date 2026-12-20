@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Where did the byte change?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f5;color:#133449;font:15px/1.45 "DejaVu Sans",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1060px;padding:22px;margin:auto}
+header{border-top:4px solid #007268;padding:12px 0 16px}
+small{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:#00665e}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,4vw,40px);letter-spacing:-.04em}h2{font-size:18px}
+p,footer{color:#426274}footer{font-size:12px;margin-top:8px}
+section{background:#fff;border:1px solid #c8d7d7;border-radius:10px;padding:16px;margin-bottom:12px}
+.row,.choices{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.choices{margin-top:10px}
+button{flex:1;background:white;color:#15384b;border:1px solid #a3bac4;border-radius:6px;cursor:pointer;font:inherit;padding:8px}
+button b{display:block}button:hover{background:#f1f6f6}button[aria-pressed=true]{color:white;background:#11394d}
+button:focus-visible{outline:3px solid #d86716;outline-offset:2px}
+#trace{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
+table{border-collapse:collapse;width:100%;margin-top:10px}
+th,td{text-align:center;padding:10px 3px;font-weight:bold}
+th{color:#44606d;font-size:12px}td{border-top:1px solid #dae4e5;font-size:18px}
+th:first-child{text-align:left}td.bad,.bad{color:#9b3208;background:#fff1e7}
+#mesh{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:10px}
+.cell{background:#eef5f4;border-radius:5px;padding:6px;text-align:center;font-size:12px}
+.cell b{display:block;font-size:17px}
+.cell.focus{background:#a03a0d;color:#fff}
+.cell.off{color:#62757e;background:#f6f7f8;display:grid;place-items:center}
+#detail{display:flex;gap:4px}
+#detail button{font-weight:bold;font-size:12px;padding:6px}
+#verdict{border-left:4px solid #007268;margin-top:14px;padding:0 10px;font-size:14px}
+#beat{margin-top:12px;font-size:13px}#beat b{padding:4px 7px;border:1px solid #abc1c9;border-radius:4px}
+@media(max-width:790px){#trace{display:block}article+article{margin-top:20px}}
+@media(max-width:540px){main{padding:12px}section{padding:10px}body{font-size:14px}button{font-size:12px;padding:7px 3px}td{font-size:15px}th{font-size:11px}.cell b{font-size:14px}.cell{padding:4px}small{font-size:10px}#beat{line-height:2.4}h2{font-size:16px}}
+</style>
+<main>
+<header><small>ArrayScope &nbsp; / &nbsp; Packed INT8 transfers</small>
+<h1>Where did the byte change?</h1>
+<p>Two injected faults send −38 to the same cell. Follow the middle byte from memory to the array to find the first difference.</p></header>
+<section>
+<div class="row"><h2>Choose a replay</h2><small id="shape"></small></div>
+<div class="choices" id="sizes">
+<button>Original<b>334 clocks</b></button>
+<button>Single cuts<b>218 clocks</b></button>
+<button>Aligned cuts<b>68 clocks</b></button>
+</div>
+<footer id="coords"></footer>
+</section>
+<section id="trace" aria-live="polite">
+<article>
+<h2>One input, three builds</h2>
+<table><thead id="heads"></thead><tbody id="rows"></tbody></table>
+<footer>Output errors count all incorrect entries in C. The highlighted values differ from the clean run.</footer>
+<div id="verdict"></div>
+</article>
+<article>
+<div id="detail"><button>Clean</button><button>Port fault</button><button>Link fault</button></div>
+<div id="beat"></div>
+<div id="mesh"></div>
+<footer id="legend"></footer>
+</article>
+</section>
+<footer>Recorded C++ simulations · 3 × 3 processing elements · 3 bytes per beat · Zero-based clocks and coordinates. Single cuts remove one index at a time. Aligned cuts can remove three together. Both can clear waits.</footer>
+</main>
+<script src="examples/packed.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const names=['clean','port','link'];
+let which=2,mode=2;
+function setup(id,update){
+  Array.from(el(id).children).forEach((b,i)=>b.onclick=()=>{update(i);render()});
+}
+function active(id,n){
+  Array.from(el(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===n)));
+}
+function render(){
+  const entry=packed.cases[which],run=entry.link,f=run.first;
+  const sample=entry.samples[names[mode]],a=f.sources.A;
+  active('sizes',which);active('detail',mode);
+  el('shape').textContent='M × K × N   '+run.shape.join(' × ');
+  el('coords').textContent='Original A[7,1] × B[1,7] maps to A['+a.coord+'] × B['+f.sources.B.coord+']. Both builds keep byte lanes 1 and 0. Blocked clocks: '+run.blocked+'.';
+  el('heads').innerHTML='<tr><th>Build</th><th>Port<br>t '+a.accepted+'</th><th>PE 1,0<br>t '+sample.prev+'</th><th>PE 1,1<br>t '+f.cycle+'</th><th>Output<br>errors</th></tr>';
+  el('rows').innerHTML=names.map((key,i)=>{
+    const s=entry.samples[key];
+    return '<tr><th>'+['Clean','Port fault','Link fault'][i]+'</th>'+
+      [s.bytes[1],s.upstream,s.downstream,s.changed].map((v,j)=>'<td class="'+(v===(j===3?0:37)?'':'bad')+'">'+v+'</td>').join('')+'</tr>';
+  }).join('');
+  el('beat').innerHTML='A input at clock '+a.accepted+' &nbsp; '+sample.bytes.map((v,i)=>'<b class="'+(i===1?'bad':'')+'">'+v+'</b>').join(' ');
+  el('mesh').innerHTML=sample.cells.map(([valid,x,,y,sum],i)=>{
+    if(i%3===2||i>=6)return '<div class="cell off">Outside</div>';
+    return '<div class="cell '+(i===4&&mode?'focus':'')+'">PE '+Math.floor(i/3)+','+i%3+'<b>'+(valid?x+' × '+y:'Idle')+'</b>Σ '+sum+'</div>';
+  }).join('');
+  el('legend').textContent='Clock '+f.cycle+' · Current operands and running sum. Only four cells cover this edge tile.';
+  el('verdict').textContent=[
+    'The accepted byte is 37. The left cell forwards it unchanged to its neighbour one clock later.',
+    'The port accepts −38 at clock '+a.accepted+'. The first register mismatch follows at clock '+entry.port_first.cycle+'. The same input affects earlier outputs.',
+    'The port and left cell agree on 37. Only the next link changes it to −38 at clock '+f.cycle+'. Multiplication by zero hides the fault in the final result.'
+  ][mode];
+}
+setup('sizes',i=>which=i);setup('detail',i=>mode=i);render();
+</script>
+</html>

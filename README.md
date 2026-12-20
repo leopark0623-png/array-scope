@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Where did the byte change?
+
+[Trace a packed input](packed.html) from a three-byte transfer to two neighbouring cells. Both injected faults produce −38 at the same register. One changes four outputs in the reduced case. The other leaves the entire matrix correct. Compare three replays to see how preserving the original operands and byte lanes shrinks a 334-clock failure to 68 clocks.
+
+[Reproduce the comparison](docs/PACKED.md) · [Inspect the compiled experiment](examples/packed_study.py)
+
 ## Which wait breaks a cache hit?
 
 [Move one wait](reduction.html) across five reads and sixteen writes. A temporary C++ variant forwards the wrong byte only when the third read stalls. The reducer cuts a 400-clock failure to 23 clocks while keeping a correct final matrix and the same bad register value.
@@ -169,6 +175,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Packed transfer tests](tests/test_packed.py) check 48 seeded configurations, coordinate identity and a reset during backpressure. The [viewer test](tests/packed.cjs) checks all nine combinations of build and reduction.
 - [Lineage tests](tests/test_lineage.py) trace active operands, reset a job at every clock and reject damaged captures. The [compiled replay](examples/reduce_study.py) moves a single wait to every transfer of the reduced case. [Viewer checks](tests/reduction.cjs) cover 22 selections.
 - [Resident data checks](tests/test_residency.py) replay 72 order and capacity pairs, 64 seeded jobs, resets across a replacement run and two 84-byte designs. A [temporary C++ mutation](examples/cache_study.py) and [viewer checks](tests/cache.cjs) show how one zero can mask a wrong operand.
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.

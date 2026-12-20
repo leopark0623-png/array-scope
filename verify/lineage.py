@@ -4,6 +4,14 @@ from .edges import require
 from .residency import check
 
 
+class WrongRead(ValueError):
+    """Observed input differs before the panel reaches the mesh."""
+    def __init__(self,source):
+        self.source = source
+        super().__init__(f"wrong accepted panel {source['panel']} at clock {source['accepted']}, "
+                         f"lane {source['lane']}")
+
+
 def locate(run, jobs, path=None):
     """Audit reads and return the first register error with its expected sources.
 
@@ -87,9 +95,15 @@ def locate(run, jobs, path=None):
                     continue
                 expected = ([x for row in a[i:i+h] for x in row] if side=='A' else
                             [x for row in b for x in row[j:j+w]])
-                require([v['byte'] for v in data]==expected,'wrong accepted panel')
+                require(len(data)==len(expected),'incomplete accepted panel')
                 width = run['bandwidth']
                 require(all(v['lane']==idx%width for idx,v in enumerate(data)),'bad beat width')
+                for offset,(item,want) in enumerate(zip(data,expected)):
+                    if item['byte']!=want:
+                        coord = ([i+offset//k,offset%k] if side=='A' else
+                                 [offset//w,j+offset%w])
+                        raise WrongRead(dict(item,generation=generation,panel=side,
+                                             coord=coord,offset=offset,expected=want))
                 lines[tag] = data
             while len(lines)>run['cache']:
                 lines.popitem(last=False)
