@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Reset sweep</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf2f3;color:#143041;font:16px/1.48 Arial,sans-serif;margin:0}
+main{max-width:924px;padding:28px 20px;margin:auto}
+small,output{font:600 13px monospace;letter-spacing:.05em;text-transform:uppercase}
+small{color:#086960}
+h1{font-size:clamp(28px,4vw,39px);letter-spacing:-.04em;line-height:1.1;margin:12px 0}
+p{margin:0 0 18px;max-width:780px}
+section,article{background:white;border:1px solid #cad9dd;border-radius:12px;padding:20px}
+nav,header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+button{padding:8px 10px;color:inherit;font:600 14px Arial,sans-serif;border:1px solid #9db1b8;border-radius:6px;background:white;cursor:pointer;margin:5px 4px 5px 0}
+button[aria-pressed=true],button:hover{background:#17485d;color:white}
+input{flex:1;min-width:110px;accent-color:#097c72;margin:0 12px}
+h2{font-size:16px;margin:0}
+#chart{position:relative;height:150px;display:flex;align-items:flex-end;cursor:crosshair;margin:20px 0 4px 23px;border-bottom:1px solid #8aa0ab;background:repeating-linear-gradient(to top,#e4ecef 0,#e4ecef 1px,transparent 1px,transparent 25%)}
+i{display:block;flex:1;background:#dd805c;min-height:2px;border-right:1px solid white}
+i:last-child{background:#008371}
+i[data-pick=yes]{background:#17364c;box-shadow:0 -3px #17364c}
+#cursor{width:2px;background:#17364c;position:absolute;top:-5px;bottom:0;transform:translateX(-50%)}
+.axis{margin-left:23px}#chart:before,#chart:after{position:absolute;left:-22px;font:12px monospace;color:#476471}#chart:before{content:"32";top:-6px}#chart:after{content:"16";top:calc(50% - 7px)}.axis,footer{font-size:13px;color:#466371}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+strong{display:block;font-size:28px;line-height:1.2;letter-spacing:-.03em;margin:6px 0}
+#why{margin:5px 0 0}
+#result{color:#087065}
+#loss{color:#a44123}
+footer{margin-top:16px}
+@media(max-width:620px){main{padding:16px 10px}.cards{grid-template-columns:1fr}article,section{padding:12px}article{display:flex;align-items:center;justify-content:space-between}strong{font-size:21px}small{font-size:11px}input{margin:0 3px}button{font-size:12px;padding:7px 6px}#chart{height:105px}}
+</style>
+<main>
+<small>ArrayScope / Output commit</small>
+<h1>When is a matrix safe to read?</h1>
+<p>Job With no reset, job A writes its last byte at clock 95. Its result stays private until the sink accepts a commit at 99. Move reset by one clock to see which matrix survives.</p>
+<section>
+<header><h2>Bytes discarded on reset</h2><output id="label"></output></header>
+<div id="chart"></div>
+<header class="axis"><span>0 · Reset clock</span><span>50</span><span>100</span></header>
+<nav>
+<button id="prev" aria-label="Previous edge">-1</button>
+<input id="cut" type="range" min="0" max="100" value="99" aria-label="Reset clock">
+<button id="next" aria-label="Next edge">+1</button>
+</nav>
+<div>
+<button id="partial">95 · Last byte</button>
+<button id="race">99 · Commit</button>
+<button id="late">100 · Too late</button>
+</div>
+</section>
+<div class="cards">
+<article><small>Discarded</small><strong id="loss"></strong></article>
+<article><small>Visible result</small><strong id="result"></strong></article>
+<article><small>After reset</small><strong id="delay"></strong></article>
+</div>
+<section aria-live="polite">
+<h2 id="event"></h2><p id="why"></p>
+</section>
+<footer>101 synthetic C++ runs · 2 × 2 mesh · 3 bytes per beat · 10-byte input stage · A produces 32 bytes, B produces 12. The sink accepts a commit every fifth clock. Read and write readiness keep their original phases after reset. Timing is simulated.</footer>
+</main>
+<script src="examples/recovery.js"></script>
+<script>
+"use strict";
+const get=id=>document.getElementById(id),runs=window.recovery,chart=get("chart");
+const stops={partial:95,race:99,late:100};
+function show(t){
+ t=Math.max(0,Math.min(100,t));
+ const [,phase,lost,g,last,kept,total,delay]=runs[t];
+ get("cut").value=t;
+ get("label").textContent="Clock "+t;
+ get("loss").textContent=lost+" B";
+ get("result").textContent=(g?"B":"A")+" at "+last;
+ get("delay").textContent=g?delay+" clocks":"No reset";
+ chart.innerHTML=runs.map((r,i)=>'<i data-pick="'+(i===t?"yes":"no")+'" style="height:'+r[2]*100/32+'%"></i>').join("")+
+   '<div id="cursor" style="left:'+100*(t+.5)/runs.length+'%"></div>';
+ for(const k in stops)get(k).setAttribute("aria-pressed",String(t===stops[k]));
+ get("event").textContent=!g?"A already committed":t===99?"Reset wins on a ready commit":
+   t===95?"The final byte never transfers":phase==="commit"?"All bytes are buffered, awaiting commit":
+   "Reset interrupts "+phase;
+ get("why").textContent=g?
+   "A loses "+lost+" accepted bytes. B starts at clock "+(t+1)+" and publishes its "+kept+
+   " bytes together at clock "+last+". The port accepted "+total+" output bytes in total. No partial result was visible.":
+   "The run ends at clock 99 with all 32 bytes of A visible. Reset at 100 is outside the run, so job B never starts.";
+}
+get("cut").oninput=e=>show(Number(e.target.value));
+get("prev").onclick=()=>show(Number(get("cut").value)-1);
+get("next").onclick=()=>show(Number(get("cut").value)+1);
+for(const k in stops)get(k).onclick=()=>show(stops[k]);
+chart.onclick=e=>{const rect=chart.getBoundingClientRect();show(Math.floor((e.clientX-rect.left)*runs.length/rect.width));};
+show(99);
+</script>
+</html>

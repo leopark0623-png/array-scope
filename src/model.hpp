@@ -11,7 +11,8 @@ using Matrix = std::vector<std::vector<int>>;
 struct Config {
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     bool stalls = false, trace = false;
-    bool resume = false;
+    bool resume = false, replace = false;
+    std::string commit_ready = "1";
     int reset_at = -1;
     std::string read_ready = "1", write_ready = "1";
     std::string order = "row";

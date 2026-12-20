@@ -20,8 +20,11 @@ The [port replay](../handshake.html) shows a partial read, a held offer that del
 
 [Register captures](EDGES.md) compare the real compute mesh with a geometric prefix reference at every edge. The three temporary mutations diverge at clocks 2, 3 and 10. Every failure reproduces with the input truncated at its first mismatch. Keep the signedness example as a case that passes a final-output check. The isolated probe accepts different tiles after reset.
 
-## Next experiment — hardware comparison and recovery
+## Verified milestone — output publication
+
+The [recovery sweep](RECOVERY.md) checks a different post-reset workload and an explicit commit handshake. Keep the reset at 99 versus 100 regression. All 32 bytes can be accepted without a visible result. The independent sink test covers a retained previous snapshot and stale generations.
+
+## Next experiment — hardware comparison and scheduling
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Extend the port model to a different workload after reset. Specify how a sink invalidates or commits previously accepted writes. The probe tests compute state only. The existing port model replays identical inputs and discards a shadow matrix.
-3. Include absolute ready-mask phase when studying exact scheduling with backpressure. Compare a scalable scheduler against small exact optima. Track control storage separately from payload and distinguish synthesis estimates from measurements.
+2. Build a small exact scheduler for the resumable port. Find a counterexample where the same cache state has a different best suffix at two ready-mask phases. Check optimality against exhaustive C++ replay before generalizing the state. Compare a scalable scheduler against small exact optima. Track control storage separately from payload and distinguish synthesis estimates from measurements.

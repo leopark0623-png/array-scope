@@ -6,10 +6,14 @@ all: build/arrayscope build/probe
 build/probe: src/probe.cpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/probe.cpp -o $@
-build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp
+build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/sink.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/main.cpp -o $@
-test: all
+build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) tests/sink.cpp -o $@
+test: all build/sink-test
+	./build/sink-test
 	$(PYTHON) -B -m unittest discover -s tests -v
 demo: all
 	$(PYTHON) -B examples/generate.py
@@ -18,7 +22,8 @@ viewer:
 	node tests/bus.cjs
 	node tests/service.cjs
 	node tests/divergence.cjs
+	node tests/recovery.cjs
 check: test viewer
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/arrayscope build/probe
+	rm -f build/arrayscope build/probe build/sink-test

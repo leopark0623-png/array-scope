@@ -29,12 +29,15 @@ Config options(int argc, char** argv) {
         else if (key == "--cache") c.cache = number(s,2,128,key);
         else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
         else if (key == "--resume") c.resume = number(s,0,1,key);
+        else if (key == "--replace") c.replace = number(s,0,1,key);
         else if (key == "--reset-at") c.reset_at = number(s,0,1000000000,key);
-        else if (key == "--read-ready" || key == "--write-ready") {
+        else if (key == "--read-ready" || key == "--write-ready" || key == "--commit-ready") {
             if (s.size()>64 || s.find_first_not_of("01") != std::string::npos ||
                 s.find('1') == std::string::npos)
                 throw std::invalid_argument("ready mask needs 1 to 64 bits with at least one 1");
-            (key == "--read-ready" ? c.read_ready : c.write_ready) = s;
+            if (key == "--commit-ready") c.commit_ready = s;
+            else if (key == "--read-ready") c.read_ready = s;
+            else c.write_ready = s;
         }
         else if (key == "--stage") c.stage = number(s,0,4096,key);
         else if (key == "--trace") c.trace = number(s,0,1,key);
@@ -57,6 +60,10 @@ Config options(int argc, char** argv) {
     if (!c.resume && (seen.count("--reset-at") || seen.count("--read-ready") ||
                       seen.count("--write-ready")))
         throw std::invalid_argument("port controls require --resume 1");
+    if (c.replace && (!c.resume || c.reset_at < 0 || c.order == "custom"))
+        throw std::invalid_argument("--replace 1 requires --resume 1, --reset-at and a fixed order");
+    if (!c.replace && seen.count("--commit-ready"))
+        throw std::invalid_argument("--commit-ready requires --replace 1");
     return c;
 }
 
@@ -74,7 +81,6 @@ Problem read_problem() {
     };
     int m = next(1,128,"M"), k = next(1,128,"K"), n = next(1,128,"N");
     Problem p{m,k,n,matrix(m,k,"A"),matrix(k,n,"B")};
-    if (std::cin >> s) throw std::invalid_argument("unexpected trailing input");
     return p;
 }
 
@@ -103,14 +109,14 @@ void frame(int cycle, const char* phase, int tile, int step, const Mesh* mesh, i
     cout << "]}";
 }
 
-void run(const Config& cfg, const Problem& p) {
+void run(const Config& cfg, const Problem& p, const Problem* replacement) {
     if (cfg.resume) {
         Config base = cfg;
         base.stage = 0;
         base.trace = false;
         Plan route = schedule(p,base);
         Stream stream(p,cfg,route);
-        Matrix out = stream.run();
+        Matrix out = stream.run(replacement);
         stream.report(cout);
         cout << R"(,"c":)";
         print_matrix(out);
@@ -159,7 +165,11 @@ int main(int argc, char** argv) {
     std::cin.tie(nullptr);
     try {
         auto cfg = options(argc,argv);
-        run(cfg, read_problem());
+        Problem first = read_problem(), second{};
+        if (cfg.replace) second = read_problem();
+        std::string extra;
+        if (std::cin >> extra) throw std::invalid_argument("unexpected trailing input");
+        run(cfg, first, cfg.replace ? &second : nullptr);
         return 0;
     } catch (const std::invalid_argument& e) {
         std::cerr << "Input error: " << e.what() << '\n';

@@ -14,6 +14,12 @@ The checker compares five register fields per processing element with an indepen
 
 ![Seven cache misses cost 161 input bytes in snake order and 126 in the optimal order.](examples/traffic.svg)
 
+## When can a reader trust the output?
+
+Open [Reset sweep](recovery.html) and move from clock 99 to 100. In the first case, reset cancels all 32 accepted bytes of a complete matrix just as its commit becomes ready. A different job starts and publishes its 12 bytes at clock 129. One clock later, reset misses the deadline and the first result stands. The difference is a separate handshake that makes a complete output visible.
+
+[Reproduce the race](docs/RECOVERY.md) · [101 reset positions](examples/recovery.csv) · [Consumer protocol tests](tests/sink.cpp)
+
 ## When does reading ahead hurt?
 
 Extract the ZIP and open [Port replay](handshake.html). Select **Next event** to follow a single byte from a blocked request to acceptance. The two runs use the same input, bus width and ready signals. The lower run can read ahead. The upper run waits for demand.
@@ -125,6 +131,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Register model](src/model.hpp) moves operands one link per tick. [Independent checks](tests/test_model.py) place each product directly at its expected cycle and compute prefix sums with Python integers. Cases include all 65,536 signed byte pairs, a 128³ workload, edge tiles, stalls, invalid input and 72 seeded randomized configurations.
 - [Planner](planner.py) minimizes cycles, then bytes and finally the sequence of tile IDs. [Exhaustive tests](tests/test_planner.py) compare six configurations against all 720 permutations each using a separate timestamp-based cache. [Replay tests](tests/test_path.py) feed optimal paths back to C++ on 24 randomized cases and reject incomplete or duplicate paths.
 - [Overlap tests](tests/test_overlap.py) compare the transfer log with a timestamp-based cache and a byte-service oracle over 80 seeded cases, exact admission boundaries and five exhaustive searches of 720 paths each. [Timing viewer tests](tests/bus.cjs) check all 1,254 paired cursor positions.
+- [Replacement checks](tests/test_replace.py) compare per-clock bytes, reset and commit against independent service calendars for 101 reset positions and 80 randomized job pairs. The [recovery viewer](tests/recovery.cjs) checks all 101 positions.
 - [Service tests](tests/test_stream.py) build a separate calendar, pack the expected matrix bytes and compare every port sample across 96 seeded cases. They also move reset through all 96 active clocks of a single run and one clock beyond it. The two independent timing references check all 180 sweep rows. [Port viewer checks](tests/service.cjs) cover 456 synchronized positions.
 - [Inspector checks](tests/inspector.cjs) use a small DOM adapter to exercise selection, tracking and stepping across every stored trace. They check application logic only. The final stage of `make check` regenerates the synthetic inputs, graph, traces and sweep in memory and compares them byte for byte. Use `make demo` to rewrite those files intentionally.
 

@@ -11,6 +11,7 @@ from figure import render
 from bus import replay
 import service
 import mutations
+import recovery
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -103,6 +104,7 @@ def outputs():
     yield 'overlap.csv', report.getvalue()
     yield from service.outputs(BINARY, simulate, stimulus)
     yield from mutations.outputs()
+    yield from recovery.outputs(BINARY)
 
 
 if __name__ == '__main__':

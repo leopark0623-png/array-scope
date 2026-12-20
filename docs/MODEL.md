@@ -18,6 +18,8 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--trace` | 0 | 1 records all cycles. The baseline cap is two million PE slots (cycles × P²) |
 | `--resume` | 0 | 1 selects the port model and its own trace schema |
 | `--read-ready`, `--write-ready` | 1 | Repeating binary masks of 1–64 digits with at least one 1, only in resume mode |
+| `--replace` | 0 | 1 reads a second problem for reset recovery. Requires resume mode, a fixed order and an explicit reset clock |
+| `--commit-ready` | 1 | Repeating readiness for output publication, same mask limits as reads. Only with replacement |
 | `--reset-at` | omitted | Single synchronous reset at absolute clock 0–1,000,000,000, only in resume mode |
 
 A fixed schedule visits rows first, columns first, or alternates left-to-right and right-to-left on successive tile rows. A custom path can describe any full permutation. For each origin (i,j), the tile height h and width w are clipped at the output edges. All tiles use the full K dimension.
@@ -56,7 +58,7 @@ Use `--resume 1` for all rules in this section. With S = 0 the consumer requests
 2. On each compute or hold clock offer at most one beat of the next tile's missed inputs. Issue A first. The next beat contains min(W, remaining panel bytes). The whole beat must fit S. Never skip over a beat that cannot fit. Ignore future ready signals and future holds.
 3. A valid offer owns the port until accepted, including the final short beat. At absolute clock t, use bit t modulo mask length, starting at the left, of the relevant ready mask. Accept on valid AND ready. Read data arrive on that same edge. A blocked offer keeps its panel, target, offset, bytes and early flag. A hold freezes the mesh only.
 4. End compute by draining a blocked offer to acceptance. Start no more reads during drain or store. Write the clipped tile in row-major order, four little-endian bytes per signed INT32. Beats may split words. Reassemble output from accepted bytes only. The stage remains allocated through the final store.
-5. Reset has priority over every action, even a ready transfer. Consume one idle reset clock and cancel the offer. Clear staging, cache state, mesh, partial writes and simulation output. Replay the same problem from tile zero with the original absolute mask phase continuing. An edge after completion has no effect. The output is a private shadow matrix for each attempt. A physical sink would need its own invalidation or commit mechanism for already accepted writes.
+5. Reset has priority over every action, even a ready transfer. Consume one idle reset clock and cancel the offer. Clear staging, cache state, mesh, partial writes and simulation output. By default replay the same problem from tile zero with the original absolute mask phase continuing. An edge after completion has no effect. With `--replace 1` the [transactional sink](RECOVERY.md) starts a different problem after reset and requires a separate commit before publication.
 
 **Storage.** The extra payload budget is S bytes beyond the cache. A held beat also requires a stable source or holding register of up to W bytes. As an example of control cost, two prefix counters need 2 × ceil(log₂(PK + 1)) bits. For P = 4 and K = 8 this is 12 bits. A separately registered offer would also need a valid bit, an early bit, a panel selector, a tile position and a byte offset. These estimates exclude physical banking, address logic, LRU and host allocation. No synthesis results are implied.
 
