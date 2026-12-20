@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which byte survived reset?
+
+[Move the reset clock](restart.html) to see why two failures at the same cell can have different causes. A 348-clock test shrinks to 45 clocks. A shorter 33-clock run pulls from the wrong row. The fault exists only in a temporary C++ build.
+
+[Reproduce the experiment](docs/RESTART.md) · [Inspect the two-job reducer](verify/restart.py)
+
 ## Where did the byte change?
 
 [Trace a packed input](packed.html) from a three-byte transfer to two neighbouring cells. Both injected faults produce −38 at the same register. One changes four outputs in the reduced case. The other leaves the entire matrix correct. Compare three replays to see how preserving the original operands and byte lanes shrinks a 334-clock failure to 68 clocks.
@@ -175,6 +181,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Reset relocation tests](tests/test_restart.py) check all 49 boundary positions on the reduced pair, equal-payload decoys, signed endpoints and corrupted traces. The [viewer test](tests/restart.cjs) exercises all positions and five shortcuts.
 - [Packed transfer tests](tests/test_packed.py) check 48 seeded configurations, coordinate identity and a reset during backpressure. The [viewer test](tests/packed.cjs) checks all nine combinations of build and reduction.
 - [Lineage tests](tests/test_lineage.py) trace active operands, reset a job at every clock and reject damaged captures. The [compiled replay](examples/reduce_study.py) moves a single wait to every transfer of the reduced case. [Viewer checks](tests/reduction.cjs) cover 22 selections.
 - [Resident data checks](tests/test_residency.py) replay 72 order and capacity pairs, 64 seeded jobs, resets across a replacement run and two 84-byte designs. A [temporary C++ mutation](examples/cache_study.py) and [viewer checks](tests/cache.cjs) show how one zero can mask a wrong operand.

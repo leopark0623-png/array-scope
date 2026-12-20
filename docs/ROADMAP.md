@@ -60,7 +60,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Packed replay](PACKED.md) distinguishes corrupted input from a bad internal link. Preserve the 334, 218 and 68 clock comparisons, original coordinates, byte lanes and replacement after an aborted offer.
 
-## Next experiment — hardware comparison and reset-aware reduction
+## Verified milestone — reset relocation
+
+[Two-job replay](RESTART.md) reduces a 348-clock failure to 45 clocks. Keep the 33-clock decoy, identical-packet test, all 49 reset positions and the unmasked output comparison.
+
+## Next experiment — hardware comparison and transaction visibility
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Reduce a failing two-job replay with periodic ready masks. Keep the interrupted offer, reset priority, generation and replacement byte identity stable when earlier clocks disappear. Compare against the independent replacement calendar and reject replay drift.
+2. Check the sink independently at the byte level across reset. Inject an old-generation partial INT32 write that survives an abort, track its first visible effect and compare every output byte against the replacement job. Include the final write and commit races.

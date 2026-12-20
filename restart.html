@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Reset timing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f3;color:#183848;font:15px/1.5 Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1030px;margin:auto;padding:24px}
+small{font:bold 11px/1.5 monospace;text-transform:uppercase;letter-spacing:.11em;color:#056961}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,42px);line-height:1.2;letter-spacing:-.035em;margin:6px 0}
+h2{font-size:20px}header p{max-width:78ch}p{color:#415b68}
+section,article{border-radius:12px;background:white;padding:20px;border:1px solid #cbdcdd}
+section,footer,.grid{margin-top:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.track{display:grid;grid-template-columns:78px 1fr 68px;align-items:center;gap:8px;font:14px monospace;margin:10px 0}
+.bar{background:#edf2f4;display:flex;border-radius:3px;overflow:hidden;height:17px}
+.bar i{background:#294b61}.bar b{background:#0c8275}
+#plot{display:flex;gap:2px;height:94px;align-items:flex-end;margin:16px 0 0;background:linear-gradient(transparent 49%,#e2e9ea 49%,#e2e9ea 50%,transparent 50%)}
+#plot i{flex:1;background:#adc4cf;border-radius:2px 2px 0 0}
+#plot .other{background:#b9500b}#plot .same{background:#00816f}
+#plot .chosen{outline:2px solid #172e42;outline-offset:1px}
+input{width:100%;margin:10px 0;accent-color:#173c52;cursor:pointer}
+label{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+output{font:bold 16px monospace}
+button{border:1px solid #afc5cd;background:#fff;color:#17394b;border-radius:6px;font:600 14px Arial;padding:10px;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#16394b}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+strong{color:#006d60}em{font-style:normal;color:#a9480c;font-weight:bold}
+#detail{padding:14px;background:#eef4f6;border-radius:6px}
+#detail h2{margin-bottom:4px}
+table{border-collapse:collapse;width:100%;margin-top:8px}
+td,th{padding:7px 0;border-bottom:1px solid #dce6ea;text-align:left}
+td{text-align:right;font:bold 15px monospace}th{font-weight:400}
+footer{font-size:13px;color:#526775}
+@media(max-width:680px){main{padding:12px}section,article{padding:13px}.grid{grid-template-columns:1fr}.track{grid-template-columns:57px 1fr 60px;gap:5px;font-size:12px}#plot{gap:1px}}
+</style>
+<main>
+<header><small>ArrayScope &nbsp; / &nbsp; Reset timing</small>
+<h1>Which byte survived reset?</h1>
+<p>A test build carries a cancelled byte into the next job. Move reset by one clock to see the error disappear. Move it further and a different row can fail at the same cell.</p></header>
+<section>
+<label for="cut"><b>Reset clock on the reduced input</b><output id="number"></output></label>
+<div id="plot" aria-hidden="true"></div>
+<input type="range" min="0" max="48" value="29" id="cut">
+<p>Bars show total clocks for resets 0–48. <em>Orange</em> marks another row. <strong>Green</strong> preserves the original failure.</p>
+<nav id="jump"><button>17 · Other row</button><button>28 · Early</button><button>29 · Match</button><button>30 · Late</button><button>188 · Original timing</button></nav>
+<div id="detail" aria-live="polite"><h2 id="title"></h2><p id="effect"></p><p id="meta"></p></div>
+</section>
+<div class="grid">
+<article><small>Reduction &nbsp; / &nbsp; Clocks</small><h2>Same packet, earlier reset</h2>
+<div id="bars"></div>
+<p>Dark blue includes the cancelled job and reset. Green runs through the new commit. The reducer checks the original row and byte lane across 1,500 candidate pairs.</p>
+</article>
+<article><small>Control &nbsp; / &nbsp; Reset at 29</small><h2>Can the output hide the fault?</h2>
+<table><thead><tr><th>First output</th><td>Clean</td><td>Injected</td></tr></thead><tbody id="values"></tbody></table>
+<p>Only B[1,0] changes. A zero multiplier hides the stale operand in the sum. The register comparison still catches it.</p>
+</article></div>
+<footer>Synthetic INT8 jobs · Recorded C++ experiments and independent Python checks · Zero-based clocks and original row indices · No device measurements</footer>
+</main>
+<script src="examples/restart.js"></script>
+<script>
+const el=id=>document.getElementById(id), rows=restart.sweep, seed=restart.seed, small=restart.reduced;
+const options=[17,28,29,30,seed.reset];
+function draw(t){
+  const r=rows.find(x=>x.reset===t);
+  el('number').textContent='Clock '+t;
+  el('cut').value=Math.min(t,48);
+  el('cut').setAttribute('aria-valuetext',t===188?'Past the final clock (188)':String(t));
+  el('plot').innerHTML=rows.slice(0,49).map(x=>'<i class="'+(x.match?'same':x.cycle!==null?'other':'')+
+    (x===r?' chosen':'')+'" style="height:'+100*x.clocks/Math.max(...rows.map(y=>y.clocks))+'%"></i>').join('');
+  Array.from(el('jump').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(options[i]===t)));
+  el('title').textContent=r.match?'Original failure reproduced':r.cycle!==null?'Different source row':
+    r.generation?'No register error':'Reset missed the job';
+  el('effect').textContent=r.cycle!==null?
+    'Old A['+r.source+',1] replaces 37 with '+r.observed+' at PE (0,0), clock '+r.cycle+'. Both outputs are 224.':
+    r.generation?'The replacement commits 224. All sampled registers agree.':'The old job finished at clock 47. The replacement never starts.';
+  el('meta').textContent=r.clocks+' clocks · '+r.discarded+' bytes discarded · Without reset at this edge — '+r.action;
+}
+el('cut').oninput=e=>draw(Number(e.target.value));
+Array.from(el('jump').children).forEach((b,i)=>b.onclick=()=>draw(options[i]));
+el('bars').innerHTML=[seed,small].map((x,i)=>'<div class="track">'+(i?'Reduced':'Seed')+
+  '<div class="bar"><i style="width:'+100*(x.reset+1)/seed.clocks+'%"></i><b style="width:'+
+  100*(x.clocks-x.reset-1)/seed.clocks+'%"></b></div>'+x.clocks+' total</div>').join('');
+el('values').innerHTML=[[small.output,small.output],restart.exposed].map((x,i)=>
+  '<tr><th>B[1,0] = '+i+'</th><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>').join('');
+draw(small.reset);
+</script>
+</html>
