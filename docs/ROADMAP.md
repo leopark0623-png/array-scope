@@ -16,9 +16,12 @@ Maintain both stable baselines. At 8 B/clock a 32-byte stage saves 20 of 160 clo
 
 The [port replay](../handshake.html) shows a partial read, a held offer that delays a store, a split write interrupted by reset and a cancelled read. [The independent calendar](../tests/test_stream.py) checks accepted and held bytes at each clock. The slow-bus case now takes 318 clocks without holds and 326 with holds. Preserve the 13 versus 16 clock regression and both one-clock losses in [the sweep](../examples/resume.csv).
 
-## Next experiment — first divergence and RTL
+## Verified milestone — first divergence in C++
 
-1. Define a common record for signed PE operands, valid, hold, reset and accumulator state. Derive expected products by geometric arrival, then compare an external HDL simulation with the C++ mesh clock by clock. Begin with one PE and expand to a small mesh. Record tool versions and exact commands. RTL equivalence is open.
-2. Exercise first-divergence localization with intentional sign, hold and stale-state mutations. Save a compact replay containing the input, seed, controls, expected and actual samples. Keep synthetic mutations separate from simulator findings.
-3. Challenge reset recovery with a different post-reset input and an explicit sink commit protocol. The current model restarts the same workload and invalidates an internal shadow matrix.
-4. Include absolute ready-mask phase when studying exact scheduling with backpressure. Compare a scalable scheduler against small exact optima. Track control storage separately from payload and distinguish any synthesis estimates from device measurements.
+[Register captures](EDGES.md) compare the real compute mesh with a geometric prefix reference at every edge. The three temporary mutations diverge at clocks 2, 3 and 10. Every failure reproduces with the input truncated at its first mismatch. Keep the signedness example as a case that passes a final-output check. The isolated probe accepts different tiles after reset.
+
+## Next experiment — hardware comparison and recovery
+
+1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
+2. Extend the port model to a different workload after reset. Specify how a sink invalidates or commits previously accepted writes. The probe tests compute state only. The existing port model replays identical inputs and discards a shadow matrix.
+3. Include absolute ready-mask phase when studying exact scheduling with backpressure. Compare a scalable scheduler against small exact optima. Track control storage separately from payload and distinguish synthesis estimates from measurements.

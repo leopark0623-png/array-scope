@@ -22,6 +22,8 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 
 A fixed schedule visits rows first, columns first, or alternates left-to-right and right-to-left on successive tile rows. A custom path can describe any full permutation. For each origin (i,j), the tile height h and width w are clipped at the output edges. All tiles use the full K dimension.
 
+The separate [register probe](EDGES.md) starts a fresh clock domain for isolated mesh experiments. It accepts per-edge holds and different inputs after reset. Its CSV includes inactive registers.
+
 ## One multiply
 
 Row r receives A[i+r,q] at step q+r. Column c receives B[q,j+c] at step q+c. After c horizontal and r vertical hops both meet at **step q+r+c**. Each PE holds its own signed 32-bit sum. The worst absolute bound is 128 × 128 × 128 = 2,097,152, safely within this representation. The last product arrives at step K+h+w−3, so a tile requires K+h+w−2 advancing clocks.

@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can the right matrix hide a wrong multiplication?
+
+Open [First divergence](divergence.html) from the extracted ZIP. At clock 2 the selected processing element should hold **−384**. A deliberately faulty C++ build treats −128 as 128 and produces **+384**. Step twice. A second sign error cancels the first. Every output is correct at the end of that tile.
+
+The checker compares five register fields per processing element with an independent Python calculation. It catches the signed multiply, broken hold and incomplete reset at clocks **2, 3 and 10**. The original mesh matches all 126 samples. Select a different cell or switch between the four recordings to inspect the differences. All are software simulations.
+
+[Run the comparator and import CSV](docs/EDGES.md) · [Input matrices](examples/edges.json) · [First failure prefix](examples/sign-prefix.json)
+
 ![Seven cache misses cost 161 input bytes in snake order and 126 in the optimal order.](examples/traffic.svg)
 
 ## When does reading ahead hurt?
@@ -113,6 +121,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Edge checks](tests/test_edges.py) verify the standalone probe across 128 seeded epochs and exercise ordered CSV import and failure reporting. [Viewer tests](tests/divergence.cjs) compare 504 cell selections. The example generator recompiles three independent C++ mutations and replays each failing prefix.
 - [Register model](src/model.hpp) moves operands one link per tick. [Independent checks](tests/test_model.py) place each product directly at its expected cycle and compute prefix sums with Python integers. Cases include all 65,536 signed byte pairs, a 128³ workload, edge tiles, stalls, invalid input and 72 seeded randomized configurations.
 - [Planner](planner.py) minimizes cycles, then bytes and finally the sequence of tile IDs. [Exhaustive tests](tests/test_planner.py) compare six configurations against all 720 permutations each using a separate timestamp-based cache. [Replay tests](tests/test_path.py) feed optimal paths back to C++ on 24 randomized cases and reject incomplete or duplicate paths.
 - [Overlap tests](tests/test_overlap.py) compare the transfer log with a timestamp-based cache and a byte-service oracle over 80 seeded cases, exact admission boundaries and five exhaustive searches of 720 paths each. [Timing viewer tests](tests/bus.cjs) check all 1,254 paired cursor positions.
