@@ -195,6 +195,8 @@ public:
     Stream(const Problem& problem, const Config& config, const Plan& plan)
         : p(problem), cfg(config), tiles(plan.tiles) {}
 
+    const StreamStats& stats() const { return s; }
+
     Matrix run(const Problem* replacement) {
         if (cfg.replace != (replacement != nullptr))
             throw std::logic_error("missing or unexpected replacement");

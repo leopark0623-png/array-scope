@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## What changes in one clock?
+
+Open [One clock apart](phase.html) from the extracted ZIP. Two runs reach tile 0 with identical cache contents after reading 20 bytes. Starting its first multiply at clock 48 favors tile 1 next. Starting at 49 favors tile 2. Jump to **+4** to see a pending read delay a store. Both endings produce the same matrix.
+
+[Reproduce the experiment](docs/PHASE.md) · [Schedule a periodic port](phase.py) · [Compare search widths](examples/phase.csv)
+
 ## Can the right matrix hide a wrong multiplication?
 
 Open [First divergence](divergence.html) from the extracted ZIP. At clock 2 the selected processing element should hold **−384**. A deliberately faulty C++ build treats −128 as 128 and produces **+384**. Step twice. A second sign error cancels the first. Every output is correct at the end of that tile.
@@ -108,7 +114,7 @@ python3 -c 'import json; print(json.load(open("build/replay.json"))["stats"])'
 
 The memory command should print `140 20 32` for total clocks, hidden reads in clocks and peak staged bytes.
 
-The CLI path uses zero-based **row-major tile IDs**. The planner reports origins as output coordinates. The inspector labels tiles by **execution position**, starting at one. For example, the first tile of the optimized path has ID 3, origin (4, 0) and label 1.
+The CLI path uses zero-based **row-major tile IDs**. `planner.py` reports origins as output coordinates. `phase.py` reports tile IDs directly. The inspector labels tiles by **execution position**, starting at one. For example, the first tile of the optimized path has ID 3, origin (4, 0) and label 1.
 
 ## Serial results
 
@@ -127,6 +133,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Phase checks](tests/test_phase.py) compare the resumable scheduler with 43,920 compiled C++ permutations and 48 randomized CLI replays. The [four-run viewer](tests/phase.cjs) covers all 54 offsets.
 - [Edge checks](tests/test_edges.py) verify the standalone probe across 128 seeded epochs and exercise ordered CSV import and failure reporting. [Viewer tests](tests/divergence.cjs) compare 504 cell selections. The example generator recompiles three independent C++ mutations and replays each failing prefix.
 - [Register model](src/model.hpp) moves operands one link per tick. [Independent checks](tests/test_model.py) place each product directly at its expected cycle and compute prefix sums with Python integers. Cases include all 65,536 signed byte pairs, a 128³ workload, edge tiles, stalls, invalid input and 72 seeded randomized configurations.
 - [Planner](planner.py) minimizes cycles, then bytes and finally the sequence of tile IDs. [Exhaustive tests](tests/test_planner.py) compare six configurations against all 720 permutations each using a separate timestamp-based cache. [Replay tests](tests/test_path.py) feed optimal paths back to C++ on 24 randomized cases and reject incomplete or duplicate paths.
@@ -137,4 +144,4 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## Scope
 
-This is a model of one specified architecture. It provides serial, whole-panel and resumable modes, counts cache slots in panels and injects deterministic global holds. Exact planning covers the first two modes up to eight output tiles. It provides a small reference case for evaluating larger schedulers. All timing numbers are simulated. RTL equivalence, physical power, area and device throughput remain unmeasured.
+This is a model of one specified architecture. It provides serial, whole-panel and resumable modes, counts cache slots in panels and injects deterministic global holds. Exact planning covers all three modes up to eight output tiles. The resumable planner assumes known periodic masks and a cold job without reset or replacement. Its bounded search extends to 128 tiles and can miss the optimum. All timing numbers are simulated. RTL equivalence, physical power, area and device throughput remain unmeasured.

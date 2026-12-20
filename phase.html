@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · One clock apart</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#153646;font:16px/1.45 Arial,sans-serif}
+main{max-width:1032px;margin:auto;padding:32px 24px}
+header,section{padding:22px 26px;border-radius:14px;margin:0 0 14px}
+header{background:#123346;color:white}h1{font-size:clamp(26px,4vw,40px);line-height:1.12;margin:10px 0}p{margin:6px 0}
+header p{color:#e2edf0;max-width:760px}.tag{font:bold 12px monospace;letter-spacing:1.4px;color:#87e1cf}
+section{background:white;border:1px solid #d5dfe4}h2{margin:0;font-size:19px}
+.flex,.controls,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.flex{justify-content:space-between}.controls{margin:14px 0 20px}
+button{cursor:pointer;background:white;border:1px solid #97aeb9;color:inherit;border-radius:7px;padding:9px 12px;font:600 14px Arial,sans-serif}
+button:hover,button:focus{background:#e8f7f5}button:focus-visible,input:focus-visible{outline:3px solid #dc7a30}
+input{width:100%;accent-color:#126d66;cursor:pointer}
+.legend{font-size:13px;gap:14px}.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px}
+.mac{background:#0b8178}.store{background:#6485b3}.load{background:#aa640f}.drain{background:#bf493b}
+.group{background:#eef4f6;padding:8px 12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;border-radius:6px;font-size:14px}
+.lane{display:grid;align-items:center;grid-template-columns:64px 1fr 100px;gap:12px;padding:10px 6px}
+.lane+.lane{border-top:1px solid #edf1f3;margin-bottom:14px}
+.group b,.lane b,output,.note{font-family:monospace}output{font-size:16px;font-weight:bold}
+.lane strong{font-size:14px;text-align:right}.win{color:#007262}.track{height:24px;display:flex;gap:1px;cursor:crosshair;background:#eff2f4;border-radius:3px}
+.track i{flex:1;position:relative}.blocked{background-image:linear-gradient(155deg,transparent 42%,white 43%,white 56%,transparent 57%)}
+i.now{outline:2px solid #132e3a;outline-offset:1px;z-index:1}
+.note{font-size:13px;grid-area:2/2/3/4;color:#415e6f}.legend,.sub{color:#415e6f}
+.sub{font-size:14px;margin:8px 0}.rule{background:#e5f3f1;border-left:4px solid #0b8178;padding:12px 16px;margin-top:12px}
+@media(max-width:600px){main{padding:12px 8px}header,section{padding:14px 12px}.lane{grid-template-columns:auto auto;gap:6px;padding:9px 1px}.track{grid-area:2/1/3/3;gap:0}.note{grid-area:3/1/4/3;font-size:12px}.legend,.controls{gap:7px}button{padding:8px}.group{font-size:13px}h2{font-size:17px}}
+</style>
+</head>
+<body><main>
+<header>
+<div class="tag">ARRAYSCOPE &nbsp; / &nbsp; PORT TIMING</div>
+<h1>One clock apart</h1>
+<p>Two runs reach tile 0 with the same cached panels and 20 input bytes read. Only tiles 1 and 2 remain after it. Which one should go first?</p>
+</header>
+<section>
+<div class="flex"><h2>Compare both endings</h2>
+<div class="legend"><span><i class="mac"></i>Compute</span><span><i class="store"></i>Store</span><span><i class="load"></i>Load</span><span><i class="drain"></i>Drain</span><span><i class="mac blocked"></i>Blocked</span></div></div>
+<p class="sub">Each strip begins at tile 0’s first multiply. The right column counts clocks for the entire job. A slash marks a blocked transfer, which can overlap computation.</p>
+<input id="cursor" type="range" min="0" max="53" value="4" aria-label="Clock offset from tile 0 start">
+<div class="controls">
+<output id="offset" for="cursor"></output>
+<button id="prev" aria-label="Previous clock">-1</button><button id="next" aria-label="Next clock">+1</button>
+<button id="first">Drain at +4</button><button id="second">Drain at +23</button>
+</div>
+<div id="lanes" aria-live="polite"></div>
+<div class="rule" id="why"></div>
+</section>
+<section>
+<h2>Why the winner flips</h2>
+<p>A four-byte panel is needed for tile 1 and a two-byte panel for tile 2. The read port accepts bytes on a repeating <b>1 0 1</b> pattern. An outstanding read must finish before a store can begin.</p>
+<p>At clock 48, going to tile 1 first needs just one extra load clock. At 49 it costs a drain and two load clocks. Going to tile 2 first costs two extra clocks in either case. All four runs read 26 bytes in total.</p>
+<p class="sub">Synthetic C++ replay · 3×2 by 2×5 · 2×2 array · 2 cache slots · 4 B stage · 1 B/clock · writes always ready. Winners apply to the two displayed prefixes. Searching all 720 routes gives 92 clocks.</p>
+</section>
+</main>
+<script src="examples/phase.js"></script>
+<script>
+const get = id => document.getElementById(id);
+const limit = Math.max(...traces.map(r => r.ticks.length))-1;
+const cursor = get('cursor');
+cursor.max = limit;
+function draw(value) {
+  const d = Math.max(0, Math.min(limit, Number(value)));
+  cursor.value = d;
+  get('offset').textContent = 'Offset +' + d;
+  let html = '';
+  traces.forEach(({path,start,ticks,cycles},i) => {
+    if (!(i%2)) html += '<div class="group"><b>Start '+start+' &nbsp; · &nbsp; '+path.slice(0,4).join(' → ')+'</b><span>Read phase '+(start%3)+' of 0, 1, 2</span></div>';
+    const winner = cycles < traces[i^1].cycles;
+    let strip = '';
+    for(let j=0;j<=limit;j++){
+      const f=ticks[j];
+      const kind=f ? f[0]+(f[2]!=='-'&&!f[3]?' blocked':'') : '';
+      strip+='<i class="'+kind+(j===d?' now':'')+'"></i>';
+    }
+    let note='Complete';
+    if(ticks[d]){
+      const [phase,tile,panel,accepted,offset]=ticks[d];
+      const bus=panel==='-'?'idle':panel+'['+offset+'] '+(accepted?'accepted':'blocked');
+      note='t='+ (start+d)+' · tile '+tile+' · '+phase+' · '+bus;
+    }
+    html+='<div class="lane"><b>'+path.slice(4).join(' → ')+'</b><div class="track" aria-hidden="true">'+strip+'</div><strong class="'+(winner?'win':'')+'">'+cycles+(winner?' · winner':' clocks')+'</strong><div class="note">'+note+'</div></div>';
+  });
+  get('lanes').innerHTML=html;
+  get('why').textContent=d===4?'At +4, three runs start storing. The run that began at 49 and chose tile 1 must drain its pending read at clock 53.':
+    d===23?'At +23, starting at 48 and choosing tile 2 causes a drain at clock 71. The other tile 2 route starts storing.':
+    'The cursor aligns elapsed clocks. The t values show absolute port clocks. Compare the same ending across the two start times.';
+}
+get('lanes').addEventListener('click', e=>{
+  const bar=e.target.closest('.track');
+  if(bar){
+    const box=bar.getBoundingClientRect();
+    draw(Math.floor((e.clientX-box.left)*(limit+1)/box.width));
+  }
+});
+cursor.oninput=()=>draw(cursor.value);
+get('prev').onclick=()=>draw(Number(cursor.value)-1);
+get('next').onclick=()=>draw(Number(cursor.value)+1);
+get('first').onclick=()=>draw(4);
+get('second').onclick=()=>draw(23);
+draw(4);
+</script>
+</body></html>

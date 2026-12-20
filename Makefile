@@ -12,7 +12,10 @@ build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/sink.hpp
 build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/sink.cpp -o $@
-test: all build/sink-test
+build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/sink.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) tests/enumerate.cpp -o $@
+test: all build/sink-test build/enumerate
 	./build/sink-test
 	$(PYTHON) -B -m unittest discover -s tests -v
 demo: all
@@ -23,7 +26,8 @@ viewer:
 	node tests/service.cjs
 	node tests/divergence.cjs
 	node tests/recovery.cjs
+	node tests/phase.cjs
 check: test viewer
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/arrayscope build/probe build/sink-test
+	rm -f build/arrayscope build/probe build/sink-test build/enumerate

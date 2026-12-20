@@ -24,7 +24,11 @@ The [port replay](../handshake.html) shows a partial read, a held offer that del
 
 The [recovery sweep](RECOVERY.md) checks a different post-reset workload and an explicit commit handshake. Keep the reset at 99 versus 100 regression. All 32 bytes can be accepted without a visible result. The independent sink test covers a retained previous snapshot and stale generations.
 
-## Next experiment — hardware comparison and scheduling
+## Verified milestone — phase-aware scheduling
+
+The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across six configurations. Preserve the 48 versus 49 suffix reversal and the 147-clock tie with a 28-byte traffic gap. Keep a fixed-order fallback for bounded searches.
+
+## Next experiment — hardware comparison and uncertain service
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Build a small exact scheduler for the resumable port. Find a counterexample where the same cache state has a different best suffix at two ready-mask phases. Check optimality against exhaustive C++ replay before generalizing the state. Compare a scalable scheduler against small exact optima. Track control storage separately from payload and distinguish synthesis estimates from measurements.
+2. Test sensitivity to unknown starting phase. Hold one route fixed across every joint phase, compare against phase-specific optima and minimize worst-case regret on small instances. Replay rotated masks in C++ and preserve a case where nominal and robust routes differ. Track control storage separately from payload and distinguish synthesis estimates from measurements.
