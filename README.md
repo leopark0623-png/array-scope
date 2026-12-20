@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which wait breaks a cache hit?
+
+[Move one wait](reduction.html) across five reads and sixteen writes. A temporary C++ variant forwards the wrong byte only when the third read stalls. The reducer cuts a 400-clock failure to 23 clocks while keeping a correct final matrix and the same bad register value.
+
+[Replay the reduced case](docs/REDUCTION.md) · [Follow the accepted byte](verify/lineage.py) · [Inspect the reducer](verify/shrink.py)
+
 ## Can a stale cache byte pass a matrix test?
 
 Open [the cache replay](cache.html) and select **First mismatch**. At clock 16 a deliberately faulty build forwards −7 instead of 9. Multiplication by zero hides the error. Switch one input to 1 and the last output changes from −6 to −22. The replay shows both builds side by side.
@@ -163,6 +169,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Lineage tests](tests/test_lineage.py) trace active operands, reset a job at every clock and reject damaged captures. The [compiled replay](examples/reduce_study.py) moves a single wait to every transfer of the reduced case. [Viewer checks](tests/reduction.cjs) cover 22 selections.
 - [Resident data checks](tests/test_residency.py) replay 72 order and capacity pairs, 64 seeded jobs, resets across a replacement run and two 84-byte designs. A [temporary C++ mutation](examples/cache_study.py) and [viewer checks](tests/cache.cjs) show how one zero can mask a wrong operand.
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.

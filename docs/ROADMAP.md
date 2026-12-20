@@ -52,7 +52,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Signed panel reuse](CACHE.md) feeds the resumable mesh from retained data. Preserve both stale-byte cases, the first divergent edge at clock 16, two 84-byte occupancy checks, reset isolation and the existing trace when inspection is off.
 
-## Next experiment — hardware comparison and failure isolation
+## Verified milestone — wait-sensitive failure reduction
+
+[Operand tracing and reduction](REDUCTION.md) connect the first bad mesh edge to accepted bytes. Preserve the 400 to 23 clock reduction, all 21 single-wait positions and the cold restart of source history on replacement.
+
+## Next experiment — hardware comparison and multi-cell failures
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Reduce a failing stream capture to a replayable job and wait script. Track a wrong operand back to its accepted beat and cache reuse, preserve the first divergent field during reduction and check the reduced case against a fresh run. Cover replacement across reset and corrupted captures.
+2. Extend reduction beyond one PE. Keep the failing operand identity across cropped edge tiles and packed beats. Exercise a held transfer spanning a reset, check byte lanes after replacement and distinguish corrupted input from a wrong internal link. Keep reductions replayable from saved data.

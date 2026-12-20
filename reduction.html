@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · One wait, 21 positions</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f5;color:#163447;font:15px/1.45 "DejaVu Sans",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1030px;padding:24px;margin:auto}
+header{border-top:4px solid #007167;padding:14px 0}
+small{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#00685d}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,4vw,42px);letter-spacing:-.045em}h2{font-size:18px}
+p,footer{color:#426274}footer{font-size:12px}
+section{background:white;border:1px solid #c8d7d7;border-radius:10px;padding:18px;margin-bottom:14px}
+#summary,.row,.stats{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#summary{background:#103448;color:white;padding:13px 20px}
+#summary small{color:#9ae6d8;display:block}b{font-size:20px}
+button{background:white;color:#13354a;cursor:pointer;border:1px solid #a5bbc5;border-radius:5px;font:inherit;font-weight:bold;padding:7px}
+button:hover{background:#ecf7f5}button[aria-pressed=true]{color:white;background:#11394d}button:focus-visible{outline:3px solid #d86716;outline-offset:2px}
+#picks{display:grid;grid-template-columns:repeat(11,1fr);gap:5px;margin:12px 0}
+#picks button{font-size:13px;padding:10px 2px}
+#picks button[data-bad=true]{border-bottom:4px solid #c04a17}
+#picks button[data-bad=true][aria-pressed=true]{background:#a43909}
+#track{display:grid;gap:3px;margin:14px 0 5px}
+#track span{text-align:center;background:#eaf0f2;color:#375368;border-radius:3px;font-size:12px;padding:9px 0}
+#track .key{color:white;background:#007568}
+#track .wait{color:#562800;background:#ffce8a}
+#track .fault{color:white;background:#ac390a}
+.stats{gap:7px;margin:15px 0}
+.stats div{flex:1;padding:10px;background:#f1f6f5;border-radius:6px;min-width:120px}
+.stats b{display:block;font-size:17px}
+#result{color:#00685d}#result.bad{color:#a63706}
+#why{font-size:14px}#controls{display:flex;gap:6px;font-size:13px}
+@media(max-width:670px){main{padding:12px}section,#summary{padding:12px}#picks{grid-template-columns:repeat(6,1fr)}#track{gap:2px}#track span{font-size:10px}#summary div{width:47%}body{font-size:14px}.stats div{min-width:44%}small{font-size:10px}}
+</style>
+<main>
+<header>
+<small>ArrayScope &nbsp; / &nbsp; Fault isolation</small>
+<h1>Which wait breaks a cache hit?</h1>
+<p>A reducer shrank a failing matrix job while keeping the same wrong byte. Move its last wait across the bus transfers to see why an output test misses the fault.</p>
+</header>
+<section id="summary" aria-label="Original and reduced runs"></section>
+<section>
+<div class="row"><h2>Place one blocked clock</h2><div id="controls"><button id="clear">No waits</button><button id="jump">Show failure</button></div></div>
+<div id="picks" aria-label="Select a read or write"></div>
+<footer>R = input read · W = output write · Each group is numbered in acceptance order. The rust underline marks a failing replay.</footer>
+</section>
+<section aria-live="polite">
+<div class="row"><h2 id="result"></h2><strong id="label"></strong></div>
+<div id="track"></div>
+<footer>Clock index · Amber marks the wait. Teal follows A[1,0] through acceptance, first use and reuse. Rust marks a wrong value.</footer>
+<div class="stats" id="detail"></div>
+<p id="why"></p>
+</section>
+<footer>Recorded C++ simulation · Synthetic INT8 · 1 × 1 processing element · 2 panel slots · 2 B staging · 1 B per beat. A temporary build can select an evicted byte after a blocked prefetch. All 22 runs produce the correct output matrix.</footer>
+</main>
+<script src="examples/reduction.js"></script>
+<script>
+const get=id=>document.getElementById(id);
+const {before,after,sweep}=study;
+const metric=(title,value)=>'<div><small>'+title+'</small><b>'+value+'</b></div>';
+get('summary').innerHTML=[
+  ['Shape M × K × N',x=>x.shape.join('×')],['Total clocks',x=>x.cycles],
+  ['Blocked clocks',x=>x.blocked],['First error',x=>x.first.cycle]
+].map(([name,f])=>metric(name,f(before)+' → '+f(after))).join('');
+function nameAt(i){return i===0?'None':i<=5?'R'+i:'W'+(i-5)}
+get('picks').innerHTML=sweep.map((x,i)=>'<button data-i="'+i+'" data-bad="'+(x.value!==9)+'">'+nameAt(i)+'</button>').join('');
+function show(i){
+  const row=sweep[i],bad=row.value!==9;
+  Array.from(get('picks').children).forEach((button,n)=>button.setAttribute('aria-pressed',String(i===n)));
+  get('result').className=bad?'bad':'';
+  get('result').textContent=bad?'Wrong operand · correct output':'Registers and output agree';
+  get('label').textContent=nameAt(i)+' · '+row.cycles+' clocks';
+  get('track').style.gridTemplateColumns='repeat('+row.cycles+',1fr)';
+  get('track').innerHTML=Array.from({length:row.cycles},(_,t)=>{
+    const type=bad&&t===row.reuse?'fault':row.blocked.includes(t)?'wait':
+      [row.accept,row.use,row.reuse].includes(t)?'key':'';
+    return '<span class="'+type+'">'+t+'</span>';
+  }).join('');
+  get('detail').innerHTML=metric('Offered','Clock '+row.offer)+metric('Accepted','Clock '+row.accept)
+    +metric('First use','9 at '+row.use)+metric('Cache hit',row.value+' at '+row.reuse);
+  get('why').textContent=bad?'The prefetch had to wait. The port accepted 9, and the first multiply used 9. The next hit forwarded −7. Both values multiply by zero at C[1,1], hiding the error.':
+    'The first byte of the prefetched row was accepted immediately. Its value stayed at 9 through reuse. Try R3 to block that specific transfer.';
+}
+get('picks').onclick=e=>{const btn=e.target.closest('button');if(btn)show(Number(btn.dataset.i))};
+get('clear').onclick=()=>show(0);
+get('jump').onclick=()=>show(sweep.findIndex(x=>x.value!==9));
+show(3);
+</script>
+</html>

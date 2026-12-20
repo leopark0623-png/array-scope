@@ -22,6 +22,7 @@ import wait_study
 import order_study
 import storage_study
 import cache_study
+import reduce_study
 
 BINARY = HERE.parent / "build" / "arrayscope"
 ORDERS = ("snake", "row", "col")
@@ -117,6 +118,7 @@ def outputs():
     yield from order_study.outputs(BINARY,stimulus)
     yield from storage_study.outputs(BINARY,stimulus)
     yield from cache_study.outputs(BINARY)
+    yield from reduce_study.outputs(BINARY)
 
 
 if __name__ == '__main__':
