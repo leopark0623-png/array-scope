@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · A fair race</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f2;color:#132d3c;font:15px/1.45 system-ui,Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:970px;margin:auto;padding:32px 22px}
+header{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}
+small,h2,.type{font:bold 12px/1.5 monospace;letter-spacing:.09em;text-transform:uppercase}
+h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.045em;margin:6px 0;line-height:1.1}
+h2{margin:0 0 10px;color:#476070}
+p{margin:6px 0}section,.controls,.bottom{background:white;padding:20px;border-radius:14px;margin:15px 0;border:1px solid #dce3e5}
+.controls,.cards,.lower{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+label{display:block;font-weight:600}button,input{cursor:pointer;accent-color:#00776c}
+button{background:#f0f4f4;font:600 14px system-ui;border:1px solid #cedbdc;border-radius:7px;padding:9px 12px;color:inherit}
+button[aria-pressed=true]{background:#13374c;color:white;border-color:#13374c}
+button:focus-visible,input:focus-visible{outline:3px solid #c8750b;outline-offset:2px}
+#budgets{display:flex;gap:6px}#budgets button{flex:1}
+#cost{display:block;width:100%;margin:8px 0}
+#delta{font-size:18px;font-weight:700}#verdict{padding:14px 16px;background:#e1f5ef;color:#005e54;border-radius:9px;margin:14px 0 0}
+#verdict.warn{background:#fff1de;color:#823d11}
+.cards article{padding:14px;background:#f3f6f7;border-radius:9px}
+.cards article+article{background:#eaf6f5}
+strong{display:block;font-size:27px;line-height:1.25;letter-spacing:-.025em}
+.track{height:19px;background:#e5ecee;display:flex;border-radius:4px;overflow:hidden;margin:6px 0}
+.track i{display:block}.legend{display:flex;flex-wrap:wrap;gap:5px 0;margin:12px 0;font-size:13px}
+.legend span{margin-right:16px}.legend span:before{content:"";display:inline-block;width:10px;height:10px;background:var(--swatch);margin-right:5px;border-radius:2px}
+.row{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px}
+.line{margin-top:14px}.detail,footer{font-size:13px;color:#425969}
+.lower section{margin:0;min-width:0}
+svg{display:block;width:100%;font:13px system-ui}
+#explain{margin:12px 0}#pin{margin:0 8px 0 0;width:17px;height:17px;vertical-align:-3px}
+footer{margin-top:16px}
+@media(max-width:730px){.controls,.lower{grid-template-columns:1fr}main{padding:15px 10px}section,.controls{padding:14px}.cards{gap:8px}.cards article{padding:9px}strong{font-size:20px}button{padding:9px 4px}.type{letter-spacing:0}.detail{font-size:12px}}
+</style></head>
+<body><main>
+<header><small>ArrayScope &nbsp; / &nbsp; Memory allocation</small><small>2 × 2 mesh &nbsp; · &nbsp; 2 B per beat</small></header>
+<h1>Can one memory pool meet the deadline?</h1>
+<p>Keep a published result, interrupt an update after 82 bytes and finish a retry within 450 clocks.</p>
+<div class="controls">
+<div><h2>Payload budget · bytes</h2><div id="budgets"><button>263</button><button>264</button><button>266</button><button>268</button></div></div>
+<div><div class="row"><label for="cost">Clocks per layout change</label><b id="value"></b></div>
+<input type="range" id="cost" min="0" max="24" value="3">
+<div class="row detail"><span>Free</span><span>24 clocks</span></div></div>
+</div>
+<section>
+<div class="cards">
+<article><span class="type">Fixed</span><strong id="fixed"></strong><div id="fr" class="detail"></div></article>
+<article><span class="type">Flexible</span><strong id="flex"></strong><div id="dr" class="detail"></div></article>
+</div>
+<div id="verdict" aria-live="polite"><div id="delta"></div><div id="reason"></div></div>
+<div class="legend"><span style="--swatch:#224661">First result</span><span style="--swatch:#dc902d">Setup</span><span style="--swatch:#798da3">Update</span><span style="--swatch:#ba3947">Reset</span><span style="--swatch:#008578">Retry</span></div>
+<div id="tracks"></div>
+<p class="detail">Both bars span 480 clocks. Reset labels use zero-based clocks.</p>
+<hr style="border:0;border-top:1px solid #dde5e6;margin:16px 0">
+<label><input type="checkbox" id="pin">Try the fixed plan’s reset clock on both runs</label>
+<p class="detail">This control keeps the chosen layouts and changes only the reset request. Check which output commits.</p>
+</section>
+<div class="lower">
+<section><h2>Cost sensitivity · matched work</h2>
+<svg id="chart" viewBox="0 0 360 166" role="img" aria-label="Optimal clocks at each switch cost"></svg>
+<div class="legend"><span style="--swatch:#224661">Fixed</span><span style="--swatch:#008578">Flexible</span><span style="--swatch:#b96312">450 clocks</span></div>
+<p class="detail" id="limit"></p></section>
+<section><h2 id="pool"></h2>
+<p>240 B stay reserved for output. Each input slot takes 8 B. Staging lets the next tile start loading early.</p>
+<p id="explain"></p><div class="detail" id="split"></div>
+</section></div>
+<footer>Synthetic C++ replay · Fixed row order · Read ready 100 · Write ready 1 · Commit ready 01. Each point uses a precomputed layout. Counts exclude metadata, arithmetic registers and reader contention. No device timing.</footer>
+</main>
+<script src="examples/partition.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const colors=['#224661','#dc902d','#798da3','#ba3947','#dc902d','#008578'];
+let index=1;
+function track(label,r){
+  const [a,b]=r.switches, fired=r.reset<r.cycles;
+  const spans=[r.first,a,(fired?r.reset:r.cycles)-r.first-a,+fired,b,fired?r.cycles-r.reset-1-b:0];
+  const note=fired?'Reset at '+r.reset+' · '+r.discarded+' B discarded':'Ends before reset '+r.reset;
+  const bars=spans.map((n,i)=>'<i style="width:'+n*100/480+'%;background:'+colors[i]+'"></i>').join('');
+  return '<div class="line"><div class="row"><b>'+label+'</b><span>'+note+'</span></div><div class="track">'+bars+'</div></div>';
+}
+function curve(s,cost){
+  const x=i=>36+13*i,y=v=>132-(v-410)*1.8;
+  const rule=(v,color)=>'<path d="M36 '+y(v)+' H348" stroke="'+color+'" stroke-dasharray="5 3"/>';
+  const text=(a,b,v)=>'<text x="'+a+'" y="'+b+'" fill="#385264">'+v+'</text>';
+  el('chart').innerHTML=[420,450,470].map(v=>text(1,y(v)+4,v)+rule(v,v===450?'#b96312':'#dce5e5')).join('')+
+    [0,6,12,18,24].map(i=>text(x(i)-5,144,i)).join('')+text(125,163,'Setup clocks')+
+    rule(s.fixed.cycles,colors[0])+
+    '<polyline fill="none" stroke="#008578" stroke-width="2.6" points="'+s.rows.map(([r],i)=>x(i)+','+y(r.cycles)).join(' ')+'"/>'+
+    '<circle cx="'+x(cost)+'" cy="'+y(s.rows[cost][0].cycles)+'" r="5" fill="#008578" stroke="white"/>';
+  const hits=s.rows.map(([r],i)=>r.cycles<=450?i:-1).filter(i=>i>=0);
+  el('limit').textContent=hits.length===0?'No tested cost meets the deadline.':
+    hits.length===25?'All tested costs meet the deadline.':'Highest tested setup cost meeting the deadline: '+Math.max(...hits)+' clocks.';
+}
+function show(i){
+  index=i;
+  Array.from(el('budgets').children).forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+  const s=study[i],cost=Number(el('cost').value),a=s.fixed,[best,control]=s.rows[cost];
+  const b=el('pin').checked?control:best;
+  el('value').textContent=cost;
+  const fair=a.discarded===b.discarded && a.output===b.output && a.writes===b.writes;
+  for(const [r,id,detail] of [[a,'fixed','fr'],[b,'flex','dr']]){
+    el(id).textContent=r.cycles+' clocks';
+    el(detail).textContent=r.reads+' B read · '+r.writes+' B written · '+r.output+' B result';
+  }
+  el('verdict').className=fair?'':'warn';
+  el('delta').textContent=!fair?'Different work. Do not compare runtimes.':
+    a.cycles===b.cycles?'Same completion time':(a.cycles-b.cycles)+' clocks saved at '+s.budget+' B';
+  el('reason').textContent=!fair?(b.output===96?'The update finishes before reset. The retry never runs.':'The update is cancelled at a different byte count.'):
+    (b.cycles>450?'Both miss the deadline.':a.cycles<=450?'Both meet the deadline.':'Only the flexible plan meets the deadline.')+' Both commit the 112 B retry.';
+  el('tracks').innerHTML=track('Fixed',a)+track('Flexible',b);
+  el('pool').textContent=(s.budget-240)+' B for inputs';
+  el('explain').textContent=best.splits[0][0]!==best.splits[1][0]?
+    'The first job reuses column panels across tile rows. Each later job has just one tile row, so it can release a slot for prefetching.':
+    'One layout wins or ties across all three jobs. The planner breaks ties by avoiding changes.';
+  const fmt=([l,t])=>l+' slots + '+t+' B stage';
+  el('split').textContent='Fixed: '+fmt(a.splits[0])+'. Flexible plan in job order: '+best.splits.map(fmt).join(' → ')+'.';
+  curve(s,cost);
+}
+Array.from(el('budgets').children).forEach((b,i)=>b.onclick=()=>show(i));
+el('cost').oninput=el('pin').onchange=()=>show(index);
+show(index);
+</script>
+</body></html>

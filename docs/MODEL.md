@@ -22,6 +22,8 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--replace` | 0 | 1 reads a second problem for reset recovery. Requires resume mode, a fixed order and an explicit reset clock |
 | `--audit-output` | 0 | 1 records each accepted output byte after storage. Requires replacement and trace. See [bank audit](BANK.md). |
 | `--retain` | 0 | 1 reads three problems in order (first publication, update, retry). Requires replacement and trace. Reset must follow the first commit |
+| `--later-splits` | omitted | Update and retry layouts as slots:stage,slots:stage in retention mode. Same bounds as cache and stage. See [partition search](PARTITION.md) |
+| `--switch-cost` | 0 | 0–4,096 idle clocks on a layout change. Requires explicit later splits |
 | `--capacity` | omitted | Optional fixed payload budget of 0–1,000,000,000 bytes for retention. Rejects undersized allocations before running |
 | `--commit-ready` | 1 | Repeating readiness for output publication, same mask limits as reads. Only with replacement |
 | `--reset-at` | omitted | Single synchronous reset at absolute clock 0–1,000,000,000, only in resume mode |
@@ -68,7 +70,9 @@ Use `--resume 1` for all rules in this section. With S = 0 the consumer requests
 
 **Retained output.** The [three-job protocol](RETENTION.md) adds `initial`, final `c` and a `footprint` summary. Use [the retention checker](../verify/retention.py) for the [three-job examples](../examples/retain_study.py) and [the original store checker](../verify/stores.py) for two-job replacement. Output byte auditing is optional.
 
-**Port JSON.** The result contains `policy`, configuration, ordered tile `origins`, `stats`, output `c` and an optional port trace. The input file supplies the original matrices. Each frame has a zero-based `cycle`, foreground `tile`, `phase` (load, mac, stall, drain, store, commit or reset), mesh `step` and staged `fill` after the edge. The offer fields are `valid`, `ready`, `panel`, `target` (route position), `offset`, `early` and `data` (hex bytes in transfer order). Idle uses panel `-`, target −1 and ready false. Trace limits are 100,000 clocks and 2,000,000 offered bytes including repeats. Disable tracing for larger cases.
+**Changing layouts.** With explicit later splits, `cache` and `stage` describe the first job. `splits` contains all three pairs and `switch_cost` gives the penalty per change. The largest combined input allocation across jobs determines admission. Reset can interrupt a switch. The newly selected layout is the reference for the retry.
+
+**Port JSON.** The result contains `policy`, configuration, ordered tile `origins`, `stats`, output `c` and an optional port trace. The input file supplies the original matrices. Each frame has a zero-based `cycle`, foreground `tile`, `phase` (load, mac, stall, drain, store, switch, commit or reset), mesh `step` and staged `fill` after the edge. The offer fields are `valid`, `ready`, `panel`, `target` (route position), `offset`, `early` and `data` (hex bytes in transfer order). Idle uses panel `-`, target −1 and ready false. Trace limits are 100,000 clocks and 2,000,000 offered bytes including repeats. Disable tracing for larger cases.
 
 Statistics include aborted attempts. Read, write and prefetched bytes count accepted transfers. The peak is staged payload only. `resumed` counts incomplete nonempty panels promoted to demand service. `blocked` counts unaccepted valid offers. `drain` includes the final acceptance clock. These counters can overlap compute or each other, so they cannot be summed for latency. The original planner below covers serial and whole-panel operation. The [resumable scheduler](PHASE.md) adds clock phase to its state. Repeating readiness can make the same remaining route cost different amounts at different absolute clock phases.
 

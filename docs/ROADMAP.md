@@ -72,7 +72,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Three-job replay](RETENTION.md) tracks a visible matrix through cancellation and retry. Preserve all 61 reset positions, the 95/96 B admission boundary, the 87 B simultaneous peak and the commit race at clocks 92 and 93.
 
-## Next experiment — hardware comparison and memory allocation
+## Verified milestone — job-boundary memory allocation
+
+[Partition search](PARTITION.md) compares 466 and 448 clocks under the same 264 B limit. Preserve the false 310-clock comparison, both one-byte boundaries and exhaustive checks against 1,064 C++ runs.
+
+## Next experiment — hardware comparison and uncertain service
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Compare fixed cache and stage partitions against reallocation between jobs under a common capacity and deadline. Anchor cancellation to the same update event so scheduling cannot silently change the workload. Check the optimum by exhaustive enumeration on small cases and test the boundary one byte below it.
+2. Test how the offline layout choice changes under unknown initial mask phase. Choose one sequence before observing service, compare its worst case with phase-specific winners and retain a witness where a nominal deadline prediction fails. Check whether equivalent phases can be merged without losing a worst case.

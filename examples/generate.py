@@ -27,6 +27,7 @@ import packed_study
 import restart_study
 import bank_study
 import retain_study
+import partition_study
 
 BINARY = HERE.parent / "build" / "arrayscope"
 ORDERS = ("snake", "row", "col")
@@ -127,6 +128,7 @@ def outputs():
     yield from restart_study.outputs(BINARY)
     yield from bank_study.outputs(BINARY)
     yield from retain_study.outputs(BINARY)
+    yield from partition_study.outputs(BINARY)
 
 
 if __name__ == '__main__':

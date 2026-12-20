@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a different memory split meet a 450-clock deadline?
+
+[Compare two layouts](partition.html) on the same interrupted workload. With 264 B available, switching from three cache slots to two plus staging reduces elapsed time from **466 to 448 clocks** including setup. Try resetting both at the same clock to see why an apparent 310-clock run is misleading.
+
+[Replay the experiment](docs/PARTITION.md) · [Read the exact search](partition.py)
+
 ## What survives a reset on the publication clock?
 
 [Keep the previous result visible](retention.html) while an update fills a second bank. On clock 92, reset cancels all 48 pending bytes. One clock later, the update has already committed. Follow both outcomes and see why 87 live bytes can require 96 bytes of fixed storage.
@@ -193,6 +199,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Partition tests](tests/test_partition.py) compare the planner with 1,064 full C++ layout combinations. The [viewer test](tests/partition.cjs) checks 200 settings and flags 46 unequal workloads.
 - [Retention tests](tests/test_retention.py) sweep 61 reset positions and check signed mesh state on 96 seeded streams. The [viewer test](tests/retention.cjs) checks 414 occupancy frames.
 - [Output bank tests](tests/test_stores.py) check the optional store records against signed products, detect publication drift and compare 72 pairs with and without instrumentation. The [viewer test](tests/bank.cjs) exercises 113 reset and width combinations.
 - [Reset relocation tests](tests/test_restart.py) check all 49 boundary positions on the reduced pair, equal-payload decoys, signed endpoints and corrupted traces. The [viewer test](tests/restart.cjs) exercises all positions and five shortcuts.

@@ -77,7 +77,17 @@ class Stream {
     struct Usage { int cache, visible, reserved, live; };
     std::vector<Usage> usage;
     int cache_bytes = 0, slot_bytes = 0, bank_a = 0, bank_b = 0, peak_live = 0;
-    int capacity() const { return slot_bytes*cfg.cache + cfg.stage + bank_a + bank_b; }
+    using Split = std::pair<int,int>;
+    Split split(int gen) const {
+        if (gen==0 || cfg.later_splits.empty()) return {cfg.cache,cfg.stage};
+        return cfg.later_splits.at(gen-1);
+    }
+    int capacity() const {
+        int pool = cfg.cache*slot_bytes + cfg.stage;
+        for (auto [slots,stage] : cfg.later_splits)
+            pool = std::max(pool,slots*slot_bytes + stage);
+        return bank_a + bank_b + pool;
+    }
 
     void retain_previous() const {
         if (cfg.retain && generation>0 && (sink.visible()!=0 || sink.snapshot()!=previous))
@@ -156,7 +166,7 @@ class Stream {
                 throw std::invalid_argument("stream trace limit exceeded");
             if (cfg.retain) {
                 int live = cache_bytes+staged.size()+sink.visible_bytes()+sink.buffered();
-                if (cache_bytes>slot_bytes*cfg.cache || sink.buffered()>sink.reserved_bytes() ||
+                if (cache_bytes>slot_bytes*split(generation).first || sink.buffered()>sink.reserved_bytes() ||
                     sink.visible_bytes()+sink.reserved_bytes()>bank_a+bank_b || live>capacity())
                     throw std::logic_error("payload exceeds reserved capacity");
                 peak_live = std::max(peak_live,live);
@@ -196,7 +206,7 @@ class Stream {
         bool left = int(partial.a.size()) < a;
         int start = int(left ? partial.a.size() : partial.b.size());
         int count = std::min(cfg.bandwidth, (left ? a : b)-start);
-        if (count <= 0 || (early && count + partial.size() > cfg.stage)) return;
+        if (count <= 0 || (early && count + partial.size() > split(generation).second)) return;
         port = {left ? 'A' : 'B', id, start, early, {}, generation};
         for (int x = start; x < start + count; ++x)
             port.bytes.push_back(left ? p.a[t.i+x/p.k][x%p.k] : p.b[x/t.w][t.j+x%t.w]);
@@ -214,7 +224,7 @@ class Stream {
             if (port.early) {
                 s.prefetched += int(port.bytes.size());
                 s.peak = std::max(s.peak,dest.size());
-                if (dest.size() > cfg.stage) throw std::logic_error("stage overflow");
+                if (dest.size() > split(generation).second) throw std::logic_error("stage overflow");
             }
         }
         record(phase,id,step,fire);
@@ -268,6 +278,7 @@ class Stream {
     void select_job(const Problem& job) {
         p = job;
         Config cold = cfg;
+        cold.cache = split(generation).first;
         cold.stage = 0;
         cold.trace = false;
         tiles = schedule(p,cold).tiles;
@@ -275,9 +286,17 @@ class Stream {
 
     Matrix attempt() {
         sink.begin(generation,p.m,p.n,tiles);
+        // The new layout takes effect at entry. Setup blocks transfers, but
+        // masks keep advancing and a reset can still abort this generation.
+        if (generation && split(generation)!=split(generation-1)) {
+            for (int i=0; i<cfg.switch_cost; ++i) {
+                edge();
+                record("switch",-1,-1,false);
+            }
+        }
         Matrix sums(p.m, std::vector<int>(p.n));
         Mesh mesh(cfg.size);
-        ResidentCache cache(cfg.cache); // Unwinding on reset destroys every line.
+        ResidentCache cache(split(generation).first); // Unwinding on reset destroys every line.
         for (int id=0;id<int(tiles.size());++id) {
             edge();  // Reset precedes promotion and resume accounting.
             Tile t = tiles[id];
@@ -410,6 +429,15 @@ public:
             o << R"(,"footprint":{"bank_a":)" << bank_a << R"(,"bank_b":)" << bank_b
               << R"(,"slot":)" << slot_bytes << R"(,"capacity":)" << capacity()
               << R"(,"peak_live":)" << peak_live << '}';
+        if (!cfg.later_splits.empty()) {
+            o << R"(,"switch_cost":)" << cfg.switch_cost << R"(,"splits":[)";
+            for (int g=0;g<3;++g) {
+                auto [slots,stage] = split(g);
+                if (g) o << ',';
+                o << '[' << slots << ',' << stage << ']';
+            }
+            o << ']';
+        }
         if (cfg.audit_output) {
             o << R"(,"stores":[)";
             for (const auto& entry : stores) {

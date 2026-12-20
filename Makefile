@@ -40,6 +40,7 @@ viewer:
 	node tests/restart.cjs
 	node tests/bank.cjs
 	node tests/retention.cjs
+	node tests/partition.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check

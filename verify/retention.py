@@ -56,19 +56,35 @@ def annotate(log,job,gen,first_bytes,opts):
                  cache_bytes=cache,live=cache+staged+published+e['pending'])
 
 
-def check(run,jobs,opts,reset):
+def check(run,jobs,opts,reset,splits=None,cost=0):
     require(len(jobs)==3 and run['reset_at']==reset,'wrong retained sequence')
     d,order,slots,width,stage,holds,read,write,commit = opts
     require((run['size'],run['order'],run['cache'],run['bandwidth'],run['stage'],
              run['stalls'],run['read_ready'],run['write_ready'])==opts[:8],'wrong configuration')
     cap = allocation(jobs,d,slots,stage)
+    if splits is None:
+        require('splits' not in run and 'switch_cost' not in run,'unexpected split')
+        splits = [(slots,stage)]*3
+    else:
+        require(len(splits)==3 and tuple(splits[0])==(slots,stage) and
+                run['splits']==list(map(list,splits)) and run['switch_cost']==cost,
+                'wrong split schedule')
+        cap['capacity'] = max(allocation(jobs,d,l,s)['capacity'] for l,s in splits)
     expected = []
     discarded = 0
     routes = []
     for gen,job in enumerate(jobs):
-        result,origins,log = calendar(job,len(expected),gen,*opts)
+        l,s = splits[gen]
+        local = (d,order,l,width,s,holds,read,write,commit)
+        delay = cost if gen and splits[gen]!=splits[gen-1] else 0
+        start = len(expected)
+        result,origins,log = calendar(job,start+delay,gen,*local)
         routes.append(reference(job,d,order)[2])
-        annotate(log,job,gen,cap['bank_a'],opts)
+        annotate(log,job,gen,cap['bank_a'],local)
+        size = 4*len(job[0])*len(job[1][0])
+        log[:0] = [dict(sample(t,'switch'),generation=gen,visible=0,
+                        visible_bytes=cap['bank_a'],live=cap['bank_a'],reserved_bytes=size,
+                        cache_bytes=0,pending=0) for t in range(start,start+delay)]
         if gen==0:
             require(run['initial']==result and reset>=len(log),'invalid initial publication')
             expected.extend(log)
@@ -97,6 +113,13 @@ def check(run,jobs,opts,reset):
                 stores.append([e['cycle'],indices[e['offset']+lane],value])
     require(len(stores)==run['stats']['write_bytes']==cap['bank_a']+discarded+final_size,
             'wrong write count')
+    reads = [e for e in expected if e['panel'] in ('A','B') and e['ready']]
+    require(run['stats']['read_bytes']==sum(len(e['data'])//2 for e in reads),
+            'wrong read count')
+    require(run['stats']['prefetched']==sum(len(e['data'])//2 for e in reads if e['early']),
+            'wrong prefetch count')
+    require(run['stats']['blocked']==sum(e['valid'] and not e['ready'] for e in expected),
+            'wrong blocked count')
     if 'stores' in run:
         require(run['stores']==stores,'store mismatch')
     cap['peak_live'] = max(e['live'] for e in expected)

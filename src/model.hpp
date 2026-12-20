@@ -14,6 +14,8 @@ struct Config {
     bool resume = false, replace = false, inspect = false, audit_output = false;
     bool retain = false;
     int capacity = -1;
+    std::vector<std::pair<int,int>> later_splits;
+    int switch_cost = 0;
     std::string commit_ready = "1";
     int reset_at = -1;
     std::string read_ready = "1", write_ready = "1";

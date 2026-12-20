@@ -30,6 +30,20 @@ Config options(int argc, char** argv) {
         else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
         else if (key == "--delays") c.scripted = number(s,0,1,key);
         else if (key == "--resume") c.resume = number(s,0,1,key);
+        else if (key == "--switch-cost") c.switch_cost = number(s,0,4096,key);
+        else if (key == "--later-splits") {
+            std::string_view rest(s);
+            for (int i=0; i<2; ++i) {
+                auto comma = rest.find(',');
+                auto field = rest.substr(0,comma);
+                auto colon = field.find(':');
+                if ((comma == rest.npos) != (i == 1) || colon == field.npos)
+                    throw std::invalid_argument("expected slots:bytes,slots:bytes");
+                c.later_splits.emplace_back(number(field.substr(0,colon),2,128,key),
+                                            number(field.substr(colon+1),0,4096,key));
+                if (i==0) rest.remove_prefix(comma+1);
+            }
+        }
         else if (key == "--retain") c.retain = number(s,0,1,key);
         else if (key == "--capacity") c.capacity = number(s,0,1000000000,key);
         else if (key == "--replace") c.replace = number(s,0,1,key);
@@ -74,6 +88,10 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("delay replay needs --resume 1 without reset or masks");
     if (c.retain && !(c.replace && c.trace))
         throw std::invalid_argument("retention requires --replace 1 --trace 1");
+    if (!c.later_splits.empty() && !c.retain)
+        throw std::invalid_argument("--later-splits requires --retain 1");
+    if (seen.count("--switch-cost") && c.later_splits.empty())
+        throw std::invalid_argument("--switch-cost requires --later-splits");
     if (c.capacity>=0 && !c.retain)
         throw std::invalid_argument("capacity requires --retain 1");
     if (c.audit_output && !(c.replace && c.trace))
