@@ -3,7 +3,7 @@ CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
 .PHONY: all test demo check clean viewer
 all: build/arrayscope
-build/arrayscope: src/main.cpp src/model.hpp
+build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/main.cpp -o $@
 test: all
@@ -13,6 +13,7 @@ demo: all
 viewer:
 	node tests/inspector.cjs
 	node tests/bus.cjs
+	node tests/service.cjs
 check: test viewer
 	$(PYTHON) -B examples/generate.py --check
 clean:

@@ -1,0 +1,231 @@
+"""Independent packed-byte and absolute-time reference for the single port."""
+import json
+import random
+from struct import pack
+import unittest
+
+from test_model import encode, invoke, layout, matmul, operands, resident
+
+
+def sample(clock, phase, tile=-1, step=-1, fill=0):
+    return dict(cycle=clock, phase=phase, tile=tile, step=step, fill=fill,
+                valid=False, ready=False, panel="-", target=-1, offset=0,
+                early=False, data="")
+
+
+def oracle(a, b, size, order, cache, width, space, holds, read, write, reset):
+    """Schedule service intervals first, then overlay them on a mesh calendar."""
+    c = matmul(a, b)
+    tiles = list(layout(len(a), len(c[0]), size, order))
+    if isinstance(order, list):
+        tiles = [tiles[i] for i in order]
+    history, requests, results, windows = [], [], [], []
+
+    def split(kind, raw):
+        return [(kind, o, raw[o:o+width]) for o in range(0, len(raw), width)]
+
+    for i, j, h, w in tiles:
+        tags = [('A', i), ('B', j)]
+        hit = resident(history, cache)
+        history.extend(tags)
+        rows = bytes(x % 256 for row in a[i:i+h] for x in row)
+        cols = bytes(x % 256 for row in b for x in row[j:j+w])
+        requests.append([beat for tag, raw in zip(tags, (rows, cols))
+                         if tag not in hit for beat in split(tag[0], raw)])
+        results.append(split('C', b''.join(pack('<i', x) for row in c[i:i+h]
+                                           for x in row[j:j+w])))
+        span = []
+        for k in range(len(b) + h + w - 2):
+            if holds and k % 5 == 2:
+                span.append(('stall', k))
+            span.append(('mac', k))
+        windows.append(span)
+
+    def schedule(start):
+        trace = []
+        queues = [r.copy() for r in requests] + [[]]
+        for tile, window in enumerate(windows):
+            fill = 0
+
+            def reserve(beat, phase, early=False):
+                nonlocal fill
+                panel, off, data = beat
+                mask = write if panel == 'C' else read
+                pos = (start + len(trace)) % len(mask)
+                wait = (mask[pos:] + mask[:pos]).index('1')
+                for tick in range(wait+1):
+                    accepted = tick == wait
+                    if accepted and early:
+                        fill += len(data)
+                    row = sample(start+len(trace), phase, tile, fill=fill)
+                    row.update(panel=panel, target=tile+int(early), offset=off,
+                               valid=True, early=early, ready=accepted, data=data.hex())
+                    trace.append(row)
+
+            for beat in queues[tile]:
+                reserve(beat, 'load')
+            begin = len(trace)
+            ahead = queues[tile+1]
+            while (ahead and len(trace) < begin + len(window)
+                   and fill + len(ahead[0][2]) <= space):
+                reserve(ahead.pop(0), 'drain', True)
+            for pos, (phase, step) in enumerate(window, begin):
+                if pos == len(trace):
+                    trace.append(sample(start+pos, phase, tile, step, fill))
+                else:
+                    trace[pos].update(phase=phase, step=step)
+            for beat in results[tile]:
+                reserve(beat, 'store')
+        return trace
+
+    log = schedule(0)
+    if 0 <= reset < len(log):
+        log = log[:reset] + [sample(reset, 'reset')] + schedule(reset+1)
+    fired = [f for f in log if f['ready']]
+    stats = dict(cycles=len(log), blocked=sum(f['valid'] for f in log)-len(fired),
+                 drain=sum(f['phase'] == 'drain' for f in log),
+                 prefetched=sum(len(f['data'])//2 for f in fired if f['early']),
+                 peak_bytes=max(f['fill'] for f in log),
+                 resumed=sum(f['phase'] == 'load' and f['offset'] > 0 and
+                             (prev['phase'] != 'load' or prev['panel'] != f['panel'])
+                             for prev, f in zip(log, log[1:])),
+                 read_bytes=sum(len(f['data'])//2 for f in fired if f['panel'] != 'C'),
+                 write_bytes=sum(len(f['data'])//2 for f in fired if f['panel'] == 'C'),
+                 resets=sum(f['phase'] == 'reset' for f in log))
+    return c, [list(t[:2]) for t in tiles], log, stats
+
+
+class StreamTests(unittest.TestCase):
+    def compare(self, a, b, size=4, order='snake', cache=2, width=2, space=32,
+                holds=0, read='1', write='1', reset=-1):
+        c, origins, log, stats = oracle(a, b, size, order, cache, width, space,
+                                        holds, read, write, reset)
+        args = ['--size', str(size), '--cache', str(cache), '--bandwidth', str(width),
+                '--stage', str(space), '--stalls', str(holds), '--trace', '1',
+                '--resume', '1', '--read-ready', read, '--write-ready', write]
+        args.extend(['--path', ','.join(map(str, order))] if isinstance(order, list)
+                    else ['--order', order])
+        if reset >= 0:
+            args.extend(['--reset-at', str(reset)])
+        proc = invoke(encode(a, b), *args)
+        self.assertEqual(proc.returncode, 0, proc.stderr[:200])
+        got = json.loads(proc.stdout)
+        self.assertEqual(got['origins'], origins)
+        self.assertEqual(len(got['trace']), len(log))
+        for x, y in zip(got['trace'], log):
+            self.assertEqual(x, y, f"first differing clock {y['cycle']}")
+        self.assertEqual(got['stats'], stats)
+        self.assertEqual(got['c'], c)
+        return got
+
+    def test_seeded_service_calendars(self):
+        for seed in range(96):
+            with self.subTest(seed=seed):
+                rng = random.Random(seed)
+                def mask():
+                    return ''.join(rng.choices('10', k=rng.randrange(10))) + '1'
+                a, b = operands(*(rng.randint(1, 9) for _ in range(3)), rng)
+                self.compare(a, b, rng.randint(1, 6), rng.choice(['row', 'col', 'snake']),
+                             rng.randint(2, 6), rng.choice([1, 2, 3, 5, 8, 65536]),
+                             rng.choice([0, 1, 5, 14, 31, 4096]), seed % 2,
+                             mask(), mask(), rng.choice([-1, rng.randrange(250)]))
+
+    def test_held_offer_crosses_store_boundary(self):
+        got = self.compare([[-128]], [[127, -128]], size=1, width=1, read='1100')
+        rows = got['trace'][2:6]
+        self.assertEqual([f['phase'] for f in rows], ['mac', 'drain', 'drain', 'store'])
+        self.assertEqual([f['data'] for f in rows[:3]], ['80']*3)
+        self.assertEqual([f['ready'] for f in rows[:3]], [False, False, True])
+
+    def test_abort_every_edge_including_last_and_after_completion(self):
+        a, b = operands(2, 5, 4, random.Random(608))
+        opts = dict(size=2, width=3, read='10000', write='001', holds=1, space=10)
+        first = self.compare(a, b, **opts)
+        self.assertEqual({x['phase'] for x in first['trace']},
+                         {'mac', 'load', 'store', 'stall', 'drain'})
+        self.assertGreater(first['stats']['resumed'], 0)
+        for clock in range(len(first['trace'])+1):
+            with self.subTest(clock=clock):
+                self.compare(a, b, reset=clock, **opts)
+
+    def test_short_words_and_custom_path(self):
+        a, b = operands(3, 5, 3, random.Random(1))
+        self.compare(a, b, 2, [2, 1, 3, 0], width=3, read='0'*63+'1', write='110')
+        self.compare(a, b, 2, [0, 3, 2, 1], width=2, space=12, reset=18)
+
+    def test_admission_cliffs(self):
+        a, b = operands(8, 8, 12, random.Random(42))
+        for bw, space, holds, expected in [(2, 32, 0, 318), (2, 32, 1, 326),
+                                           (8, 31, 0, 145), (8, 32, 0, 140),
+                                           (2, 1, 0, 388)]:
+            got = self.compare(a, b, width=bw, space=space, holds=holds)
+            self.assertEqual(got['stats']['cycles'], expected)
+
+    def test_reject_invalid_controls_and_bound_trace(self):
+        for args in ['--resume 2', '--read-ready 1', '--reset-at 0', '--write-ready 1',
+                     '--resume 1 --read-ready 10x', '--resume 1 --write-ready 00',
+                     '--resume 1 --read-ready ' + '1'*65, '--resume 1 --reset-at -2']:
+            proc = invoke('1 1 1 2 3', *args.split())
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertEqual(proc.stdout, '')
+        proc = invoke(encode(*operands(32, 32, 32, random.Random(42))), '--size', '1',
+                      '--resume', '1', '--read-ready', '0001', '--trace', '1',
+                      '--bandwidth', '1')
+        self.assertIn('trace limit', proc.stderr)
+        self.assertEqual(proc.stdout, '')
+
+
+class RecordingTests(unittest.TestCase):
+    """The distributed charts must agree with independent expectations."""
+
+    @staticmethod
+    def matrices(name):
+        from pathlib import Path
+        path = Path(__file__).resolve().parents[1] / 'examples' / name
+        rows = [list(map(int, line.split())) for line in path.read_text().splitlines()]
+        m = rows[0][0]
+        return rows[1:1+m], rows[1+m:]
+
+    def test_policy_sweep(self):
+        import csv
+        from pathlib import Path
+        from test_overlap import oracle as baseline
+        path = Path(__file__).resolve().parents[1] / 'examples' / 'resume.csv'
+        with path.open() as fp:
+            rows = list(csv.DictReader(fp))
+        self.assertEqual(len(rows), 180)
+        seen = set()
+        for row in rows:
+            order = row.pop('order')
+            d = {k: int(v) for k, v in row.items()}
+            m, k, n, w, s, h = (d[t] for t in ('m','k','n','width','stage','holds_enabled'))
+            seen.add((m,k,n,order,w,s,h))
+            a, b = self.matrices(f'{m}x{k}x{n}.txt')
+            origins = [(i,j) for i,j,_,_ in layout(m,n,4,order)]
+            for name, budget in [('serial_clocks',0),('whole_clocks',s)]:
+                clocks, reads, _, _ = baseline(origins, m,k,n,4,2,w,budget,h)
+                self.assertEqual((d[name],d['read_bytes']), (clocks,reads))
+            stats = oracle(a,b,4,order,2,w,s,h,'1','1',-1)[3]
+            for src, dest in [('cycles','resume_clocks'), ('prefetched','early_bytes'),
+                              ('read_bytes','read_bytes'), ('write_bytes','write_bytes'),
+                              ('peak_bytes','peak_bytes'), ('resumed','partial_panels')]:
+                self.assertEqual(stats[src], d[dest])
+        self.assertEqual(len(seen), 180)
+
+    def test_port_recordings(self):
+        from pathlib import Path
+        path = Path(__file__).resolve().parents[1] / 'examples' / 'service.js'
+        data = json.loads(path.read_text().split(' = ')[1].strip().rstrip(';'))
+        self.assertEqual(len(data), 4)
+        fields = 'phase tile step panel target offset data ready early fill'.split()
+        for i, pair in enumerate(data):
+            a, b = self.matrices('8x8x12.txt' if i == 1 else 'blocked.txt')
+            for config, raw in pair:
+                _, _, log, stats = oracle(a,b,4 if i == 1 else 1,'snake',2,
+                                          config['bandwidth'],config['stage'],0,
+                                          config['read_ready'],config['write_ready'],
+                                          [-1,-1,10,4][i])
+                self.assertEqual(stats, config['stats'])
+                self.assertEqual(len(raw), len(log))
+                for row, f in zip(raw, log):
+                    self.assertEqual(row, [f[k] for k in fields])

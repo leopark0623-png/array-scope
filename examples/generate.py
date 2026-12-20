@@ -9,6 +9,7 @@ import sys
 
 from figure import render
 from bus import replay
+import service
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -99,6 +100,7 @@ def outputs():
                         out.writerow([*shape,slots,width,stage,order,stats['cycles'],stats['read_bytes'],
                                       stats['load'],run.get('hidden',0),run.get('peak_bytes',0),stats['macs']])
     yield 'overlap.csv', report.getvalue()
+    yield from service.outputs(BINARY, simulate, stimulus)
 
 
 if __name__ == '__main__':

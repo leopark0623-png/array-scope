@@ -6,6 +6,40 @@
 
 ![Seven cache misses cost 161 input bytes in snake order and 126 in the optimal order.](examples/traffic.svg)
 
+## When does reading ahead hurt?
+
+Extract the ZIP and open [Port replay](handshake.html). Select **Next event** to follow a single byte from a blocked request to acceptance. The two runs use the same input, bus width and ready signals. The lower run can read ahead. The upper run waits for demand.
+
+**One byte can cost three clocks.** In [the smallest example](examples/blocked.txt), one processing element multiplies −128 by 127 and then by −128. The input port accepts reads on clocks 0 and 1 of each six-clock period. The write sink is always ready. Both runs return [−16256, 16384].
+
+| Clock | Demand only · 13 clocks | One byte of staging · 16 clocks |
+| --- | --- | --- |
+| 2 | Compute tile 0 | Compute tile 0 and offer the next B byte |
+| 3–5 | Write the first three bytes of C | Hold the blocked B byte, 0x80 |
+| 6 | Write the fourth byte | Accept the held read |
+| 7 | Read B on demand | Start writing C |
+
+The shared port cannot withdraw an offer. A blocked prefetch can therefore delay a ready store. Experiment 03 shows how a reset discards a split write, and 04 shows how it cancels a blocked read.
+
+**A slow bus can still benefit.** On the 4 × 4 mesh below, a 2 B/clock port needs 16 clocks to read a 32-byte panel. Experiment 02 moves 28 bytes in 14 clocks and resumes at offset 28 after writeback. Five such prefixes save **70 of 388 clocks (18.0%)**. All three policies read 224 bytes and write 384 bytes. The count includes the full cold start and final store.
+
+| Port | Staging budget | Holds per tile | Serial | Whole panel | Resume |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 B/clock | 32 B | 0 | 388 | 388 | 318 |
+| 2 B/clock | 32 B | 3 | 406 | 326 | 326 |
+| 8 B/clock | 31 B | 0 | 160 | 160 | 145 |
+| 8 B/clock | 32 B | 0 | 160 | 140 | 140 |
+
+These are simulated clocks on the synthetic 8 × 8 by 8 × 12 case, snake order, two cache slots, always ready. Serial uses zero staging. In the [180-case sweep](examples/resume.csv), resuming beat whole-panel admission in 138 cases, tied in 40 and lost in two. Both losses occur on 5 × 7 × 10, row order, 8 B/clock and 28 B of staging. Strict A-first issue can leave too little space for a complete B. The whole-panel policy can choose B first. The sweep samples two shapes and does not predict application speedups.
+
+```sh
+make
+./build/arrayscope --resume 1 --size 1 --stage 1 --bandwidth 1 --read-ready 110000 --trace 1 < examples/blocked.txt
+./build/arrayscope --resume 1 --stage 32 --bandwidth 2 --order snake < examples/8x8x12.txt
+```
+
+[Port contract](docs/MODEL.md#resumable-port) · [C++ controller](src/stream.hpp) · [Independent calendar and byte checks](tests/test_stream.py)
+
 ## Can a buffer save time without reducing traffic?
 
 Extract the ZIP and open [Memory timing](overlap.html) offline. Scrub both schedules at the same clock. The green bursts are reads for the next tile. Click experiments 03 and 04 to see a scheduling rule backfire.
@@ -23,7 +57,7 @@ Both runs use a 4 × 4 mesh, two panel slots, the same snake order and the same 
 
 With 32 bytes at 8 B/clock, five four-clock reads move off the critical path. This saves **12.5% of modeled cycles**. With 31 bytes, even one panel cannot fit.
 
-**An admission artifact.** At 2 B/clock a read needs 16 clocks. A 14-clock window rejects it, while three holds expand that window to 17 clocks. The controller now hides 80 clocks at a cost of 18 holds, finishing 62 clocks earlier than the unstalled lookahead run. This apparent benefit depends on whole-panel admission and foreknowledge of pauses. A controller that can resume partial reads could behave differently.
+**An admission artifact.** At 2 B/clock a read needs 16 clocks. A 14-clock window rejects it, while three holds expand that window to 17 clocks. The controller now hides 80 clocks at a cost of 18 holds, finishing 62 clocks earlier than the unstalled lookahead run. This apparent benefit depends on whole-panel admission and foreknowledge of pauses. With resumable reads, the same holds increase runtime from 318 to 326 clocks.
 
 [192 timing comparisons](examples/overlap.csv) · [Port and buffer rules](docs/MODEL.md#optional-lookahead) · [Independent replay tests](tests/test_overlap.py)
 
@@ -82,8 +116,9 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Register model](src/model.hpp) moves operands one link per tick. [Independent checks](tests/test_model.py) place each product directly at its expected cycle and compute prefix sums with Python integers. Cases include all 65,536 signed byte pairs, a 128³ workload, edge tiles, stalls, invalid input and 72 seeded randomized configurations.
 - [Planner](planner.py) minimizes cycles, then bytes and finally the sequence of tile IDs. [Exhaustive tests](tests/test_planner.py) compare six configurations against all 720 permutations each using a separate timestamp-based cache. [Replay tests](tests/test_path.py) feed optimal paths back to C++ on 24 randomized cases and reject incomplete or duplicate paths.
 - [Overlap tests](tests/test_overlap.py) compare the transfer log with a timestamp-based cache and a byte-service oracle over 80 seeded cases, exact admission boundaries and five exhaustive searches of 720 paths each. [Timing viewer tests](tests/bus.cjs) check all 1,254 paired cursor positions.
+- [Service tests](tests/test_stream.py) build a separate calendar, pack the expected matrix bytes and compare every port sample across 96 seeded cases. They also move reset through all 96 active clocks of a single run and one clock beyond it. The two independent timing references check all 180 sweep rows. [Port viewer checks](tests/service.cjs) cover 456 synchronized positions.
 - [Inspector checks](tests/inspector.cjs) use a small DOM adapter to exercise selection, tracking and stepping across every stored trace. They check application logic only. The final stage of `make check` regenerates the synthetic inputs, graph, traces and sweep in memory and compares them byte for byte. Use `make demo` to rewrite those files intentionally.
 
 ## Scope
 
-This is a model of one specified architecture. It provides serial and whole-panel lookahead modes, counts cache slots in panels and injects deterministic global holds. Exact planning stops at eight output tiles. It provides a small reference case for evaluating larger schedulers. All timing numbers are simulated. RTL equivalence, physical power, area and device throughput remain unmeasured.
+This is a model of one specified architecture. It provides serial, whole-panel and resumable modes, counts cache slots in panels and injects deterministic global holds. Exact planning covers the first two modes up to eight output tiles. It provides a small reference case for evaluating larger schedulers. All timing numbers are simulated. RTL equivalence, physical power, area and device throughput remain unmeasured.

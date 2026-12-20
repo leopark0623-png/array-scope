@@ -12,16 +12,13 @@ The [memory inspector](../overlap.html) compares six pairs of bus and mesh timel
 
 Maintain both stable baselines. At 8 B/clock a 32-byte stage saves 20 of 160 clocks on the full snake example. At 2 B/clock the whole-panel rule reverses the expected effect of holds. See [experiments 03 and 04](../README.md#can-a-buffer-save-time-without-reducing-traffic). Preserve this counterexample.
 
-## Next experiment — resumable reads under backpressure
+## Verified milestone — resumable reads and reset
 
-1. Keep the serial and whole-panel policies selectable. Add a mode that may fill a panel partially without knowing future pauses. Define how a pending read yields to a store, retains its byte offset and resumes on demand. Account for metadata and payload storage separately.
-2. Give the port explicit ready/valid signals. Make a blocked beat stable, including partial final beats. Test reset while data is in flight and ensure stale bytes cannot reach the next transaction.
-3. Replay the slow-bus counterexample at equal storage and bandwidth. Compare all three policies against an independent byte-level reference. Check every prefix for no loss, duplication, simultaneous owners or excess occupancy. Save the smallest failing seed if a discrepancy appears.
-4. Revisit exact scheduling only after the timing contract is stable. Absolute-time backpressure may invalidate a memoization key that omits the clock.
+The [port replay](../handshake.html) shows a partial read, a held offer that delays a store, a split write interrupted by reset and a cancelled read. [The independent calendar](../tests/test_stream.py) checks accepted and held bytes at each clock. The slow-bus case now takes 318 clocks without holds and 326 with holds. Preserve the 13 versus 16 clock regression and both one-clock losses in [the sweep](../examples/resume.csv).
 
-## Verification beyond the baseline
+## Next experiment — first divergence and RTL
 
-1. Define ready/valid behavior and reset semantics. Inject seeded, bounded pauses at the input and output independently. Check stable data under backpressure, no loss, no duplicates and recovery after reset.
-2. Implement signed multiply-accumulate RTL, then a small mesh. Run an HDL simulator and compare valid signals and accumulator values clock by clock. Record simulator version and reproduction commands. Keep RTL results unclaimed until this succeeds.
-3. Extend the inspector with synchronized traces and first-divergence navigation. Require a deliberately faulty trace to exercise mismatch reporting.
-4. Compare a scalable scheduler with exact optima on small cases and fixed baselines on larger shapes. Publish adverse cases alongside improvements. Separate any future synthesis estimates from physical measurements.
+1. Define a common record for signed PE operands, valid, hold, reset and accumulator state. Derive expected products by geometric arrival, then compare an external HDL simulation with the C++ mesh clock by clock. Begin with one PE and expand to a small mesh. Record tool versions and exact commands. RTL equivalence is open.
+2. Exercise first-divergence localization with intentional sign, hold and stale-state mutations. Save a compact replay containing the input, seed, controls, expected and actual samples. Keep synthetic mutations separate from simulator findings.
+3. Challenge reset recovery with a different post-reset input and an explicit sink commit protocol. The current model restarts the same workload and invalidates an internal shadow matrix.
+4. Include absolute ready-mask phase when studying exact scheduling with backpressure. Compare a scalable scheduler against small exact optima. Track control storage separately from payload and distinguish any synthesis estimates from device measurements.

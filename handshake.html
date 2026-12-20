@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Port replay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f0;color:#112e37;font:16px/1.45 Arial,sans-serif}
+main{max-width:1040px;margin:auto;padding:26px 24px}
+header,.row,.keys,.transport{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+small,.cap{font:700 12px/1.5 monospace;letter-spacing:.09em;text-transform:uppercase}
+.cap{color:#136960}
+h1{font-size:clamp(25px,4vw,38px);line-height:1.16;letter-spacing:-.035em;margin:20px 0 8px}
+p{margin:6px 0 14px;max-width:850px}
+button,select{padding:8px 12px;font:600 14px Arial,sans-serif;border:1px solid #9bacae;border-radius:6px;background:white;color:inherit;max-width:100%;cursor:pointer}
+button:hover,button:focus-visible{border-color:#007a70;background:#ddf8ef}
+section,article{border:1px solid #ccd8d7;border-radius:12px;background:white;padding:18px}
+.keys{font-size:13px;gap:7px 2px;margin:12px 0}
+.keys span{margin-right:10px}.keys span:before{content:"";display:inline-block;width:11px;height:11px;background:var(--paint);margin-right:6px;border-radius:2px}
+.load{--paint:#4573bc}.early{--paint:#008675}.store{--paint:#7350a6}.wait{--paint:#d26327}.reset{--paint:#ac234d}.idle{--paint:#e0e8eb}
+.band{position:relative;display:flex;height:32px;gap:0;cursor:crosshair;background:#f3f6f7;border-radius:3px}
+.band i{background:var(--paint);box-shadow:inset -1px 0 0 #ffffff66}
+.band b{position:absolute;width:3px;top:-4px;bottom:-4px;background:#102f3b;box-shadow:0 0 0 1px white;transform:translateX(-50%)}
+.lane{font-size:14px;margin:12px 0 6px;font-weight:650}
+.transport{margin-top:17px;gap:4px}.transport button{margin-right:5px}#jump{margin-left:4px}
+input{accent-color:#00695e;flex:1;min-width:80px;cursor:pointer}
+#clock{font:bold 16px monospace;min-width:95px}
+.cards{display:grid;gap:12px;grid-template-columns:1fr 1fr;margin:12px 0}
+article{min-width:0}
+article strong{font-size:20px}
+dl{display:grid;grid-template-columns:40% 60%;margin:10px 0 0;font-size:14px}
+dt,dd{margin:0;padding:4px 0;border-top:1px solid #ebeff0}
+dt,footer{color:#45616a}
+dd{font:14px/1.5 monospace;overflow-wrap:anywhere}
+.tag{background:var(--paint);color:white;padding:5px 9px;border-radius:4px}
+.tag.idle{color:#27434d}
+footer{font-size:13px}
+@media(max-width:650px){main{padding:14px 10px}section,article{padding:12px}.cards{grid-template-columns:1fr}.transport{gap:6px}.transport input{order:4;min-width:100%}button,select{padding:7px;font-size:13px}.lane{font-size:13px}}
+</style>
+<main>
+<header><div class="cap">ArrayScope / Port replay</div>
+<select id="cases" aria-label="Experiment">
+<option>01 · A blocked read delays a store</option>
+<option>02 · Resume a 28-byte prefix</option>
+<option>03 · Reset during a split write</option>
+<option>04 · Reset a held read</option>
+</select></header>
+<h1 id="headline"></h1><p id="note"></p>
+<section>
+<div class="row"><small id="setup"></small><small id="diff"></small></div>
+<div class="keys"><span class="load">Demand</span><span class="early">Prefetch</span><span class="store">Write</span><span class="wait">Blocked</span><span class="reset">Reset</span><span class="idle">Idle</span></div>
+<div class="row lane">Demand only <span id="len0"></span></div>
+<div class="band" id="band0"></div>
+<div class="row lane">Resumable prefetch <span id="len1"></span></div>
+<div class="band" id="band1"></div>
+<div class="transport">
+<button id="prev" aria-label="Previous clock">-1</button><button id="next" aria-label="Next clock">+1</button>
+<output id="clock"></output>
+<input type="range" id="seek" min="0" aria-label="Shared clock">
+<button id="jump">Next event</button>
+</div>
+</section>
+<div class="cards"><article id="info0"></article><article id="info1"></article></div>
+<footer>Synthetic C++ traces · One shared port per run · Clocks start at zero. A valid offer transfers only with ready high. An empty lane after completion has no further samples. Select a lane or drag the clock to inspect both runs.</footer>
+</main>
+<script src="examples/service.js"></script>
+<script>
+"use strict";
+const get=id=>document.getElementById(id);
+const stories=[
+ ["One early byte costs three clocks",
+  "At clock 2 the mesh finishes, but the next read is blocked. Its offer must stay stable until clock 6. Demand only starts writing at clock 3 and can read the same byte at clock 7.",[2,3,6,7,11,13]],
+ ["Keep 28 bytes and resume at byte 28",
+  "A 32-byte panel needs 16 beats. The first mesh window fits 14. After the store, two more beats finish the panel. This repeats five times with identical traffic.",[62,63,64,32,45,46]],
+ ["A partial word crosses the reset boundary",
+  "The lower run accepts three bytes of a signed result at clock 8. The last byte waits at 9. Reset at 10 discards the partial word and both runs restart from cold state.",[10,11,20,8,9]],
+ ["Cancel an outstanding offer",
+  "The lower run holds a read at clocks 2 and 3. Reset at 4 cancels it. Clock 5 presents tile 0's first operand again. The identical byte value belongs to a different request.",[4,5,6,2,3]]
+];
+let pair,marks,limit,clock;
+function color(f){
+  if(f[0]==="reset")return "reset";
+  if(f[3]==="-")return "idle";
+  return !f[7]?"wait":f[8]?"early":f[3]==="C"?"store":"load";
+}
+function details(n){
+  const [cfg,trace]=pair[n],f=trace[clock],stage=cfg.stage;
+  const heading="<strong>"+(stage?stage+" B stage":"Demand only")+"</strong>";
+  if(!f)return heading+"<p>Complete at "+trace.length+" clocks.</p>";
+  const [phase,tile,step,panel,target,offset,data,ready,early,fill]=f;
+  const valid=panel!=="-",kind=color(f);
+  const event=valid?(ready?"Accepted":"Blocked"):phase==="reset"?"Reset":"Idle";
+  const rows=[
+    ["Foreground",tile<0?"Reset":"T"+tile+" / "+phase+(step>=0?" "+step:"")],
+    ["Valid / ready",valid?"1 / "+Number(ready):"0 / —"],
+    ["Destination",valid?"T"+target+" / "+panel+(early?" (early)":""):"—"],
+    ["Byte offset",valid?offset:"—"],
+    ["Payload · hex",valid?data.match(/../g).join(" "):"—"],
+    ["Stage after",fill+" / "+stage+" B"]
+  ];
+  return '<div class="row">'+heading+'<small class="tag '+kind+'">'+event+'</small></div><dl>'+
+    rows.map(([k,v])=>"<dt>"+k+"</dt><dd>"+v+"</dd>").join("")+"</dl>";
+}
+function move(t){
+  clock=Math.max(0,Math.min(limit-1,t));
+  get("seek").value=clock;
+  get("clock").textContent="CLK "+clock;
+  for(const n of [0,1]){
+    get("band"+n).lastElementChild.style.left=(clock+.5)*100/limit+"%";
+    get("info"+n).innerHTML=details(n);
+  }
+}
+function select(){
+  const i=get("cases").selectedIndex;
+  pair=window.service[i];
+  const [heading,note,events]=stories[i];
+  marks=events;
+  get("headline").textContent=heading;
+  get("note").textContent=note;
+  const [p,q]=pair.map(x=>x[1].length),cfg=pair[1][0];
+  limit=Math.max(p,q);
+  get("seek").max=limit-1;
+  get("setup").textContent=cfg.bandwidth+" B/clk · Read "+cfg.read_ready+" · Write "+cfg.write_ready;
+  get("diff").textContent=(q>p?"+":"")+(q-p)+" clocks";
+  for(const n of [0,1]){
+    const el=get("band"+n),frames=pair[n][1];
+    get("len"+n).textContent=frames.length+" clocks";
+    el.innerHTML=frames.map(f=>'<i class="'+color(f)+'" style="width:'+100/limit+'%"></i>').join("")+"<b></b>";
+    el.onclick=e=>{
+      const rect=el.getBoundingClientRect();
+      move(Math.floor((e.clientX-rect.left)*limit/rect.width));
+    };
+  }
+  move(marks[0]);
+}
+get("next").onclick=()=>move(clock+1);
+get("prev").onclick=()=>move(clock-1);
+get("seek").oninput=e=>move(Number(e.target.value));
+get("jump").onclick=()=>{
+  const sorted=marks.slice().sort((a,b)=>a-b);
+  move(sorted.find(t=>t>clock) || sorted[0]);
+};
+get("cases").onchange=select;
+select();
+</script>
+</html>

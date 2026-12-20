@@ -1,4 +1,4 @@
-#include "model.hpp"
+#include "stream.hpp"
 #include <charconv>
 #include <iostream>
 #include <set>
@@ -28,6 +28,14 @@ Config options(int argc, char** argv) {
         if (key == "--size") c.size = number(s,1,16,key);
         else if (key == "--cache") c.cache = number(s,2,128,key);
         else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
+        else if (key == "--resume") c.resume = number(s,0,1,key);
+        else if (key == "--reset-at") c.reset_at = number(s,0,1000000000,key);
+        else if (key == "--read-ready" || key == "--write-ready") {
+            if (s.size()>64 || s.find_first_not_of("01") != std::string::npos ||
+                s.find('1') == std::string::npos)
+                throw std::invalid_argument("ready mask needs 1 to 64 bits with at least one 1");
+            (key == "--read-ready" ? c.read_ready : c.write_ready) = s;
+        }
         else if (key == "--stage") c.stage = number(s,0,4096,key);
         else if (key == "--trace") c.trace = number(s,0,1,key);
         else if (key == "--stalls") c.stalls = number(s,0,1,key);
@@ -46,6 +54,9 @@ Config options(int argc, char** argv) {
     }
     if (seen.count("--order") && seen.count("--path"))
         throw std::invalid_argument("choose either --order or --path");
+    if (!c.resume && (seen.count("--reset-at") || seen.count("--read-ready") ||
+                      seen.count("--write-ready")))
+        throw std::invalid_argument("port controls require --resume 1");
     return c;
 }
 
@@ -93,6 +104,19 @@ void frame(int cycle, const char* phase, int tile, int step, const Mesh* mesh, i
 }
 
 void run(const Config& cfg, const Problem& p) {
+    if (cfg.resume) {
+        Config base = cfg;
+        base.stage = 0;
+        base.trace = false;
+        Plan route = schedule(p,base);
+        Stream stream(p,cfg,route);
+        Matrix out = stream.run();
+        stream.report(cout);
+        cout << R"(,"c":)";
+        print_matrix(out);
+        cout << "}\n";
+        return;
+    }
     Plan plan = schedule(p,cfg);
     cout << std::boolalpha << R"({"m":)" << p.m << R"(,"k":)" << p.k << R"(,"n":)" << p.n
          << R"(,"size":)" << cfg.size << R"(,"order":")" << cfg.order

@@ -11,11 +11,14 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--size P` | 4 | Square mesh dimension, 1–16 |
 | `--cache L` | 2 | Shared number of input panel slots, 2–128 |
 | `--bandwidth W` | 8 | Transfer width in bytes per clock, 1–65,536 |
-| `--stage S` | 0 | Extra staging bytes, 0–4,096. Zero preserves the serialized JSON and timing |
+| `--stage S` | 0 | Extra staging bytes, 0–4,096. Zero disables prefetch |
 | `--order` | row | row, col or snake |
 | `--path` | omitted | Comma-separated permutation of zero-based row-major output tile IDs. Mutually exclusive with an explicit order |
 | `--stalls` | 0 | 1 inserts one clock immediately before each compute step numbered 2, 7, 12, … within every tile |
-| `--trace` | 0 | 1 records all cycles. Requests over two million PE slots (cycles × P²) are rejected |
+| `--trace` | 0 | 1 records all cycles. The baseline cap is two million PE slots (cycles × P²) |
+| `--resume` | 0 | 1 selects the port model and its own trace schema |
+| `--read-ready`, `--write-ready` | 1 | Repeating binary masks of 1–64 digits with at least one 1, only in resume mode |
+| `--reset-at` | omitted | Single synchronous reset at absolute clock 0–1,000,000,000, only in resume mode |
 
 A fixed schedule visits rows first, columns first, or alternates left-to-right and right-to-left on successive tile rows. A custom path can describe any full permutation. For each origin (i,j), the tile height h and width w are clipped at the output edges. All tiles use the full K dimension.
 
@@ -43,13 +46,29 @@ For S > 0 a single shared port can fetch missing A and B panels for tile t+1 dur
 
 With staging enabled, the JSON adds `stage`, `peak_bytes`, `hidden` (read clocks covered by computation or holds), and an ordered `transfers` log. Every transfer has a half-open [begin,end) service interval, destination tile position, panel A/B/C, payload bytes and an early flag. Requests issue at begin and complete at end. A and B are reads, C is a write. An early read names its future consumer. The ordinary trace still describes the foreground engine. For a given clock, at most one transfer covers it. A read may coincide with a MAC or hold only if early. `stats.load` counts exposed reads. Raw read service takes `stats.load + hidden` clocks.
 
+## Resumable port
+
+Use `--resume 1` for all rules in this section. With S = 0 the consumer requests every miss on demand. With S > 0, a one-tile lookahead controller may retain a prefix of either or both panels. The fixed tile route and cache hit decisions come from the original cold-cache model. Input matrices are immutable. On a hit the mesh reads the corresponding original values. On a miss it consumes a complete packed byte vector assembled from accepted beats.
+
+1. At a tile boundary remap staged prefixes into the demand slots in zero modeled time. Fill remaining misses in A then B order. Steps cannot start until both operands are complete.
+2. On each compute or hold clock offer at most one beat of the next tile's missed inputs. Issue A first. The next beat contains min(W, remaining panel bytes). The whole beat must fit S. Never skip over a beat that cannot fit. Ignore future ready signals and future holds.
+3. A valid offer owns the port until accepted, including the final short beat. At absolute clock t, use bit t modulo mask length, starting at the left, of the relevant ready mask. Accept on valid AND ready. Read data arrive on that same edge. A blocked offer keeps its panel, target, offset, bytes and early flag. A hold freezes the mesh only.
+4. End compute by draining a blocked offer to acceptance. Start no more reads during drain or store. Write the clipped tile in row-major order, four little-endian bytes per signed INT32. Beats may split words. Reassemble output from accepted bytes only. The stage remains allocated through the final store.
+5. Reset has priority over every action, even a ready transfer. Consume one idle reset clock and cancel the offer. Clear staging, cache state, mesh, partial writes and simulation output. Replay the same problem from tile zero with the original absolute mask phase continuing. An edge after completion has no effect. The output is a private shadow matrix for each attempt. A physical sink would need its own invalidation or commit mechanism for already accepted writes.
+
+**Storage.** The extra payload budget is S bytes beyond the cache. A held beat also requires a stable source or holding register of up to W bytes. As an example of control cost, two prefix counters need 2 × ceil(log₂(PK + 1)) bits. For P = 4 and K = 8 this is 12 bits. A separately registered offer would also need a valid bit, an early bit, a panel selector, a tile position and a byte offset. These estimates exclude physical banking, address logic, LRU and host allocation. No synthesis results are implied.
+
+**Port JSON.** The result contains `policy`, configuration, ordered tile `origins`, `stats`, output `c` and an optional port trace. The input file supplies the original matrices. Each frame has a zero-based `cycle`, foreground `tile`, `phase` (load, mac, stall, drain, store or reset), mesh `step` and staged `fill` after the edge. The offer fields are `valid`, `ready`, `panel`, `target` (route position), `offset`, `early` and `data` (hex bytes in transfer order). Idle uses panel `-`, target −1 and ready false. Trace limits are 100,000 clocks and 2,000,000 offered bytes including repeats. Disable tracing for larger cases.
+
+Statistics include aborted attempts. Read, write and prefetched bytes count accepted transfers. The peak is staged payload only. `resumed` counts incomplete nonempty panels promoted to demand service. `blocked` counts unaccepted valid offers. `drain` includes the final acceptance clock. These counters can overlap compute or each other, so they cannot be summed for latency. The planner below covers the two original policies only. Repeating readiness can make the same remaining route cost different amounts at different absolute clock phases.
+
 ## Search objective
 
 The planner memoizes the best suffix for a bitmask of remaining tiles and the ordered cache tags. These determine all possible future costs. For each next tile, add the two panel transfer delays minus hidden clocks to its best suffix. The two newest tags always identify the preceding tile, whose shape determines the available window. The empty cache at the root has no such window. Compute and store costs depend only on the tile set. Deterministic holds also have a constant total across permutations. With staging enabled, holds can change admission and the optimal order. Pass the same stage and stall settings to the planner and simulator.
 
 The optimal path minimizes the tuple (load clocks, input bytes, tile sequence) lexicographically. Tracking only the set of resident tags loses eviction order. Counting only cache misses loses panel sizes. Optimizing only bytes loses per-transfer rounding. The search is exponential and capped at eight tiles. If all distinct tags fit, row order already achieves the compulsory traffic lower bound. This shortcut minimizes time only in the serial model. With overlap, the search still runs because the first cold tile and subsequent windows affect timing.
 
-## Trace conventions
+## Trace conventions for the two original modes
 
 The JSON includes the configuration, input matrices, result C, statistics, tiles and an optional trace. Each tile reports its origin, extents, hits and half-open clock interval [begin,end). Phases are `loadA`, `loadB`, `mac`, `stall` and `store`. A frame identifies the zero-based cycle and tile position. Its step is −1 outside computation or holds.
 
