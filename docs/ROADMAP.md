@@ -6,14 +6,18 @@
 
 The C++17 mesh executes fixed and arbitrary tile orders. The Python planner gives an exact small-instance reference. The offline viewer exposes 32 traces. Keep the seven-miss edge case as a regression. Run `make check` before changing the contract and again before publishing any change.
 
-## Next experiment — memory overlap
+## Verified milestone — one-tile lookahead
 
-Model a finite input staging buffer and a shared transfer port. Keep the existing serialized engine as the default reference. Specify when a staged panel becomes visible, how many bytes the buffer holds, which transfers can block and when a panel may be evicted.
+The [memory inspector](../overlap.html) compares six pairs of bus and mesh timelines. The model now has a bounded staging buffer, one transfer port and per-transfer service intervals. The search subtracts hidden clocks and no longer skips search just because the cache fits the workload. On 5 × 7 × 10 with five slots, 28 extra bytes and 8 B/clock, row and optimal both read 105 bytes but finish in 98 and 93 clocks respectively.
 
-- Compare a one-tile case, a steady stream and a clipped last tile. Include a case in which prefetch has no benefit.
-- Log transfer requests and completions. Check that the bus never serves two owners on one clock, that buffer occupancy stays within its bound and that a consumer never reads a partial panel.
-- Cross-check the event log with a separate service-time model. Match the existing matrix oracle for every schedule. Preserve the first failing seed and its smallest reproducible input.
-- Compare the original schedule and the new one at the same bandwidth and operand capacity. Report saved cycles and any extra storage separately. Reassess whether the current planner's cost function still applies.
+Maintain both stable baselines. At 8 B/clock a 32-byte stage saves 20 of 160 clocks on the full snake example. At 2 B/clock the whole-panel rule reverses the expected effect of holds. See [experiments 03 and 04](../README.md#can-a-buffer-save-time-without-reducing-traffic). Preserve this counterexample.
+
+## Next experiment — resumable reads under backpressure
+
+1. Keep the serial and whole-panel policies selectable. Add a mode that may fill a panel partially without knowing future pauses. Define how a pending read yields to a store, retains its byte offset and resumes on demand. Account for metadata and payload storage separately.
+2. Give the port explicit ready/valid signals. Make a blocked beat stable, including partial final beats. Test reset while data is in flight and ensure stale bytes cannot reach the next transaction.
+3. Replay the slow-bus counterexample at equal storage and bandwidth. Compare all three policies against an independent byte-level reference. Check every prefix for no loss, duplication, simultaneous owners or excess occupancy. Save the smallest failing seed if a discrepancy appears.
+4. Revisit exact scheduling only after the timing contract is stable. Absolute-time backpressure may invalidate a memoization key that omits the clock.
 
 ## Verification beyond the baseline
 

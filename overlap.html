@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Memory timing</title>
+<style>
+:root{color-scheme:dark;--ink:#edf3f9;--dim:#a0b3c6;--line:#2a3b48;--a:#6de0ec;--b:#c0a7ff;--cold:#7795b3;--mac:#507991;--early:#c0f47b;--hold:#ffb271;--mono:ui-monospace,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#091119;color:var(--ink);font:15px/1.5 Arial,"Liberation Sans",sans-serif}
+main{max-width:1080px;width:94%;margin:auto;padding:26px 0}
+header,section,.row,.legend,.controls{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding-bottom:20px;border-bottom:1px solid var(--line)}
+header b{letter-spacing:-.8px;font-size:22px}
+header b span{color:var(--a)}
+small,aside,label,.legend,#hardware,.status,footer{font:13px/1.55 var(--mono);color:var(--dim)}
+label{display:block;margin-bottom:5px}
+button,select{background:#162533;padding:9px 13px;color:var(--ink);border:1px solid #3d5364;border-radius:7px;font:inherit;cursor:pointer}
+select{max-width:100%;font-size:14px}
+button:disabled{opacity:.5}
+h1{font-size:clamp(26px,4vw,37px);line-height:1.12;letter-spacing:-1px;margin:0 0 10px}
+section{padding:26px 0}
+section div{max-width:100%}
+article{background:#101d28;border:1px solid var(--line);border-radius:12px;padding:22px}
+#headline{font-size:19px;font-weight:600}
+#gain{font:bold 17px var(--mono);color:var(--early)}
+.legend{justify-content:flex-start;gap:0;margin:14px 0 23px}
+.legend span{margin:3px 14px 3px 0}
+.legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;background:var(--color)}
+#grid{position:relative;margin:0 0 14px;cursor:crosshair}
+.track{position:relative;height:27px;background:#1c2b38;overflow:hidden;border-radius:4px;margin-top:5px}
+.track i{position:absolute;height:100%;box-shadow:inset 1px 0 #101d28}
+.track .early{background:repeating-linear-gradient(125deg,#c1f479,#c1f479 5px,#9ad965 5px,#9ad965 8px)}
+.row{margin-top:18px;font:14px var(--mono)}
+.row b{font-weight:600}
+.status{margin-top:6px;min-height:20px}
+.track:after{content:"";position:absolute;left:var(--cursor);top:0;bottom:0;width:2px;background:#fff;pointer-events:none;box-shadow:0 0 5px #000}
+#axis{display:flex;justify-content:space-between;font:12px var(--mono);color:var(--dim)}
+input{display:block;width:100%;accent-color:var(--early);margin:8px 0 16px;cursor:pointer}
+.controls{justify-content:flex-start;gap:0;font:14px var(--mono)}
+.controls button{margin-right:7px}
+#meter{flex:1;margin:0 10px 0 12px;min-width:70px;height:9px;border-radius:4px;background:#2a3b48}
+#meter i{display:block;background:var(--early);height:100%;border-radius:4px}
+aside{margin-top:20px;padding:15px 18px;border-left:3px solid var(--a);background:#10202a;font:15px/1.6 Arial,"Liberation Sans",sans-serif;color:#c5d5df}
+aside b{color:var(--a)}
+footer{margin-top:17px}
+@media(max-width:640px){article{padding:13px}.controls{font-size:12px}.legend{gap:0}.status{font-size:12px;min-height:39px}header{gap:0}section>div+div{margin-top:13px}#meter{flex:1 0 30%}#fill{width:100%}small{font-size:11px}main{padding-top:16px}.row{font-size:12px}section{padding:18px 0}#hardware{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><b><span>▦</span> ArrayScope</b><small>MEMORY TIMING &nbsp; / &nbsp; SYNTHETIC REPLAY</small></header>
+<section>
+<div><h1>Can the next read fit?</h1><div id="hardware"></div></div>
+<div><label for="cases">Experiment</label><select id="cases">
+<option>01 &nbsp; Steady stream · 32 B</option>
+<option>02 &nbsp; One byte short · 31 B</option>
+<option>03 &nbsp; Slow bus · no holds</option>
+<option>04 &nbsp; Slow bus · inject holds</option>
+<option>05 &nbsp; Partial tiles · two panels</option>
+<option>06 &nbsp; A single tile</option>
+</select></div>
+</section>
+<article>
+<div class="row" style="margin:0"><span id="headline"></span><span id="gain"></span></div>
+<div class="legend">
+<span style="--color:var(--mac)">Compute</span><span style="--color:var(--hold)">Hold</span>
+<span style="--color:var(--a)">Read A</span><span style="--color:var(--b)">Read B</span>
+<span style="--color:var(--early)">Prefetch</span><span style="--color:var(--cold)">Write C</span>
+</div>
+<div id="grid">
+<div id="axis"></div>
+<div id="lanes"></div>
+</div>
+<label for="seek">Inspect a clock on both schedules</label>
+<input id="seek" type="range" min="0" value="0">
+<div class="controls">
+<button id="prev" aria-label="Previous clock">←</button><button id="next" aria-label="Next clock">→</button>
+<output for="seek" id="cycle"></output>
+<div id="meter" aria-hidden="true"><i></i></div><span id="fill"></span>
+</div>
+</article>
+<aside id="explain"></aside>
+<footer>4 × 4 mesh · Two cache slots · Shapes use M × K × N. Upper bar in each pair shows the mesh. Lower bar shows the shared transfer port. Empty space indicates idle time. Tile numbers follow execution order. Staging occupancy is sampled after each beat, before promotion.</footer>
+</main>
+<script src="examples/bus.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const notes=[
+  "Each 32-byte read takes four clocks. The 14-clock compute window hides five of these reads over six tiles. The first tile still starts cold.",
+  "One missing byte prevents a full panel from entering the buffer. This controller rejects partial reads, so the staging space stays empty.",
+  "At two bytes per clock, a 32-byte panel takes 16 clocks. It cannot finish before the 14-clock window closes. Compare experiment 04.",
+  "Three holds extend each window to 17 clocks. Five reads now fit. The extra pauses actually reduce total time relative to experiment 03. This discontinuity comes from the whole-panel admission rule.",
+  "At the row change, a 7-byte A panel and a 28-byte B panel fit together. They share one port and arrive in separate bursts before the store.",
+  "Without a successor there is no useful lookahead. The last store remains on the critical path."
+];
+let data;
+function lane(segments){
+  return '<div class="track">'+segments.map(([start,end,key])=>{
+    const unit=100/data.pair[0].cycles;
+    return '<i class="'+key+'" style="left:'+start*unit+'%;width:'+(end-start)*unit+'%;background-color:var(--'+key+')"></i>';
+  }).join("")+'</div>';
+}
+function render(){
+  const t=Number($("seek").value);
+  $("prev").disabled=t===0;
+  $("next").disabled=t===data.pair[0].cycles-1;
+  $("cycle").textContent="Cycle "+t;
+  $("grid").style.setProperty("--cursor",100*(t+0.5)/data.pair[0].cycles+"%");
+  let fill=0;
+  data.pair.forEach((d,index)=>{
+    const phase=d.lane.find(([a,b])=>a<=t && t<b);
+    const info=$("status"+index);
+    if(!phase){info.textContent="Complete";return;}
+    const tile=phase[3];
+    const x=d.bus.find(([a,b])=>a<=t && t<b);
+    const mesh=({mac:"computing",stall:"held"})[phase[2]] || "idle";
+    let bus="idle";
+    if(x){
+      const [a,,panel,id,bytes,early]=x;
+      const done=Math.min(bytes,(t-a+1)*data.width);
+      bus=(early?"prefetch ":panel==="C"?"write ":"read ")+panel+" for T"+(id+1)+" · "+done+"/"+bytes+" B";
+    }
+    info.textContent="T"+(tile+1)+" · Mesh "+mesh+" · Port "+bus;
+    if(index===1){
+      for(const [begin,,,id,bytes,early] of d.bus){
+        if(early && id===tile+1 && t>=begin) fill+=Math.min(bytes,(t-begin+1)*data.width);
+      }
+    }
+  });
+  $("meter").firstElementChild.style.width=100*fill/data.stage+"%";
+  $("fill").textContent="Buffer "+fill+" / "+data.stage+" B";
+}
+function change(){
+  const i=$("cases").selectedIndex;
+  data=window.BUS_CASES[i];
+  const [base,fast]=data.pair, n=base.cycles, saved=n-fast.cycles;
+  $("hardware").textContent=data.shape.join(" × ")+" · "+data.order+" · "+data.width+" B/clock · "+data.stage+" B buffer";
+  $("headline").textContent=n+" → "+fast.cycles+" clocks";
+  $("gain").textContent=saved+" saved · "+(100*saved/n).toFixed(1)+"%";
+  $("explain").innerHTML="<b>Why this happens. </b>"+notes[i];
+  $("axis").innerHTML=[0,1,2,3,4].map(x=>"<span>"+Math.round(x*n/4)+"</span>").join("");
+  $("lanes").innerHTML=data.pair.map((d,j)=>{
+    const mesh=d.lane.filter(x=>["mac","stall"].includes(x[2])).map(([a,b,q])=>[a,b,q==="mac"?"mac":"hold"]);
+    const port=d.bus.map(([a,b,name,,,early])=>[a,b,early?"early":name==="C"?"cold":name.toLowerCase()]);
+    return '<div class="row"><b>'+(j?"Lookahead":"Serial")+'</b><span>'+data.reads+' B read · '+d.cycles+' clocks</span></div>'+
+      lane(mesh)+lane(port)+'<div class="status" id="status'+j+'"></div>';
+  }).join("");
+  $("seek").max=n-1;
+  const first=fast.bus.find(x=>x[5] && (i!==4 || (x[3]===3 && x[2]==="B")));
+  $("seek").value=first?first[1]-1:base.lane.find(x=>x[2]==="mac")[0];
+  render();
+}
+$("cases").onchange=change;
+$("seek").oninput=render;
+$("prev").onclick=()=>{$("seek").stepDown();render();};
+$("next").onclick=()=>{$("seek").stepUp();render();};
+$("grid").onclick=e=>{
+  const box=$("grid").getBoundingClientRect();
+  $("seek").value=Math.floor((e.clientX-box.left)*data.pair[0].cycles/box.width);
+  render();
+};
+change();
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@
 namespace arrayscope {
 using Matrix = std::vector<std::vector<int>>;
 struct Config {
-    int size = 4, cache = 2, bandwidth = 8;
+    int size = 4, cache = 2, bandwidth = 8, stage = 0;
     bool stalls = false, trace = false;
     std::string order = "row";
     std::vector<int> path;
@@ -22,15 +22,76 @@ struct Tile {
     int i, j, h, w;
     bool a_hit, b_hit;
     int begin, end, a_cycles, b_cycles, store_cycles;
+    bool early_a = false, early_b = false;
+    int first_mac() const { return begin + a_cycles + b_cycles; }
+    int store_begin() const { return end - store_cycles; }
+    int window() const { return store_begin() - first_mac(); }
 };
 struct Stats {
     int cycles = 0, compute = 0, stall = 0, load = 0, store = 0;
+    int hidden = 0, peak = 0;
     int macs = 0, hits = 0, misses = 0, read_bytes = 0, write_bytes = 0;
 };
+struct Transfer {
+    int begin, end, tile, bytes;
+    char panel;  // A or B is a read for tile, C is a write.
+    bool early;
+};
 struct Plan {
+    std::vector<Transfer> transfers;
     Stats stats;
     std::vector<Tile> tiles;
 };
+
+// One tile of lookahead. Read whole panels only. An admitted request
+// must fit both the staging SRAM and the preceding tile's idle bus window.
+inline void overlap(const Problem& p, const Config& cfg, Plan& plan) {
+    auto& stats = plan.stats;
+    auto& bus = plan.transfers;
+    int time = 0;
+    for (int id = 0; id < int(plan.tiles.size()); ++id) {
+        auto& t = plan.tiles[id];
+        int duration = t.end - t.begin;
+        int a = t.a_hit ? 0 : t.h * p.k, b = t.b_hit ? 0 : t.w * p.k;
+        int window = id ? plan.tiles[id-1].window() : 0;
+        int cursor = id ? plan.tiles[id-1].first_mac() : 0;
+        bool fa = a && a <= cfg.stage && t.a_cycles <= window;
+        bool fb = b && b <= cfg.stage && t.b_cycles <= window;
+        if (fa && fb && (a+b > cfg.stage || t.a_cycles+t.b_cycles > window)) {
+            // Maximize hidden beats. Break equal-duration ties toward fewer bytes, then A.
+            if (t.a_cycles > t.b_cycles || (t.a_cycles == t.b_cycles && a <= b)) fb = false;
+            else fa = false;
+        }
+        t.early_a = fa;
+        t.early_b = fb;
+        int saved = (fa ? t.a_cycles : 0) + (fb ? t.b_cycles : 0);
+        stats.hidden += saved;
+        stats.peak = std::max(stats.peak, (fa ? a : 0) + (fb ? b : 0));
+        t.begin = time;
+        t.end = time + duration - saved;
+        // Append the preceding tile's store only after its lookahead reads.
+        auto record = [&](int& clock, int ticks, int who, int bytes, char kind, bool early) {
+            if (!ticks) return;
+            if (!bus.empty() && bus.back().end > clock) throw std::logic_error("bus contention");
+            bus.push_back({clock, clock+ticks, who, bytes, kind, early});
+            clock += ticks;
+        };
+        if (fa) { record(cursor,t.a_cycles,id,a,'A',true); t.a_cycles = 0; }
+        if (fb) { record(cursor,t.b_cycles,id,b,'B',true); t.b_cycles = 0; }
+        if (id) {
+            const auto& prev = plan.tiles[id-1];
+            int start = prev.store_begin();
+            record(start,prev.store_cycles,id-1,4*prev.h*prev.w,'C',false);
+        }
+        record(time,t.a_cycles,id,a,'A',false);
+        record(time,t.b_cycles,id,b,'B',false);
+        time = t.end;
+    }
+    const auto& last = plan.tiles.back();
+    bus.push_back({last.store_begin(),time,int(plan.tiles.size())-1,4*last.h*last.w,'C',false});
+    stats.load -= stats.hidden;  // Only exposed read cycles contribute to latency.
+    stats.cycles = time;
+}
 
 // Cache metadata only. Tags for a row panel and a column panel never alias.
 // A pair is reserved atomically: a missed A must not evict the requested B.
@@ -105,10 +166,36 @@ inline Plan schedule(const Problem& p, const Config& cfg) {
             for (int j = 0; j < p.n; j += d) issue(i, reverse ? last - j : j);
         }
     }
+    if (cfg.stage) overlap(p,cfg,plan);
     if (cfg.trace && std::int64_t(s.cycles) * d * d > 2000000)
         throw std::invalid_argument("trace exceeds 2000000 cell slots; reduce shape or disable trace");
     return plan;
 }
+
+// A packed lookahead buffer. The current tile holds the completed bank
+// by logical remapping into the cache. Only the next tile consumes stage bytes.
+struct Panels {
+    std::vector<std::int8_t> a, b;
+    int size() const { return int(a.size() + b.size()); }
+    void beat(const Problem& p, const Tile& next, int width) {
+        int na = next.early_a ? next.h * p.k : 0;
+        int nb = next.early_b ? next.w * p.k : 0;
+        if (int(a.size()) < na) {
+            int end = std::min(na, int(a.size()) + width);
+            for (int x = int(a.size()); x < end; ++x)
+                a.push_back(p.a[next.i + x/p.k][x%p.k]);
+        } else if (int(b.size()) < nb) {
+            int end = std::min(nb, int(b.size()) + width);
+            for (int x = int(b.size()); x < end; ++x)
+                b.push_back(p.b[x/next.w][next.j + x%next.w]);
+        }
+    }
+    void ready(const Problem& p, const Tile& t) const {
+        if (int(a.size()) != (t.early_a ? t.h*p.k : 0) ||
+            int(b.size()) != (t.early_b ? t.w*p.k : 0))
+            throw std::logic_error("incomplete staged input");
+    }
+};
 
 struct Token {
     int q = -1, value = 0;
@@ -128,7 +215,7 @@ public:
     explicit Mesh(int d) : size(d), grid(d*d) {}
     void clear() { std::fill(grid.begin(), grid.end(), PE{}); }
     const std::vector<PE>& cells() const { return grid; }
-    int tick(const Problem& p, const Tile& t, int step) {
+    int tick(const Problem& p, const Tile& t, int step, const Panels& inputs) {
         int active = 0;
         for (int r = t.h - 1; r >= 0; --r) {
             for (int c = t.w - 1; c >= 0; --c) {
@@ -136,9 +223,9 @@ public:
                 auto& pe = grid[z];
                 int u = step - r, v = step - c;
                 pe.east = c ? grid[z-1].east :
-                    (0 <= u && u < p.k ? Token{u, p.a[t.i+r][u]} : Token{});
+                    (0 <= u && u < p.k ? Token{u, t.early_a ? inputs.a[r*p.k+u] : p.a[t.i+r][u]} : Token{});
                 pe.south = r ? grid[z-size].south :
-                    (0 <= v && v < p.k ? Token{v, p.b[v][t.j+c]} : Token{});
+                    (0 <= v && v < p.k ? Token{v, t.early_b ? inputs.b[v*t.w+c] : p.b[v][t.j+c]} : Token{});
                 if (pe.east.q != pe.south.q) throw std::logic_error("unpaired operands");
                 if (pe.east.q < 0) continue;
                 if (pe.count != pe.east.q) throw std::logic_error("skipped or replayed product");
@@ -165,9 +252,22 @@ Matrix execute(const Problem& p, const Config& cfg, Plan& plan, Observer observe
     Mesh mesh(cfg.size);
     int cycle = 0;
     plan.stats.macs = 0;
+    Panels staged;
+    int occupied = 0, hidden = 0;
     for (int id = 0; id < int(plan.tiles.size()); ++id) {
         const auto& t = plan.tiles[id];
         mesh.clear();
+        staged.ready(p,t);
+        Panels inputs = std::move(staged);
+        staged = Panels{};
+        auto prefetch = [&]() {
+            if (!cfg.stage || id + 1 == int(plan.tiles.size())) return;
+            int prior = staged.size();
+            staged.beat(p, plan.tiles[id+1], cfg.bandwidth);
+            if (staged.size() > cfg.stage) throw std::logic_error("staging overflow");
+            occupied = std::max(occupied, staged.size());
+            hidden += staged.size() > prior;
+        };
         auto idle = [&](const char* phase, int clocks) {
             if (cfg.trace)
                 for (int x = 0; x < clocks; ++x) observe(cycle+x, phase, id, -1, nullptr);
@@ -178,9 +278,11 @@ Matrix execute(const Problem& p, const Config& cfg, Plan& plan, Observer observe
         for (int step = 0; step < p.k + t.h + t.w - 2; ++step) {
             if (cfg.stalls && step % 5 == 2) {
                 if (cfg.trace) observe(cycle, "stall", id, step, nullptr);
+                prefetch();
                 ++cycle;  // Clock enable low: keep every register, including operands.
             }
-            plan.stats.macs += mesh.tick(p, t, step);
+            plan.stats.macs += mesh.tick(p, t, step, inputs);
+            prefetch();
             if (cfg.trace) observe(cycle, "mac", id, step, &mesh);
             ++cycle;
         }
@@ -188,6 +290,8 @@ Matrix execute(const Problem& p, const Config& cfg, Plan& plan, Observer observe
         idle("store", t.store_cycles);
         if (cycle != t.end) throw std::logic_error("schedule drift");
     }
+    if (hidden != plan.stats.hidden || occupied != plan.stats.peak)
+        throw std::logic_error("staging accounting mismatch");
     if (plan.stats.macs != p.m*p.k*p.n) throw std::logic_error("work mismatch");
     return out;
 }

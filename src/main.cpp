@@ -28,6 +28,7 @@ Config options(int argc, char** argv) {
         if (key == "--size") c.size = number(s,1,16,key);
         else if (key == "--cache") c.cache = number(s,2,128,key);
         else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
+        else if (key == "--stage") c.stage = number(s,0,4096,key);
         else if (key == "--trace") c.trace = number(s,0,1,key);
         else if (key == "--stalls") c.stalls = number(s,0,1,key);
         else if (key == "--order" && (s=="snake" || s=="row" || s=="col")) c.order = s;
@@ -112,6 +113,17 @@ void run(const Config& cfg, const Problem& p) {
          << R"(,"stall":)" << s.stall << R"(,"load":)" << s.load << R"(,"store":)" << s.store
          << R"(,"macs":)" << s.macs << R"(,"hits":)" << s.hits << R"(,"misses":)" << s.misses
          << R"(,"read_bytes":)" << s.read_bytes << R"(,"write_bytes":)" << s.write_bytes << '}';
+    if (cfg.stage) {
+        cout << R"(,"stage":)" << cfg.stage << R"(,"peak_bytes":)" << s.peak
+             << R"(,"hidden":)" << s.hidden << R"(,"transfers":[)";
+        for (const auto& x : plan.transfers) {
+            if (&x != &plan.transfers.front()) cout << ',';
+            cout << R"({"begin":)" << x.begin << R"(,"end":)" << x.end
+                 << R"(,"tile":)" << x.tile << R"(,"panel":")" << x.panel
+                 << R"(","bytes":)" << x.bytes << R"(,"early":)" << x.early << '}';
+        }
+        cout << ']';
+    }
     cout << R"(,"a":)"; print_matrix(p.a);
     cout << R"(,"b":)"; print_matrix(p.b);
     cout << R"(,"c":)"; print_matrix(out);

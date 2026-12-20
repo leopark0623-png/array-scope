@@ -179,7 +179,7 @@ footer {padding:0 0 24px}
   .phases span:before {margin-right:3px;width:5px}
 }
 @media(max-width:375px) {
-  .flag,#hardware,.legend span:last-child {display:none}
+  #hardware,.legend span:last-child {display:none}
   .settings {grid-template-columns:auto auto}
   .phases {flex-wrap:wrap}
   .cycle,#speed {font-size:11px}

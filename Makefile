@@ -12,6 +12,7 @@ demo: all
 	$(PYTHON) -B examples/generate.py
 viewer:
 	node tests/inspector.cjs
+	node tests/bus.cjs
 check: test viewer
 	$(PYTHON) -B examples/generate.py --check
 clean:

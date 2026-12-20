@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 from figure import render
+from bus import replay
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -26,15 +27,15 @@ def stimulus(m, k, n):
     return '\n'.join(' '.join(map(str, row)) for row in [[m, k, n], *a, *b]) + '\n'
 
 
-def simulate(shape, order, *, trace=0, stalls=0, cache=2, bandwidth=8):
+def simulate(shape, order, *, trace=0, stalls=0, cache=2, bandwidth=8, stage=0):
     if order == 'optimal':
-        solution = plan(*shape, cache=cache, bandwidth=bandwidth)['optimal']
+        solution = plan(*shape, cache=cache, bandwidth=bandwidth, stage=stage, stalls=stalls)['optimal']
         columns = (shape[2] + 3) // 4
         ids = [(i//4)*columns + j//4 for i, j in solution['order']]
         args = ['--path', ','.join(map(str, ids))]
     else:
         args = ['--order', order]
-    result = subprocess.run([str(BINARY), *args, '--trace', str(trace),
+    result = subprocess.run([str(BINARY), *args, '--stage', str(stage), '--trace', str(trace),
                              '--stalls', str(stalls), '--cache', str(cache),
                              '--bandwidth', str(bandwidth)], input=stimulus(*shape),
                             check=True, text=True, capture_output=True)
@@ -42,9 +43,12 @@ def simulate(shape, order, *, trace=0, stalls=0, cache=2, bandwidth=8):
     if order == 'optimal':
         observed = [[t['i'], t['j']] for t in run['tiles']]
         for key, value in solution.items():
-            actual = observed if key == 'order' else run['stats'][key]
-            if key == 'cycles':
-                actual -= run['stats']['stall']
+            if key == 'order':
+                actual = observed
+            elif key == 'hidden':
+                actual = run.get('hidden', 0)
+            else:
+                actual = run['stats'][key]
             if actual != value:
                 raise ValueError(f'planner mismatch for {shape}, {key}')
         run['order'] = 'optimal'
@@ -80,6 +84,21 @@ def outputs():
                     writer.writerow([*shape, capacity, bw, order, s['cycles'], s['read_bytes'],
                                      s['write_bytes'], s['compute'], s['macs'], s['hits'], s['misses']])
     yield 'sweep.csv', data.getvalue()
+    yield 'bus.js', replay(simulate)
+    report = io.StringIO()
+    out = csv.writer(report, lineterminator='\n')
+    out.writerow(['m','k','n','panels','bytes_per_cycle','stage_bytes','order','cycles',
+                  'read_bytes','exposed_load','hidden_load','peak_bytes','macs'])
+    for shape in SHAPES[:2]:
+        for slots in (2,5):
+            for width in (2,8):
+                for stage in (0,14,28,31,32,64):
+                    for order in (*ORDERS, 'optimal'):
+                        run = simulate(shape, order, cache=slots, bandwidth=width, stage=stage)
+                        stats = run['stats']
+                        out.writerow([*shape,slots,width,stage,order,stats['cycles'],stats['read_bytes'],
+                                      stats['load'],run.get('hidden',0),run.get('peak_bytes',0),stats['macs']])
+    yield 'overlap.csv', report.getvalue()
 
 
 if __name__ == '__main__':

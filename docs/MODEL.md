@@ -11,6 +11,7 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--size P` | 4 | Square mesh dimension, 1–16 |
 | `--cache L` | 2 | Shared number of input panel slots, 2–128 |
 | `--bandwidth W` | 8 | Transfer width in bytes per clock, 1–65,536 |
+| `--stage S` | 0 | Extra staging bytes, 0–4,096. Zero preserves the serialized JSON and timing |
 | `--order` | row | row, col or snake |
 | `--path` | omitted | Comma-separated permutation of zero-based row-major output tile IDs. Mutually exclusive with an explicit order |
 | `--stalls` | 0 | 1 inserts one clock immediately before each compute step numbered 2, 7, 12, … within every tile |
@@ -28,13 +29,25 @@ The mesh updates from bottom-right to top-left. Each destination reads its neigh
 
 A tile needs row panel A[i:i+h,:] and column panel B[:,j:j+w]. Both lookups see the original, initially empty, shared cache. Reserve the pair together, evict least-recently used unrequested panels until it fits, then touch A followed by B. This prevents a missed A from evicting the B needed on the same tile. Each tag consumes one slot even when its panel is short.
 
-Charge each missing panel separately at ceil(bytes / W). A costs hK bytes and B costs wK bytes. Write the output once at ceil(4hw / W) clocks. Unused transfer capacity is lost. Input traffic counts payload bytes only. No transfer overlaps another phase. Total clocks equal load + compute + stall + store. PE use is MKN / (P² × total clocks).
+Charge each missing panel separately at ceil(bytes / W). A costs hK bytes and B costs wK bytes. Write the output once at ceil(4hw / W) clocks. Unused transfer capacity is lost. Input traffic counts payload bytes only. By default all transfers serialize with compute. Total clocks equal load + compute + stall + store. PE use is MKN / (P² × total clocks).
+
+## Optional lookahead
+
+For S > 0 a single shared port can fetch missing A and B panels for tile t+1 during tile t's computation. Tile 0 always starts cold. Both operands of the current tile stay pinned. Admission uses the known next tile, the post-reservation cache tags and the known duration of the current compute window, including deterministic holds.
+
+- The complete payload must fit the S-byte staging buffer. Its separately rounded bursts must finish before the current store. No partially staged panels, preemption, speculative reads or overlap with writeback are allowed.
+- Choose both misses if they fit together. Otherwise choose the affordable panel covering more bus clocks, preferring fewer bytes on equal clocks and A on a final tie. Serve A before B when both are selected. Each read starts on the first available clock. Unselected misses wait for demand service after writeback.
+- The C++ mesh and prefetch engine advance independently during a hold. Each occupied bus clock contributes at most W bytes. A staged A panel is packed by row, B by reduction index then column. The mesh reads the completed staged payload when injecting that operand. Ordinary hits and demand reads use the immutable input matrices with modeled service latency.
+- Staged bytes stay allocated through the store. At the next tile boundary, an ideal zero-cycle remap moves them into the newly reserved cache slots, releasing the stage. LRU ordering and miss counts are unchanged for a fixed path. The model does not charge for remapping, banking, address generation or lookahead control.
+- The memory budget beyond the original L cache slots is S payload bytes. At most two panels can be staged. Cache payload capacity is bounded by L × P × K bytes. Host container allocation is separate from modeled storage.
+
+With staging enabled, the JSON adds `stage`, `peak_bytes`, `hidden` (read clocks covered by computation or holds), and an ordered `transfers` log. Every transfer has a half-open [begin,end) service interval, destination tile position, panel A/B/C, payload bytes and an early flag. Requests issue at begin and complete at end. A and B are reads, C is a write. An early read names its future consumer. The ordinary trace still describes the foreground engine. For a given clock, at most one transfer covers it. A read may coincide with a MAC or hold only if early. `stats.load` counts exposed reads. Raw read service takes `stats.load + hidden` clocks.
 
 ## Search objective
 
-The planner memoizes the best suffix for a bitmask of remaining tiles and the ordered cache tags. These determine all possible future costs. For each next tile, add the two panel transfer delays to its best suffix. Compute and store costs depend only on the tile set. Deterministic holds also have a constant total across permutations. This permits the same plan to serve both hold settings.
+The planner memoizes the best suffix for a bitmask of remaining tiles and the ordered cache tags. These determine all possible future costs. For each next tile, add the two panel transfer delays minus hidden clocks to its best suffix. The two newest tags always identify the preceding tile, whose shape determines the available window. The empty cache at the root has no such window. Compute and store costs depend only on the tile set. Deterministic holds also have a constant total across permutations. With staging enabled, holds can change admission and the optimal order. Pass the same stage and stall settings to the planner and simulator.
 
-The optimal path minimizes the tuple (load clocks, input bytes, tile sequence) lexicographically. Tracking only the set of resident tags loses eviction order. Counting only cache misses loses panel sizes. Optimizing only bytes loses per-transfer rounding. The search is exponential and capped at eight tiles. If all distinct tags fit, row order already achieves the compulsory traffic lower bound.
+The optimal path minimizes the tuple (load clocks, input bytes, tile sequence) lexicographically. Tracking only the set of resident tags loses eviction order. Counting only cache misses loses panel sizes. Optimizing only bytes loses per-transfer rounding. The search is exponential and capped at eight tiles. If all distinct tags fit, row order already achieves the compulsory traffic lower bound. This shortcut minimizes time only in the serial model. With overlap, the search still runs because the first cold tile and subsequent windows affect timing.
 
 ## Trace conventions
 

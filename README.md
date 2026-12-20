@@ -6,6 +6,27 @@
 
 ![Seven cache misses cost 161 input bytes in snake order and 126 in the optimal order.](examples/traffic.svg)
 
+## Can a buffer save time without reducing traffic?
+
+Extract the ZIP and open [Memory timing](overlap.html) offline. Scrub both schedules at the same clock. The green bursts are reads for the next tile. Click experiments 03 and 04 to see a scheduling rule backfire.
+
+[![Two simulated timelines reading 224 bytes each. Lookahead finishes in 140 clocks versus 160.](docs/memory.png)](overlap.html)
+
+Both runs use a 4 × 4 mesh, two panel slots, the same snake order and the same 8 × 8 by 8 × 12 matrices. The lookahead model adds the listed payload storage. The serial baseline has no staging. All pairs produce identical output and read 224 bytes.
+
+| Port width | Extra bytes | Holds per tile | Serial clocks | Lookahead clocks |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 B/clock | 32 | 0 | 160 | **140** |
+| 8 B/clock | 31 | 0 | 160 | 160 |
+| 2 B/clock | 32 | 0 | 388 | 388 |
+| 2 B/clock | 32 | 3 | 406 | 326 |
+
+With 32 bytes at 8 B/clock, five four-clock reads move off the critical path. This saves **12.5% of modeled cycles**. With 31 bytes, even one panel cannot fit.
+
+**An admission artifact.** At 2 B/clock a read needs 16 clocks. A 14-clock window rejects it, while three holds expand that window to 17 clocks. The controller now hides 80 clocks at a cost of 18 holds, finishing 62 clocks earlier than the unstalled lookahead run. This apparent benefit depends on whole-panel admission and foreknowledge of pauses. A controller that can resume partial reads could behave differently.
+
+[192 timing comparisons](examples/overlap.csv) · [Port and buffer rules](docs/MODEL.md#optional-lookahead) · [Independent replay tests](tests/test_overlap.py)
+
 ## Try the counterexample
 
 1. Extract the ZIP. Open [index.html](index.html) in a modern browser. No server or dependencies are needed for the viewer.
@@ -29,14 +50,19 @@ Use a C++17 compiler with integer `from_chars`, Make, Python 3.10+ and Node.js 1
 ```sh
 make check
 python3 planner.py 5 7 10 --cache 2
+python3 planner.py 5 7 10 --cache 5 --stage 28
+./build/arrayscope --order snake --stage 32 < examples/8x8x12.txt > build/memory.json
+python3 -c 'import json; d=json.load(open("build/memory.json")); print(d["stats"]["cycles"],d["hidden"],d["peak_bytes"])'
 ./build/arrayscope --order snake < examples/5x7x10.txt
 ./build/arrayscope --path 3,0,2,1,4,5 --trace 1 < examples/5x7x10.txt > build/replay.json
 python3 -c 'import json; print(json.load(open("build/replay.json"))["stats"])'
 ```
 
+The memory command should print `140 20 32` for total clocks, hidden reads in clocks and peak staged bytes.
+
 The CLI path uses zero-based **row-major tile IDs**. The planner reports origins as output coordinates. The inspector labels tiles by **execution position**, starting at one. For example, the first tile of the optimized path has ID 3, origin (4, 0) and label 1.
 
-## Results
+## Serial results
 
 Synthetic inputs, 4 × 4 mesh, 8 bytes per cycle, no stalls. Each entry gives **total modeled cycles / input bytes**. All orders return the same output for each input pair.
 
@@ -55,8 +81,9 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 - [Register model](src/model.hpp) moves operands one link per tick. [Independent checks](tests/test_model.py) place each product directly at its expected cycle and compute prefix sums with Python integers. Cases include all 65,536 signed byte pairs, a 128³ workload, edge tiles, stalls, invalid input and 72 seeded randomized configurations.
 - [Planner](planner.py) minimizes cycles, then bytes and finally the sequence of tile IDs. [Exhaustive tests](tests/test_planner.py) compare six configurations against all 720 permutations each using a separate timestamp-based cache. [Replay tests](tests/test_path.py) feed optimal paths back to C++ on 24 randomized cases and reject incomplete or duplicate paths.
+- [Overlap tests](tests/test_overlap.py) compare the transfer log with a timestamp-based cache and a byte-service oracle over 80 seeded cases, exact admission boundaries and five exhaustive searches of 720 paths each. [Timing viewer tests](tests/bus.cjs) check all 1,254 paired cursor positions.
 - [Inspector checks](tests/inspector.cjs) use a small DOM adapter to exercise selection, tracking and stepping across every stored trace. They check application logic only. The final stage of `make check` regenerates the synthetic inputs, graph, traces and sweep in memory and compares them byte for byte. Use `make demo` to rewrite those files intentionally.
 
 ## Scope
 
-This is a model of one specified architecture. It serializes transfers and compute, counts cache slots in panels and injects deterministic global holds. Exact planning stops at eight output tiles. It provides a small reference case for evaluating larger schedulers. All timing numbers are simulated. RTL equivalence, physical power, area and device throughput remain unmeasured.
+This is a model of one specified architecture. It provides serial and whole-panel lookahead modes, counts cache slots in panels and injects deterministic global holds. Exact planning stops at eight output tiles. It provides a small reference case for evaluating larger schedulers. All timing numbers are simulated. RTL equivalence, physical power, area and device throughput remain unmeasured.
