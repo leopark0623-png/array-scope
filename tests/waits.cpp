@@ -8,13 +8,26 @@ using namespace arrayscope;
 int main(int argc, char** argv) {
     Config cfg;
     cfg.trace = argc==2 && std::string(argv[1])=="--timeline";
-    if (argc>1 && !cfg.trace) return 2;
+    bool custom = argc==2 && std::string(argv[1])=="--path";
+    if (argc>1 && !cfg.trace && !custom) return 2;
     int m,k,n,r,w;
     if (!(std::cin >> m >> k >> n >> cfg.size >> cfg.cache >> cfg.bandwidth
           >> cfg.stage >> cfg.stalls >> r >> w)) return 2;
     if (m<1 || k<1 || n<1 || m>16 || k>16 || n>16 || cfg.size<1 || cfg.size>16 ||
         cfg.cache<2 || cfg.cache>128 || cfg.bandwidth<1 || cfg.bandwidth>65536 ||
         cfg.stage<0 || cfg.stage>4096 || r<0 || r>63 || w<0 || w>63) return 2;
+    if (custom) {
+        cfg.order="custom";
+        int rows=(m+cfg.size-1)/cfg.size, cols=(n+cfg.size-1)/cfg.size;
+        std::vector<bool> used(rows*cols);
+        cfg.path.resize(rows*cols);
+        for (int& id : cfg.path) {
+            if (!(std::cin >> id) || id<0 || id>=rows*cols || used[id]) return 2;
+            used[id]=true;
+        }
+        std::string extra;
+        if (std::cin >> extra) return 2;
+    }
     Problem p{m,k,n,Matrix(m,std::vector<int>(k)),Matrix(k,std::vector<int>(n))};
     for (int i=0; i<m; ++i)
         for (int q=0; q<k; ++q) p.a[i][q]=(9*i+7*q+3*i*q+4)%17-8;

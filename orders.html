@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · The cost of going first</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#133447;background:#f2f6f6;font:16px/1.45 "DejaVu Sans",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1060px;margin:auto;padding:28px 22px}h1,h2,p{margin:0}h1{font-size:clamp(29px,4vw,43px);letter-spacing:-.045em;line-height:1.18;margin:7px 0 12px}
+h2{font-size:19px;letter-spacing:-.02em}p{color:#456071;max-width:80ch}small,.label{font-weight:700;letter-spacing:.11em;font-size:11px;text-transform:uppercase}
+header{border-top:4px solid #007467;padding-top:12px;margin-bottom:21px}header small{color:#00685e}
+section,article{padding:19px 22px;background:white;border:1px solid #d1dede;border-radius:12px;margin-bottom:14px}
+.pair,.controls{display:grid;grid-template-columns:1fr 1fr;gap:16px}.controls{grid-template-columns:1fr 1fr 1fr minmax(140px,0.8fr);align-items:center;background:#103346;color:#fff}
+label{display:block;font-weight:600}output{float:right;color:#a5f5dd}input{width:100%;accent-color:#63dcca;margin:11px 0 2px;cursor:pointer}
+#safe{font-size:24px;display:block}article{border-top:4px solid #c35529;margin:0}article+article{border-color:#007467}
+.pair{margin-bottom:14px}.big span{margin-right:6px}.big span+span{margin-left:6px}.num{font-size:36px;font-weight:750;letter-spacing:-.04em}
+.big{display:flex;align-items:center;gap:10px;margin:8px 0 2px}.hit,.miss{font-size:13px;font-weight:650;border-radius:5px;padding:4px 8px;background:#d6f4e9;color:#00564e}.miss{background:#ffeadf;color:#953510}
+button,select{font:inherit;color:inherit;border-radius:6px;border:1px solid #b7cacc;background:white;padding:6px 10px;cursor:pointer}
+button:hover,select:hover{border-color:#007467;background:#e6f4f3}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #df982e;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.impact{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;max-width:460px;margin-bottom:5px}
+.impact span{border-radius:4px;padding:6px 0;text-align:center;background:#eef3f4;font-weight:700}
+.impact .cost{background:#fce0d3;color:#793210}.impact+.impact .cost{background:#c6ede5;color:#00554d}
+#impact{margin:10px 0}#grid{display:grid;grid-template-columns:repeat(13,1fr);gap:4px;margin:12px 0}
+#grid button{padding:6px 0;font-size:14px;font-weight:600}#grid span{display:block;padding:2px;color:#a03c16}
+#grid span+span{color:#00685e}#grid .active{background:#103346;color:white}#grid .active span{color:#ffb593}#grid .active span+span{color:#9bf5d7}
+#grid b{display:block;border-bottom:1px solid #b7cacc;margin:0 4px 3px;padding-bottom:3px}
+#beats{display:flex;gap:6px}#beats button{min-width:35px;padding:6px 9px;font-weight:750}
+#beats button[disabled]{cursor:default;opacity:.6}#beats small{display:block;font-size:10px;color:#476676}
+#result{font-weight:600;margin-top:12px}#explain{margin-top:10px}footer{font-size:13px;color:#456071}
+@media(max-width:790px){main{padding:14px 10px}.pair,.controls{grid-template-columns:1fr;gap:10px}section,article{padding:14px 12px}#grid{grid-template-columns:repeat(7,1fr)}.num{font-size:28px}p{font-size:14px}#beats{gap:4px}.row{gap:8px}}
+</style>
+<main>
+<header><small>ArrayScope &nbsp; / &nbsp; scheduling experiment</small>
+<h1>When the fastest order misses</h1>
+<p>Choose the order of four output tiles before memory responds. Each route reads 12 bytes in six transfers. Each read can wait up to two clocks. How many routes guarantee the deadline?</p></header>
+<section class="controls">
+<label>Wait budget <output id="budgetval" for="budget"></output><input id="budget" type="range" min="0" max="12" value="8"></label>
+<label>Deadline <output id="dueval" for="due"></output><input id="due" type="range" min="30" max="45" value="38"></label>
+<label>Stage <output id="stageval" for="stage"></output><input id="stage" type="range" min="0" max="8" value="5"></label>
+<div aria-live="polite"><strong id="safe"></strong><small>orders guaranteed</small></div>
+</section>
+<section class="row"><div><h2 id="size"></h2><p id="cost"></p></div><button id="apply">Use minimum</button></section>
+<div class="pair">
+<article><div class="row"><h2>Fastest without waits</h2><small>Reference</small></div><div id="first"></div></article>
+<article><div class="row"><h2 id="choice">Best worst case</h2><select aria-label="Comparison route" id="route"><option value="best">Auto</option></select></div><div id="second"></div></article>
+</div>
+<section>
+<div class="row"><h2>Worst time by wait budget</h2><button id="reset">Show the reversal</button></div>
+<p>Pick a budget in bold. Orange shows the first route. Green follows the comparison selector.</p>
+<div id="grid"></div>
+<p id="explain"></p>
+</section>
+<section>
+<div class="row"><h2>Replay the same waits</h2><button id="worst">First route’s worst case</button></div>
+<p>Click a read to cycle its wait from 0 to 2. At the budget limit, click a nonzero wait to clear it. A transfer number can fetch different data in each order.</p>
+<div class="row" style="margin-top:12px"><div id="beats"></div><button id="clear">Clear waits</button></div>
+<div id="impact"></div>
+<p>Extra clocks from each read as waits are added left to right. First route above, comparison below. A zero with a nonzero wait means computation absorbed it.</p>
+<div id="result" aria-live="polite"></div>
+</section>
+<footer>Exhaustive C++ simulation · 9 capacities × 24 orders × 729 delay vectors · synthetic INT8 (3 × 2) × (2 × 3) · 2 × 2 mesh · four cache slots · 0 to 8 B stage · 3 B/clock · deterministic mesh holds · no write waits. Tile IDs run left to right, then down. Counts describe possibilities, not probabilities.</footer>
+</main>
+<script src="examples/orders.js"></script>
+<script>
+const get=id=>document.getElementById(id), keys=Object.keys(db.lookup[0]).sort();
+const decode=i=>i.toString(3).padStart(6,"0").split("").map(Number);
+const sum=a=>a.reduce((s,x)=>s+x,0), codes=Array.from({length:729},(_,i)=>sum(decode(i)));
+let stage=5,rows,nominal;
+const time=(key,i,s=stage)=>{
+  const curve=db.curves[db.lookup[s][key]];
+  return curve[0]+parseInt(curve[1][i],16);
+};
+const label=k=>k.split("").join("  ›  ");
+const tables=db.lookup.map((_,s)=>Array.from({length:13},(_,b)=>keys.map(key=>{
+  let worst=0,script=0,n=0;
+  for(let i=0;i<729;i++)if(codes[i]<=b){
+    n++;
+    const t=time(key,i,s);
+    if(t>worst || (t===worst && codes[i]>codes[script])){worst=t;script=i;}
+  }
+  return {key,worst,script,n,base:time(key,0,s)};
+}).sort((a,z)=>a.worst-z.worst||a.base-z.base||Number(a.key)-Number(z.key))));
+get("route").innerHTML+=keys.map(k=>'<option value="'+k+'">'+label(k)+'</option>').join("");
+let digits=[],compare;
+function effects(key,vector){
+  let prefix=0;
+  return vector.map((digit,i)=>{
+    const prev=prefix;
+    prefix+=digit*3**(5-i);
+    return time(key,prefix)-time(key,prev);
+  });
+}
+function replay(){
+  const code=parseInt(digits.join(""),3), used=sum(digits);
+  get("beats").innerHTML=digits.map((v,i)=>'<button data-read="'+i+'" '+(used>=+get("budget").value&&v===0?'disabled':'')+'><small>R'+(i+1)+'</small>'+v+'</button>').join("");
+  get("impact").innerHTML=[nominal,compare].map(key=>'<div class="impact">'+effects(key,digits).map(extra=>'<span class="'+(extra?'cost':'')+'">+'+extra+'</span>').join("")+'</div>').join("");
+  const x=time(nominal,code),y=time(compare,code);
+  get("result").textContent=used+' waits used · First '+x+' clocks · Comparison '+y+' clocks · '+(x===y?'Tie':(x<y?'First':'Comparison')+' saves '+Math.abs(x-y)+(Math.abs(x-y)===1?' clock':' clocks'));
+}
+function render(restart){
+  const b=+get("budget").value,d=+get("due").value,sel=get("route").value;
+  stage=+get("stage").value;
+  rows=tables[stage];
+  nominal=rows[0][0].key;
+  const minimum=tables.findIndex(r=>r[b][0].worst<=d);
+  get("stageval").textContent=stage+" B";
+  get("size").textContent=minimum<0?"No feasible buffer":minimum+" B minimum for this deadline";
+  get("cost").textContent=minimum<0?"Even the best order at 8 B needs "+tables[8][b][0].worst+" clocks.":minimum===0?"The deadline holds without any staging for at least one order.":"Best worst time drops from "+tables[minimum-1][b][0].worst+" clocks at "+(minimum-1)+" B to "+tables[minimum][b][0].worst+" at "+minimum+" B.";
+  get("apply").disabled=minimum<0||minimum===stage;
+  get("apply").onclick=()=>{if(minimum>=0){get("stage").value=minimum;render(true)}};
+  const first=r=>r.find(v=>v.key===nominal),other=r=>sel==="best"?r[0]:r.find(v=>v.key===sel);
+  const a=first(rows[b]),z=other(rows[b]);
+  compare=z.key;
+  get("choice").textContent=sel==="best"?"Best worst case":"Selected order";
+  get("budgetval").textContent=b+" clocks";
+  get("dueval").textContent=d+" clocks";
+  get("safe").textContent=rows[b].filter(v=>v.worst<=d).length+" / 24";
+  function card(v){
+    const misses=codes.filter((cost,i)=>cost<=b&&time(v.key,i)>d).length;
+    return '<div class="big"><span class="num">'+v.worst+'</span> clocks <span class="'+(misses?'miss':'hit')+'">'+(misses?'Over by '+(v.worst-d):'Meets deadline')+'</span></div><p>'+label(v.key)+' · '+v.base+' without waits<br>'+misses+' of '+v.n+' allowed patterns miss</p>';
+  }
+  get("first").innerHTML=card(a);
+  get("second").innerHTML=card(z);
+  get("grid").innerHTML=rows.map((r,i)=>'<button data-budget="'+i+'" aria-label="Budget '+i+', first '+first(r).worst+', comparison '+other(r).worst+'" aria-pressed="'+(i===b)+'" class="'+(i===b?'active':'')+'"><b>'+i+'</b><span>'+first(r).worst+'</span><span>'+other(r).worst+'</span></button>').join("");
+  get("explain").textContent=stage===5&&b===8&&z.key==="1023"?"The first route exposes all eight waits on its first four reads. The second route spends an extra clock loading inputs, but overlaps at least two of eight waits with computation.":'The optimizer chooses '+label(rows[b][0].key)+' at this budget. Ties favor fewer clocks without waits, then the smaller tile sequence.';
+  if(restart)digits=decode(a.script);
+  replay();
+}
+get("stage").oninput=get("budget").oninput=()=>render(true);
+get("due").oninput=get("route").onchange=()=>render(false);
+get("worst").onclick=()=>render(true);
+get("clear").onclick=()=>{digits=decode(0);replay()};
+get("reset").onclick=()=>{get("stage").value=5;get("budget").value=8;get("due").value=38;get("route").value="best";render(true)};
+get("grid").onclick=e=>{
+  const el=e.target.closest("button");
+  if(el){get("budget").value=el.dataset.budget;render(true)}
+};
+get("beats").onclick=e=>{
+  const el=e.target.closest("button");
+  if(!el)return;
+  const i=+el.dataset.read;
+  digits[i]=sum(digits)>=+get("budget").value?0:(digits[i]+1)%3;
+  replay();
+  const next=get("beats").children[i];
+  if(next)next.focus();
+};
+render(true);
+</script>
+</html>

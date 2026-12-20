@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## When does the fastest order miss a deadline?
+
+Open [When the fastest order misses](orders.html) from the extracted ZIP. Switch the wait budget from **7 to 8**. The fastest order without stalls can now take 39 clocks. A different order guarantees 38 with the same 12 bytes of input traffic. Edit the six read delays to replay both paths. Choose **Use minimum** to see why four staging bytes suffice and three fail.
+
+[Why the order changes](docs/MINIMAX.md) · [Find a robust order](minimax.py) · [Compare all 24 orders](examples/orders.csv) · [Size the buffer](sizing.py)
+
 ## Can the same 13 waits meet or miss a deadline?
 
 Open [Where stalls land](waits.html) from the extracted ZIP. Switch **Spread** to **Concentrated**. The input, output and total wait count stay fixed. A read now crosses the end of computation and delays the first store. The job takes **29 clocks instead of 28**. Only three of the 1,084 legal placements with 13 waits miss this deadline.
@@ -145,6 +151,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
 - [Deadline checks](tests/test_robust.py) compare every one of the 57,600 demo combinations with C++ and with the browser table. [Viewer tests](tests/uncertainty.cjs) check all four buffer sizes at 30 deadlines and 20 offsets.
 - [Phase checks](tests/test_phase.py) compare the resumable scheduler with 43,920 compiled C++ permutations and 48 randomized CLI replays. The [four-run viewer](tests/phase.cjs) covers all 54 offsets.

@@ -32,6 +32,7 @@ viewer:
 	node tests/phase.cjs
 	node tests/uncertainty.cjs
 	node tests/waits.cjs
+	node tests/orders.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check

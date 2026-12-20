@@ -36,7 +36,15 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Where stalls land](WAITS.md) computes tight fixed-route latency with a job-wide wait budget, replays nonperiodic beat delays and preserves the 28 versus 29 clock witness. All three exhaustive sweeps agree with the solver. Keep the browser timeline comparison and the reconstruction of a periodic mask from the same witness.
 
-## Next experiment — hardware comparison and route selection
+## Verified milestone — choosing the order before stalls arrive
+
+[When the fastest order misses](MINIMAX.md) selects a static route against bounded delays. Preserve the budget 7 to 8 crossover and the eight-tile case that exchanges 14 bytes of traffic for one clock. Keep the read/write eviction sweep independent of the optimizer.
+
+## Verified milestone — minimum staging capacity
+
+[Buffer sizing](MINIMAX.md#how-small-can-the-buffer-be) uses monotonicity for ordinal stalls and checks the first feasible capacity against its predecessor. Preserve the 3 B to 4 B transition at deadline 38 and the cases where no stage is needed or no design fits.
+
+## Next experiment — hardware comparison and memory tradeoffs
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Choose a route that minimizes worst-case latency under a fixed total wait budget. Test whether the fastest zero-wait route misses a deadline that another order can guarantee. Preserve a small exhaustive comparison across both routes and wait placements. For larger jobs use bounds to prune only provably dominated candidates and report search effort separately from simulated clocks.
+2. Jointly budget panel cache and staging storage in bytes. Count the allocated bytes needed to support the cache slots including partial panels. Compare nondominated choices in storage, traffic and worst-case clocks. Preserve a crossover with exhaustive C++ witnesses before extending the viewer. Keep logical bytes separate from physical SRAM area.
