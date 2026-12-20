@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Inside the output bank</title>
+<style>
+*{box-sizing:border-box}
+body{background:#eef2f3;color:#122e40;font:15px/1.48 "DejaVu Sans",Arial,sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:1070px;margin:auto;padding:22px}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em;line-height:1.14;margin:6px 0}
+h2{font-size:18px}p,footer{color:#405d6b}small{font:bold 12px/1.4 monospace;letter-spacing:.08em;text-transform:uppercase;color:#006960}
+header{display:flex;justify-content:space-between;gap:14px;align-items:center}header p{max-width:710px}
+aside{background:#173447;border-radius:10px;padding:12px 18px;color:white;min-width:178px;font-size:13px}aside b{font-size:26px;display:block;color:#9cf1da}
+section{background:white;border:1px solid #d5dfe1;border-radius:12px;padding:18px;margin-top:14px}
+#map{display:grid;grid-template-columns:44px repeat(26,minmax(0,1fr));gap:3px;margin:10px 0;align-items:center}
+#map span{text-align:center;font:bold 12px monospace;color:#405865}
+button{cursor:pointer;border:1px solid transparent;color:#123145;border-radius:4px;font:bold 13px monospace;background:#dce7ea;height:26px;padding:0}
+button:hover,button:focus-visible{outline:2px solid #52687c;outline-offset:1px}
+button.bad{background:#d45625;color:white}button.done{background:#fff;border-color:#9db0bb}
+button[aria-pressed=true]{outline:2px solid #142e43;outline-offset:1px;box-shadow:inset 0 0 0 2px white}
+.bar,nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+nav{justify-content:flex-start;margin-top:10px}
+nav button{height:32px;padding:0 10px;background:white;border-color:#bed0d7}
+.key{font-size:13px}.key b{color:#a83c10}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#bytes{display:grid;grid-template-columns:64px repeat(8,1fr);gap:3px;margin:14px 0;align-items:center}
+#bytes span{font:bold 12px monospace;text-align:center}
+#bytes b{font:bold 15px monospace;text-align:center;padding:8px 0;border-radius:4px;background:#e4f3f0;color:#075e56}
+#bytes b.bad{background:#ffdfcb;color:#9b310b}#bytes b:nth-child(9n+5){margin-right:5px}
+#events{list-style:none;padding:0;margin:8px 0 0}
+#events li{display:grid;grid-template-columns:56px 1fr;gap:8px;padding:7px 0;border-top:1px solid #e1e9eb;font-size:14px}
+#events b{font:bold 14px monospace;color:#006960}
+#verdict{font-weight:bold;color:#173447}#detail{font-size:14px;margin-top:7px}footer{font-size:12px;margin-top:14px}
+@media(max-width:800px){.cols{grid-template-columns:1fr;gap:0}header{display:block}aside{margin-top:10px}aside b{display:inline;margin-right:10px;font-size:18px}main{padding:10px}section{padding:12px}#map{grid-template-columns:28px repeat(26,minmax(0,1fr));gap:2px}#map span{font-size:10px}}
+@media(max-width:600px){#map{grid-template-columns:28px repeat(26,21px);padding:3px;width:max-content}
+.scroll{overflow-x:auto}#bytes{grid-template-columns:50px repeat(8,1fr);gap:2px}#bytes b{font-size:12px}nav button{font-size:12px}}
+</style>
+<main>
+<header><div><small>ArrayScope &nbsp; / &nbsp; Output isolation</small>
+<h1>Correct bus, wrong result</h1>
+<p>Reset cancels a partial write. A faulty test build copies its last byte into the next job. Pick a reset clock to see when the wrong value becomes visible.</p></div>
+<aside><b id="count"></b>cases with a changed output</aside></header>
+<section>
+<div class="bar"><h2>Bytes per beat × reset clock</h2><div class="key"><b>× Changed</b> &nbsp; · Same &nbsp; ○ Already committed</div></div>
+<div class="scroll"><div id="map"></div></div>
+<p class="key">Each row ends one clock after the first job commits. Blank positions fall outside the sweep.</p>
+<nav id="jumps"><button>Partial word</button><button>Last write</button><button>Commit edge</button><button>After commit</button></nav>
+</section>
+<div class="cols" aria-live="polite">
+<section><small id="setting"></small><h2 id="caption"></h2><ol id="events"></ol></section>
+<section><small>Published bytes · little endian</small><h2 id="shape"></h2>
+<div id="bytes"></div><p id="verdict"></p><p id="detail"></p></section>
+</div>
+<footer>Synthetic C++ model · All 113 pairs have identical port traces. Only the disposable variant injects a fault. Results depend on these operands, masks and tile shapes. No device measurements.</footer>
+</main>
+<script src="examples/bank.js"></script>
+<script>
+const el=id=>document.getElementById(id),grid=el('map'),buttons=[];
+function put(tag,label,parent){
+  const node=document.createElement(tag);node.textContent=label;parent.appendChild(node);return node;
+}
+const words=s=>[0,8].map(i=>parseInt(s.slice(i,i+8).match(/../g).reverse().join(''),16)|0);
+const hex=n=>n.toString(16).padStart(2,'0').toUpperCase();
+function draw(r){
+  buttons.forEach(([b,x])=>b.setAttribute('aria-pressed',String(x===r)));
+  const f=r.first,late=r.phase==='finished',times=[];
+  el('setting').textContent=r.width+' B per beat · Reset '+r.reset;
+  el('caption').textContent=f?'A stale byte crosses jobs':late?'The first job has finished':'The replacement is intact';
+  if(f)times.push([r.previous[0],'Old job writes '+hex(f.stored)+' at byte address '+f.address+'.']);
+  if(!late)times.push([r.reset,'Reset discards '+r.discarded+' bytes.'+
+    (r.ready&&r.phase==='store'?' It wins over a ready write.':r.ready&&r.phase==='commit'?' It wins over commit.':'')]);
+  if(f)times.push([f.clock,'Bus lane '+f.lane+' carries '+hex(f.expected)+'. The pending bank stores '+hex(f.stored)+'.']);
+  times.push([r.commit,late?'Old result published before reset.':f?'Incorrect output visible '+(r.commit-f.clock)+' clocks after the bad store.':'Replacement published with matching bytes.']);
+  el('events').innerHTML=times.map(([t,s])=>'<li><b>t = '+t+'</b><span>'+s+'</span></li>').join('');
+  el('shape').textContent=late?'Original job · 1 × 2':'Replacement job · 2 × 1';
+  el('bytes').innerHTML='<span>Addr</span>'+Array.from({length:8},(_,i)=>'<span>'+i+'</span>').join('')+
+    [r.expected,r.published].map((s,k)=>'<span>'+(k?'Fault':'Clean')+'</span>'+s.match(/../g).map((v,i)=>
+      '<b class="'+(k&&f&&i===f.address?'bad':'')+'">'+v.toUpperCase()+'</b>').join('')).join('');
+  const clean=words(r.expected),bad=words(r.published);
+  el('verdict').textContent=f?'C['+f.row+','+f.col+'] changes from '+clean[f.row]+' to '+bad[f.row]+'.':'Both builds return '+clean.join(' and ')+'.';
+  el('detail').textContent=f?'Address '+f.address+' maps to byte '+f.byte+' of this INT32. The output changes by '+(bad[f.row]-clean[f.row])+'.':
+    late?'The replacement never starts.':r.discarded?'The cancelled data ends on a whole word. The injection needs a partial word.':'No old output bytes reached the pending bank.';
+}
+el('count').textContent=bank.filter(r=>r.first).length+' / '+bank.length;
+put('span','B',grid);
+for(let i=0;i<26;i++) put('span',i%2===0?String(i):'',grid);
+for(let w=1;w<=8;w++){
+  const label=put('span',String(w),grid);label.style.gridColumn='1';
+  for(const r of bank.filter(x=>x.width===w)){
+    const late=r.phase==='finished',b=put('button',r.first?'×':late?'○':'·',grid);
+    b.className=r.first?'bad':late?'done':'';
+    b.title=w+' bytes, reset '+r.reset+(r.first?', changed':late?', finished':', same');
+    b.setAttribute('aria-label',b.title);b.onclick=()=>draw(r);buttons.push([b,r]);
+  }
+}
+Array.from(el('jumps').children).forEach((b,i)=>b.onclick=()=>draw(bank.find(r=>r.width===3&&r.reset===[8,9,14,15][i])));
+el('jumps').children[0].onclick();
+</script>
+</html>

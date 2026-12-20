@@ -19,6 +19,8 @@ class OutputSink {
             throw std::logic_error("inactive output generation");
     }
 public:
+    // Passive simulation observation, never a consumer-visible snapshot.
+    struct Store { int clock, address, value; };
     int visible() const { return published.generation; }
     int buffered() const { return count; }
 
@@ -47,7 +49,8 @@ public:
         tile = offset = count = 0;
     }
 
-    void accept(int generation, int id, int start, const std::vector<int>& bytes) {
+    void accept(int generation, int id, int start, const std::vector<int>& bytes,
+                std::vector<Store>* audit = nullptr, int clock = 0) {
         check(generation);
         if (tile >= int(route.size()) || id != tile || start != offset || bytes.empty())
             throw std::logic_error("unexpected output beat");
@@ -59,7 +62,9 @@ public:
         for (int x : bytes) {
             const int word = offset/4;
             const int addr = (t.i+word/t.w)*pending.cols + t.j+word%t.w;
-            pending.data[4*addr+offset%4] = std::uint8_t(x);
+            const int index = 4*addr+offset%4;
+            pending.data[index] = std::uint8_t(x);
+            if (audit) audit->push_back({clock,index,pending.data[index]});
             ++offset;
             ++count;
         }

@@ -38,6 +38,7 @@ viewer:
 	node tests/reduction.cjs
 	node tests/packed.cjs
 	node tests/restart.cjs
+	node tests/bank.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check

@@ -77,6 +77,7 @@ class Stream {
     std::vector<Tile> tiles;
     StreamStats s;
     std::vector<Sample> log;
+    std::vector<OutputSink::Store> stores;
     int payload = 0;
     Beat port;
     Panels staged;
@@ -211,7 +212,8 @@ class Stream {
             }
             bool fire = handshake();
             if (fire) {
-                sink.accept(port.generation,port.tile,port.offset,port.bytes);
+                sink.accept(port.generation,port.tile,port.offset,port.bytes,
+                            cfg.audit_output ? &stores : nullptr,s.cycles);
                 sent += int(port.bytes.size());
                 s.write_bytes += int(port.bytes.size());
             }
@@ -354,6 +356,14 @@ public:
               << R"(","commit_cycle":)" << s.cycles-1
               << R"(,"discarded_bytes":)" << discarded
               << R"(,"committed_bytes":)" << 4*p.m*p.n << '}';
+        if (cfg.audit_output) {
+            o << R"(,"stores":[)";
+            for (const auto& entry : stores) {
+                if (&entry != &stores.front()) o << ',';
+                o << '[' << entry.clock << ',' << entry.address << ',' << entry.value << ']';
+            }
+            o << ']';
+        }
         if (cfg.inspect) inspection(o);
         o << R"(,"trace":[)";
         const char* digits = "0123456789abcdef";

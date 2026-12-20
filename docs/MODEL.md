@@ -20,6 +20,7 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--read-ready`, `--write-ready` | 1 | Repeating binary masks of 1–64 digits with at least one 1, only in resume mode |
 | `--delays` | 0 | 1 reads per-beat waits after the matrix data. Requires resume mode without masks, reset or replacement. See [bounded service](WAITS.md). |
 | `--replace` | 0 | 1 reads a second problem for reset recovery. Requires resume mode, a fixed order and an explicit reset clock |
+| `--audit-output` | 0 | 1 records each accepted output byte after storage. Requires replacement and trace. See [bank audit](BANK.md). |
 | `--commit-ready` | 1 | Repeating readiness for output publication, same mask limits as reads. Only with replacement |
 | `--reset-at` | omitted | Single synchronous reset at absolute clock 0–1,000,000,000, only in resume mode |
 

@@ -64,7 +64,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Two-job replay](RESTART.md) reduces a 348-clock failure to 45 clocks. Keep the 33-clock decoy, identical-packet test, all 49 reset positions and the unmasked output comparison.
 
-## Next experiment — hardware comparison and transaction visibility
+## Verified milestone — output isolation
+
+[Output bank audit](BANK.md) distinguishes accepted data, provisional writes and the committed result. Preserve all 113 pairs, including the 26 changed outputs in the temporary variant, the address 5 shape change and the last-write and commit races.
+
+## Next experiment — hardware comparison and storage costs
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Check the sink independently at the byte level across reset. Inject an old-generation partial INT32 write that survives an abort, track its first visible effect and compare every output byte against the replacement job. Include the final write and commit races.
+2. Measure the simulated storage cost of atomic publication. Account for the previous visible matrix, pending bank, stage and resident panels at the same edge. Check a capacity boundary with a shape change, including cancellation and retry. Distinguish live payload from allocated capacity and synthesis results.
