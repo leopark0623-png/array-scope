@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope | Deadline lab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff4f5;color:#123545;font:16px/1.45 Arial,sans-serif}
+main{max-width:1024px;margin:auto;padding:26px 22px}
+header,section{background:white;border:1px solid #d6e1e3;border-radius:12px;padding:22px 26px;margin-bottom:14px}
+header{background:#102f42;color:white;border:0}
+small{font:700 12px monospace;letter-spacing:1.5px;color:#8fe1d4}
+h1{font-size:clamp(26px,4vw,39px);margin:6px 0;line-height:1.15}
+h2{font-size:18px;margin:0}p{margin:6px 0}
+header p{max-width:730px;color:#dceaf1}
+.row,.presets,.legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.presets,.legend{justify-content:flex-start}.legend span+span{margin-left:9px}.presets button{margin-right:4px}
+button,select{cursor:pointer;font:inherit;color:inherit;border:1px solid #b5c9ce;background:white;padding:6px 12px;border-radius:5px}
+button:hover{background:#e3f5f2}
+button[aria-pressed=true]{background:#133b50;color:white}
+button:focus-visible,input:focus-visible{outline:3px solid #da831b;outline-offset:2px}
+output{font:bold 19px monospace;color:#00665c}
+input{width:100%;accent-color:#00776c;margin:16px 0}
+#count,.hint,footer{color:#466270;font-size:14px}
+.metrics{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;margin-top:16px}
+.metrics div{padding:10px 12px;background:#eef5f6;border-radius:6px;font-size:14px}
+.metrics b{display:block;font:700 21px monospace;margin-top:5px}
+#status{font-size:14px;margin:14px 0 0}
+.legend{font-size:13px}.legend span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;background:#c35526}
+.legend span+span:before{background:#007b72}
+#chart{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));margin:14px 0 4px}
+#chart button{border:0;border-radius:3px;text-align:center;padding:3px 0;font:13px monospace}
+#chart button[aria-pressed=true]{color:#123545;background:#dbe9ee;box-shadow:inset 0 -3px #133b50}
+.bars{height:96px;display:flex;align-items:flex-end;justify-content:center;background:linear-gradient(to top,#d8e1e4 1px,transparent 1px) 0 bottom/100% 32px;margin:0 0 6px}
+.bars i{width:30%;background:#c35526;margin:0 1px}.bars i+i{background:#007b72}
+#readout{margin:14px 0 0;padding:12px 14px;background:#e8f6f3;border-left:4px solid #007b72}
+#explain{margin-top:10px}.hint{margin-top:10px}
+footer{padding:0 8px}
+@media(max-width:700px){
+ main{padding:10px 7px}header,section{padding:14px 12px}.metrics{grid-template-columns:1fr 1fr;gap:6px}
+ .metrics div{padding:8px 5px;font-size:12px}.metrics b{font-size:15px}
+ #chart{grid-template-columns:repeat(10,minmax(0,1fr));row-gap:8px}
+ .presets button{padding:6px 8px}body{font-size:15px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><small>ARRAYSCOPE &nbsp; / &nbsp; DEADLINE LAB</small>
+<h1>Which order meets the deadline?</h1>
+<p>Choose one tile order before you know when memory will be ready. Give the accelerator a deadline and see how many of the 720 orders meet it at all 20 starting offsets.</p>
+</header>
+<section>
+<div class="row" style="margin-bottom:12px"><h2><label for="stage">Staging buffer</label></h2>
+<select id="stage"><option value="0">0 bytes</option><option value="6">6 bytes</option><option value="12">12 bytes</option><option value="18">18 bytes</option></select></div>
+<div class="row"><h2><label for="budget">Deadline for the whole job</label></h2><output id="cap" for="budget"></output></div>
+<input type="range" id="budget" min="293" max="322" value="309">
+<div class="row">
+<div class="presets"><button id="target">300</button><button id="low">306</button><button id="tight">307</button><button id="wide">309</button><button id="all">322</button></div>
+<b id="count"></b>
+</div>
+<div class="metrics">
+<div>Selected tile order<b id="path"></b></div><div>Worst clocks<b id="worst"></b></div><div>Max gap<b id="gap"></b></div><div>Input bytes<b id="bytes"></b></div>
+</div>
+<p id="status" aria-live="polite"></p>
+</section>
+<section>
+<div class="row"><h2>Extra clocks above the best for each offset</h2>
+<div class="legend"><span>Optimized for offset 0</span><span>Selected order</span></div></div>
+<p class="hint">Select an offset to inspect elapsed clocks. Each grid step represents 5 extra clocks. Zero means a tie for fastest.</p>
+<div id="chart" aria-label="Starting offsets"></div>
+<div id="readout" aria-live="polite"></div>
+<p id="explain"></p>
+<p class="hint" id="key"></p>
+</section>
+<footer>Synthetic C++ simulation · 6×3 by 3×12 · 4×4 array · four cache slots · 6 B per beat. Both readiness patterns start at the same offset. No hardware measurements.</footer>
+</main>
+<script src="examples/uncertainty.js"></script>
+<script>
+const get=id=>document.getElementById(id);
+function prepare(study){
+  const orders=lab.paths.map((path,j)=>{
+    const [bytes,...times]=study.vectors[study.ids[j]];
+    const gaps=times.map((t,i)=>t-study.opt[i]);
+    return {path,bytes,gaps,times,worst:Math.max(...times),peak:Math.max(...gaps),sum:times.reduce((a,b)=>a+b,0)};
+  });
+  const tie=(a,b)=>a.bytes-b.bytes || (a.path<b.path?-1:a.path>b.path?1:0);
+  const nominal=orders.slice().sort((a,b)=>a.times[0]-b.times[0]||tie(a,b))[0];
+  orders.sort((a,b)=>a.peak-b.peak||a.sum-b.sum||tie(a,b));
+  return {orders,nominal,opt:study.opt,min:Math.min(...orders.map(r=>r.worst))};
+}
+const cases={};
+for(const [key,study] of Object.entries(lab.cases))cases[key]=prepare(study);
+let offset=9;
+const budget=get('budget');
+function update(){
+  const study=cases[get('stage').value];
+  const {orders,nominal}=study;
+  const limit=Number(budget.value);
+  const feasible=orders.filter(r=>r.worst<=limit);
+  const pick=feasible[0];
+  get('cap').textContent=limit+' clocks';
+  for(const [key,value] of Object.entries({target:300,low:306,tight:307,wide:309,all:322})){
+    get(key).setAttribute('aria-pressed',String(limit===value));
+    get(key).onclick=()=>{budget.value=value;update()};
+  }
+  get('count').textContent=feasible.length+' / 720 feasible';
+  get('path').textContent=pick?pick.path.split('').join(' '):'None';
+  get('worst').textContent=pick?pick.worst:'–';
+  get('gap').textContent=pick?pick.peak:'–';
+  get('bytes').textContent=pick?pick.bytes:'–';
+  get('status').textContent=!pick?'No fixed order fits. The smallest feasible deadline here is '+study.min+' clocks.':
+    pick.peak===0?'One fixed order matches the best time at every offset. Compare 12 and 18 bytes at 300 clocks.':
+    'Maximum gap in clocks · Nominal '+nominal.peak+' · Selected '+pick.peak+' · Best without a deadline '+orders[0].peak+'.';
+  get('key').textContent='The reference can switch orders at each offset. The orange order stays fixed at '+nominal.path.split('').join(' ')+'. The green order minimizes the largest gap among orders meeting the deadline.';
+  get('chart').innerHTML=nominal.gaps.map((g,i)=>{
+    const other=pick?pick.gaps[i]:0;
+    const label='Offset '+i+', nominal gap '+g+(pick?', selected gap '+other:', infeasible');
+    return '<button aria-label="'+label+'" data-offset="'+i+'" aria-pressed="'+(i===offset)+'"><span class="bars"><i style="height:'+g*32/5+'px"></i><i style="height:'+other*32/5+'px"></i></span>'+i+'</button>';
+  }).join('');
+  const rotate=s=>s.slice(offset%s.length)+s.slice(0,offset%s.length);
+  get('readout').textContent='Offset '+offset+'  ·  Best '+study.opt[offset]+'  ·  Nominal '+nominal.times[offset]+
+    (pick?'  ·  Selected '+pick.times[offset]:'  ·  No feasible order')+'  |  Read '+rotate('1001')+'  Write '+rotate('10000');
+  const diff=pick?nominal.times[offset]-pick.times[offset]:0;
+  get('explain').textContent=!pick?'Only the nominal gaps are shown.':
+    diff===0?'Both fixed orders finish together at this offset.':
+    'At this offset the selected order finishes '+Math.abs(diff)+' clocks '+(diff>0?'earlier':'later')+' than the nominal order.';
+}
+get('chart').onclick=e=>{
+  const button=e.target.closest('button');
+  if(button){
+    offset=Number(button.dataset.offset);
+    update();
+    get('chart').querySelector('[aria-pressed="true"]').focus();
+  }
+};
+get('stage').onchange=update;
+budget.oninput=update;
+update();
+</script>
+</body></html>

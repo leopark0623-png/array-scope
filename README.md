@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which orders meet a 300-clock deadline at every start?
+
+Open [Deadline lab](uncertainty.html) from the extracted ZIP and choose **300**. With a 12-byte staging buffer, 540 of 720 tile orders finish within 300 clocks at every possible starting offset. With 18 bytes, all 720 do. The fastest worst-case time stays at 294 clocks. The extra storage makes the choice of order less critical.
+
+[Replay the missed store slot](docs/DEADLINES.md) · [Search under a deadline](robust.py) · [Results by offset](examples/uncertainty.csv)
+
 ## What changes in one clock?
 
 Open [One clock apart](phase.html) from the extracted ZIP. Two runs reach tile 0 with identical cache contents after reading 20 bytes. Starting its first multiply at clock 48 favors tile 1 next. Starting at 49 favors tile 2. Jump to **+4** to see a pending read delay a store. Both endings produce the same matrix.
@@ -133,6 +139,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Deadline checks](tests/test_robust.py) compare every one of the 57,600 demo combinations with C++ and with the browser table. [Viewer tests](tests/uncertainty.cjs) check all four buffer sizes at 30 deadlines and 20 offsets.
 - [Phase checks](tests/test_phase.py) compare the resumable scheduler with 43,920 compiled C++ permutations and 48 randomized CLI replays. The [four-run viewer](tests/phase.cjs) covers all 54 offsets.
 - [Edge checks](tests/test_edges.py) verify the standalone probe across 128 seeded epochs and exercise ordered CSV import and failure reporting. [Viewer tests](tests/divergence.cjs) compare 504 cell selections. The example generator recompiles three independent C++ mutations and replays each failing prefix.
 - [Register model](src/model.hpp) moves operands one link per tick. [Independent checks](tests/test_model.py) place each product directly at its expected cycle and compute prefix sums with Python integers. Cases include all 65,536 signed byte pairs, a 128³ workload, edge tiles, stalls, invalid input and 72 seeded randomized configurations.
@@ -144,4 +151,4 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## Scope
 
-This is a model of one specified architecture. It provides serial, whole-panel and resumable modes, counts cache slots in panels and injects deterministic global holds. Exact planning covers all three modes up to eight output tiles. The resumable planner assumes known periodic masks and a cold job without reset or replacement. Its bounded search extends to 128 tiles and can miss the optimum. All timing numbers are simulated. RTL equivalence, physical power, area and device throughput remain unmeasured.
+This is a model of one specified architecture. It provides serial, whole-panel and resumable modes, counts cache slots in panels and injects deterministic global holds. Exact planning covers all three modes up to eight output tiles. The resumable planner assumes known periodic masks and a cold job without reset or replacement. Its bounded search extends to 128 tiles and can miss the optimum. Unknown-start search is exact within eight tiles and one million route/offset pairs. All timing numbers are simulated. RTL equivalence, physical power, area and device throughput remain unmeasured.

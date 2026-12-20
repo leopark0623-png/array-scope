@@ -28,7 +28,11 @@ The [recovery sweep](RECOVERY.md) checks a different post-reset workload and an 
 
 The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across six configurations. Preserve the 48 versus 49 suffix reversal and the 147-clock tie with a 28-byte traffic gap. Keep a fixed-order fallback for bounded searches.
 
-## Next experiment — hardware comparison and uncertain service
+## Verified milestone — unknown starting phase
+
+[Deadline lab](DEADLINES.md) compares a fixed schedule against every joint phase. Preserve the 12 B versus 18 B case where the worst achievable latency stays at 294 clocks for an optimal route, yet 180 additional routes meet the 300-clock deadline. The offset 9 witness moves one accepted beat from 134 to 78 and one store from 146 to 141.
+
+## Next experiment — hardware comparison and bounded stalls
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Test sensitivity to unknown starting phase. Hold one route fixed across every joint phase, compare against phase-specific optima and minimize worst-case regret on small instances. Replay rotated masks in C++ and preserve a case where nominal and robust routes differ. Track control storage separately from payload and distinguish synthesis estimates from measurements.
+2. Move beyond a periodic phase shift. For a small job, derive a tight completion bound under a specified limit on consecutive blocked offers. Return an adversarial ready trace, replay it on the port and check the bound against exhaustive short traces. Test whether always taking the largest legal delay really maximizes latency when reads overlap computation.

@@ -27,6 +27,7 @@ viewer:
 	node tests/divergence.cjs
 	node tests/recovery.cjs
 	node tests/phase.cjs
+	node tests/uncertainty.cjs
 check: test viewer
 	$(PYTHON) -B examples/generate.py --check
 clean:
