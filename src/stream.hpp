@@ -28,6 +28,46 @@ struct StreamStats {
     int prefetched = 0, peak = 0, drain = 0, resets = 0, resumed = 0;
 };
 
+// The two active slots live in Panels until the tile retires. Other slots
+// stay in LRU order. A and B use disjoint tags, even at the same origin.
+class ResidentCache {
+    using Bytes = std::vector<std::int8_t>;
+    struct Line { int tag; Bytes bytes; };
+    std::vector<Line> idle;
+    int slots;
+
+    void take(int tag, bool predicted, Bytes& dest) {
+        auto it = std::find_if(idle.begin(),idle.end(),
+                               [tag](const Line& x){ return x.tag==tag; });
+        if ((it!=idle.end()) != predicted)
+            throw std::logic_error("resident cache disagrees with route");
+        if (!predicted) return;
+        if (!dest.empty()) throw std::logic_error("prefetch for a resident panel");
+        dest = std::move(it->bytes);
+        idle.erase(it);
+    }
+
+public:
+    explicit ResidentCache(int capacity) : slots(capacity) {
+        if (slots<2) throw std::invalid_argument("two panel slots required");
+    }
+    void reserve(const Tile& t, Panels& inputs) {
+        // Extract both hits before selecting any victims.
+        take(t.i,t.a_hit,inputs.a);
+        take(-1-t.j,t.b_hit,inputs.b);
+        while (int(idle.size())>slots-2) idle.erase(idle.begin());
+    }
+    int occupied(const Panels& inputs) const {
+        int n = inputs.size();
+        for (const auto& line : idle) n += int(line.bytes.size());
+        return n;
+    }
+    void release(const Tile& t, Panels&& inputs) {
+        idle.push_back({t.i,std::move(inputs.a)});
+        idle.push_back({-1-t.j,std::move(inputs.b)});
+    }
+};
+
 class Stream {
     struct Restart {};
     Problem p;
@@ -40,6 +80,38 @@ class Stream {
     int payload = 0;
     Beat port;
     Panels staged;
+    struct Capture {
+        int clock, generation, tile, row, col, resident;
+        bool a_hit, b_hit;
+        std::vector<PE> cells;
+    };
+    std::vector<Capture> captures;
+
+    void observe(const Mesh& mesh, const Tile& t, int id, int resident) {
+        if (!cfg.inspect) return;
+        if ((captures.size()+1)*mesh.cells().size()>200000)
+            throw std::invalid_argument("inspection exceeds 200000 PE samples");
+        captures.push_back({s.cycles,s.resets,id,t.i,t.j,resident,
+                            t.a_hit,t.b_hit,mesh.cells()});
+    }
+
+    void inspection(std::ostream& o) const {
+        o << R"(,"inspection":[)";
+        for (const auto& f : captures) {
+            if (&f!=&captures.front()) o << ',';
+            o << R"({"cycle":)" << f.clock << R"(,"generation":)" << f.generation
+              << R"(,"tile":)" << f.tile << R"(,"origin":[)" << f.row << ',' << f.col
+              << R"(],"hits":[)" << f.a_hit << ',' << f.b_hit
+              << R"(],"resident":)" << f.resident << R"(,"cells":[)";
+            for (const auto& pe : f.cells) {
+                if (&pe!=&f.cells.front()) o << ',';
+                o << '[' << int(pe.east.q>=0) << ',' << pe.east.value << ','
+                  << int(pe.south.q>=0) << ',' << pe.south.value << ',' << pe.sum << ']';
+            }
+            o << "]}";
+        }
+        o << ']';
+    }
 
     // Ordinals advance only on acceptance. A pending early beat keeps its
     // delay counter when the mesh stops and the port starts draining.
@@ -166,16 +238,17 @@ class Stream {
         sink.begin(s.resets,p.m,p.n,tiles);
         Matrix sums(p.m, std::vector<int>(p.n));
         Mesh mesh(cfg.size);
+        ResidentCache cache(cfg.cache); // Unwinding on reset destroys every line.
         for (int id=0;id<int(tiles.size());++id) {
             edge();  // Reset precedes promotion and resume accounting.
             Tile t = tiles[id];
             Panels inputs = std::move(staged);
             staged = Panels{};
             // A remapped prefix now occupies the demand cache slot.
-            t.early_a = !t.a_hit;
-            t.early_b = !t.b_hit;
+            t.early_a = t.early_b = true;
             s.resumed += int(!inputs.a.empty() && int(inputs.a.size()) < t.h*p.k)
                        + int(!inputs.b.empty() && int(inputs.b.size()) < t.w*p.k);
+            cache.reserve(t,inputs);
             while (true) {
                 request(id,inputs,false);
                 if (!port.valid()) break;
@@ -183,19 +256,23 @@ class Stream {
                 read(inputs,"load",id,-1);
             }
             inputs.ready(p,t);
+            int resident = cfg.inspect ? cache.occupied(inputs) : 0;
             mesh.clear();
             for (int step=0;step<p.k+t.h+t.w-2;++step) {
                 if (cfg.stalls && step%5 == 2) {
                     edge();
                     request(id+1,staged,true);
+                    observe(mesh,t,id,resident);
                     read(staged,"stall",id,step);
                 }
                 edge();
                 request(id+1,staged,true);
-                mesh.tick(p,t,step,inputs);
+                mesh.tick_cached(p.k,t,step,inputs);
+                observe(mesh,t,id,resident);
                 read(staged,"mac",id,step);
             }
             mesh.retire(t,sums,p.k);
+            cache.release(t,std::move(inputs));
             // Store has priority over new reads, never over a held offer.
             while (port.valid()) {
                 edge();
@@ -277,6 +354,7 @@ public:
               << R"(","commit_cycle":)" << s.cycles-1
               << R"(,"discarded_bytes":)" << discarded
               << R"(,"committed_bytes":)" << 4*p.m*p.n << '}';
+        if (cfg.inspect) inspection(o);
         o << R"(,"trace":[)";
         const char* digits = "0123456789abcdef";
         int tick=0;

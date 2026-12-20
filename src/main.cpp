@@ -41,6 +41,7 @@ Config options(int argc, char** argv) {
             else c.write_ready = s;
         }
         else if (key == "--stage") c.stage = number(s,0,4096,key);
+        else if (key == "--inspect") c.inspect = number(s,0,1,key);
         else if (key == "--trace") c.trace = number(s,0,1,key);
         else if (key == "--stalls") c.stalls = number(s,0,1,key);
         else if (key == "--order" && (s=="snake" || s=="row" || s=="col")) c.order = s;
@@ -68,6 +69,8 @@ Config options(int argc, char** argv) {
     if (c.scripted && (!c.resume || seen.count("--reset-at") ||
                        seen.count("--read-ready") || seen.count("--write-ready")))
         throw std::invalid_argument("delay replay needs --resume 1 without reset or masks");
+    if (c.inspect && !(c.resume && c.trace))
+        throw std::invalid_argument("inspection requires --resume 1 --trace 1");
     return c;
 }
 

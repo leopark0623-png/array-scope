@@ -11,7 +11,7 @@ using Matrix = std::vector<std::vector<int>>;
 struct Config {
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     bool stalls = false, trace = false;
-    bool resume = false, replace = false;
+    bool resume = false, replace = false, inspect = false;
     std::string commit_ready = "1";
     int reset_at = -1;
     std::string read_ready = "1", write_ready = "1";
@@ -222,6 +222,21 @@ public:
     void clear() { std::fill(grid.begin(), grid.end(), PE{}); }
     const std::vector<PE>& cells() const { return grid; }
     int tick(const Problem& p, const Tile& t, int step, const Panels& inputs) {
+        return advance(t,step,p.k,
+            [&](int r,int u) { return t.early_a ? inputs.a[r*p.k+u] : p.a[t.i+r][u]; },
+            [&](int v,int c) { return t.early_b ? inputs.b[v*t.w+c] : p.b[v][t.j+c]; });
+    }
+
+    // No reference to backing memory crosses this interface.
+    int tick_cached(int depth, const Tile& t, int step, const Panels& inputs) {
+        return advance(t,step,depth,
+            [&](int r,int u) { return int(inputs.a[r*depth+u]); },
+            [&](int v,int c) { return int(inputs.b[v*t.w+c]); });
+    }
+
+private:
+    template<class Left, class Top>
+    int advance(const Tile& t, int step, int depth, Left left, Top top) {
         int active = 0;
         for (int r = t.h - 1; r >= 0; --r) {
             for (int c = t.w - 1; c >= 0; --c) {
@@ -229,9 +244,9 @@ public:
                 auto& pe = grid[z];
                 int u = step - r, v = step - c;
                 pe.east = c ? grid[z-1].east :
-                    (0 <= u && u < p.k ? Token{u, t.early_a ? inputs.a[r*p.k+u] : p.a[t.i+r][u]} : Token{});
+                    (0 <= u && u < depth ? Token{u, left(r,u)} : Token{});
                 pe.south = r ? grid[z-size].south :
-                    (0 <= v && v < p.k ? Token{v, t.early_b ? inputs.b[v*t.w+c] : p.b[v][t.j+c]} : Token{});
+                    (0 <= v && v < depth ? Token{v, top(v,c)} : Token{});
                 if (pe.east.q != pe.south.q) throw std::logic_error("unpaired operands");
                 if (pe.east.q < 0) continue;
                 if (pe.count != pe.east.q) throw std::logic_error("skipped or replayed product");
@@ -242,6 +257,7 @@ public:
         }
         return active;
     }
+public:
     void retire(const Tile& t, Matrix& out, int depth) const {
         for (int r = 0; r < t.h; ++r)
             for (int c = 0; c < t.w; ++c) {

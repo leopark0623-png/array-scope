@@ -48,7 +48,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Storage tradeoffs](STORAGE.md) compare nondominated designs under an input payload limit. Preserve the seven-byte reversal and both 84-byte points. Continue to separate allocated slot size, resident payload and actual read traffic.
 
-## Next experiment — hardware comparison and data movement
+## Verified milestone — resident cache replay
+
+[Signed panel reuse](CACHE.md) feeds the resumable mesh from retained data. Preserve both stale-byte cases, the first divergent edge at clock 16, two 84-byte occupancy checks, reset isolation and the existing trace when inspection is off.
+
+## Next experiment — hardware comparison and failure isolation
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Make cache hits in the resumable C++ stream consume retained INT8 payload. The current model tracks tags and sources hits from the original matrix. Compare actual residency with the storage estimates, protect both operands during replacement, invalidate on reset and inject a stale-byte fault. Reuse the isolated mesh checker at the stream boundary so a zero multiplier cannot hide corruption.
+2. Reduce a failing stream capture to a replayable job and wait script. Track a wrong operand back to its accepted beat and cache reuse, preserve the first divergent field during reduction and check the reduced case against a fresh run. Cover replacement across reset and corrupted captures.

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · A silent cache fault</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#12364a;background:#f2f6f6;font:15px/1.45 "DejaVu Sans",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1010px;margin:auto;padding:26px 22px}
+header{border-top:4px solid #007467;padding:14px 0 18px}
+small{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+header small,.good{color:#00695f}h1,h2,p{margin:0}
+h1{font-size:clamp(29px,4vw,43px);letter-spacing:-.05em;line-height:1.15;margin:5px 0 10px}
+h2{font-size:18px;letter-spacing:-.02em}p,footer{color:#476171}
+section,article{background:white;border:1px solid #cddddd;border-radius:12px;padding:18px 20px}
+section,.pair{margin-bottom:14px}
+.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px}
+button{font:inherit;color:inherit;font-weight:bold;padding:7px 12px;border-radius:7px;background:white;border:1px solid #bacdd2;cursor:pointer}
+button:hover{background:#e7f2f2}button[aria-pressed=true]{background:#103449;border-color:#103449;color:white}
+button:focus-visible{outline:3px solid #e6952a;outline-offset:2px}
+#track{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:13px 0 10px}
+#track button{padding:8px 0;font-size:17px}#track span{display:block;font-size:11px;font-weight:500}
+#track .error{border:2px solid #bf4d1b;background:#ffede3;color:#95350d}
+#track .error[aria-pressed=true]{color:white;background:#ac3f10}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+article{border-top:4px solid #007467}article+article{border-color:#bc4c1c}
+.bad{color:#a43a0e}.badge{font-weight:bold;background:#e2f4eb;color:#006252;font-size:13px;border-radius:6px;padding:4px 9px}
+.badge.bad{color:#9e370c;background:#ffede3}
+.values{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}
+.values div{background:#eff4f6;border-radius:8px;text-align:center;padding:9px 0}
+.values div.bad,.matrix .bad{background:#ffe7d9}
+.values b{font-size:31px;display:block;line-height:1.2}
+.matrix{display:grid;grid-template-columns:repeat(2,55px);gap:4px}
+.matrix b{text-align:center;background:#eff4f6;padding:5px;border-radius:5px}
+.final{border-top:1px solid #dce6e8;margin-top:13px;padding-top:12px}
+#detail{margin-top:8px}footer{font-size:13px}.note{font-size:13px}
+@media(max-width:680px){main{padding:13px 10px}.pair{grid-template-columns:1fr;gap:10px}section,article{padding:13px}#track{grid-template-columns:repeat(4,1fr)}.values b{font-size:24px}button{font-size:13px}.matrix{grid-template-columns:repeat(2,43px)}}
+</style>
+<main>
+<header><small>ArrayScope &nbsp; / &nbsp; Cache verification</small>
+<h1>Can the wrong byte pass a test?</h1>
+<p>One build reuses the correct row. The other injects a byte from an evicted row on a cache hit. Change one multiplier and compare what the output test catches.</p></header>
+<section>
+<div class="row"><h2>Multiplier B[0,1]</h2><div><button id="zero">0 · Mask fault</button> <button id="one">1 · Expose fault</button></div></div>
+<div id="track" aria-label="Compute clocks"></div>
+<div class="row"><p class="note">Compute clocks only. Orange marks a register mismatch.</p><button id="jump">First mismatch</button></div>
+</section>
+<div class="pair"><article><h2 class="good">Reference build</h2><div id="clean"></div></article>
+<article><h2 class="bad">Injected fault</h2><div id="fault"></div></article></div>
+<section aria-live="polite">
+<div class="row"><h2 id="location"></h2><span id="status"></span></div>
+<p id="detail"></p></section>
+<footer>Recorded C++ simulation · 1 × 1 processing element · signed INT8 inputs · 2 cache slots · 2 B stage · zero-based coordinates. Each output takes two multiply-accumulate steps. The matrices show the completed job at every selection.</footer>
+</main>
+<script src="examples/cache.js"></script>
+<script>
+const get=id=>document.getElementById(id);
+let mode=0,index=4;
+function panel(frame,reference,output,golden){
+ const measured=frame.cells[0], expected=reference.cells[0];
+ const box=[1,3,4].map((key,i)=>'<div class="'+(measured[key]!==expected[key]?'bad':'')+'"><small>'+['East A','South B','Sum'][i]+'</small><b>'+measured[key]+'</b></div>').join('');
+ const matrix=output.flat().map((v,i)=>'<b class="'+(v!==golden.flat()[i]?'bad':'')+'">'+v+'</b>').join('');
+ const sources=frame.hits.map((v,i)=>(i?'B':'A')+' '+(v?'hit':'miss')).join(' · ');
+ const same=output.flat().every((v,i)=>v===golden.flat()[i]);
+ return '<div class="values">'+box+'</div><p>'+sources+' · '+frame.resident+' B resident</p><div class="row final"><div><small>Final matrix</small><br><span class="'+(same?'good':'bad')+'">'+(same?'Matches product':'Wrong product')+'</span></div><div class="matrix">'+matrix+'</div></div>';
+}
+function render(){
+ const data=cases[mode],ref=data.correct[index],bad=data.corrupt[index];
+ get("zero").setAttribute('aria-pressed',String(!mode));
+ get("one").setAttribute('aria-pressed',String(!!mode));
+ get('track').innerHTML=data.correct.map((f,i)=>{
+   const flag=data.errors.some(e=>e.cycle===f.cycle);
+   return '<button data-i="'+i+'" class="'+(flag?'error':'')+'" aria-pressed="'+(i===index)+'" aria-label="Clock '+f.cycle+(flag?', mismatch':'')+'">'+f.cycle+'<span>C['+f.origin+']</span></button>';
+ }).join('');
+ get('clean').innerHTML=panel(ref,ref,data.clean,data.clean);
+ get('fault').innerHTML=panel(bad,ref,data.fault,data.clean);
+ get('location').textContent='Clock '+ref.cycle+' · C['+ref.origin+']';
+ const error=data.errors.find(e=>e.cycle===ref.cycle);
+ get('status').className=error?'badge bad':'badge';
+ get('status').textContent=error?'Mismatch in '+error.fields.join(' and '):'Registers agree';
+ let explanation='Both builds consume the same operands here. The first difference occurs at clock 16.';
+ if(ref.cycle===16)explanation=mode?'The stale byte changes the first product from 9 to −7. The next addition preserves the 16-count error.':'The cache tag is correct, but A supplies −7 instead of 9. Multiplication by zero hides the fault in both the accumulator and the final matrix.';
+ if(ref.cycle===17)explanation=mode?'Both builds add −15. The previous error remains in the accumulator, so C[1,1] becomes −22 instead of −6.':'Both builds add −15 to zero. All registers agree again. Only the earlier operand check caught the fault.';
+ if(ref.cycle>17)explanation=mode?'The next tile starts with a cleared accumulator. The wrong value already stored in C[1,1] remains.':'The next tile runs normally. Checking only the completed matrix would miss the stale byte.';
+ get('detail').textContent=explanation;
+}
+get('zero').onclick=()=>{mode=0;render()};
+get('one').onclick=()=>{mode=1;render()};
+get('jump').onclick=()=>{index=cases[mode].correct.findIndex(f=>f.cycle===cases[mode].errors[0].cycle);render()};
+get('track').onclick=e=>{
+ const b=e.target.closest("button");
+ if(b){index=+b.dataset.i;render();get('track').children[index].focus()}
+};
+render();
+</script>
+</html>

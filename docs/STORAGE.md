@@ -32,7 +32,7 @@ The two replays return the same matrix. The optimizer also considers **unused sp
 
 ## Allocation and occupancy
 
-The cache simulator tracks tags and sources hits from the original matrix. It cannot expose a physical cache data fault. The analysis charges each interchangeable slot the size of the largest input panel in this job. With INT8 inputs and tile edge D, that is K × min(D, max(M,N)) bytes. A partial edge panel reserves the same slot but contributes only its actual payload to the peak valid cache bytes. Tags distinguish A row panels from B column panels. A pair is reserved atomically, with both hits protected before eviction.
+The storage search tracks tags and panel sizes. The [resumable C++ replay](CACHE.md) retains the signed bytes and checks occupancy against those predictions. The analysis charges each interchangeable slot the size of the largest input panel in this job. With INT8 inputs and tile edge D, that is K × min(D, max(M,N)) bytes. A partial edge panel reserves the same slot but contributes only its actual payload to the peak valid cache bytes. Tags distinguish A row panels from B column panels. A pair is reserved atomically, with both hits protected before eviction.
 
 In B, three 2-byte slots reserve six bytes. At most five valid bytes reside in those slots along the chosen route. The one staging byte is separate. The demo reports peak staging for the displayed witness. Cache and stage peaks need not coincide. These are logical input payload estimates. They exclude tags, packing overhead, physical SRAM granularity, accumulators, outputs, wires and controller state.
 

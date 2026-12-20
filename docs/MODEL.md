@@ -53,7 +53,7 @@ With staging enabled, the JSON adds `stage`, `peak_bytes`, `hidden` (read clocks
 
 ## Resumable port
 
-Use `--resume 1` for all rules in this section. With S = 0 the consumer requests every miss on demand. With S > 0, a one-tile lookahead controller may retain a prefix of either or both panels. The fixed tile route and cache hit decisions come from the original cold-cache model. Input matrices are immutable. On a hit the mesh reads the corresponding original values. On a miss it consumes a complete packed byte vector assembled from accepted beats.
+Use `--resume 1` for all rules in this section. With S = 0 the consumer requests every miss on demand. With S > 0, a one-tile lookahead controller may retain a prefix of either or both panels. The fixed tile route and cache hit decisions come from the original cold-cache model. Input matrices are immutable. On a hit the mesh consumes the [retained INT8 panel](CACHE.md) from the current attempt. Use `--inspect 1 --trace 1` with `--resume 1` to record occupancy and mesh registers. On a miss it consumes a complete packed byte vector assembled from accepted beats.
 
 1. At a tile boundary remap staged prefixes into the demand slots in zero modeled time. Fill remaining misses in A then B order. Steps cannot start until both operands are complete.
 2. On each compute or hold clock offer at most one beat of the next tile's missed inputs. Issue A first. The next beat contains min(W, remaining panel bytes). The whole beat must fit S. Never skip over a beat that cannot fit. Ignore future ready signals and future holds.

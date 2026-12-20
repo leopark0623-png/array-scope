@@ -34,6 +34,7 @@ viewer:
 	node tests/waits.cjs
 	node tests/orders.cjs
 	node tests/storage.cjs
+	node tests/cache.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
