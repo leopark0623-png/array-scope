@@ -68,7 +68,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Output bank audit](BANK.md) distinguishes accepted data, provisional writes and the committed result. Preserve all 113 pairs, including the 26 changed outputs in the temporary variant, the address 5 shape change and the last-write and commit races.
 
-## Next experiment — hardware comparison and storage costs
+## Verified milestone — retained output and capacity
+
+[Three-job replay](RETENTION.md) tracks a visible matrix through cancellation and retry. Preserve all 61 reset positions, the 95/96 B admission boundary, the 87 B simultaneous peak and the commit race at clocks 92 and 93.
+
+## Next experiment — hardware comparison and memory allocation
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Measure the simulated storage cost of atomic publication. Account for the previous visible matrix, pending bank, stage and resident panels at the same edge. Check a capacity boundary with a shape change, including cancellation and retry. Distinguish live payload from allocated capacity and synthesis results.
+2. Compare fixed cache and stage partitions against reallocation between jobs under a common capacity and deadline. Anchor cancellation to the same update event so scheduling cannot silently change the workload. Check the optimum by exhaustive enumeration on small cases and test the boundary one byte below it.

@@ -44,8 +44,8 @@ def build_mutant(folder, gated=False):
                 text = replace_once(text,'void reserve(const Tile& t, Panels& inputs) {',
                                     'void reserve(const Tile& t, Panels& inputs, bool blocked) { arm = blocked;')
                 text = replace_once(text,'    Panels staged;', '    Panels staged; bool blocked_a = false;')
-                text = replace_once(text,'        sink.begin(s.resets,p.m,p.n,tiles);',
-                                    '        blocked_a = false; sink.begin(s.resets,p.m,p.n,tiles);')
+                text = replace_once(text,'        sink.begin(generation,p.m,p.n,tiles);',
+                                    '        blocked_a = false; sink.begin(generation,p.m,p.n,tiles);')
                 text = replace_once(text,'            cache.reserve(t,inputs);',
                                     '            cache.reserve(t,inputs,blocked_a); blocked_a = false;')
                 text = replace_once(text,'        if (fire) {\n            auto& v = port.panel',

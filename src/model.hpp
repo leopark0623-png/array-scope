@@ -12,6 +12,8 @@ struct Config {
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     bool stalls = false, trace = false;
     bool resume = false, replace = false, inspect = false, audit_output = false;
+    bool retain = false;
+    int capacity = -1;
     std::string commit_ready = "1";
     int reset_at = -1;
     std::string read_ready = "1", write_ready = "1";

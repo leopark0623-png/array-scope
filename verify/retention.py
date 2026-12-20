@@ -1,0 +1,104 @@
+"""Check a retained result against independent absolute-time schedules and LRU tags."""
+from pathlib import Path
+import sys
+from .edges import require
+from .stores import reference
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tests'))
+from test_replace import calendar
+from test_stream import sample
+from test_model import layout
+
+
+def allocation(jobs,d,slots,stage):
+    lengths = [4*len(a)*len(b[0]) for a,b in jobs]
+    largest = max(len(b)*max(h,w) for a,b in jobs
+                  for _,_,h,w in layout(len(a),len(b[0]),d,'row'))
+    return dict(bank_a=lengths[0],bank_b=max(lengths[1:]),slot=largest,
+                capacity=lengths[0]+max(lengths[1:])+slots*largest+stage)
+
+
+def annotate(log,job,gen,first_bytes,opts):
+    """Derive occupancy from tag timestamps and accepted packets, never DUT counters."""
+    d,order,slots = opts[:3]
+    a,b = job
+    n = len(b[0])
+    tiles = list(layout(len(a),n,d,order))
+    stamps = {}
+    current = None
+    staged = 0
+    for e in log:
+        tile = e['tile']
+        done = e['panel']=='K' and e['ready']
+        if tile>=0 and current!=tile:
+            current = tile
+            i,j,h,w = tiles[tile]
+            active = {('A',i):h*len(b),('B',j):w*len(b)}
+            # Keep both current tags, then the most recently used idle tags.
+            missing = sum(v for k,v in active.items() if k not in stamps)
+            for ix,(tag,length) in enumerate(active.items()):
+                stamps[tag] = (tile*2+ix,length)
+            kept = sorted(stamps,key=stamps.get,reverse=True)[:slots]
+            stamps = {k:stamps[k] for k in kept}
+            full = sum(v for _,v in stamps.values())
+            cache = full-missing+staged
+        if e['panel'] in ('A','B') and not e['early'] and e['ready']:
+            cache += len(e['data'])//2
+        if e['phase'] in ('mac','stall','store','drain'):
+            require(cache==full,'reference cache incomplete')
+        staged = e['fill']
+        if done:
+            cache = 0
+        visible = gen if done else (0 if gen else -1)
+        size = 4*len(a)*n
+        published = size if done else (first_bytes if gen else 0)
+        e.update(visible=visible,visible_bytes=published,reserved_bytes=0 if done else size,
+                 cache_bytes=cache,live=cache+staged+published+e['pending'])
+
+
+def check(run,jobs,opts,reset):
+    require(len(jobs)==3 and run['reset_at']==reset,'wrong retained sequence')
+    d,order,slots,width,stage,holds,read,write,commit = opts
+    require((run['size'],run['order'],run['cache'],run['bandwidth'],run['stage'],
+             run['stalls'],run['read_ready'],run['write_ready'])==opts[:8],'wrong configuration')
+    cap = allocation(jobs,d,slots,stage)
+    expected = []
+    discarded = 0
+    routes = []
+    for gen,job in enumerate(jobs):
+        result,origins,log = calendar(job,len(expected),gen,*opts)
+        routes.append(reference(job,d,order)[2])
+        annotate(log,job,gen,cap['bank_a'],opts)
+        if gen==0:
+            require(run['initial']==result and reset>=len(log),'invalid initial publication')
+            expected.extend(log)
+        elif gen==1 and reset<len(expected)+len(log):
+            expected.extend(log[:reset-len(expected)])
+            discarded = expected[-1]['pending']
+            expected.append(dict(sample(reset,'reset'),generation=1,visible=0,
+                visible_bytes=cap['bank_a'],live=cap['bank_a'],reserved_bytes=0,
+                cache_bytes=0,pending=0))
+        else:
+            expected.extend(log)
+            break
+    require(len(run['trace'])==run['stats']['cycles']==len(expected),'length mismatch')
+    require(run['c']==result and run['origins']==origins,'wrong final matrix or route')
+    require(run['stats']['resets']==gen-1,'wrong reset count')
+    final_size = len(result)*len(result[0])*4
+    require(run['transaction']==dict(generation=gen,commit_ready=commit,
+            discarded_bytes=discarded,committed_bytes=final_size,commit_cycle=len(expected)-1),
+            'wrong final transaction')
+    stores = []
+    for got,e in zip(run['trace'],expected):
+        require(got==e,f"retention mismatch at clock {e['cycle']}")
+        if e['panel']=='C' and e['ready']:
+            indices = routes[e['generation']][e['tile']]
+            for lane,value in enumerate(bytes.fromhex(e['data'])):
+                stores.append([e['cycle'],indices[e['offset']+lane],value])
+    require(len(stores)==run['stats']['write_bytes']==cap['bank_a']+discarded+final_size,
+            'wrong write count')
+    if 'stores' in run:
+        require(run['stores']==stores,'store mismatch')
+    cap['peak_live'] = max(e['live'] for e in expected)
+    require(run['footprint']==cap,'wrong memory totals')
+    return cap

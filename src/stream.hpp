@@ -72,7 +72,18 @@ class Stream {
     struct Restart {};
     Problem p;
     OutputSink sink;
-    int discarded = 0;
+    int discarded = 0, generation = 0;
+    Matrix previous;
+    struct Usage { int cache, visible, reserved, live; };
+    std::vector<Usage> usage;
+    int cache_bytes = 0, slot_bytes = 0, bank_a = 0, bank_b = 0, peak_live = 0;
+    int capacity() const { return slot_bytes*cfg.cache + cfg.stage + bank_a + bank_b; }
+
+    void retain_previous() const {
+        if (cfg.retain && generation>0 && (sink.visible()!=0 || sink.snapshot()!=previous))
+            throw std::logic_error("published matrix changed before commit");
+    }
+
     const Config& cfg;
     std::vector<Tile> tiles;
     StreamStats s;
@@ -92,7 +103,7 @@ class Stream {
         if (!cfg.inspect) return;
         if ((captures.size()+1)*mesh.cells().size()>200000)
             throw std::invalid_argument("inspection exceeds 200000 PE samples");
-        captures.push_back({s.cycles,s.resets,id,t.i,t.j,resident,
+        captures.push_back({s.cycles,generation,id,t.i,t.j,resident,
                             t.a_hit,t.b_hit,mesh.cells()});
     }
 
@@ -143,7 +154,15 @@ class Stream {
             payload += int(port.bytes.size());
             if (s.cycles >= 100000 || payload > 2000000)
                 throw std::invalid_argument("stream trace limit exceeded");
-            log.push_back({phase,id,step,staged.size(),accepted,port,s.resets,
+            if (cfg.retain) {
+                int live = cache_bytes+staged.size()+sink.visible_bytes()+sink.buffered();
+                if (cache_bytes>slot_bytes*cfg.cache || sink.buffered()>sink.reserved_bytes() ||
+                    sink.visible_bytes()+sink.reserved_bytes()>bank_a+bank_b || live>capacity())
+                    throw std::logic_error("payload exceeds reserved capacity");
+                peak_live = std::max(peak_live,live);
+                usage.push_back({cache_bytes,sink.visible_bytes(),sink.reserved_bytes(),live});
+            }
+            log.push_back({phase,id,step,staged.size(),accepted,port,generation,
                            sink.buffered(),sink.visible()});
         }
         ++s.cycles;
@@ -156,8 +175,13 @@ class Stream {
         if (s.cycles != cfg.reset_at) return;
         port = Beat{};
         staged = Panels{};
-        discarded += sink.abort(s.resets);
+        if (cfg.retain && generation==0)
+            throw std::invalid_argument("reset must follow the initial commit");
+        cache_bytes = 0;
+        discarded += sink.abort(generation);
+        retain_previous();
         record("reset",-1,-1,false);
+        ++generation;
         ++s.resets;
         throw Restart{};
     }
@@ -173,7 +197,7 @@ class Stream {
         int start = int(left ? partial.a.size() : partial.b.size());
         int count = std::min(cfg.bandwidth, (left ? a : b)-start);
         if (count <= 0 || (early && count + partial.size() > cfg.stage)) return;
-        port = {left ? 'A' : 'B', id, start, early, {}, s.resets};
+        port = {left ? 'A' : 'B', id, start, early, {}, generation};
         for (int x = start; x < start + count; ++x)
             port.bytes.push_back(left ? p.a[t.i+x/p.k][x%p.k] : p.b[x/t.w][t.j+x%t.w]);
     }
@@ -185,6 +209,7 @@ class Stream {
             if (port.tile != id + int(port.early) || port.offset != int(v.size()))
                 throw std::logic_error("read discontinuity");
             for (int x : port.bytes) v.push_back(std::int8_t(x));
+            if (cfg.retain && !port.early) cache_bytes += int(port.bytes.size());
             s.read_bytes += int(port.bytes.size());
             if (port.early) {
                 s.prefetched += int(port.bytes.size());
@@ -204,7 +229,7 @@ class Stream {
             edge();
             if (!port.valid()) {
                 int start = sent;
-                port = {'C',id,start,false,{},s.resets};
+                port = {'C',id,start,false,{},generation};
                 for (int x=start; x<std::min(start+cfg.bandwidth,length); ++x) {
                     std::uint32_t word = sums[t.i+(x/4)/t.w][t.j+(x/4)%t.w];
                     port.bytes.push_back((word >> (8*(x%4))) & 255u);
@@ -224,20 +249,32 @@ class Stream {
     // In replacement mode even a completed final beat is provisional.
     void publish() {
         if (!cfg.replace) {
-            sink.commit(s.resets);
+            sink.commit(generation);
             return;
         }
-        port = {'K',-1,0,false,{},s.resets};
+        port = {'K',-1,0,false,{},generation};
         do {
             edge();
             bool fire = handshake();
-            if (fire) sink.commit(port.generation);
+            if (fire) {
+                retain_previous();
+                sink.commit(port.generation);
+                cache_bytes = 0;
+            }
             record("commit",-1,-1,fire);
         } while (port.valid());
     }
 
+    void select_job(const Problem& job) {
+        p = job;
+        Config cold = cfg;
+        cold.stage = 0;
+        cold.trace = false;
+        tiles = schedule(p,cold).tiles;
+    }
+
     Matrix attempt() {
-        sink.begin(s.resets,p.m,p.n,tiles);
+        sink.begin(generation,p.m,p.n,tiles);
         Matrix sums(p.m, std::vector<int>(p.n));
         Mesh mesh(cfg.size);
         ResidentCache cache(cfg.cache); // Unwinding on reset destroys every line.
@@ -251,6 +288,7 @@ class Stream {
             s.resumed += int(!inputs.a.empty() && int(inputs.a.size()) < t.h*p.k)
                        + int(!inputs.b.empty() && int(inputs.b.size()) < t.w*p.k);
             cache.reserve(t,inputs);
+            if (cfg.retain) cache_bytes = cache.occupied(inputs);
             while (true) {
                 request(id,inputs,false);
                 if (!port.valid()) break;
@@ -294,7 +332,11 @@ public:
     const std::vector<Sample>& samples() const { return log; }
     const StreamStats& stats() const { return s; }
 
-    Matrix run(const Problem* replacement) {
+    const Matrix& initial() const { return previous; }
+
+    Matrix run(const Problem* replacement, const Problem* update = nullptr) {
+        if (cfg.retain != (update != nullptr) || (update && !replacement))
+            throw std::logic_error("missing or unexpected update");
         if (cfg.replace != (replacement != nullptr))
             throw std::logic_error("missing or unexpected replacement");
         if (cfg.scripted) {
@@ -305,15 +347,23 @@ public:
                 throw std::logic_error("unused beat delays");
             return result;
         }
+        if (update) {
+            // Bank A holds the first publication until B commits. Aborted and
+            // replacement jobs share B. Cache slots fit any panel in the sequence.
+            bank_a = 4*p.m*p.n;
+            bank_b = 4*std::max(update->m*update->n,replacement->m*replacement->n);
+            const Problem* jobs[] = {&p,update,replacement};
+            for (const Problem* job : jobs)
+                slot_bytes = std::max(slot_bytes,job->k*std::min(cfg.size,std::max(job->m,job->n)));
+            if (cfg.capacity>=0 && cfg.capacity<capacity())
+                throw std::invalid_argument("retention requires "+std::to_string(capacity())+" bytes");
+            previous = attempt();
+            ++generation;
+            select_job(*update);
+        }
         try { return attempt(); }
         catch (const Restart&) {
-            if (replacement) {
-                p = *replacement;
-                Config cold = cfg;
-                cold.stage = 0;
-                cold.trace = false;
-                tiles = schedule(p,cold).tiles;
-            }
+            if (replacement) select_job(*replacement);
             return attempt();
         }
     }
@@ -356,6 +406,10 @@ public:
               << R"(","commit_cycle":)" << s.cycles-1
               << R"(,"discarded_bytes":)" << discarded
               << R"(,"committed_bytes":)" << 4*p.m*p.n << '}';
+        if (cfg.retain)
+            o << R"(,"footprint":{"bank_a":)" << bank_a << R"(,"bank_b":)" << bank_b
+              << R"(,"slot":)" << slot_bytes << R"(,"capacity":)" << capacity()
+              << R"(,"peak_live":)" << peak_live << '}';
         if (cfg.audit_output) {
             o << R"(,"stores":[)";
             for (const auto& entry : stores) {
@@ -379,6 +433,11 @@ public:
               << R"(,"early":)" << b.early << R"(,"data":")";
             for (int x : b.bytes) o << digits[(x&255)>>4] << digits[x&15];
             o << '"';
+            if (cfg.retain) {
+                const auto& u = usage.at(tick-1);
+                o << R"(,"cache_bytes":)" << u.cache << R"(,"visible_bytes":)" << u.visible
+                  << R"(,"reserved_bytes":)" << u.reserved << R"(,"live":)" << u.live;
+            }
             if (cfg.replace)
                 o << R"(,"generation":)" << f.generation
                   << R"(,"pending":)" << f.pending

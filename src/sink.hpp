@@ -22,6 +22,8 @@ public:
     // Passive simulation observation, never a consumer-visible snapshot.
     struct Store { int clock, address, value; };
     int visible() const { return published.generation; }
+    int visible_bytes() const { return int(published.data.size()); }
+    int reserved_bytes() const { return int(pending.data.size()); }
     int buffered() const { return count; }
 
     void begin(int generation, int rows, int cols, const std::vector<Tile>& tiles) {

@@ -30,6 +30,8 @@ Config options(int argc, char** argv) {
         else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
         else if (key == "--delays") c.scripted = number(s,0,1,key);
         else if (key == "--resume") c.resume = number(s,0,1,key);
+        else if (key == "--retain") c.retain = number(s,0,1,key);
+        else if (key == "--capacity") c.capacity = number(s,0,1000000000,key);
         else if (key == "--replace") c.replace = number(s,0,1,key);
         else if (key == "--reset-at") c.reset_at = number(s,0,1000000000,key);
         else if (key == "--read-ready" || key == "--write-ready" || key == "--commit-ready") {
@@ -70,6 +72,10 @@ Config options(int argc, char** argv) {
     if (c.scripted && (!c.resume || seen.count("--reset-at") ||
                        seen.count("--read-ready") || seen.count("--write-ready")))
         throw std::invalid_argument("delay replay needs --resume 1 without reset or masks");
+    if (c.retain && !(c.replace && c.trace))
+        throw std::invalid_argument("retention requires --replace 1 --trace 1");
+    if (c.capacity>=0 && !c.retain)
+        throw std::invalid_argument("capacity requires --retain 1");
     if (c.audit_output && !(c.replace && c.trace))
         throw std::invalid_argument("output audit requires --replace 1 --trace 1");
     if (c.inspect && !(c.resume && c.trace))
@@ -119,15 +125,19 @@ void frame(int cycle, const char* phase, int tile, int step, const Mesh* mesh, i
     cout << "]}";
 }
 
-void run(const Config& cfg, const Problem& p, const Problem* replacement) {
+void run(const Config& cfg, const Problem& p, const Problem* replacement, const Problem* update) {
     if (cfg.resume) {
         Config base = cfg;
         base.stage = 0;
         base.trace = false;
         Plan route = schedule(p,base);
         Stream stream(p,cfg,route);
-        Matrix out = stream.run(replacement);
+        Matrix out = stream.run(replacement,update);
         stream.report(cout);
+        if (cfg.retain) {
+            cout << R"(,"initial":)";
+            print_matrix(stream.initial());
+        }
         cout << R"(,"c":)";
         print_matrix(out);
         cout << "}\n";
@@ -175,7 +185,8 @@ int main(int argc, char** argv) {
     std::cin.tie(nullptr);
     try {
         auto cfg = options(argc,argv);
-        Problem first = read_problem(), second{};
+        Problem first = read_problem(), update{}, second{};
+        if (cfg.retain) update = read_problem();
         if (cfg.replace) second = read_problem();
         if (cfg.scripted) {
             auto base = cfg;
@@ -194,7 +205,7 @@ int main(int argc, char** argv) {
         }
         std::string extra;
         if (std::cin >> extra) throw std::invalid_argument("unexpected trailing input");
-        run(cfg, first, cfg.replace ? &second : nullptr);
+        run(cfg, first, cfg.replace ? &second : nullptr, cfg.retain ? &update : nullptr);
         return 0;
     } catch (const std::invalid_argument& e) {
         std::cerr << "Input error: " << e.what() << '\n';
