@@ -56,7 +56,8 @@ def annotate(log,job,gen,first_bytes,opts):
                  cache_bytes=cache,live=cache+staged+published+e['pending'])
 
 
-def check(run,jobs,opts,reset,splits=None,cost=0):
+def check(run,jobs,opts,reset,splits=None,cost=0,wait=0):
+    require(run.get('retry_wait',0)==wait,'wrong retry wait')
     require(len(jobs)==3 and run['reset_at']==reset,'wrong retained sequence')
     d,order,slots,width,stage,holds,read,write,commit = opts
     require((run['size'],run['order'],run['cache'],run['bandwidth'],run['stage'],
@@ -77,12 +78,16 @@ def check(run,jobs,opts,reset,splits=None,cost=0):
         l,s = splits[gen]
         local = (d,order,l,width,s,holds,read,write,commit)
         delay = cost if gen and splits[gen]!=splits[gen-1] else 0
+        setup = delay
+        if gen==2:
+            delay += wait
         start = len(expected)
         result,origins,log = calendar(job,start+delay,gen,*local)
         routes.append(reference(job,d,order)[2])
         annotate(log,job,gen,cap['bank_a'],local)
         size = 4*len(job[0])*len(job[1][0])
-        log[:0] = [dict(sample(t,'switch'),generation=gen,visible=0,
+        log[:0] = [dict(sample(t,'switch' if t<start+setup else 'wait'),
+                        generation=gen,visible=0,
                         visible_bytes=cap['bank_a'],live=cap['bank_a'],reserved_bytes=size,
                         cache_bytes=0,pending=0) for t in range(start,start+delay)]
         if gen==0:

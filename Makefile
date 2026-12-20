@@ -12,13 +12,16 @@ build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/sink.hpp
 build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/sink.cpp -o $@
+build/blind: tests/blind.cpp src/model.hpp src/stream.hpp src/sink.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) tests/blind.cpp -o $@
 build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/sink.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/enumerate.cpp -o $@
 build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/sink.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/waits.cpp -o $@
-test: all build/sink-test build/enumerate build/waits
+test: all build/sink-test build/enumerate build/waits build/blind
 	./build/sink-test
 	$(PYTHON) -B -m unittest discover -s tests -v
 demo: all build/waits
@@ -41,8 +44,9 @@ viewer:
 	node tests/bank.cjs
 	node tests/retention.cjs
 	node tests/partition.cjs
+	node tests/blind.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/arrayscope build/probe build/sink-test build/enumerate build/waits
+	rm -f build/arrayscope build/probe build/sink-test build/enumerate build/waits build/blind

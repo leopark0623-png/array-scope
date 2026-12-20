@@ -30,6 +30,7 @@ Config options(int argc, char** argv) {
         else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
         else if (key == "--delays") c.scripted = number(s,0,1,key);
         else if (key == "--resume") c.resume = number(s,0,1,key);
+        else if (key == "--retry-wait") c.retry_wait = number(s,0,4096,key);
         else if (key == "--switch-cost") c.switch_cost = number(s,0,4096,key);
         else if (key == "--later-splits") {
             std::string_view rest(s);
@@ -90,6 +91,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("retention requires --replace 1 --trace 1");
     if (!c.later_splits.empty() && !c.retain)
         throw std::invalid_argument("--later-splits requires --retain 1");
+    if (seen.count("--retry-wait") && !c.retain)
+        throw std::invalid_argument("--retry-wait requires --retain 1");
     if (seen.count("--switch-cost") && c.later_splits.empty())
         throw std::invalid_argument("--switch-cost requires --later-splits");
     if (c.capacity>=0 && !c.retain)

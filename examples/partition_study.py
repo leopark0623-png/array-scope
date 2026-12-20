@@ -27,10 +27,12 @@ def command(opts,splits,cost,reset,capacity):
                                      '--switch-cost',str(cost)]
 
 
-def replay(binary,jobs,opts,capacity,cut,cost,plan):
+def replay(binary,jobs,opts,capacity,cut,cost,plan,wait=0):
     local,args = command(opts,plan.splits,cost,plan.reset,capacity)
+    if wait:
+        args.extend(['--retry-wait',str(wait)])
     run = json.loads(subprocess.check_output([binary,*args],input=inputs(jobs),text=True,timeout=15))
-    check(run,jobs,local,plan.reset,plan.splits,cost)
+    check(run,jobs,local,plan.reset,plan.splits,cost,wait)
     edge = run['trace'][plan.reset-1]
     if (run['stats']['cycles']!=plan.cycles or run['transaction']['discarded_bytes']!=cut
             or edge['panel']!='C' or not edge['ready'] or edge['generation']!=1

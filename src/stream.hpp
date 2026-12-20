@@ -294,6 +294,13 @@ class Stream {
                 record("switch",-1,-1,false);
             }
         }
+        // An explicit delay after setup, paid only on an actual retry.
+        if (cfg.retain && generation==2) {
+            for (int i=0; i<cfg.retry_wait; ++i) {
+                edge();
+                record("wait",-1,-1,false);
+            }
+        }
         Matrix sums(p.m, std::vector<int>(p.n));
         Mesh mesh(cfg.size);
         ResidentCache cache(split(generation).first); // Unwinding on reset destroys every line.
@@ -429,6 +436,7 @@ public:
             o << R"(,"footprint":{"bank_a":)" << bank_a << R"(,"bank_b":)" << bank_b
               << R"(,"slot":)" << slot_bytes << R"(,"capacity":)" << capacity()
               << R"(,"peak_live":)" << peak_live << '}';
+        if (cfg.retry_wait) o << R"(,"retry_wait":)" << cfg.retry_wait;
         if (!cfg.later_splits.empty()) {
             o << R"(,"switch_cost":)" << cfg.switch_cost << R"(,"splits":[)";
             for (int g=0;g<3;++g) {

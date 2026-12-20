@@ -20,12 +20,8 @@ def choices(pool, slot):
             yield lines, stage
 
 
-def solve(jobs, opts, capacity, cut, cost, fixed=False):
-    """Minimize elapsed clocks, then changes, then lexicographic layout.
-
-    cut is the exact byte count accepted from generation 1 before reset.
-    The search selects all three layouts, ignoring the two layout defaults.
-    """
+def _problem(jobs, opts, capacity, cut, cost):
+    """Shared constraints and service table for both information models."""
     if len(jobs)!=3 or any(type(n) is not int for n in (capacity,cut,cost)):
         raise ValueError('expected three jobs and integer constraints')
     if not 0 <= cost <= 4096 or not 1 <= cut <= 4*len(jobs[1][0])*len(jobs[1][1][0]):
@@ -59,6 +55,16 @@ def solve(jobs, opts, capacity, cut, cost, fixed=False):
             raise ValueError('cut must end on an accepted output beat')
         return len(frames)
 
+    return layouts,period,duration
+
+
+def solve(jobs, opts, capacity, cut, cost, fixed=False):
+    """Minimize elapsed clocks, then changes, then lexicographic layout.
+
+    cut is the exact byte count accepted from generation 1 before reset.
+    The search selects all three layouts, ignoring the two layout defaults.
+    """
+    layouts,period,duration = _problem(jobs,opts,capacity,cut,cost)
     frontier = {(None,0):Plan(0,0,(),-1)}
     for gen in range(3):
         following = {}

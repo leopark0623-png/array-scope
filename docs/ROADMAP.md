@@ -76,7 +76,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Partition search](PARTITION.md) compares 466 and 448 clocks under the same 264 B limit. Preserve the false 310-clock comparison, both one-byte boundaries and exhaustive checks against 1,064 C++ runs.
 
-## Next experiment — hardware comparison and uncertain service
+## Verified milestone — unknown common start offset
+
+[Worst-case layout search](BLIND.md) separates phase-specific and shared decisions. Preserve the 467 versus 471 clock gap, the one-clock pause, all 7,776 comparisons and the reversed result when only the write mask shifts.
+
+## Next experiment — hardware comparison and independent port phases
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Test how the offline layout choice changes under unknown initial mask phase. Choose one sequence before observing service, compare its worst case with phase-specific winners and retain a witness where a nominal deadline prediction fails. Check whether equivalent phases can be merged without losing a worst case.
+2. Allow read, write and commit masks to start independently. Choose one layout and retry delay for all relative alignments. Compare against the common-offset result, verify the worst case by exhaustive C++ replay and show which service windows invalidate a deadline.
