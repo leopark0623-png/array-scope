@@ -2,13 +2,16 @@
 // The last write varies fastest. Print one elapsed clock count per script.
 #include "../src/stream.hpp"
 #include <iostream>
+#include <map>
 
 using namespace arrayscope;
 
 int main(int argc, char** argv) {
     Config cfg;
     cfg.trace = argc==2 && std::string(argv[1])=="--timeline";
-    bool custom = argc==2 && std::string(argv[1])=="--path";
+    // Envelope mode bins all outcomes by total blocked clocks and elapsed time.
+    bool envelope = argc==2 && std::string(argv[1])=="--envelope";
+    bool custom = envelope || (argc==2 && std::string(argv[1])=="--path");
     if (argc>1 && !cfg.trace && !custom) return 2;
     int m,k,n,r,w;
     if (!(std::cin >> m >> k >> n >> cfg.size >> cfg.cache >> cfg.bandwidth
@@ -50,8 +53,9 @@ int main(int argc, char** argv) {
     int total=1;
     for (int i=0; i<route.stats.load+route.stats.store; ++i) {
         total *= 1+(i<route.stats.load ? r : w);
-        if (total>100000) return 2;
+        if (total>(envelope ? 1000000 : 100000)) return 2;
     }
+    std::map<std::pair<int,int>,int> bins;
     for (int code=0; code<total; ++code) {
         int rest=code, blocked=0;
         auto unpack = [&](std::vector<int>& delays, int limit) {
@@ -65,6 +69,12 @@ int main(int argc, char** argv) {
         unpack(cfg.read_waits,r);
         Stream stream(p,cfg,route);
         if (stream.run(nullptr)!=expected || stream.stats().blocked!=blocked) return 1;
+        if (envelope) {
+            if (stream.stats().read_bytes!=route.stats.read_bytes ||
+                stream.stats().peak>cfg.stage) return 1;
+            ++bins[{blocked,stream.stats().cycles}];
+            continue;
+        }
         if (cfg.trace) {
             // Four characters per clock for the browser fixture.
             for (const auto& f : stream.samples()) {
@@ -79,5 +89,10 @@ int main(int argc, char** argv) {
             std::cout << stream.stats().cycles;
         }
         std::cout << '\n';
+    }
+    if (envelope) {
+        std::cout << route.stats.read_bytes << ' ' << total << '\n';
+        for (auto [key,count] : bins)
+            std::cout << key.first << ' ' << key.second << ' ' << count << '\n';
     }
 }

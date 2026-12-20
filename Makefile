@@ -33,6 +33,7 @@ viewer:
 	node tests/uncertainty.cjs
 	node tests/waits.cjs
 	node tests/orders.cjs
+	node tests/storage.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check

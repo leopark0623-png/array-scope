@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Where should seven bytes go?
+
+Open [the memory comparison](storage.html) from the extracted ZIP. Choose **No waits** and then **Reversal**. Changing the split between cache and staging reverses the winner. In a separate 84-byte example, staging costs 14 extra read bytes and saves 31 worst-case clocks.
+
+[Replay both designs](docs/STORAGE.md) · [Explore memory tradeoffs](storage.py) · [Inspect all frontier points](examples/storage.csv)
+
 ## When does the fastest order miss a deadline?
 
 Open [When the fastest order misses](orders.html) from the extracted ZIP. Switch the wait budget from **7 to 8**. The fastest order without stalls can now take 39 clocks. A different order guarantees 38 with the same 12 bytes of input traffic. Edit the six read delays to replay both paths. Choose **Use minimum** to see why four staging bytes suffice and three fail.
@@ -151,6 +157,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
 - [Deadline checks](tests/test_robust.py) compare every one of the 57,600 demo combinations with C++ and with the browser table. [Viewer tests](tests/uncertainty.cjs) check all four buffer sizes at 30 deadlines and 20 offsets.

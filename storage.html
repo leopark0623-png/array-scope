@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seven bytes · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f6;color:#10344a;font:15px/1.48 "DejaVu Sans",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:auto;padding:28px 24px}
+header{border-top:4px solid #007565;padding:12px 0 20px}small{letter-spacing:.12em;font-weight:bold;font-size:11px;text-transform:uppercase}
+h1,h2,p{margin:0}h1{letter-spacing:-.05em;font-size:clamp(27px,4vw,43px);margin:3px 0}h2{font-size:19px;letter-spacing:-.025em}p{color:#415e6c;max-width:90ch}
+header small,.green{color:#006b60}.orange{color:#aa4119}
+article,section{background:white;border:1px solid #ccdadd;border-radius:12px;padding:18px 21px}
+section,.pair{margin-bottom:14px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.controls{background:#10344a;color:white;display:grid;grid-template-columns:1fr 1fr 1.15fr;align-items:center;gap:25px}
+label{font-weight:bold}output{float:right;color:#99eedf}input{width:100%;margin:12px 0 0;accent-color:#8fead3;cursor:pointer}
+#verdict{font-size:17px;font-weight:bold}.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.cells{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:11px 0 6px}
+.cells span{display:block;text-align:center;background:#18455c;color:white;font-weight:bold;border-radius:4px;padding:6px 0}
+.cells .stage{background:#c5ebe2;color:#00534d}
+.metric{font-weight:750;font-size:32px;letter-spacing:-.05em}.metric em{font-style:normal;font-size:14px;letter-spacing:0}
+.status{background:#e2f4ee;color:#006354;border-radius:6px;font-weight:bold;font-size:13px;padding:5px 8px}.late{background:#ffebdf;color:#963b18}
+.stats{border-top:1px solid #dde7e9;margin-top:10px;padding-top:10px;font-size:13px}
+button{font:inherit;font-size:13px;font-weight:bold;cursor:pointer;border:1px solid #b8cacd;background:#fff;color:inherit;padding:7px 11px;border-radius:6px;margin-left:4px}
+button:hover,button[aria-pressed=true]{background:#10344a;color:#fff}
+:focus-visible{outline:3px solid #d77e24;outline-offset:3px}
+.plot{display:grid;grid-template-columns:1.65fr 1fr;align-items:center;gap:20px;margin-top:10px}
+svg{width:100%;display:block}.plot p{font-size:14px;margin:8px 0}
+table{border-collapse:collapse;margin-top:12px;width:100%;text-align:right}th,td{padding:6px;border-bottom:1px solid #dde7e9}th{font-size:12px}
+tr.best{background:#e0f3ed;color:#005249;font-weight:bold}footer{font-size:13px;color:#496270}
+details{margin-top:12px}summary{cursor:pointer;font-weight:bold}details p{margin-top:6px}
+@media(max-width:760px){main{padding:12px 9px}.controls,.pair,.plot{grid-template-columns:1fr;gap:10px}section,article{padding:13px}th,td{padding:5px 2px;font-size:11px}.metric{font-size:27px}.plot{gap:0}button{font-size:12px;margin:0 4px 0 0;padding:5px 7px}.cells span{font-size:13px}.row{gap:5px}h2{font-size:17px}}
+</style>
+<main>
+<header><small>ArrayScope &nbsp; / &nbsp; Memory design</small>
+<h1>Where should seven bytes go?</h1>
+<p>Keep a panel for reuse or stage the next read while the mesh computes. Move the wait budget to see which design guarantees a faster finish.</p></header>
+<section class="controls">
+<label>Total wait limit <output id="limit" for="budget"></output><input id="budget" type="range" min="0" max="14" value="12"></label>
+<label>Deadline <output id="target" for="due"></output><input id="due" type="range" min="46" max="60" value="57"></label>
+<div id="verdict" aria-live="polite"></div>
+</section>
+<div class="pair">
+<article><h2 class="orange">A &nbsp; More staging</h2><div id="left"></div></article>
+<article><h2 class="green">B &nbsp; More cache</h2><div id="right"></div></article>
+</div>
+<section>
+<div class="row"><h2>Worst finish by wait limit</h2>
+<div><button id="clear">No waits</button><button id="tie">First tie</button><button id="flip">Reversal</button></div></div>
+<div class="plot">
+<div id="chart"></div>
+<div><strong class="orange">A &nbsp; 2 slots</strong> &nbsp; / &nbsp; <strong class="green">B &nbsp; 3 slots</strong>
+<p id="why"></p>
+<p>Each read can wait up to two clocks. Design B makes six reads, so it cannot spend more than twelve waits. Writes never stall.</p>
+<p>The dotted line marks the deadline. Hollow circles show the selected wait limit.</p></div></div>
+</section>
+<section>
+<h2>Can fewer bytes do the job?</h2>
+<p id="answer"></p>
+<table><thead><tr><th>Allocated<br>bytes</th><th>Cache<br>slots</th><th>Stage<br>bytes</th><th>Peak cache<br>bytes</th><th>Read<br>bytes</th><th>Worst<br>clocks</th></tr></thead><tbody id="points"></tbody></table>
+<details><summary>How to read the results</summary><p>Each row trades allocated space, read traffic and worst time. No alternative improves one of these without worsening another. The highlight marks the smallest feasible allocation, breaking ties by read bytes, then clocks. The optimizer can leave space unused.</p>
+<p>A slot reserves two bytes even when it holds a one-byte panel. Peak cache counts valid payload after each tile reservation. The separate stage holds future inputs. The figures exclude tags, wires, control and outputs.</p>
+<p>Each design uses one order selected before stalls occur. Tile IDs run left to right, then down. Each witness lists waits in read order. Pattern counts describe possibilities for that order. They do not estimate failure probability.</p></details>
+</section>
+<footer>Compiled C++ simulation · synthetic INT8 outer product (3 × 1) × (1 × 3) · 2 × 2 mesh · 1 byte per clock · 24 orders per split · 1,315,116 runs for A and B combined. The table uses exact software bounds for allocations up to 12 bytes.</footer>
+</main>
+<script src="examples/storage.js"></script>
+<script>
+const get=id=>document.getElementById(id);
+const worst=v=>Math.max(...Object.keys(v.counts).map(Number));
+function card(v,index,d){
+  const slots=index+2, peak=worst(v);
+  const cells=Array.from({length:7},(_,i)=>i<slots*2?'<span>C'+(1+Math.floor(i/2))+'</span>':'<span class="stage">S</span>').join("");
+  const misses=Object.entries(v.counts).reduce((a,[k,n])=>a+(+k>d?n:0),0);
+  const total=Object.values(v.counts).reduce((a,n)=>a+n,0);
+  return '<div class="cells" aria-hidden="true">'+cells+'</div><p>'+slots+' cache slots × 2 B + '+(7-slots*2)+' B stage</p>'+
+   '<div class="row"><span class="metric">'+peak+' <em>clocks</em></span><span class="status '+(misses?'late':'')+'">'+(misses?'Miss by '+(peak-d):'Meets deadline')+'</span></div>'+
+   '<p>'+misses+' of '+total+' patterns miss · '+v.traffic+' B read</p>'+
+   '<div class="stats">Tile order &nbsp; <b>'+v.order.join(' › ')+'</b><br>Worst waits &nbsp; <b>'+v.waits.join(' ')+'</b> · '+v.hidden+' hidden<br>Peak staging in this replay &nbsp; '+v.peak+' B</div>';
+}
+function graph(b,d){
+  const x=i=>43+36*i,y=t=>222-14*(t-46);
+  let svg='<svg viewBox="0 0 578 278" role="img" aria-label="Worst clocks for zero through fourteen waits. A is faster up to eight, both tie at nine through eleven, B wins from twelve.">';
+  for(let t=46;t<=60;t+=2)svg+='<path d="M43 '+y(t)+'h504" stroke="#d9e4e6"/><text x="9" y="'+(y(t)+5)+'">'+t+'</text>';
+  for(let i=0;i<=14;i+=2)svg+='<text text-anchor="middle" x="'+x(i)+'" y="245">'+i+'</text>';
+  svg+='<text x="294" y="270" text-anchor="middle">Allowed wait clocks</text><path d="M43 '+y(d)+'h504" stroke="#10344a" stroke-width="2" stroke-dasharray="3 5"/><path d="M'+x(b)+' 26v196" stroke="#8da3ae"/>';
+  study.splits.forEach((line,i)=>{
+    const color=i?'#007565':'#b5491a';
+    svg+='<polyline fill="none" stroke="'+color+'" stroke-width="'+(i?4:6)+'" '+(i?'stroke-dasharray="9 4"':'')+' points="'+line.map((v,j)=>x(j)+','+y(worst(v))).join(' ')+'"/>';
+  });
+  study.splits.forEach((line,i)=>svg+='<circle cx="'+x(b)+'" cy="'+y(worst(line[b]))+'" r="'+(i?5:8)+'" stroke="'+(i?'#007565':'#b5491a')+'" stroke-width="3" fill="white"/>');
+  return svg+'</svg>';
+}
+function render(){
+  const b=+get("budget").value,d=+get("due").value;
+  const [a,c]=study.splits.map(r=>r[b]),delta=worst(a)-worst(c);
+  get("limit").textContent=b+' clocks';
+  get("target").textContent=d+' clocks';
+  get("left").innerHTML=card(a,0,d);
+  get("right").innerHTML=card(c,1,d);
+  get("verdict").textContent=delta===0?'Tie at '+worst(a)+' clocks':(delta>0?'B':'A')+' wins by '+Math.abs(delta)+' clock'+(Math.abs(delta)===1?'':'s');
+  get("chart").innerHTML=graph(b,d);
+  get("why").textContent=delta<0?'A overlaps more of the initial read work and starts one clock ahead at zero waits.':delta===0?'Both finish at the same worst time. B reads one fewer byte.':'B avoids reloading one byte. At twelve waits it hides three clocks while A hides one. That reverses A’s initial one-clock advantage.';
+  const points=study.points[b],first=points.find(p=>p[6]<=d);
+  get("answer").textContent=first?first[0]+' B minimum at this deadline. The highlighted design uses '+first[1]+' cache slots and '+first[2]+' B of staging.':'No allocation up to 12 B can guarantee this deadline.';
+  get("points").innerHTML=points.map(p=>'<tr class="'+(p===first?'best':'')+'">'+[0,1,2,3,4,6].map(i=>'<td>'+p[i]+'</td>').join('')+'</tr>').join('');
+  for(const [id,n] of [['clear',0],['tie',9],['flip',12]]){
+    get(id).setAttribute('aria-pressed',String(b===n));
+    get(id).onclick=()=>{get("budget").value=n;render()};
+  }
+}
+get("budget").oninput=get("due").oninput=render;
+render();
+</script>
+</html>

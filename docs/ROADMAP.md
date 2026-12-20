@@ -44,7 +44,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Buffer sizing](MINIMAX.md#how-small-can-the-buffer-be) uses monotonicity for ordinal stalls and checks the first feasible capacity against its predecessor. Preserve the 3 B to 4 B transition at deadline 38 and the cases where no stage is needed or no design fits.
 
-## Next experiment — hardware comparison and memory tradeoffs
+## Verified milestone — cache and stage allocation
+
+[Storage tradeoffs](STORAGE.md) compare nondominated designs under an input payload limit. Preserve the seven-byte reversal and both 84-byte points. Continue to separate allocated slot size, resident payload and actual read traffic.
+
+## Next experiment — hardware comparison and data movement
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Jointly budget panel cache and staging storage in bytes. Count the allocated bytes needed to support the cache slots including partial panels. Compare nondominated choices in storage, traffic and worst-case clocks. Preserve a crossover with exhaustive C++ witnesses before extending the viewer. Keep logical bytes separate from physical SRAM area.
+2. Make cache hits in the resumable C++ stream consume retained INT8 payload. The current model tracks tags and sources hits from the original matrix. Compare actual residency with the storage estimates, protect both operands during replacement, invalidate on reset and inject a stale-byte fault. Reuse the isolated mesh checker at the stream boundary so a zero multiplier cannot hide corruption.
