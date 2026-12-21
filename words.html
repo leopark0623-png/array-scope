@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Word boundaries</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f2ed;color:#102f37;font:16px/1.45 Arial,sans-serif}
+main{max-width:990px;margin:24px auto;padding:0 14px}
+header,section{border-radius:14px;padding:20px 25px;margin-bottom:12px;background:white}
+header{background:#11303a;color:#fff}
+small{font:600 12px monospace;letter-spacing:.1em;color:#84e0d2}
+h1{font-size:clamp(24px,4vw,38px);line-height:1.1;margin:10px 0;letter-spacing:-.03em}
+h2{font-size:16px;margin:0}
+p{margin:6px 0}
+header p{color:#d1e2e4}
+.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+button{font:600 14px Arial;color:#143c46;border:1px solid #b9cccb;border-radius:7px;background:white;padding:8px 11px;cursor:pointer}
+button:hover{border-color:#008470}
+button:focus-visible{outline:3px solid #e79c34}
+button:disabled{opacity:.5}
+#bits{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:14px 0 8px}
+#bits button{background:#edf1ef;font:600 15px monospace;padding:10px 0}
+#bits [aria-pressed=true]{background:#047767;color:#fff;border-color:#047767}
+#mask,footer,.explain,.line{font-size:14px;color:#415e62}
+#result{font-weight:bold;font-size:20px}
+.line{margin:15px 0 4px}
+b{color:#12323c}
+.track{height:28px;display:flex;border-radius:4px;overflow:hidden;background:#f1f3ef;position:relative}
+.track i{display:block;flex:none}
+.track:after{position:absolute;content:"";height:100%;width:2px;background:#172c30;left:var(--at)}
+.load{background:#0b8676}.wait{background:#e1b264}.fragment{background:#be4d39}.mac{background:#3765a3}.store{background:#82609c}
+.key{display:flex;flex-wrap:wrap;gap:6px 13px;margin:12px 0;font-size:13px}
+.key span:before{content:"";display:inline-block;width:10px;height:10px;background:var(--color);margin-right:5px}
+input{min-width:60px;flex:1;accent-color:#007767}
+#clock{width:10ch;font:600 14px monospace}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+article{background:#f1f5f4;border-radius:9px;padding:12px;font-size:14px}
+article b{display:block;margin-bottom:6px}
+footer{padding:6px}
+@media(max-width:580px){main{padding:0 7px;margin-top:7px}section,header{padding:14px}#bits{gap:3px}.cards{grid-template-columns:1fr}button{padding:7px 8px}.line{gap:3px}}
+</style>
+<body>
+<main>
+<header><small>ARRAYSCOPE &nbsp; / &nbsp; MEMORY TIMING</small>
+<h1>Same bandwidth, different winner</h1>
+<p>Feed an 8 × 16 matrix and a 16 × 1 vector into an 8 × 8 mesh. A five-byte read can cross an eight-byte word. Should it stop at the boundary?</p></header>
+<section>
+<div class="row"><h2>Read opportunities · repeats every 8 clocks</h2>
+<nav><button id="burst">Clustered</button><button id="even">Alternating</button><button id="all">Always ready</button></nav></div>
+<div id="bits"></div><div id="mask"></div>
+</section>
+<section>
+<div class="row"><span id="result"></span><button id="jump">First split</button></div>
+<div class="row line"><b id="sum0"></b><span id="stat0"></span></div><div id="bar0" class="track"></div>
+<div class="row line"><b id="sum1"></b><span id="stat1"></span></div><div id="bar1" class="track"></div>
+<div class="key"><span style="--color:#0b8676">Read</span><span style="--color:#e1b264">Blocked</span><span style="--color:#be4d39">Suffix write</span><span style="--color:#3765a3">Compute</span><span style="--color:#82609c">Store</span></div>
+<div class="row"><span id="clock"></span><button id="prev" aria-label="Previous clock">-</button><input type="range" min="0" value="2" id="slider" aria-label="Clock"><button id="next" aria-label="Next clock">+</button></div>
+<div class="cards"><article><b>Buffered · 4 B extra</b><div id="info0"></div></article>
+<article><b>Word-aligned · 0 B extra</b><div id="info1"></div></article></div>
+</section>
+<section><h2>Where does the time go?</h2>
+<p class="explain">Buffered reads use 30 handshakes and 13 local suffix writes. A suffix uses the following clock even when the bus is blocked. Aligned reads need 36 handshakes and leave every word complete. Both schedules use 23 compute clocks and 7 output clocks.</p>
+<p class="explain">Try Clustered and Alternating. Both allow four reads in eight clocks. A suffix can take a slot that would otherwise carry a read, or fit into a gap for free.</p></section>
+<footer>Offline timing model · Synthetic signed INT8 · 144 B in, 32 B out · Always-ready writes · Clock and byte indices start at zero. No hardware measurements.</footer>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+function schedule(mask,align){
+  const events=[];
+  for(const [panel,n] of [['A',128],['B',16]]){
+    let off=0;
+    while(off<n){
+      const room=8-off%8;
+      const length=Math.min(5,n-off,align?room:5);
+      while(mask[events.length%8]==='0')events.push(['wait',panel,off,length]);
+      events.push(['load',panel,off,length]);
+      if(length>room)events.push(['fragment',panel,off+room,length-room]);
+      off+=length;
+    }
+  }
+  for(let s=0;s<23;s++)events.push(['mac','-',s,0]);
+  for(let x=0;x<32;x+=5)events.push(['store','C',x,Math.min(5,32-x)]);
+  return events;
+}
+let mask='11110000',rows=[],end=0;
+function describe(e){
+  if(!e)return 'Finished.';
+  const [op,p,x,n]=e;
+  if(op==='mac')return 'Advance mesh step '+x+'.';
+  const bytes=p+'['+x+(n===1?'':'…'+(x+n-1))+']';
+  if(op==='wait')return 'Blocked. Hold '+bytes+' unchanged.';
+  if(op==='store')return 'Write '+bytes+' to output.';
+  if(op==='fragment')return 'Write saved '+bytes+' locally. No new read.';
+  const spill=Math.max(0,x%8+n-8);
+  return 'Accept '+bytes+'. '+(spill?'Save '+spill+' B for the next clock.':'Write all '+n+' B now.');
+}
+function seek(t){
+  t=Math.max(0,Math.min(t,end-1));
+  el('slider').value=t;
+  el('clock').textContent='Clock '+t;
+  el('prev').disabled=t===0;
+  el('next').disabled=t===end-1;
+  rows.forEach((r,i)=>{
+    el('bar'+i).style.setProperty('--at',100*(t+.5)/end+'%');
+    el('info'+i).textContent=describe(r[t]);
+  });
+}
+function choose(m){
+  if(!m.includes('1'))return;
+  mask=m;
+  const count=m.split('1').length-1;
+  Array.from(el('bits').children).forEach((b,i)=>{
+    b.textContent=i+(m[i]==='1'?' ✓':' ×');
+    b.setAttribute('aria-pressed',String(m[i]==='1'));
+    b.disabled=count===1&&m[i]==='1';
+  });
+  el('mask').textContent=m+' · '+count+' of 8 slots open. Toggle a slot to change the pattern.';
+  rows=[schedule(m,false),schedule(m,true)];
+  end=Math.max(...rows.map(r=>r.length));
+  const diff=rows[0].length-rows[1].length;
+  el('result').textContent=diff===0?'Tie':(diff<0?'Buffered':'Aligned')+' saves '+Math.abs(diff)+(Math.abs(diff)===1?' clock':' clocks');
+  rows.forEach((r,i)=>{
+    el('bar'+i).innerHTML=r.map(x=>'<i class="'+x[0]+'" style="width:'+100/end+'%"></i>').join('');
+    el('sum'+i).textContent=(i?'Aligned':'Buffered')+' · '+r.length+' clocks';
+    el('stat'+i).textContent=r.filter(x=>x[0]==='wait').length+' blocked · '+(i?0:13)+' suffix writes';
+  });
+  el('slider').max=end-1;
+  seek(rows[0].findIndex(e=>e[0]==='fragment'));
+}
+for(let i=0;i<8;i++){
+  const b=document.createElement('button');
+  b.setAttribute('aria-label','Read slot '+i);
+  b.onclick=()=>choose(mask.slice(0,i)+(mask[i]==='1'?'0':'1')+mask.slice(i+1));
+  el('bits').appendChild(b);
+}
+el('burst').onclick=()=>choose('11110000');
+el('even').onclick=()=>choose('01010101');
+el('all').onclick=()=>choose('11111111');
+el('jump').onclick=()=>seek(rows[0].findIndex(e=>e[0]==='fragment'));
+el('prev').onclick=()=>seek(+el('slider').value-1);
+el('next').onclick=()=>seek(+el('slider').value+1);
+el('slider').oninput=()=>seek(+el('slider').value);
+choose(mask);
+</script>
+</body>
+</html>

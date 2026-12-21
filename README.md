@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Does the timing of four read opportunities matter?
+
+[Toggle the eight read slots](words.html) in the extracted ZIP. With four open slots in a row, stopping at word boundaries saves 14 clocks. With alternating slots, a four-byte buffer wins by 12. [Reproduce the reversal](docs/WORDS.md) or [compare all 255 live masks](examples/words.csv). Both policies run the same signed matrix-vector multiply.
+
 ## What happens when all eight lanes read bank 7?
 
 [Explore the bank grants](lanes.html) in the extracted ZIP. At step 7, toggle **Rotate A** and watch eight reads collapse into one clock. The 24 × 9 × 24 job falls from **2,136 to 1,633 simulated clocks** at the same 180 B input capacity. Rotating both operands brings back all 504 bank stalls. [Trace the addresses and the K = 16 reversal](docs/BANKING.md) or [inspect the 12 runs](examples/lanes.csv).

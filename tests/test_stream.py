@@ -14,7 +14,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
 
 
 def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False,
-           copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0):
+           copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0, split_words=False, align_reads=False):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -25,6 +25,10 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
     lane_reads = {}
 
     def split(kind, raw):
+        if align_reads and kind!='C':
+            words = [raw[x:x+banks] for x in range(0,len(raw),banks)]
+            return [(kind,i*banks+j,block[j:j+width]) for i,block in enumerate(words)
+                    for j in range(0,len(block),width)]
         return [(kind, o, raw[o:o+width]) for o in range(0, len(raw), width)]
 
     for i, j, h, w in tiles:
@@ -86,6 +90,18 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                                valid=True, early=early, ready=accepted, data=data.hex())
                     trace.append(row)
 
+                # Group one accepted bus beat by destination word. Reserve
+                # a second clock for the suffix, never a second handshake.
+                if (split_words and panel!='C' and
+                        (not early or (release<stop and len(trace)-1>=release))):
+                    word = off//banks
+                    suffix = bytes(v for i,v in enumerate(data,off) if i//banks != word)
+                    if suffix:
+                        extra = sample(start+len(trace),'fragment',tile,fill=fill)
+                        extra['fragment'] = dict(panel=panel,target=tile+int(early),
+                                                 offset=(word+1)*banks,data=suffix.hex())
+                        trace.append(extra)
+
             for beat in queues[tile]:
                 reserve(beat, 'load')
             begin = len(trace)
@@ -123,8 +139,12 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
             if copy_width:
                 cutoff = release if release < stop else len(trace)
                 raw = b''.join(bytes.fromhex(e['data']) for e in trace[begin:cutoff] if e['ready'])
-                chunks = [dict(offset=x, data=raw[x:x+copy_width].hex())
-                          for x in range(0,len(raw),copy_width)]
+                chunks = []
+                stride = banks if split_words else max(1,len(raw))
+                for word in range(0,len(raw),stride):
+                    line = raw[word:word+stride]
+                    for x in range(0,len(line),copy_width):
+                        chunks.append(dict(offset=word+x,data=line[x:x+copy_width].hex()))
                 early = []
             if release < stop:
                 pad(release)
@@ -156,9 +176,14 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                         store['fill'] = fill
                         trace.append(store)
             else:
+                # The first C beat can overlap a pending direct write.
+                spill = trace.pop()['fragment'] if split_words and trace[-1]['phase']=='fragment' else None
                 store_start = len(trace)
                 for beat in results[tile]:
                     reserve(beat, 'store')
+                if spill:
+                    trace[store_start]['fragment'] = spill
+                    store_start += 1
                 if copy_width:
                     positions = early + list(range(store_start,store_start+len(chunks)-len(early)))
                     for pos, chunk in zip(positions,chunks):
@@ -178,7 +203,8 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                  prefetched=sum(len(f['data'])//2 for f in fired if f['early']),
                  peak_bytes=max(f['fill'] for f in log),
                  resumed=sum(f['phase'] == 'load' and f['offset'] > 0 and
-                             (prev['phase'] != 'load' or prev['panel'] != f['panel'])
+                             (prev['phase'] not in ('load','fragment') or
+                              prev.get('fragment',prev)['panel'] != f['panel'])
                              for prev, f in zip(log, log[1:])),
                  read_bytes=sum(len(f['data'])//2 for f in fired if f['panel'] != 'C'),
                  write_bytes=sum(len(f['data'])//2 for f in fired if f['panel'] == 'C'),

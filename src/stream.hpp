@@ -1,6 +1,7 @@
 #pragma once
 #include "sink.hpp"
 #include <ostream>
+#include <numeric>
 
 namespace arrayscope {
 
@@ -228,6 +229,7 @@ class Stream {
         if (!cfg.copy_width || bank.size()<prefix.size() || int(bank.size())>slot())
             throw std::logic_error("bad prefix destination");
         int end = std::min(cursor+cfg.copy_width,int(prefix.size()));
+        if (cfg.split_words) end = std::min(end,cursor+cfg.banks-cursor%cfg.banks);
         if (cfg.banks) claim_write(staged.a.empty(),cursor,end);
         if (cfg.trace) moves.push_back({s.cycles,cursor,{prefix.begin()+cursor,prefix.begin()+end}});
         std::copy(prefix.begin()+cursor,prefix.begin()+end,bank.begin()+cursor);
@@ -236,7 +238,35 @@ class Stream {
         cursor = end;
     }
 
+    // The bus accepts a whole beat. A single word write can consume only
+    // its first fragment. Reserve the rest in the slot but keep its actual
+    // bytes here until the next clock, ahead of any new offer or copy.
+    Beat tail;
+    struct Fragment { int clock; Beat beat; };
+    std::vector<Fragment> fragments;
+    int split_count = 0, split_bytes = 0, tail_peak = 0, split_loads = 0;
+
+    int tail_capacity() const {
+        if (cfg.align_reads) return 0;
+        return cfg.bandwidth - std::gcd(cfg.bandwidth,cfg.banks);
+    }
+
+    void finish_tail(Panels& dest) {
+        auto& v = tail.panel=='A' ? dest.a : dest.b;
+        if (port.valid() && port.panel!='C') throw std::logic_error("read during fragment");
+        if (tail.offset+int(tail.bytes.size())!=int(v.size()))
+            throw std::logic_error("fragment destination");
+        claim_write(tail.panel=='B',tail.offset,int(v.size()));
+        std::copy(tail.bytes.begin(),tail.bytes.end(),v.begin()+tail.offset);
+        if (cfg.trace) fragments.push_back({s.cycles,tail});
+        tail = Beat{};
+    }
+
     void lookahead(int id) {
+        if (tail.valid()) {
+            finish_tail(staged);
+            return;
+        }
         // Once issued, even a blocked read owns the destination until
         // acceptance. A release can redirect that beat to its final offset.
         if (freed && pending_copy() && !port.valid() && cfg.copy_order=="first") {
@@ -413,6 +443,8 @@ class Stream {
         bool left = int(partial.a.size()) < a;
         int start = int(left ? partial.a.size() : partial.b.size());
         int count = std::min(cfg.bandwidth, (left ? a : b)-start);
+        // Shape offers before issue, including those held across slot release.
+        if (cfg.align_reads) count = std::min(count,cfg.banks-start%cfg.banks);
         if (count <= 0) return;
         if (early) {
             // Gate only new prefetch offers. A blocked beat still owns the port.
@@ -436,9 +468,20 @@ class Stream {
                 for (int x : port.bytes) prefix.push_back(std::int8_t(x));
                 v.resize(prefix.size()); // invalid positions, never read by the mesh
             } else {
-                if (cfg.banks) claim_write(port.panel=='B',port.offset,port.offset+int(port.bytes.size()));
-                if (cfg.copy_width && port.early) direct += int(port.bytes.size());
-                for (int x : port.bytes) v.push_back(std::int8_t(x));
+                int n = int(port.bytes.size());
+                int first = cfg.split_words ? std::min(n,cfg.banks-port.offset%cfg.banks) : n;
+                if (cfg.banks) claim_write(port.panel=='B',port.offset,port.offset+first);
+                if (cfg.copy_width && port.early) direct += n;
+                for (int i=0; i<first; ++i) v.push_back(std::int8_t(port.bytes[i]));
+                if (first<n) {
+                    if (tail.valid() || n-first>tail_capacity()) throw std::logic_error("tail overflow");
+                    tail = {port.panel,port.tile,port.offset+first,port.early,
+                            {port.bytes.begin()+first,port.bytes.end()},generation};
+                    v.resize(port.offset+n);  // reserved, invalid until finish_tail
+                    ++split_count;
+                    split_bytes += n-first;
+                    tail_peak = std::max(tail_peak,n-first);
+                }
             }
             if (cfg.retain && !port.early) cache_bytes += int(port.bytes.size());
             s.read_bytes += int(port.bytes.size());
@@ -501,7 +544,8 @@ class Stream {
             }
             // C uses a separate source. A held store also leaves the
             // internal stage-to-slot path available for one whole cycle.
-            if (cfg.copy_width) copy_step();
+            if (tail.valid()) finish_tail(staged);
+            else if (cfg.copy_width) copy_step();
             record("store",id,-1,fire,input.valid() ? &input : nullptr,loaded);
             if (loaded) input = Beat{};
         }
@@ -586,6 +630,12 @@ class Stream {
                 if (!port.valid()) break;
                 edge();
                 read(inputs,"load",id,-1);
+                if (tail.valid()) {
+                    edge();
+                    finish_tail(inputs);
+                    ++split_loads;
+                    record("fragment",id,-1,false);
+                }
             }
             inputs.ready(p,t);
             if (cfg.recycle) account(inputs.size(),0);
@@ -703,6 +753,11 @@ public:
         o << std::boolalpha
           << R"({"policy":"resume","stage":)" << cfg.stage
           << R"(,"bandwidth":)" << cfg.bandwidth;
+        if (cfg.split_words)
+            o << R"(,"split":{"aligned":)" << cfg.align_reads
+              << R"(,"capacity":)" << tail_capacity() << R"(,"peak":)" << tail_peak
+              << R"(,"beats":)" << split_count << R"(,"bytes":)" << split_bytes
+              << R"(,"loads":)" << split_loads << '}';
         if (cfg.banks)
             o << R"(,"banking":{"count":)" << cfg.banks
               << R"(,"skew_a":)" << cfg.skew_a << R"(,"skew_b":)" << cfg.skew_b
@@ -810,7 +865,7 @@ public:
         if (cfg.inspect) inspection(o);
         o << R"(,"trace":[)";
         const char* digits = "0123456789abcdef";
-        std::size_t move=0, grant=0;
+        std::size_t move=0, grant=0, fragment=0;
         int tick=0;
         for (const auto& f : log) {
             if (tick) o << ',';
@@ -823,6 +878,13 @@ public:
               << R"(,"early":)" << b.early << R"(,"data":")";
             for (int x : b.bytes) o << digits[(x&255)>>4] << digits[x&15];
             o << '"';
+            if (fragment<fragments.size() && fragments[fragment].clock==tick-1) {
+                const auto& x = fragments[fragment++].beat;
+                o << R"(,"fragment":{"panel":")" << x.panel << R"(","target":)" << x.tile
+                  << R"(,"offset":)" << x.offset << R"(,"data":")";
+                for (int byte : x.bytes) o << digits[(byte&255)>>4] << digits[byte&15];
+                o << "\"}";
+            }
             if (grant<grants.size() && grants[grant].clock==tick-1) {
                 o << R"(,"grants":[)";
                 bool first = true;

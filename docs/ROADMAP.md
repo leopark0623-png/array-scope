@@ -150,7 +150,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — bank conflicts
 
-[Single-port banks](BANKING.md) now hold the mesh until every requested byte arrives. Keep both the 503-clock saving and the 62-clock penalty as regressions. The model requires aligned widths. Next, split unaligned writes across words, bound the pending storage, and test that a blocked second fragment cannot duplicate a byte or release an incompletely written panel.
+[Single-port banks](BANKING.md) now hold the mesh until every requested byte arrives. Keep both the 503-clock saving and the 62-clock penalty as regressions. Keep divisor widths as the compatibility baseline.
+
+## Verified milestone — split writes
+
+[Word boundaries](WORDS.md) now cover a one-fragment buffer and aligned offers. Retain the opposite winners at four open slots, the blocked store case and the cycle 43–45 handoff. Next, model a registered bank read response with an explicit valid bit, backpressure and invalidation. Test the final outstanding response before releasing a slot. Preserve same-clock reads as the baseline.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -67,6 +67,7 @@ viewer:
 	node tests/gaps.cjs
 	node tests/recycle.cjs
 	node tests/lanes.cjs
+	node tests/words.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check

@@ -17,6 +17,7 @@ import scale_study
 import holes
 import recycle_study
 import lane_study
+import word_study
 import recovery
 
 HERE = Path(__file__).resolve().parent
@@ -134,6 +135,7 @@ def outputs():
     yield from holes.outputs(BINARY)
     yield from recycle_study.outputs(BINARY)
     yield from lane_study.outputs(BINARY)
+    yield from word_study.outputs(BINARY)
     yield from recovery.outputs(BINARY)
     yield from phase_study.outputs(BINARY,stimulus)
     yield from uncertainty.outputs(stimulus)

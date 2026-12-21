@@ -25,6 +25,9 @@ def check(run):
     taps = {f['cycle']: f['lanes'] for f in run['boundary']}
     origins = run['origins']
     engine = run.get('copy')
+    split = run.get('split')
+    fragments = suffix_bytes = high = demand = 0
+    pending = None
     moved = direct = active = exposed = 0
     releases = borrowed = peak = transfers = 0
     for tile, group in groupby(run['trace'], key=lambda x: x['tile']):
@@ -86,8 +89,25 @@ def check(run):
                         gathered.clear()
                     else:
                         require(taps[t] == [[-1,0]]*(2*d),'injection while stalled')
+            if pending is not None:
+                kind, target, start, raw, early = pending
+                require(e.get('fragment')==dict(panel=kind,target=target,offset=start,data=raw.hex()),
+                        'missing or corrupt fragment')
+                require(e['panel'] in ('-','C') and 'copy' not in e, 'fragment writer conflict')
+                require(e['phase'] in (('mac','stall','store') if early else ('fragment',)),
+                        'wrong fragment phase')
+                origin = origins[target][int(kind=='B')]
+                for pos,val in enumerate(raw,start):
+                    addr = banks[kind][pos]
+                    access(addr)
+                    pool[addr] = (kind,origin,pos,val)
+                pending = None
+            else:
+                require('fragment' not in e and e['phase']!='fragment','unexpected fragment')
             if e['panel'] in banks:
                 kind, off, data = e['panel'], e['offset'], bytes.fromhex(e['data'])
+                if split and split['aligned']:
+                    require(off//count == (off+len(data)-1)//count, 'crossing aligned offer')
                 dest = banks[kind]
                 if e['early']:
                     require(kind == victim and off == fill, 'wrong early read')
@@ -96,7 +116,20 @@ def check(run):
                 require(off+len(data) <= len(dest), 'offer exceeds storage')
                 if e['ready']:
                     origin = origins[e['target']][0 if kind == 'A' else 1]
-                    for pos, val in enumerate(data, off):
+                    head = data
+                    if split and dest is not stage:
+                        # Bank-major layout: a change in row marks a new word.
+                        row = dest[off]%rows
+                        cut = next((q for q in range(len(data)) if dest[off+q]%rows!=row),len(data))
+                        head = data[:cut]
+                        if cut<len(data):
+                            raw = data[cut:]
+                            pending = (kind,e['target'],off+cut,raw,e['early'])
+                            fragments += 1
+                            suffix_bytes += len(raw)
+                            high = max(high,len(raw))
+                            demand += int(not e['early'])
+                    for pos, val in enumerate(head, off):
                         if banking and dest is not stage:
                             access(dest[pos])
                         pool[dest[pos]] = (kind, origin, pos, val)
@@ -111,7 +144,10 @@ def check(run):
                 require(engine and released and e['panel'] in ('C','-'), 'slot conflict')
                 chunk = e['copy']
                 raw = bytes.fromhex(chunk['data'])
-                require(chunk['offset']==copied and len(raw)==min(engine['width'],staged-copied)
+                limit = min(engine['width'],staged-copied)
+                if split:
+                    limit = min(limit,count-copied%count)
+                require(chunk['offset']==copied and len(raw)==limit
                         and raw, 'wrong copy interval')
                 for pos, val in enumerate(raw, copied):
                     item = pool[stage[pos]]
@@ -133,8 +169,17 @@ def check(run):
                             f'wrong input at cycle {t}, lane {lane}')
             peak = max(peak, current+fill)
             borrowed = max(borrowed, fill-space)
+        require(pending is None,'unfinished fragment')
         if engine:
             require(copied == staged, 'incomplete prefix')
+    if split:
+        width = run['bandwidth']
+        # All beat start residues reachable from an aligned panel base.
+        capacity = max(max(0,x%count+width-count) for x in range(0,width*count,width))
+        if split['aligned']:
+            capacity = 0
+        require(high<=capacity and split==dict(aligned=split['aligned'],capacity=capacity,peak=high,beats=fragments,
+                                              bytes=suffix_bytes,loads=demand),'wrong fragment totals')
     if engine:
         require((moved,direct,active,exposed) == tuple(engine[k] for k in ('bytes','direct','clocks','exposed')),
                 'copy totals disagree')

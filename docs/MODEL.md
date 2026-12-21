@@ -2,6 +2,10 @@
 
 [Back to ArrayScope](../README.md)
 
+## Word boundaries
+
+[Split writes and aligned offers](WORDS.md) add a one-fragment buffer or cut requests at the destination word boundary. The external beat and local suffix are distinct events. Check the latter before promoting a partially written slot.
+
 ## Optional bank arbitration
 
 [Bank timing and trace contract](BANKING.md) extends explicit prefix copying with per-operand single-port banks. In this mode a stall can collect input bytes while the mesh holds. Use the grant log for physical reads and the boundary tap for injection. The input payload budget includes padded slots, stage bytes and lane latches.

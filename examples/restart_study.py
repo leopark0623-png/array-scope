@@ -34,9 +34,9 @@ def inject(folder):
             port.bytes.size()>1 && cfg.read_ready[s.cycles%cfg.read_ready.size()]=='1')
             orphan = port.bytes[1];
 ''' + marker)
-            marker = '            for (int x : port.bytes) v.push_back(std::int8_t(x));'
+            marker = '            for (int i=0; i<first; ++i) v.push_back(std::int8_t(port.bytes[i]));'
             src = replace_once(src,marker,marker+'''
-            if (orphan!=999 && port.panel=='A' && port.offset==0 && port.bytes.size()>1) {
+            if (orphan!=999 && port.panel=='A' && port.offset==0 && first>1) {
                 v.at(1) = std::int8_t(orphan);
                 orphan = 999;
             }''')

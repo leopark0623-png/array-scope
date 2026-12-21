@@ -29,6 +29,8 @@ Config options(int argc, char** argv) {
         else if (key == "--cache") c.cache = number(s,2,128,key);
         else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
         else if (key == "--delays") c.scripted = number(s,0,1,key);
+        else if (key == "--align-reads") c.align_reads = number(s,0,1,key);
+        else if (key == "--split-words") c.split_words = number(s,0,1,key);
         else if (key == "--banks") c.banks = number(s,1,16,key);
         else if (key == "--skew-a") c.skew_a = number(s,0,15,key);
         else if (key == "--skew-b") c.skew_b = number(s,0,15,key);
@@ -129,7 +131,11 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("skew requires --banks");
     if (c.banks && (c.skew_a>=c.banks || c.skew_b>=c.banks))
         throw std::invalid_argument("each skew must be smaller than the bank count");
-    if (c.banks && (!c.copy_width || c.banks%c.copy_width || c.banks%c.bandwidth))
+    if (c.align_reads && !c.split_words)
+        throw std::invalid_argument("aligned reads require --split-words 1");
+    if (c.split_words && (!c.banks || !c.copy_width || c.copy_width>c.banks || c.bandwidth>c.banks))
+        throw std::invalid_argument("split mode requires banks and both widths in 1..banks");
+    if (c.banks && !c.split_words && (!c.copy_width || c.banks%c.copy_width || c.banks%c.bandwidth))
         throw std::invalid_argument("bank mode needs explicit copy width and both widths must divide the bank count");
     if (seen.count("--copy-order") && !c.copy_width)
         throw std::invalid_argument("copy order requires --copy-width");
