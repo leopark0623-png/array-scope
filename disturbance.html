@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Lost read laboratory</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff3f5;color:#152e42;font:15px/1.5 Arial,sans-serif}
+main{max-width:1080px;margin:auto;padding:24px 3%}
+header,.row,.tabs{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+header{border-bottom:1px solid #c4cfd5;padding-bottom:12px}
+header,small,label{font:600 12px/1.5 monospace;text-transform:uppercase;letter-spacing:.06em}
+h1,h2,p{margin:0}h1{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.05em;line-height:1.1;margin:24px 0 10px}
+h2{font-size:20px;letter-spacing:-.035em}p,footer{color:#425b70;font-size:14px}
+.intro{max-width:750px;font-size:16px}
+.scores,.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+.scores div,section{padding:16px 20px;border-radius:12px;background:#153149;color:white}
+.scores b{font-size:32px;display:block;line-height:1.18}.scores span{font-size:13px;color:#c4e1ee}
+section{background:white;color:inherit;border:1px solid #d0dbe2;min-width:0}
+.grid{grid-template-columns:1fr 1.12fr;margin:12px 0}
+.tabs{justify-content:flex-start;margin:14px 0 6px}
+button,select{background:#fff;color:#193951;border:1px solid #9fb4c3;border-radius:6px;font:600 14px Arial;padding:9px;cursor:pointer;max-width:100%}
+button:hover,select:hover{background:#eef7fa}button:focus-visible,select:focus-visible{outline:3px solid #2873a5}
+select{display:block;width:100%;margin:4px 0 12px}
+#strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(41px,1fr));gap:4px;margin:10px 0}
+#strip button{padding:8px 0;font:600 13px monospace;background:#d9f1eb;color:#005849;border:0}
+#strip .late{background:#fce2d7;color:#942e11}
+#strip [aria-pressed=true]{box-shadow:inset 0 0 0 2px #132f45;text-decoration:underline}
+.mark{color:#983515}.ok{color:#006955}
+#detail{margin:10px 0;padding:12px;background:#eef4f8;border-radius:6px;font:14px/1.7 monospace}
+#chart{margin:16px 0 10px}
+.bar{height:14px;position:relative;background:#e5edf1;margin:4px 0 13px;border-radius:3px}
+.bar i{display:block;height:100%;background:#007c70;border-radius:3px}.bar .late{background:#c45029}
+.bar:after{content:"";position:absolute;left:63.33333%;height:22px;top:-4px;width:2px;background:#122e44}
+#why{margin:12px 0;padding-left:12px;border-left:3px solid #31689a}
+footer{margin-top:14px}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.scores div,section{padding:12px}.scores{gap:5px}.scores b{font-size:24px}.scores span{font-size:12px}}
+@media(max-width:500px){.scores{grid-template-columns:1fr}.scores div{display:flex;align-items:center;gap:12px}.scores b{min-width:52px}.row{font-size:14px}}
+</style>
+<main>
+<header>ArrayScope / Fault injection <span>2 × 2 mesh · Synthetic jobs</span></header>
+<h1>What if one read has to wait?</h1>
+<p class="intro">All 60 starts finish within 479 clocks. Block one accepted read and let the port clocks keep running. Compare the retry decision with the action the controller would have taken on the clean run.</p>
+<div class="scores" aria-live="polite">
+<div><b id="miss"></b><span id="total"></span></div>
+<div><b id="saved"></b><span>Deadlines recovered vs original</span></div>
+<div><b id="lost"></b><span>New misses vs original</span></div>
+</div>
+<section>
+<div class="row"><h2>Choose a counterexample</h2><small id="budget"></small></div>
+<div class="tabs">
+<button id="first">First miss</button><button id="gain">Recovered</button><button id="left">Collision A</button><button id="right">Collision B</button><button id="peak">+15 clocks</button>
+</div>
+<p>Compare A and B. Both show 001001 and reset at 280. Only one of them needs a pause. Switch to minimum misses to see which start pays for the improvement.</p>
+</section>
+<div class="grid">
+<section>
+<label for="policy">Retry policy</label>
+<select id="policy"><option value="-1">Original · 3 bits + parity</option></select>
+<label for="start">Read / write / commit offsets</label><select id="start"></select>
+<div class="row"><h2>Block at clock</h2><small><span class="ok">Met</span> / <span class="mark">Late *</span></small></div>
+<div id="strip"></div>
+<p>Each tile is a separate run. Numbers are absolute clocks of accepted input transfers on the clean path. A star marks a missed deadline under the selected policy.</p>
+</section>
+<section aria-live="polite">
+<div class="row"><h2 id="event"></h2><small id="job"></small></div>
+<div id="detail"></div>
+<div id="chart"></div>
+<p>Scale 460–490 clocks. The black line marks 479. Pinned keeps the clean action with the same read blocked.</p>
+<p id="why"></p>
+</section>
+</div>
+<footer>Offline C++ traces checked against a Python schedule. One denial per trial. Policy fitting and evaluation use the same finite workload. Counts describe this sweep only. Timing is simulated and excludes decision latency.</footer>
+</main>
+<script src="examples/disturbance.js"></script>
+<script src="examples/repair.js"></script>
+<script>
+const el=id=>document.getElementById(id), {cases,waits,deadline}=study;
+const trials=new Map(repair.rows.map(row=>[[...row[3],row[4]].join(),row]));
+const action=w=>w?'wait 1':'now';
+function evaluate(c,e,p){
+  const [tick,,reset,i,total]=e;
+  const row=trials.get([...c.key,tick].join());
+  // For later denials the first six input handshakes are unchanged.
+  const history=(row||trials.get([...c.key,null].join()))[0];
+  const n=p?p.bits:3;
+  const address=2*parseInt(history.slice(0,n),2)+reset%2;
+  const w=(p?p.table:waits)[address];
+  if(!row&&w!==waits[i])throw Error('missing counterfactual');
+  return {history,address,w,finish:row?row[2][w]:total};
+}
+el('policy').innerHTML+=repair.policies.map((p,i)=>
+  '<option value="'+i+'">'+(p.protect?'Protect passes':'Minimum misses')+' · '+p.bits+' bits + parity</option>').join('');
+el('start').innerHTML=cases.map((c,i)=>'<option value="'+i+'">'+c.key.join(' / ')+' · clean '+c.clocks+'</option>').join('');
+el('policy').value='-1';
+let selected=0;
+function draw(){
+  const c=cases[+el('start').value],p=repair.policies[+el('policy').value];
+  const rows=c.events.map(e=>evaluate(c,e,p));
+  el('strip').innerHTML=c.events.map(([tick],j)=>{
+    const late=rows[j].finish>deadline;
+    return '<button class="'+(late?'late':'')+'" aria-pressed="'+(j===selected)+'" aria-label="Clock '+tick+(late?', late':', met')+'">'+tick+(late?'*':'')+'</button>';
+  }).join('');
+  el('strip').querySelectorAll('button').forEach((btn,j)=>btn.onclick=()=>{
+    selected=j;draw();el('strip').querySelectorAll('button')[j].focus();
+  });
+  const [tick,release,reset,i,original,pinned,gen,early]=c.events[selected];
+  const {history,address,w,finish}=rows[selected];
+  el('event').textContent='Read at '+tick+' → '+release;
+  el('job').textContent=['Initial','Update','Retry'][gen]+(early?' · prefetch':'');
+  el('detail').innerHTML='First six bits '+history+'<br>Reset '+c.reset+' → '+reset+' · row '+address+
+    '<br>Clean action '+action(waits[c.index])+' → selected '+action(w);
+  el('chart').innerHTML=[['Clean',c.clocks],['Pinned',pinned],['Original',original],['Selected',finish]].map(([name,t])=>
+    '<div class="row">'+name+'<b class="'+(t>deadline?'mark':'ok')+'">'+t+' · '+(t>deadline?'late by '+(t-deadline):'met')+
+    '</b></div><div class="bar"><i class="'+(t>deadline?'late':'')+'" style="width:'+((t-460)*100/30)+'%"></i></div>').join('');
+  el('why').textContent=finish>deadline?(pinned<=deadline?'The clean action still works. The new decision costs '+(finish-pinned)+' clocks.':
+    'The clean action also misses. Restoring it alone cannot recover this deadline.'):
+    (original>deadline?'This policy recovers the deadline by changing the original retry decision.':'This run has '+(deadline-finish)+' clocks of slack.');
+}
+function update(){
+  const p=repair.policies[+el('policy').value];
+  let count=0,miss=0,saved=0,lost=0;
+  for(const c of cases)for(const e of c.events){
+    const late=evaluate(c,e,p).finish>deadline;
+    count++;miss+=late;saved+=!late&&e[4]>deadline;lost+=late&&e[4]<=deadline;
+  }
+  for(const [id,t] of Object.entries({miss,saved,lost}))el(id).textContent=t;
+  el('total').textContent='Misses in '+count.toLocaleString('en-US')+' trials';
+  el('budget').textContent=(p?p.table:waits).length+' wait bits · 187 B payload';
+  draw();
+}
+function choose(key,tick){
+  const i=cases.findIndex(c=>c.key.join()===key);
+  el('start').value=String(i);
+  selected=cases[i].events.findIndex(e=>e[0]===tick);
+  update();
+}
+el('policy').onchange=update;
+el('start').onchange=()=>{selected=0;draw()};
+el('first').onclick=()=>{el('policy').value='-1';choose('3,0,2',0)};
+el('gain').onclick=()=>{el('policy').value='4';choose('4,0,2',1)};
+el('left').onclick=()=>choose('3,0,4',0);
+el('right').onclick=()=>choose('0,0,4',3);
+el('peak').onclick=()=>choose('5,1,4',267);
+el('first').onclick();
+</script>
+</html>

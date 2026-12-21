@@ -148,6 +148,7 @@ class Stream {
     // delay counter when the mesh stops and the port starts draining.
     std::size_t read_index = 0, write_index = 0;
     int held = 0;
+    bool denied = false;
 
     bool handshake() {
         if (!port.valid()) return false;
@@ -165,7 +166,12 @@ class Stream {
         }
         const auto& pattern = port.panel == 'K' ? cfg.commit_ready :
                               port.panel == 'C' ? cfg.write_ready : cfg.read_ready;
-        return pattern[s.cycles % pattern.size()] == '1';
+        if (pattern[s.cycles % pattern.size()]!='1') return false;
+        if (s.cycles==cfg.deny_read_at && (port.panel=='A' || port.panel=='B')) {
+            denied = true;
+            return false;
+        }
+        return true;
     }
 
     void record(const char* phase, int id, int step, bool accepted) {
@@ -418,7 +424,10 @@ public:
         try { return attempt(); }
         catch (const Restart&) {
             if (replacement) select_job(*replacement);
-            return attempt();
+            Matrix result = attempt();
+            if (cfg.deny_read_at>=0 && !denied)
+                throw std::invalid_argument("target clock had no eligible read");
+            return result;
         }
     }
 
@@ -464,6 +473,7 @@ public:
             o << R"(,"footprint":{"bank_a":)" << bank_a << R"(,"bank_b":)" << bank_b
               << R"(,"slot":)" << slot_bytes << R"(,"capacity":)" << reserved
               << R"(,"peak_live":)" << peak_live << '}';
+        if (denied) o << R"(,"denied_read_at":)" << cfg.deny_read_at;
         if (cfg.reset_after) o << R"(,"reset_after":)" << cfg.reset_after;
         if (decision>=0)
             o << R"(,"observation":{"bits":)" << cfg.read_bits << R"(,"history":)" << history

@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a single missed read break the deadline?
+
+[Block one read](disturbance.html) in any of 3,190 synthetic trials. All 60 clean starts meet the 479-clock deadline. Suppressing one grant produces 385 misses. Replay the same disturbance with the original action pinned to separate service delay from a changed decision. Extending the read history from three to five bits recovers six deadlines without creating a new miss. Minimizing the miss count instead recovers nine but loses one previously successful case.
+
+[Reproduce the collision](docs/DISTURBANCE.md) · [Inspect the sweep](examples/disturbance.py) · [Replay both policies](examples/replay_repairs.py)
+
 ## Can four observed bits recover a missed deadline?
 
 [Edit the controller](feedback.html). With unknown port offsets, the best static plan misses a 479-clock deadline on 12 of 60 starts. The C++ controller samples three read handshakes and reset parity. It chooses whether to wait one clock and meets all 60 deadlines. Charging a separate clock for that decision removes the worst-case gain.
@@ -217,6 +223,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Lost read tests](tests/test_disturbance.py) cover the first and last read, held prefetch data, invalid targets, wider beats and identical observations requiring different actions. The [viewer checks](tests/disturbance.cjs) score all eight fitted tables. The optional full replay runs with `python3 -B examples/replay_repairs.py` after building.
 - [Controller tests](tests/test_feedback.py) check event-driven cancellation, history-dependent decisions and the cost of an extra clock. The [editor test](tests/feedback.cjs) covers 4,096 binary tables.
 - [Independent port tests](tests/test_alignment.py) compare 451,008 reset and finish times against C++. The [viewer checks](tests/alignment.cjs) cover 324 selections and 26 deadlines.
 - [Unknown start tests](tests/test_blind.py) compare 7,776 C++ executions against Python predictions. The [viewer test](tests/blind.cjs) exercises 1,144 retry frames and 12 deadlines.

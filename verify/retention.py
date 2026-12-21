@@ -56,7 +56,8 @@ def annotate(log,job,gen,first_bytes,opts):
                  cache_bytes=cache,live=cache+staged+published+e['pending'])
 
 
-def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None):
+def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=None):
+    require(run.get('denied_read_at')==deny,'wrong denied read clock')
     require(run.get('retry_wait',0)==wait,'wrong retry wait')
     require(len(jobs)==3 and run['reset_at']==reset,'wrong retained sequence')
     d,order,slots,width,stage,holds,read,write,commit = opts
@@ -87,7 +88,7 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None):
         if gen==2:
             delay += wait
         start = len(expected)
-        result,origins,log = calendar(job,start+delay,gen,*local)
+        result,origins,log = calendar(job,start+delay,gen,*local,deny=deny)
         routes.append(reference(job,d,order)[2])
         annotate(log,job,gen,cap['bank_a'],local)
         size = 4*len(job[0])*len(job[1][0])
@@ -120,6 +121,11 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None):
         require(run.get('observation')==dict(bits=bits,history=history,modulus=modulus,index=index),
                 'wrong controller observation')
         require(tuple(actions[index])==(*splits[2],wait),'wrong retry action')
+    if deny is not None:
+        require(0<=deny<len(expected) and read[deny%len(read)]=='1','unavailable read slot')
+        frame = expected[deny]
+        require(frame['panel'] in ('A','B') and frame['valid'] and not frame['ready'],
+                'target did not hold an input offer')
     require(len(run['trace'])==run['stats']['cycles']==len(expected),'length mismatch')
     require(run['c']==result and run['origins']==origins,'wrong final matrix or route')
     require(run['stats']['resets']==gen-1,'wrong reset count')

@@ -88,7 +88,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Four observed bits](FEEDBACK.md) reduce the worst time from 482 to 479 clocks. Preserve the reset-only comparison, the 16-entry controller, all 4,096 editor assignments and the lost gain when a separate decision clock is charged.
 
-## Next experiment — hardware comparison and service disturbance
+## Verified milestone — one suppressed input handshake
+
+[Lost read laboratory](DISTURBANCE.md) compares all 3,190 denials with a pinned action. Preserve the 13 decision-sensitive misses, the 15-clock prefetch penalty, both 64-entry replays and the collision at reset 280. Keep the clean starts and the protected-policy pass set intact when testing further changes.
+
+## Next experiment — hardware comparison and selective sampling
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Freeze the controller and suppress one otherwise accepted read. Keep the cancellation event tied to accepted update bytes. Find the earliest deadline failure, separate a wrong table decision from a lost service slot by replaying a frozen action, and retain a minimal counterexample. Test the first three clocks and later offers separately.
+2. The two colliding cases first differ in read acceptance at clock 6. Compare a sparse set of sample times with a contiguous prefix at equal table size. Include losses at the new sample times, test unseen port patterns separately and account for the logic needed to capture the samples. Keep a separate count of failures after the observation window.

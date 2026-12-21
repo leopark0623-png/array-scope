@@ -27,6 +27,7 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--retry-wait` | 0 | In retention mode, 0–4,096 idle clocks after retry setup. See [unknown start offsets](BLIND.md) |
 | `--capacity` | omitted | Optional fixed payload budget of 0–1,000,000,000 bytes for retention. Rejects undersized allocations before running |
 | `--commit-ready` | 1 | Repeating readiness for output publication, same mask limits as reads. Only with replacement |
+| `--deny-read-at` | omitted | With `--reset-after`, suppress one otherwise eligible A/B handshake at absolute clock 0–99999. The offer stays valid and port masks keep advancing. Reports `denied_read_at` in JSON. A blocked, idle, reset, store, commit or out-of-run target fails with exit 2. See the [single denial experiment](DISTURBANCE.md) |
 | `--reset-after` | omitted | In retention mode, cancel on the edge after exactly this many accepted update bytes. Must be positive and end on an accepted beat. Excludes an absolute reset |
 | `--update-split` | omitted | Update layout as slots:stage for the retry table. Replaces later splits |
 | `--read-bits` | 0 | With a retry table, record input handshakes on the first 0–6 clocks |

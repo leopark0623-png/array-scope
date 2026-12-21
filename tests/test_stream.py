@@ -13,7 +13,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
                 early=False, data="")
 
 
-def oracle(a, b, size, order, cache, width, space, holds, read, write, reset):
+def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -52,7 +52,11 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset):
                 panel, off, data = beat
                 mask = write if panel == 'C' else read
                 pos = (start + len(trace)) % len(mask)
-                wait = (mask[pos:] + mask[:pos]).index('1')
+                # Removing the first available slot leaves the mask running.
+                slots = mask[pos:] + mask[:pos]
+                wait = slots.index('1')
+                if panel!='C' and start+len(trace)+wait==deny:
+                    wait = (slots+slots).index('1',wait+1)
                 for tick in range(wait+1):
                     accepted = tick == wait
                     if accepted and early:
