@@ -15,7 +15,7 @@ from verify import edges, pins
 
 def record(binary, pattern='01', key=(0,0,0), tick=None):
     return capture(binary,key,tick,repeat=6,prepare=True,dual=True,priority=True,
-                   caps=policies()['pair'][1],masks=MASKS[:6]+(pattern,)+MASKS[7:],inspect=True)
+                   caps=policies()['pair'][1],masks=MASKS[:6]+(pattern,)+MASKS[7:],tap=True)
 
 
 def inject():
@@ -48,6 +48,9 @@ def experiment(binary):
     fault,packed,csv = pins.replay(bad,JOBS)
     edges.require(normal['first'] is None and normal['mismatches']==0 and stimulus==packed,
                   'baseline or stimulus changed')
+    for result in (normal,fault):
+        tap = result['tap']
+        edges.require(not tap['input_errors'] and not tap['latch_errors'],'unexpected input error')
     issue = fault['stream']['issue']
     edges.require(issue and fault['mismatches']==1 and issue['cycle']==368 and
                   issue['fields']==['sum'] and issue['expected'][4]==6059 and

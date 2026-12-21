@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can two faults cancel before the first register?
+
+[Compare four recordings](boundary.html) of the same multiply. A wrong prefetch and a register fault together preserve every post-edge register and every store. Capture the input before storage to narrow **four possible runs to one** in the zero-multiplier example. [Reproduce the experiment and see the trace cost](docs/TAP.md).
+
 ## Can a correct matrix hide a wrong sum?
 
 [Follow a delayed read to PE (0,0)](divergence.html#retry). A temporary C++ mutation changes **6,059 to 6,060 for one clock**. Every store and the final matrix still match. Switch between the fault and control to see when each operand was accepted. [Reproduce the two-edge capture](docs/PINS.md) and compare packed inputs, stream registers and independent Python prefix sums.
@@ -253,6 +257,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Input tap tests](tests/test_tap.py) compare instrumented and uninstrumented models and reject invalid lanes. The [fault study](examples/tap_study.py) compares eight C++ recordings. [Viewer tests](tests/boundary.cjs) cover 24 evidence selections.
 - [Retry replay tests](tests/test_pins.py) cover retained handoffs, interrupted tiles, packed input corruption and accepted lanes. The [paired sweep](examples/pin_sweep.py) checks 366,080 C++ PE samples across 1,760 runs. [Viewer checks](tests/divergence.cjs) follow 192 live operand pairs across both retry recordings.
 - [Arbitration checks](tests/test_arbitration.py) distinguish contention from unavailable service and injected losses. The [browser audit](tests/arbitration.cjs) compares 47,520 schedules and a sample of individual edges with fresh C++ records when run with the [optional sweep](docs/ARBITRATION.md#reproduce).
 - [Retry port tests](tests/test_ports.py) cover independent holds, post-store drain, invalid options, corrupted traces and the shared minimum. [Viewer checks](tests/ports.cjs) cover 3,400 matched selections. The [full port sweep](docs/PORTS.md#reproduce-the-comparison) is separate from the quick fixture checks.

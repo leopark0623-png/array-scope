@@ -20,6 +20,8 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--read-ready`, `--write-ready` | 1 | Repeating binary masks of 1–64 digits with at least one 1, only in resume mode |
 | `--delays` | 0 | 1 reads per-beat waits after the matrix data. Requires resume mode without masks, reset or replacement. See [bounded service](WAITS.md). |
 | `--replace` | 0 | 1 reads a second problem for reset recovery. Requires resume mode, a fixed order and either a reset clock or a retained update byte trigger |
+| `--inspect` | 0 | 1 samples PE registers on MAC and hold clocks. Requires resume and trace. Limit of 200,000 PE samples |
+| `--tap` | 0 | 1 adds [west and north tokens](TAP.md#observation-contract) in a separate boundary array. Requires inspection |
 | `--audit-output` | 0 | 1 records each accepted output byte after storage. Requires replacement and trace. See [bank audit](BANK.md). |
 | `--retain` | 0 | 1 reads three problems in order (first publication, update, retry). Requires replacement and trace. Reset must follow the first commit |
 | `--later-splits` | omitted | Update and retry layouts as slots:stage,slots:stage in retention mode. Same bounds as cache and stage. See [partition search](PARTITION.md) |

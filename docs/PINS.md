@@ -77,4 +77,6 @@ Run `python3 -B examples/pin_sweep.py` for 880 clean starts across 13 balanced r
 
 [Tests](../tests/test_pins.py) also move reset through all 61 positions from the first post-commit edge through one edge beyond update completion. They check signed limits, consecutive clears, corrupted pin fields, missing offers and an input denied at 335 and accepted during a store at 339. [Variable shape tests](../tests/test_pressure.py) exercise three port policies across 72 layouts including wider beats.
 
+The retry study and sweep also enable the [input tap](TAP.md). It compares sampled C++ input tokens with the independently reconstructed stimulus and with post-edge link values. The arithmetic injection changes neither comparison.
+
 The two C++ paths share mesh arithmetic. Python provides the independent arithmetic reference. The vectors describe expected boundary inputs reconstructed from validated jobs and accepted panels. There is no physical pin capture, external HDL simulation, synthesis or device measurement here.

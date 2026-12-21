@@ -13,7 +13,7 @@ from disturbance import (CAPACITY, COST, CUT, JOBS, LAYOUTS, MASKS, WAITS,
 from replay_repairs import load
 from test_model import EXE, invoke, operands, layout
 from test_replace import calendar
-from verify.lineage import locate
+from verify.pins import replay
 
 
 class PressureTests(unittest.TestCase):
@@ -98,10 +98,12 @@ class PressureTests(unittest.TestCase):
             for ports,priority in ((1,False),(2,False),(2,True)):
                 with self.subTest(seed=i,ports=ports,priority=priority):
                     flags = ['--write-priority','1'] if priority else []
-                    proc = invoke(inputs(jobs),*args,'--retry-caps',table,'--retry-ports',str(ports),'--inspect','1',*flags)
+                    proc = invoke(inputs(jobs),*args,'--retry-caps',table,'--retry-ports',str(ports),'--inspect','1','--tap','1',*flags)
                     self.assertEqual(proc.returncode,0,proc.stderr)
                     run = json.loads(proc.stdout)
-                    self.assertIsNone(locate(run,jobs))
+                    result,_,_ = replay(run,jobs)
+                    self.assertIsNone(result['first'])
+                    self.assertEqual(result['tap']['input_errors']+result['tap']['latch_errors'],0)
                     check(run,jobs,local,reset,(*LAYOUTS[:2],(slots,space)),
                           COST,wait,(1,2,actions,cut),caps=caps,dual=ports==2,priority=priority)
 

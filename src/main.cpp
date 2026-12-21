@@ -100,6 +100,7 @@ Config options(int argc, char** argv) {
         }
         else if (key == "--stage") c.stage = number(s,0,4096,key);
         else if (key == "--audit-output") c.audit_output = number(s,0,1,key);
+        else if (key == "--tap") c.tap = number(s,0,1,key);
         else if (key == "--inspect") c.inspect = number(s,0,1,key);
         else if (key == "--trace") c.trace = number(s,0,1,key);
         else if (key == "--stalls") c.stalls = number(s,0,1,key);
@@ -163,6 +164,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("capacity requires --retain 1");
     if (c.audit_output && !(c.replace && c.trace))
         throw std::invalid_argument("output audit requires --replace 1 --trace 1");
+    if (c.tap && !c.inspect)
+        throw std::invalid_argument("input tap requires --inspect 1");
     if (c.inspect && !(c.resume && c.trace))
         throw std::invalid_argument("inspection requires --resume 1 --trace 1");
     return c;

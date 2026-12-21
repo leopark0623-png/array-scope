@@ -31,6 +31,7 @@ viewer:
 	node tests/bus.cjs
 	node tests/service.cjs
 	node tests/divergence.cjs
+	node tests/boundary.cjs
 	node tests/recovery.cjs
 	node tests/phase.cjs
 	node tests/uncertainty.cjs

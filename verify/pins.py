@@ -2,7 +2,7 @@
 from itertools import groupby
 import re
 
-from . import edges
+from . import edges, tap
 from .edges import require
 from .lineage import locate
 
@@ -95,4 +95,9 @@ def replay(run, jobs, path=None):
                 all(issue[k]==first[k] for k in ('row','col','fields','expected','observed')),
                 'first divergence moved')
     result['stream'] = dict(absolute=absolute,tiles=tiles,issue=issue,cycles=len(run['trace']))
+    if 'boundary' in run:
+        summary,actual = tap.audit(run,result)
+        if not summary['input_errors']:
+            require(actual==pins,'packed capture disagrees with stimulus')
+        result['tap'] = summary
     return result,pins,observed

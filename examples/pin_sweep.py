@@ -22,6 +22,10 @@ def sweep(binary):
             for kind,run in [('clean',clean),('denied',other)]:
                 result,_,_ = pins.replay(run,JOBS)
                 edges.require(result['first'] is None,'unexpected divergence')
+                tap = result['tap']
+                edges.require(not tap['input_errors'] and not tap['latch_errors'],'unexpected tap mismatch')
+                for name in ('lanes','valid','holds'):
+                    counts[name] += tap[name]
                 counts[kind] += 1
                 counts['stream_clocks'] += len(run['trace'])
                 counts['mesh_clocks'] += len(run['inspection'])

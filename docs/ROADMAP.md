@@ -116,6 +116,10 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Retry replay](PINS.md) links accepted bytes and cache hits to mesh registers through the initial commit, interrupted update and retry. Preserve the deliberately wrong sum at bus clock 368, replay clock 50 and isolated clock 1. Keep local clears separate from the 366,080 inspected PE samples in the paired software sweep.
 
+## Verified milestone — observing the inputs before storage
+
+[Input tap](TAP.md) separates two pairs of software faults that produce identical bus and post-edge records. Preserve clock 16, the prefetch for the following tile and the independent checks on the stored links. The index tag is a software diagnostic and is absent from physical-style vectors.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

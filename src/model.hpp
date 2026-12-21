@@ -11,7 +11,7 @@ using Matrix = std::vector<std::vector<int>>;
 struct Config {
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     bool stalls = false, trace = false;
-    bool resume = false, replace = false, inspect = false, audit_output = false;
+    bool resume = false, replace = false, inspect = false, tap = false, audit_output = false;
     bool retain = false, prepare_pair = false, write_priority = false;
     int capacity = -1;
     std::vector<std::pair<int,int>> later_splits;
@@ -226,8 +226,11 @@ struct PE {
 class Mesh {
     int size;
     std::vector<PE> grid;
+    // Optional samples of the exact tokens presented to the boundary registers.
+    std::vector<Token> ingress;
 public:
-    explicit Mesh(int d) : size(d), grid(d*d) {}
+    explicit Mesh(int d, bool tap=false) : size(d), grid(d*d), ingress(tap ? 2*d : 0) {}
+    const std::vector<Token>& boundary() const { return ingress; }
     void clear() { std::fill(grid.begin(), grid.end(), PE{}); }
     const std::vector<PE>& cells() const { return grid; }
     int tick(const Problem& p, const Tile& t, int step, const Panels& inputs) {
@@ -247,15 +250,22 @@ private:
     template<class Left, class Top>
     int advance(const Tile& t, int step, int depth, Left left, Top top) {
         int active = 0;
+        std::fill(ingress.begin(), ingress.end(), Token{});
         for (int r = t.h - 1; r >= 0; --r) {
             for (int c = t.w - 1; c >= 0; --c) {
                 int z = r * size + c;
                 auto& pe = grid[z];
                 int u = step - r, v = step - c;
-                pe.east = c ? grid[z-1].east :
+                const Token west = c ? grid[z-1].east :
                     (0 <= u && u < depth ? Token{u, left(r,u)} : Token{});
-                pe.south = r ? grid[z-size].south :
+                const Token north = r ? grid[z-size].south :
                     (0 <= v && v < depth ? Token{v, top(v,c)} : Token{});
+                if (!ingress.empty()) {
+                    if (!c) ingress[r] = west;
+                    if (!r) ingress[size+c] = north;
+                }
+                pe.east = west;
+                pe.south = north;
                 if (pe.east.q != pe.south.q) throw std::logic_error("unpaired operands");
                 if (pe.east.q < 0) continue;
                 if (pe.count != pe.east.q) throw std::logic_error("skipped or replayed product");

@@ -135,18 +135,37 @@ class Stream {
         int clock, generation, tile, row, col, resident;
         bool a_hit, b_hit;
         std::vector<PE> cells;
+        std::vector<Token> inputs;
     };
     std::vector<Capture> captures;
 
-    void observe(const Mesh& mesh, const Tile& t, int id, int resident) {
+    void observe(const Mesh& mesh, const Tile& t, int id, int resident, bool advance) {
         if (!cfg.inspect) return;
         if ((captures.size()+1)*mesh.cells().size()>200000)
             throw std::invalid_argument("inspection exceeds 200000 PE samples");
         captures.push_back({s.cycles,generation,id,t.i,t.j,resident,
-                            t.a_hit,t.b_hit,mesh.cells()});
+                            t.a_hit,t.b_hit,mesh.cells(),{}});
+        if (cfg.tap) {
+            // A hold has no reads at the mesh boundary, even if links remain valid.
+            if (advance) captures.back().inputs = mesh.boundary();
+            else captures.back().inputs.resize(2*cfg.size);
+        }
     }
 
     void inspection(std::ostream& o) const {
+        if (cfg.tap) {
+            o << R"(,"boundary":[)";
+            for (const auto& f : captures) {
+                if (&f!=&captures.front()) o << ',';
+                o << R"({"cycle":)" << f.clock << R"(,"lanes":[)";
+                for (const auto& x : f.inputs) {
+                    if (&x!=&f.inputs.front()) o << ',';
+                    o << '[' << x.q << ',' << x.value << ']';
+                }
+                o << "]}";
+            }
+            o << ']';
+        }
         o << R"(,"inspection":[)";
         for (const auto& f : captures) {
             if (&f!=&captures.front()) o << ',';
@@ -418,7 +437,7 @@ class Stream {
             }
         }
         Matrix sums(p.m, std::vector<int>(p.n));
-        Mesh mesh(cfg.size);
+        Mesh mesh(cfg.size,cfg.tap);
         ResidentCache cache(split(generation).first); // Unwinding on reset destroys every line.
         for (int id=0;id<int(tiles.size());++id) {
             edge();  // Reset precedes promotion and resume accounting.
@@ -444,13 +463,13 @@ class Stream {
                 if (cfg.stalls && step%5 == 2) {
                     edge();
                     request(id+1,staged,true);
-                    observe(mesh,t,id,resident);
+                    observe(mesh,t,id,resident,false);
                     read(staged,"stall",id,step);
                 }
                 edge();
                 request(id+1,staged,true);
                 mesh.tick_cached(p.k,t,step,inputs);
-                observe(mesh,t,id,resident);
+                observe(mesh,t,id,resident,true);
                 read(staged,"mac",id,step);
             }
             mesh.retire(t,sums,p.k);

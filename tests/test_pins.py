@@ -43,11 +43,12 @@ class PinTests(unittest.TestCase):
     def test_every_reset_through_missed_update(self):
         seen = set()
         for reset in range(33,94):
-            proc = invoke(inputs(DEMO),*flags(OPTS,reset),'--inspect','1')
+            proc = invoke(inputs(DEMO),*flags(OPTS,reset),'--inspect','1','--tap','1')
             self.assertEqual(proc.returncode,0,proc.stderr)
             run = json.loads(proc.stdout)
             report,_,_ = pins.replay(run,DEMO)
             self.assertIsNone(report['first'])
+            self.assertEqual(report['tap']['input_errors']+report['tap']['latch_errors'],0)
             stream = report['stream']
             self.assertEqual([t for t in stream['absolute'] if t is not None],
                              [f['cycle'] for f in run['inspection']])
