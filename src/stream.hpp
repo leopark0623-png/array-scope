@@ -79,6 +79,7 @@ class Stream {
     int cache_bytes = 0, slot_bytes = 0, bank_a = 0, bank_b = 0, peak_live = 0;
     using Split = std::pair<int,int>;
     int reset_clock, retry_delay, history = 0, decision = -1;
+    int repeated = 0;
     Split split(int gen) const {
         if (gen==2 && decision>=0) {
             const auto& entry = cfg.retry_table.at(decision);
@@ -193,6 +194,10 @@ class Stream {
         if (s.cycles<cfg.read_bits) {
             const bool read = accepted && (port.panel=='A' || port.panel=='B');
             history = (history<<1) | int(read);
+        } else if (cfg.repeat_after && s.cycles>=cfg.repeat_after &&
+                   s.cycles<cfg.repeat_after+cfg.read_bits) {
+            const bool read = accepted && (port.panel=='A' || port.panel=='B');
+            repeated = (repeated<<1) | int(read);
         }
         ++s.cycles;
         if (port.valid() && !accepted) ++s.blocked;
@@ -203,9 +208,9 @@ class Stream {
     void edge() {
         if (s.cycles != reset_clock) return;
         if (!cfg.retry_table.empty()) {
-            if (s.cycles<cfg.read_bits) throw std::invalid_argument("incomplete read history");
+            if (s.cycles<cfg.read_bits+cfg.repeat_after) throw std::invalid_argument("incomplete read history");
             const int modulus = int(cfg.retry_table.size()) >> cfg.read_bits;
-            decision = history*modulus + s.cycles%modulus;
+            decision = (history | repeated)*modulus + s.cycles%modulus;
             retry_delay = cfg.retry_table.at(decision).wait;
         }
         port = Beat{};
@@ -475,10 +480,14 @@ public:
               << R"(,"peak_live":)" << peak_live << '}';
         if (denied) o << R"(,"denied_read_at":)" << cfg.deny_read_at;
         if (cfg.reset_after) o << R"(,"reset_after":)" << cfg.reset_after;
-        if (decision>=0)
-            o << R"(,"observation":{"bits":)" << cfg.read_bits << R"(,"history":)" << history
-              << R"(,"modulus":)" << (cfg.retry_table.size() >> cfg.read_bits)
+        if (decision>=0) {
+            o << R"(,"observation":{"bits":)" << cfg.read_bits << R"(,"history":)" << (history | repeated);
+            if (cfg.repeat_after)
+                o << R"(,"repeat_after":)" << cfg.repeat_after << R"(,"first":)" << history
+                  << R"(,"second":)" << repeated;
+            o << R"(,"modulus":)" << (cfg.retry_table.size() >> cfg.read_bits)
               << R"(,"index":)" << decision << '}';
+        }
         if (retry_delay) o << R"(,"retry_wait":)" << retry_delay;
         if (!cfg.later_splits.empty()) {
             o << R"(,"switch_cost":)" << cfg.switch_cost << R"(,"splits":[)";

@@ -34,6 +34,7 @@ Config options(int argc, char** argv) {
         else if (key == "--switch-cost") c.switch_cost = number(s,0,4096,key);
         else if (key == "--deny-read-at") c.deny_read_at = number(s,0,99999,key);
         else if (key == "--reset-after") c.reset_after = number(s,1,1000000000,key);
+        else if (key == "--repeat-after") c.repeat_after = number(s,1,64,key);
         else if (key == "--read-bits") c.read_bits = number(s,0,6,key);
         else if (key == "--retry-table") {
             std::string_view rest(s);
@@ -103,6 +104,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--deny-read-at requires an update byte trigger");
     if (c.reset_after && (!c.retain || c.reset_at>=0))
         throw std::invalid_argument("--reset-after requires retention without --reset-at");
+    if (c.repeat_after && (!c.read_bits || c.repeat_after<c.read_bits))
+        throw std::invalid_argument("require non-overlapping read windows");
     if (!c.retry_table.empty()) {
         const auto rows = 1u << c.read_bits;
         if (!c.reset_after || !seen.count("--update-split") || seen.count("--later-splits") ||

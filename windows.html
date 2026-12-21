@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Sampling windows</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf2f5;color:#122f45;margin:0;font:15px/1.48 Arial,sans-serif}
+main{max-width:1050px;margin:auto;padding:26px 3%}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header,small,label{font:bold 12px/1.5 monospace;text-transform:uppercase;letter-spacing:.055em}
+header{border-bottom:1px solid #bfd0d9;padding-bottom:12px}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,4.4vw,46px);line-height:1.08;letter-spacing:-.05em;margin:24px 0 10px}
+h2{font-size:20px;letter-spacing:-.03em}p,footer{color:#405d70;font-size:14px}.intro{font-size:16px;max-width:760px}
+section{padding:18px;border:1px solid #cedae1;border-radius:12px;background:white;min-width:0}
+nav{justify-content:flex-start;margin:18px 0 12px}
+button,select{font:600 14px Arial;cursor:pointer;background:white;border:1px solid #9bb3c4;color:#16364e;border-radius:6px;padding:9px;max-width:100%}
+select{display:block;width:100%;margin:5px 0 14px}
+button:hover,select:hover{background:#e2f0f7}
+:focus-visible{outline:3px solid #368ad3;outline-offset:2px}
+.layout,.pair,.stats{display:grid;gap:12px;grid-template-columns:1fr 1.8fr;margin:12px 0}
+.pair{grid-template-columns:1fr 1fr;margin-bottom:0}
+.stats{grid-template-columns:repeat(3,1fr)}
+.stats div{padding:13px 17px;border-radius:10px;background:#12324a;color:white}
+.stats b{display:block;font-size:28px;line-height:1.25}.stats span{font-size:13px;color:#d3e6f1}
+#bus{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin:18px 0 10px;text-align:center}
+#bus b{display:block;background:#edf2f5;padding:9px 0;border-radius:6px;font:bold 19px monospace}
+#bus .first{background:#d8eafe;color:#144c87}
+#bus .second{background:#c9efe8;color:#005c51}
+#bus .denied{box-shadow:inset 0 0 0 2px #be451f;color:#a0320f}
+#bus small{font-weight:400}
+#math{background:#eff4f8;padding:12px;border-radius:8px;font:bold 15px/1.7 monospace;margin:14px 0}
+#outcome{border-left:3px solid #05776c;padding-left:10px}
+#bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;margin:12px 0}
+#bars button{padding:6px 2px;border:1px solid transparent}
+#bars button[aria-pressed=true]{background:#e2f4f0;border-color:#148678}
+#bars i{display:block;margin:4px auto;width:60%;max-width:56px;background:#91acc1;border-radius:4px 4px 0 0}
+#bars [aria-pressed=true] i{background:#03796e}
+#bars small{display:block}
+input{accent-color:#007a70;vertical-align:middle}
+footer{margin:16px 0}
+@media(max-width:780px){.layout{grid-template-columns:1fr}.stats div,section{padding:12px}.stats{gap:6px}.stats b{font-size:23px}}
+@media(max-width:540px){.stats,.pair{grid-template-columns:1fr}.stats div{display:flex;align-items:center;gap:10px}.stats b{min-width:76px;font-size:20px}#bus{gap:2px}#bus b{font-size:15px}#bars{gap:2px}#bars small{font-size:10px}#math{font-size:13px}}
+</style>
+<main>
+<header>ArrayScope / Sampling windows <span>16 decisions · 479 clocks</span></header>
+<h1>Read the same signal twice</h1>
+<p class="intro">A blocked transfer can send a retry to the wrong table row. Sample the next period and combine matching bits with OR. Slide the second window by one clock to see when this backfires.</p>
+<nav>
+<button id="a">Collision A</button><button id="b">Collision B</button>
+<button id="wrong">Wrong period</button><button id="slow">One clock of latency</button>
+</nav>
+<div class="layout">
+<section>
+<label for="start">Read / write / commit offsets</label>
+<select id="start"></select>
+<label for="loss">Blocked read clock</label>
+<select id="loss"></select>
+<label for="gap">Second window starts at</label>
+<select id="gap"></select>
+<label><input type="checkbox" id="cost"> Add one decision clock</label>
+</section>
+<section aria-live="polite">
+<div class="line"><h2>Accepted input transfers</h2><small id="edge"></small></div>
+<div id="bus"></div>
+<p>Blue shows the first word. Green shows the second. An outline marks the blocked transfer. Each column is one clock.</p>
+<div id="math"></div>
+<p id="outcome"></p>
+</section>
+</div>
+<div class="stats" aria-live="polite">
+<div><b id="clean"></b><span>Clean starts late</span></div>
+<div><b id="miss"></b><span>Early denials late</span></div>
+<div><b id="change"></b><span>Recovered / newly late among denials</span></div>
+</div>
+<section>
+<div class="line"><h2>Late runs by second window start</h2><small>Lower is better</small></div>
+<div id="bars"></div>
+<p>Select a column to move the window. The chart covers the same 270 single denials at clocks 0–8 across 60 starts. The original controller misses 25 of these deadlines. The latency switch adds a clock to the selected controller only.</p>
+</section>
+<footer>The full six-clock experiment also checks 2,920 later denials. This viewer isolates early losses. Each finish uses a checked C++ replay for the chosen delay. These synthetic timings assume a periodic input and sustained demand during both windows. No hardware measurements.</footer>
+</main>
+<script src="examples/windows.js"></script>
+<script>
+const el=id=>document.getElementById(id), waits='0010100101011000';
+const cleanRows=windows.filter(r=>r.tick===null);
+const groups=cleanRows.map(c=>windows.filter(r=>r.key.join()===c.key.join()));
+const gaps=[3,4,5,6,7,8,9];
+const option=(n,label)=>'<option value="'+n+'">'+label+'</option>';
+el('start').innerHTML=cleanRows.map((c,i)=>option(i,c.key.join(' / '))).join('');
+el('gap').innerHTML=gaps.map(g=>option(g,'Clock '+g+' to '+(g+2))).join('');
+function bits(n){return n.toString(2).padStart(3,'0')}
+function decide(r,g,cost){
+  const x=parseInt(r.samples.slice(0,3),2),y=parseInt(r.samples.slice(g,g+3),2);
+  const address=2*(x|y)+r.reset%2,delay=Number(waits[address])+cost;
+  return {x,y,address,delay,time:r.times[delay]};
+}
+function count(g,cost){
+  let clean=0,late=0,saved=0,lost=0;
+  for(const r of windows){
+    const before=decide(r,0,0).time,after=decide(r,g,cost).time;
+    if(r.tick===null)clean+=after>479;
+    else{late+=after>479;saved+=before>479&&after<=479;lost+=before<=479&&after>479}
+  }
+  return {clean,late,saved,lost};
+}
+function draw(){
+  const r=groups[+el('start').value][+el('loss').value];
+  const g=+el('gap').value,cost=Number(el('cost').checked);
+  const old=decide(r,0,0),d=decide(r,g,cost);
+  el('edge').textContent='Reset at '+r.reset;
+  el('bus').innerHTML=[...r.samples].map((b,i)=>{
+    const cls=i<3?'first':i>=g&&i<g+3?'second':'';
+    return '<div><small>'+i+'</small><b class="'+cls+(r.tick===i?' denied':'')+'">'+b+'</b></div>';
+  }).join('');
+  el('math').innerHTML=bits(d.x)+' OR '+bits(d.y)+' = '+bits(d.x|d.y)+'<br>Row '+old.address+' → '+d.address+' · retry delay '+old.delay+' → '+d.delay;
+  el('outcome').textContent='Original '+old.time+' clocks. Selected '+d.time+' clocks. '+
+    (d.time>479?'Late by '+(d.time-479)+'.':'Deadline met with '+(479-d.time)+' clocks to spare.');
+  const totals=count(g,cost);
+  el('clean').textContent=totals.clean+' / 60';el('miss').textContent=totals.late+' / 270';
+  el('change').textContent=totals.saved+' / '+totals.lost;
+  el('bars').innerHTML=gaps.map(n=>{
+    const t=count(n,cost).late;
+    return '<button aria-label="Clock '+n+', '+t+' late" aria-pressed="'+(n===g)+'">'+t+
+      '<i style="height:'+t*1.3+'px"></i><small>t='+n+'</small></button>';
+  }).join('');
+  el('bars').querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{
+    el('gap').value=String(gaps[i]);draw();el('bars').querySelectorAll('button')[i].focus();
+  });
+}
+function select(tick){
+  const list=groups[+el('start').value];
+  el('loss').innerHTML=list.map((r,i)=>option(i,r.tick===null?'No denial':'Clock '+r.tick)).join('');
+  el('loss').value=String(list.findIndex(r=>r.tick===tick));
+  draw();
+}
+function preset(key,tick,g,cost){
+  el('start').value=String(cleanRows.findIndex(r=>r.key.join()===key));
+  el('gap').value=String(g);el('cost').checked=cost;select(tick);
+}
+el('start').onchange=()=>select(null);
+for(const id of ['loss','gap','cost'])el(id).onchange=draw;
+el('a').onclick=()=>preset('3,0,4',0,6,false);
+el('b').onclick=()=>preset('0,0,4',3,6,false);
+el('wrong').onclick=()=>preset('0,0,4',null,5,false);
+el('slow').onclick=()=>preset('3,0,4',0,6,true);
+el('a').onclick();
+</script>
+</html>

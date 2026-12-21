@@ -56,7 +56,8 @@ def annotate(log,job,gen,first_bytes,opts):
                  cache_bytes=cache,live=cache+staged+published+e['pending'])
 
 
-def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=None):
+def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=None,repeat=0):
+    require(not repeat or controller is not None,'repeat without controller')
     require(run.get('denied_read_at')==deny,'wrong denied read clock')
     require(run.get('retry_wait',0)==wait,'wrong retry wait')
     require(len(jobs)==3 and run['reset_at']==reset,'wrong retained sequence')
@@ -114,12 +115,20 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=Non
         boundary = next((e['cycle']+1 for e in expected if e['generation']==1
                          and e['panel']=='C' and e['ready'] and e['pending']==cut),None)
         require(run.get('reset_after')==cut and boundary==reset,'wrong cut event')
+        require(not repeat or 1<=bits<=repeat<=64,'invalid repeat window')
+        require(reset>=repeat+bits,'incomplete repeated history')
         history = 0
-        for e in expected[:bits]:
-            history = 2*history+int(e['panel'] in ('A','B') and e['ready'])
+        for j in range(bits):
+            history = 2*history+int(any(expected[t]['panel'] in ('A','B') and
+                                        expected[t]['ready'] for t in (j,j+repeat)))
         index = history*modulus+boundary%modulus
-        require(run.get('observation')==dict(bits=bits,history=history,modulus=modulus,index=index),
-                'wrong controller observation')
+        obs = dict(bits=bits,history=history,modulus=modulus,index=index)
+        if repeat:
+            def word(start):
+                return sum(1<<(bits-1-j) for j,e in enumerate(expected[start:start+bits])
+                           if e['panel'] in ('A','B') and e['ready'])
+            obs.update(first=word(0),second=word(repeat),repeat_after=repeat)
+        require(run.get('observation')==obs,'wrong controller observation')
         require(tuple(actions[index])==(*splits[2],wait),'wrong retry action')
     if deny is not None:
         require(0<=deny<len(expected) and read[deny%len(read)]=='1','unavailable read slot')

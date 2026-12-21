@@ -32,6 +32,7 @@ import blind_study
 import align_study
 import feedback_study
 import disturbance
+import windows
 
 BINARY = HERE.parent / "build" / "arrayscope"
 ORDERS = ("snake", "row", "col")
@@ -137,6 +138,7 @@ def outputs():
     yield from align_study.outputs(BINARY)
     yield from feedback_study.outputs(BINARY)
     yield from disturbance.outputs(BINARY)
+    yield from windows.outputs(BINARY)
 
 
 if __name__ == '__main__':

@@ -92,7 +92,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Lost read laboratory](DISTURBANCE.md) compares all 3,190 denials with a pinned action. Preserve the 13 decision-sensitive misses, the 15-clock prefetch penalty, both 64-entry replays and the collision at reset 280. Keep the clean starts and the protected-policy pass set intact when testing further changes.
 
-## Next experiment — hardware comparison and selective sampling
+## Verified milestone — two observation windows
+
+[Repeat sampling](WINDOWS.md) recovers 13 deadline misses with a 16-entry table. Keep the short-demand and misaligned-window failures, separate latency charge and the exhaustive 3,190-target comparison. Of 372 remaining misses, 360 begin after the two windows. The [wait bound](WINDOWS.md#how-much-could-a-better-wait-recover) recovers only six of 155 pre-reset misses.
+
+## Next experiment — hardware comparison and late read stalls
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. The two colliding cases first differ in read acceptance at clock 6. Compare a sparse set of sample times with a contiguous prefix at equal table size. Include losses at the new sample times, test unseen port patterns separately and account for the logic needed to capture the samples. Keep a separate count of failures after the observation window.
+2. Study the 205 read losses during retry that miss the deadline. Freeze the decision. Measure how much of each penalty comes from blocking a store or missing a commit window, then evaluate a bounded staging change with identical payload limits. Compare corresponding transfers by job, panel, tile and offset when timing changes.

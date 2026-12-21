@@ -48,6 +48,7 @@ viewer:
 	node tests/alignment.cjs
 	node tests/feedback.cjs
 	node tests/disturbance.cjs
+	node tests/windows.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check

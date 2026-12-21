@@ -23,9 +23,11 @@ def read(e):
     return e['panel'] in ('A','B') and e['ready']
 
 
-def capture(binary,key,tick=None,fixed=None,bits=3,waits=WAITS):
+def capture(binary,key,tick=None,fixed=None,bits=3,waits=WAITS,*,repeat=0,masks=MASKS):
     actions = [(2,3,w if fixed is None else fixed) for w in waits]
-    local,args = command(shift(MASKS,key),LAYOUTS[:2],CAPACITY,CUT,COST,bits,actions)
+    local,args = command(shift(masks,key),LAYOUTS[:2],CAPACITY,CUT,COST,bits,actions)
+    if repeat:
+        args.extend(['--repeat-after',str(repeat)])
     if tick is not None:
         args.extend(['--deny-read-at',str(tick)])
     run = json.loads(subprocess.check_output([binary,*args],input=inputs(JOBS),text=True,timeout=15))
@@ -33,8 +35,10 @@ def capture(binary,key,tick=None,fixed=None,bits=3,waits=WAITS):
     first = calendar(JOBS[0],0,0,*local,deny=tick)[2]
     update = calendar(JOBS[1],len(first),1,*local,deny=tick)[2]
     reset = next(e['cycle']+1 for e in update if e['panel']=='C' and e['ready'] and e['pending']==CUT)
-    index = 2*sum(int(read(e))<<(bits-1-i) for i,e in enumerate(first[:bits]))+reset%2
-    check(run,JOBS,local,reset,LAYOUTS,COST,actions[index][2],(bits,2,actions,CUT),tick)
+    prefix = first+update
+    index = 2*sum(int(read(prefix[i]) or read(prefix[i+repeat]))<<(bits-1-i)
+                  for i in range(bits))+reset%2
+    check(run,JOBS,local,reset,LAYOUTS,COST,actions[index][2],(bits,2,actions,CUT),tick,repeat)
     return run
 
 

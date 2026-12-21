@@ -20,7 +20,7 @@ struct Config {
     int reset_at = -1, deny_read_at = -1;
     // Event-driven cancellation and a lookup indexed only by past transfers.
     struct Retry { int slots, stage, wait; };
-    int reset_after = 0, read_bits = 0;
+    int reset_after = 0, read_bits = 0, repeat_after = 0;
     std::vector<Retry> retry_table;
     std::string read_ready = "1", write_ready = "1";
     std::string order = "row";

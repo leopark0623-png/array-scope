@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a second sample recover a lost read decision?
+
+[Move the sampling window](windows.html). Two starts have the same first six handshakes and the same reset time, yet need opposite retry decisions. Combining clocks 0–2 with 6–8 recovers all 13 decision-sensitive deadlines in the single-loss sweep. The original 16-entry table stays unchanged. **372 of 3,190 trials still miss**. Try the wrong period or charge an extra clock to see what breaks.
+
+[Design and limits](docs/WINDOWS.md) · [Full replay](examples/replay_repeat.py) · [Viewer data](examples/windows.py)
+
 ## Can a single missed read break the deadline?
 
 [Block one read](disturbance.html) in any of 3,190 synthetic trials. All 60 clean starts meet the 479-clock deadline. Suppressing one grant produces 385 misses. Replay the same disturbance with the original action pinned to separate service delay from a changed decision. Extending the read history from three to five bits recovers six deadlines without creating a new miss. Minimizing the miss count instead recovers nine but loses one previously successful case.
@@ -223,6 +229,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Sampling tests](tests/test_windows.py) cover held-out read patterns, short demand, metadata mutations and capture boundaries. The [viewer checks](tests/windows.cjs) score 4,620 choices. Run [closed-loop validation](examples/replay_windows.py) for a C++ replay of each choice.
 - [Lost read tests](tests/test_disturbance.py) cover the first and last read, held prefetch data, invalid targets, wider beats and identical observations requiring different actions. The [viewer checks](tests/disturbance.cjs) score all eight fitted tables. The optional full replay runs with `python3 -B examples/replay_repairs.py` after building.
 - [Controller tests](tests/test_feedback.py) check event-driven cancellation, history-dependent decisions and the cost of an extra clock. The [editor test](tests/feedback.cjs) covers 4,096 binary tables.
 - [Independent port tests](tests/test_alignment.py) compare 451,008 reset and finish times against C++. The [viewer checks](tests/alignment.cjs) cover 324 selections and 26 deadlines.

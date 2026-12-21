@@ -31,6 +31,7 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--reset-after` | omitted | In retention mode, cancel on the edge after exactly this many accepted update bytes. Must be positive and end on an accepted beat. Excludes an absolute reset |
 | `--update-split` | omitted | Update layout as slots:stage for the retry table. Replaces later splits |
 | `--read-bits` | 0 | With a retry table, record input handshakes on the first 0–6 clocks |
+| `--repeat-after` | omitted | [Two windows](WINDOWS.md) require 1–6 read bits and a retry table. The second window starts at absolute clock P between the word width and 64 inclusive. Both windows must finish before reset. The observation adds `repeat_after`, `first` and `second`. Its `history` is their bitwise OR. No period or demand check is assumed |
 | `--retry-table` | omitted | Comma-separated slots:stage:wait entries. Requires an update split and event reset. Excludes explicit retry wait and later splits |
 | `--reset-at` | omitted | Single synchronous reset at absolute clock 0–1,000,000,000, only in resume mode |
 
