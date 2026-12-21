@@ -80,12 +80,26 @@ class Stream {
     using Split = std::pair<int,int>;
     int reset_clock, retry_delay, history = 0, decision = -1;
     int repeated = 0;
+    // Read both words during the first full clock after sampling. Only the
+    // final mux select depends on the reset edge. Keep actual values, not aliases.
+    struct Candidate {
+        Config::Retry action{};
+        std::vector<int> caps;
+    };
+    Candidate pair[2];
+    int pair_base = -1, pair_ready = -1;
+    const Config::Retry& selected_action() const {
+        return cfg.prepare_pair ? pair[decision%2].action : cfg.retry_table.at(decision);
+    }
+    const std::vector<int>& selected_caps() const {
+        return cfg.prepare_pair ? pair[decision%2].caps : limits(decision);
+    }
     const std::vector<int>& limits(int row) const {
         return cfg.retry_caps.at(cfg.retry_caps.size()==1 ? 0 : row);
     }
     Split split(int gen) const {
         if (gen==2 && decision>=0) {
-            const auto& entry = cfg.retry_table.at(decision);
+            const auto& entry = selected_action();
             return {entry.slots,entry.stage};
         }
         if (gen==0 || cfg.later_splits.empty()) return {cfg.cache,cfg.stage};
@@ -202,6 +216,14 @@ class Stream {
             const bool read = accepted && (port.panel=='A' || port.panel=='B');
             repeated = (repeated<<1) | int(read);
         }
+        if (cfg.prepare_pair && s.cycles==cfg.read_bits+cfg.repeat_after) {
+            pair_base = 2*(history | repeated);
+            for (int i=0; i<2; ++i) {
+                pair[i].action = cfg.retry_table.at(pair_base+i);
+                if (!cfg.retry_caps.empty()) pair[i].caps = limits(pair_base+i);
+            }
+            pair_ready = s.cycles+1;
+        }
         ++s.cycles;
         if (port.valid() && !accepted) ++s.blocked;
         if (accepted) port = Beat{};
@@ -213,8 +235,14 @@ class Stream {
         if (!cfg.retry_table.empty()) {
             if (s.cycles<cfg.read_bits+cfg.repeat_after) throw std::invalid_argument("incomplete read history");
             const int modulus = int(cfg.retry_table.size()) >> cfg.read_bits;
-            decision = (history | repeated)*modulus + s.cycles%modulus;
-            retry_delay = cfg.retry_table.at(decision).wait;
+            if (cfg.prepare_pair) {
+                if (pair_ready<0 || pair_ready>s.cycles)
+                    throw std::invalid_argument("reset before pair ready");
+                decision = pair_base + s.cycles%2;
+            } else {
+                decision = (history | repeated)*modulus + s.cycles%modulus;
+            }
+            retry_delay = selected_action().wait;
         }
         port = Beat{};
         staged = Panels{};
@@ -243,7 +271,7 @@ class Stream {
         if (early) {
             // Gate only new prefetch offers. A blocked beat still owns the port.
             int cap = generation==2 && !cfg.retry_caps.empty()
-                ? limits(decision).at(id-1) : split(generation).second;
+                ? selected_caps().at(id-1) : split(generation).second;
             if (count + partial.size() > cap) return;
         }
         port = {left ? 'A' : 'B', id, start, early, {}, generation};
@@ -510,9 +538,22 @@ public:
         }
         if (!cfg.retry_caps.empty()) {
             o << R"(,"retry_caps":[)";
-            const auto& v = limits(decision);
+            const auto& v = selected_caps();
             for (int i=0;i<int(v.size());++i) o << (i ? "," : "") << v[i];
             o << ']';
+        }
+        if (cfg.prepare_pair) {
+            o << R"(,"prepared":{"base":)" << pair_base << R"(,"ready":)" << pair_ready
+              << R"(,"rows":[)";
+            for (int i=0; i<2; ++i) {
+                const auto& row = pair[i];
+                const auto& a = row.action;
+                if (i) o << ',';
+                o << '[' << a.slots << ',' << a.stage << ',' << a.wait;
+                for (int cap : row.caps) o << ',' << cap;
+                o << ']';
+            }
+            o << "]}";
         }
         if (retry_delay) o << R"(,"retry_wait":)" << retry_delay;
         if (!cfg.later_splits.empty()) {

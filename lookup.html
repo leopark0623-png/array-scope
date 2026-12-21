@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Lookup timing</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf2f5;color:#122f45;margin:0;font:15px/1.48 Arial,sans-serif}
+main{max-width:1050px;margin:auto;padding:26px 3%}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header,small,label{font:bold 12px/1.5 monospace;text-transform:uppercase;letter-spacing:.035em}
+header{border-bottom:1px solid #bfd0d9;padding-bottom:12px}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,4.4vw,46px);line-height:1.08;letter-spacing:-.05em;margin:24px 0 10px}
+h2{font-size:20px;letter-spacing:-.03em}p,footer{color:#405d70;font-size:14px}.intro{font-size:16px;max-width:760px}
+section{padding:18px;border:1px solid #cedae1;border-radius:12px;background:white;min-width:0}
+nav{justify-content:flex-start;margin:18px 0 12px}
+button,select{font:600 14px Arial;cursor:pointer;background:white;border:1px solid #9bb3c4;color:#16364e;border-radius:6px;padding:9px;max-width:100%}
+select{display:block;width:100%;margin:5px 0 14px}
+button:hover,select:hover{background:#e2f0f7}
+:focus-visible{outline:3px solid #368ad3;outline-offset:2px}
+nav button{margin:2px 3px 2px 0}
+nav button[aria-pressed=true]{background:#12324a;color:white;border-color:#12324a}
+.grid{display:grid;grid-template-columns:1fr 1.55fr;gap:12px;margin:14px 0}
+#bits{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:12px 0}
+#bits b{flex:1;background:#dce6eb;color:#41586a;text-align:center;border-radius:4px;padding:7px 0}
+#bits .yes{background:#00685b;color:white}
+#bars{margin:13px 0}
+.bar{display:grid;align-items:center;grid-template-columns:104px 1fr 42px;gap:10px;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.bar span{border-radius:4px;background:#eef2f5;overflow:hidden;height:16px}
+.bar i{display:block;background:#486883;height:100%}
+.bar strong{text-align:right}
+.bar .best{background:#007565}
+.bar .worse{background:#b45026}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:14px;margin:12px 0;font-variant-numeric:tabular-nums}
+tr{border-bottom:1px solid #d4e0e6}
+td,th{padding:7px 4px}
+td:first-child,th:first-child{text-align:left}
+.pass{color:#006455}.late{color:#a33715}
+#headline{font-size:19px;font-weight:bold;letter-spacing:-.03em;margin:10px 0}
+footer{margin:16px 0}
+input{width:100%;accent-color:#00685b;cursor:pointer}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#cuts{display:flex;justify-content:space-between}
+@media(max-width:760px){.grid{grid-template-columns:1fr}nav button{font-size:13px;padding:8px}}
+@media(max-width:500px){section{padding:13px}.controls{grid-template-columns:1fr;gap:0}.bar{grid-template-columns:92px 1fr 32px;gap:7px;font-size:13px}table{font-size:12px}td,th{padding:8px 2px}}
+</style>
+<main>
+<header>ArrayScope / Control timing <span>2 × 2 mesh · synthetic traces</span></header>
+<h1>Can the lookup finish before reset?</h1>
+<p class="intro">Prepare both possible actions while the previous job runs. Select one when the reset clock is known. Change the read pattern to test whether the same table still helps.</p>
+<nav aria-label="Read service pattern">
+<button id="fit">Fitted · 001101</button>
+<button id="burst">Burst · 000111</button>
+<button id="reverse">Reversed · 001011</button>
+</nav>
+<div class="grid">
+<section>
+<small>Read slots per period</small>
+<div id="bits"></div>
+<p>Each pattern offers the same three slots in six clocks. All tables stay frozen.</p>
+<hr style="border:0;border-top:1px solid #d4e0e6;margin:20px 0">
+<label>Deadline · <output id="value" for="deadline"></output>
+<input type="range" id="deadline" min="450" max="510" value="479"></label>
+<div id="cuts"><small>450</small><small>510 clocks</small></div>
+<nav><button id="reset">Restore 479</button></nav>
+<p>Changing the deadline only rescores recorded completions. The policies were fitted at 479 clocks.</p>
+</section>
+<section aria-live="polite">
+<h2>Late retries out of 1,020</h2>
+<div id="bars"></div>
+<p id="headline"></p>
+<p id="clean"></p>
+</section>
+</div>
+<section>
+<div class="line"><h2>Inspect a matched read</h2><button id="split">Find a split decision</button></div>
+<p>Choose one of 60 starting alignments and a byte denied once in each schedule.</p>
+<div class="controls" style="margin-top:14px">
+<label>Read / write / commit offsets<select id="start"></select></label>
+<label>Target tile and panel<select id="beat"></select></label>
+</div>
+<p id="address"></p>
+<table><thead><tr><th>Policy</th><th>Idle clocks</th><th>Clean</th><th>Denied</th><th>Slack</th></tr></thead><tbody id="detail"></tbody></table>
+<p id="note"></p>
+</section>
+<div class="grid">
+<section><h2>What changes?</h2>
+<p><b>Original</b> uses the old wait without limits. <b>Serial</b> adds a lookup clock to the wait. <b>Shared</b> budgets one clock total. <b>Pair</b> prepares two rows early. <b>Protected</b> prepares a different pair chosen to preserve all previous passes in the fitting set.</p></section>
+<section><h2>Where the clock goes</h2>
+<p>Read handshakes at clocks 0–2 and 6–8 determine an even and an odd candidate. Clock 9 reads both rows. At clock 10 the model has two complete actions. The reset edge selects one using parity. The two rows require 22 bits of temporary storage for this configuration. Physical mux delay remains unknown.</p></section>
+</div>
+<footer>Only retry denials appear here. The full fitted experiment also includes 2,170 earlier denials. Elapsed clocks include publication. Negative slack means late. No hardware timing was measured.</footer>
+</main>
+<script src="examples/lookup.js"></script>
+<script>
+const el=id=>document.getElementById(id), ids=['fit','burst','reverse'];
+const names=['Original','Serial','Shared','Pair','Protected'];
+const waits='0010100101011000';
+let rows,pattern;
+function score(data,d){
+  const late=names.map(()=>0),clean=names.map(()=>0);
+  let lost=0,saved=0,split=null;
+  data.forEach(([, ,base,events],r)=>{
+    base.forEach((t,i)=>clean[i]+=t>d);
+    events.forEach((times,j)=>{
+      times.forEach((t,i)=>late[i]+=t>d);
+      lost+=times[0]<=d&&times[3]>d;
+      saved+=times[0]>d&&times[3]<=d;
+      if(!split&&times.some(t=>t>d)&&times.some(t=>t<=d))split=[r,j];
+    });
+  });
+  return {late,clean,lost,saved,split};
+}
+function inspect(){
+  const [addr,reset,base,events]=rows[+el('start').value];
+  const trial=events[+el('beat').value],d=+el('deadline').value;
+  const w=+waits[addr],idle=[w,w+1,1,w,w];
+  el('address').textContent='Rows '+(addr&~1)+' and '+(addr|1)+' ready at 10. Reset at '+reset+' selects row '+addr+'.';
+  el('detail').innerHTML=trial.map((t,i)=>'<tr><td>'+names[i]+'</td><td>'+idle[i]+'</td><td>'+base[i]+'</td><td>'+t+'</td><td class="'+(d<t?'late':'pass')+'">'+(d>=t?'+':'')+(d-t)+'</td></tr>').join('');
+  el('note').textContent='The run with paired lookup finishes '+(trial[1]===trial[3]?'at the same time as the serial run.':Math.abs(trial[1]-trial[3])+' clocks '+(trial[1]>trial[3]?'earlier':'later')+' than the serial run.');
+}
+function draw(){
+  const d=+el('deadline').value,{late,clean,lost,saved,split}=score(rows,d);
+  el('value').textContent=d+' clocks';
+  el('bars').innerHTML=names.map((name,i)=>'<div class="bar"><b>'+name+'</b><span><i class="'+(late[i]>late[0]?'worse':late[i]<late[0]?'best':'')+'" style="width:'+100*late[i]/1020+'%"></i></span><strong>'+late[i]+'</strong></div>').join('');
+  el('headline').textContent='Pair vs original · '+saved+' saved / '+lost+' newly late';
+  el('clean').textContent='Clean starts missing the deadline out of 60, in chart order — '+clean.join(' / ')+'.';
+  el('split').disabled=!split;
+  el('split').onclick=()=>{if(split){el('start').value=String(split[0]);el('beat').value=String(split[1]);inspect()}};
+  inspect();
+}
+function select(i){
+  pattern=lookup.patterns[i];rows=lookup.data[pattern];
+  ids.forEach((id,j)=>el(id).setAttribute('aria-pressed',i===j));
+  el('bits').innerHTML=[...pattern].map(bit=>'<b class="'+(bit==='1'?'yes':'')+'">'+bit+'</b>').join('');
+  draw();
+}
+const options=items=>items.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('');
+el('start').innerHTML=options(Array.from({length:60},(_,i)=>[Math.floor(i/10),Math.floor(i/5)%2,i%5].join(' / ')));
+el('beat').innerHTML=options(lookup.labels.map(([tile,panel,byte])=>'Tile '+tile+' · '+panel+' byte '+byte));
+el('start').value=el('beat').value='0';
+el('deadline').value='479';
+el('start').onchange=el('beat').onchange=inspect;
+el('deadline').oninput=draw;
+el('reset').onclick=()=>{el('deadline').value='479';draw()};
+ids.forEach((id,i)=>el(id).onclick=()=>select(i));
+select(0);el('split').onclick();
+</script>
+</html>

@@ -56,7 +56,7 @@ def annotate(log,job,gen,first_bytes,opts):
                  cache_bytes=cache,live=cache+staged+published+e['pending'])
 
 
-def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=None,repeat=0,caps=None):
+def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=None,repeat=0,caps=None,prepare=False):
     require(not repeat or controller is not None,'repeat without controller')
     require(run.get('denied_read_at')==deny,'wrong denied read clock')
     require(run.get('retry_wait',0)==wait,'wrong retry wait')
@@ -78,6 +78,10 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=Non
         require(len(actions)==modulus*(1<<bits),'incomplete retry table')
         cap['capacity'] = max([cap['capacity']]+[allocation(jobs,d,l,s)['capacity']
                                                for l,s,_ in actions])
+    if prepare:
+        require(controller is not None and bits>0 and modulus==2,'invalid pair configuration')
+    else:
+        require('prepared' not in run,'unexpected prepared pair')
     chosen = None
     if caps is not None:
         require(controller is not None and len(caps) in (1,len(actions)),'bad cap rows')
@@ -140,6 +144,14 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=Non
                          and e['panel']=='C' and e['ready'] and e['pending']==cut),None)
         require(run.get('reset_after')==cut and boundary==reset,'wrong cut event')
         history = sample_history()
+        if prepare:
+            ready = repeat+bits+1
+            require(ready<=boundary,'premature pair selection')
+            base = 2*history
+            rows = [list(actions[i])+(list(caps[i%len(caps)]) if caps is not None else [])
+                    for i in (base,base+1)]
+            require(run.get('prepared')==dict(base=base,ready=ready,rows=rows),
+                    'wrong prepared pair')
         index = history*modulus+boundary%modulus
         obs = dict(bits=bits,history=history,modulus=modulus,index=index)
         if repeat:

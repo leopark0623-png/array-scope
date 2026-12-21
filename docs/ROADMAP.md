@@ -100,7 +100,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Matched denials](PRESSURE.md) recover 105 of the remaining 372 misses without losing a pass. Keep the 483 → 478 recovery, 477 → 482 regression and the one-clock sensitivity experiment. With fixed retry waits even a separate vector per disturbance leaves 429 misses if selection adds a clock.
 
-## Next experiment — hardware comparison and lookup latency
+## Verified milestone — preparing both retry actions
+
+[Lookup timing](LOOKUP.md) separates serial, shared and prepared lookups. Preserve the last legal capture edge and both held-out masks. At constant average read bandwidth, paired retry misses range from 113 to 677 out of 1,020. Retain the 478 versus 488 burst counterexample.
+
+## Next experiment — hardware comparison and burst tolerance
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Test whether the controller can prepare both parity choices before reset and select one without adding a retry clock. Specify when each input becomes available, include control storage and compare against joint wait and cap selection with one clock of latency. Preserve the same fault identities. Evaluate the frozen tables on unseen service patterns separately from the fitting set.
+2. Separate the burst penalty incurred before reset from the portion a retry can still recover. Bound the best completion under every wait and cap vector with the burst mask. Compare a causal policy to that bound, include clean misses and test a new unseen service trace. Keep the fault targets matched. Avoid using the fitted read-spacing formula on other patterns.

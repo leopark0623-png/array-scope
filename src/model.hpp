@@ -12,7 +12,7 @@ struct Config {
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     bool stalls = false, trace = false;
     bool resume = false, replace = false, inspect = false, audit_output = false;
-    bool retain = false;
+    bool retain = false, prepare_pair = false;
     int capacity = -1;
     std::vector<std::pair<int,int>> later_splits;
     int switch_cost = 0, retry_wait = 0;

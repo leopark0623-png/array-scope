@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can the controller hide a one-clock table read?
+
+[Try the lookup timing lab](lookup.html). Read two candidate rows before reset, then choose by clock parity. Compared with a serial lookup, the paired model cuts late completions from **449 to 224 out of 3,190** at the cost of a wider read and 22 temporary data bits. Sharing the existing idle clock instead gives 319. The advantage depends on the pattern of read grants. Switch to the burst pattern to see it shrink or reverse on individual inputs.
+
+[Timing contract and limitations](docs/LOOKUP.md) · [Joint optimization](examples/joint.py) · [Replay](examples/lookup.py)
+
 ## Can fewer early reads save a deadline?
 
 [Compare prefetch limits](pressure.html). At the same 187 B payload reservation, limiting prefetch by tile cuts late runs from **372 to 267 of 3,190** with every previous pass preserved. A more aggressive table reaches 224 but loses five passes. Charge one clock for selection and even the best table with these waits misses 449. Follow the final store and publication slot in the offline replay.
@@ -235,6 +241,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Lookup tests](tests/test_lookup.py) cover row capture, the last legal setup clock, invalid configurations and joint optima. [Viewer checks](tests/lookup.cjs) cover 15,300 completions. Run the [optional replay and fixture check](docs/LOOKUP.md#reproduce) to regenerate these comparisons separately.
 - [Prefetch tests](tests/test_pressure.py) check per-tile admission and trace integrity across 72 seeded configurations. The [viewer checks](tests/pressure.cjs) compare 2,040 retry pairs. The [calendar audit](examples/check_caps.py) covers 432 candidate vectors at two lookup costs.
 - [Sampling tests](tests/test_windows.py) cover held-out read patterns, short demand, metadata mutations and capture boundaries. The [viewer checks](tests/windows.cjs) score 4,620 choices. Run [closed-loop validation](examples/replay_windows.py) for a C++ replay of each choice.
 - [Lost read tests](tests/test_disturbance.py) cover the first and last read, held prefetch data, invalid targets, wider beats and identical observations requiring different actions. The [viewer checks](tests/disturbance.cjs) score all eight fitted tables. The optional full replay runs with `python3 -B examples/replay_repairs.py` after building.

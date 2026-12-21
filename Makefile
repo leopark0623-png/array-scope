@@ -50,6 +50,7 @@ viewer:
 	node tests/disturbance.cjs
 	node tests/windows.cjs
 	node tests/pressure.cjs
+	node tests/lookup.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
