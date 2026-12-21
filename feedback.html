@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Retry controller</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f0f3f5;color:#182e42;font:15px/1.5 Arial,'DejaVu Sans',sans-serif}
+main{max-width:1080px;margin:auto;padding:30px 3%}
+header,.line,.buttons{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header{border-bottom:1px solid #c6d0d8;padding-bottom:12px}
+small,.tag{font:600 12px/1.5 monospace;letter-spacing:.06em;text-transform:uppercase}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,4vw,48px);line-height:1.07;letter-spacing:-.05em;margin:24px 0 12px}
+h2{font-size:20px;letter-spacing:-.035em}p,footer{color:#465d70;font-size:14px}
+.intro{max-width:760px;font-size:16px}
+.score,.layout{display:grid;gap:12px;margin:18px 0;grid-template-columns:repeat(3,1fr)}
+.score div{padding:15px 18px;background:#153149;color:white;border-radius:10px}
+.score strong{font-size:32px;line-height:1.15;display:block}
+.score span{color:#b6d6ed;font-size:13px}
+.layout{grid-template-columns:1fr 1.12fr}
+section{min-width:0;background:white;border-radius:14px;border:1px solid #d6dfe4;padding:20px}
+button,select{cursor:pointer;font:inherit;color:inherit;background:white;border:1px solid #9fb3c0;border-radius:7px;padding:7px 10px}
+button:hover{border-color:#16354d}
+button:focus-visible,select:focus-visible{outline:3px solid #3657da}
+button:disabled{cursor:default;opacity:.55}
+.buttons{justify-content:flex-start;margin-top:12px;font-size:13px}
+#grid{display:grid;grid-template-columns:.65fr 1fr 1fr;gap:7px;margin:14px 0;text-align:center;font-size:13px;align-items:center}
+#grid button{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-color:transparent}
+#grid b{font-size:17px}
+#grid .chosen{box-shadow:inset 0 0 0 2px #1a3650}
+.in{background:#ddf5eb;color:#075747}.out{background:#ffe5d5;color:#983808}
+code{font:bold 16px monospace;letter-spacing:.13em}
+#description,#cost{margin:12px 0;background:#f0f4fa;border-left:3px solid #477399;padding:10px}
+#chart{display:grid;grid-template-columns:50px 1fr 35px;align-items:center;gap:4px;font-size:13px;margin:8px 0}
+.track{position:relative;background:#f0f3f5;height:12px;border-radius:2px}
+.track:after{position:absolute;left:76%;width:1px;height:16px;top:-2px;content:"";background:#182e42}
+.track i{height:12px;display:block;background:#13836d;border-radius:2px}
+.track .late{background:#d5672c}
+#chart small{grid-column:1/4;margin-top:7px;font-size:11px}
+#chart .active{font-weight:bold;text-decoration:underline}
+#status{margin:12px 0 6px;font-weight:bold}
+footer{margin-top:10px}
+@media(max-width:820px){.layout{grid-template-columns:1fr}}
+@media(max-width:540px){main{padding:14px 10px}section{padding:13px 10px}.score{gap:4px}.score div{padding:9px 6px}.score strong{font-size:23px}.score span,.score small{font-size:11px;letter-spacing:0}#grid{gap:4px}#grid button{padding:8px 5px;font-size:12px}.buttons button{padding:6px}#grid b{font-size:15px}}
+</style>
+<main>
+<header><strong>ArrayScope</strong><small>Retry controller / 188 B budget</small></header>
+<h1>Should the array wait one clock?</h1>
+<p class="intro">The controller records read acceptance on clocks 0, 1 and 2 and whether reset falls on an even or odd clock. Set one action for every matching start. Can you keep all 60 runs within 479 clocks?</p>
+<div class="score">
+<div><small>Static</small><strong id="base"></strong><span>Best worst case</span></div>
+<div><small id="label">Your table</small><strong id="peak"></strong><span>Worst clocks</span></div>
+<div><small>Late starts</small><strong id="miss"></strong><span>Over 479 clocks</span></div>
+</div>
+<div class="layout">
+<section>
+<h2>Decision table</h2>
+<p>1 means a read was accepted. Select a cell to flip its action and see its worst finish. The two unreachable histories 000 and 111 are omitted.</p>
+<div class="buttons"><button id="optimal">Restore optimum</button><button id="now">All now</button><button id="wait">All wait</button></div>
+<div id="grid"></div>
+<p>Green meets the deadline. Orange misses it. All three jobs use two slots and 3 B of staging each in the editable experiment.</p>
+<div id="status" aria-live="polite"></div>
+<p id="coverage"></p>
+</section>
+<section>
+<div class="line"><h2 id="title"></h2><select id="inspect" aria-label="Inspect a row without changing it"></select></div>
+<p id="description"></p>
+<div class="line"><small>Finish time / clocks</small><small>460–485 · line at 479</small></div>
+<div id="chart"></div>
+<p>Each pair shows the same read / write / commit offsets. Underlining marks the selected action. Clock indices start at zero.</p>
+<p id="cost"></p>
+</section>
+</div>
+<footer>Checked C++ simulations of synthetic matrices. The editor recombines two simulated alternatives per start. The static and delayed controllers each use separately optimized layouts. No physical timing or RTL measurements.</footer>
+</main>
+<script src="examples/feedback.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const {rows,waits}=feedback;
+const keys=[...new Set(rows.map(r=>r.address))].sort((a,b)=>a-b);
+const group=i=>rows.filter(r=>r.address===i);
+const historyOf=i=>Math.floor(i/2).toString(2).padStart(3,'0');
+const parity=i=>i%2?'odd':'even';
+const nameOf=i=>historyOf(i)+' / '+parity(i);
+const grade=t=>t>479?'out':'in';
+const times=(i,a)=>group(i).map(r=>r.choices[a]);
+let actions=waits.slice(),selected=2;
+function evaluate(table){
+  const t=rows.map(r=>r.choices[table[r.address]]);
+  return [Math.max(...t),t.filter(v=>v>479).length];
+}
+el('inspect').innerHTML=keys.map(i=>'<option value="'+i+'">'+nameOf(i)+'</option>').join('');
+el('base').textContent=Math.max(...rows.map(r=>r.static));
+const options=keys.map(i=>[0,1].map(a=>Math.max(...times(i,a))));
+const count=options.reduce((n,x)=>n*x.filter(t=>t<=479).length,1);
+el('coverage').textContent='Only '+count+' of '+(2**keys.length).toLocaleString('en-US')+' binary tables meet the target with these layouts.';
+el('cost').textContent='Decision cost matters. If the lookup adds one idle clock, the best worst case rises to '+feedback.paid+
+  ' clocks even after choosing new layouts and waits. The editor assumes the decision fits on the reset edge.';
+function render(){
+  const [peak,late]=evaluate(actions);
+  el('peak').textContent=peak;
+  el('miss').textContent=late+' / 60';
+  el('status').textContent=late?'Slowest start '+rows.find(r=>r.choices[actions[r.address]]===peak).offset.join(' / ')+
+    ' misses by '+(peak-479)+(peak===480?' clock.':' clocks.'):'Worst time matches the fully informed lower bound.';
+  let grid='<small>Reads</small><small>Even reset</small><small>Odd reset</small>';
+  keys.forEach((i,j)=>{
+    if(i%2===0)grid+='<code>'+historyOf(i)+'</code>';
+    const t=options[j][actions[i]],word=actions[i]?'Wait 1':'Now';
+    grid+='<button aria-label="'+nameOf(i)+' '+word+' '+t+' clocks" aria-pressed="'+Boolean(actions[i])+
+      '" class="'+grade(t)+(i===selected?' chosen':'')+'">'+word+'<b>'+t+'</b></button>';
+  });
+  el('grid').innerHTML=grid;
+  el('grid').querySelectorAll('button').forEach((b,j)=>b.onclick=()=>{
+    selected=keys[j];actions[selected]^=1;render();el('grid').querySelectorAll('button')[j].focus();
+  });
+  el('inspect').value=selected;
+  el('title').textContent='Address '+selected;
+  const a=actions[selected],current=Math.max(...times(selected,a)),other=Math.max(...times(selected,1-a));
+  el('description').textContent='Read history '+historyOf(selected)+' and '+parity(selected)+' reset select '+
+    (a?'a one-clock pause':'an immediate retry')+'. Worst finish for these five starts is '+current+
+    ' clocks. Flipping this cell gives '+other+'.';
+  el('chart').innerHTML=group(selected).map(r=>'<small>Start '+r.offset.join(' / ')+' · reset '+r.reset+'</small>'+
+    r.choices.map((t,j)=>'<span class="'+(j===a?'active':'')+'">'+(j?'Wait 1':'Now')+'</span>'+
+      '<div class="track"><i class="'+(t>479?'late':'')+'" style="width:'+4*(t-460)+'%"></i></div><b>'+t+'</b>').join('')).join('');
+}
+el('inspect').onchange=()=>{selected=Number(el('inspect').value);render()};
+el('optimal').onclick=()=>{actions=waits.slice();render()};
+el('now').onclick=()=>{actions.fill(0);render()};
+el('wait').onclick=()=>{actions.fill(1);render()};
+render();
+</script>
+</html>

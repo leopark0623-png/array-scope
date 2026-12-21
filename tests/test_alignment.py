@@ -43,6 +43,8 @@ class AlignmentTests(unittest.TestCase):
                 row = grid[splits,delay]
                 self.assertEqual(set(row),triples)
                 self.assertEqual(row,{key:(p.cycles,p.reset) for key,p in plans.items()})
+        from test_feedback import oracle
+        oracle(grid,commit,period)
         for fixed in (False,True):
             for cap in (0,1,period-1):
                 answer = alignment.choose(JOBS,opts,CAPACITY,CUT,COST,fixed,cap)

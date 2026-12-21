@@ -78,14 +78,23 @@ class Stream {
     std::vector<Usage> usage;
     int cache_bytes = 0, slot_bytes = 0, bank_a = 0, bank_b = 0, peak_live = 0;
     using Split = std::pair<int,int>;
+    int reset_clock, retry_delay, history = 0, decision = -1;
     Split split(int gen) const {
+        if (gen==2 && decision>=0) {
+            const auto& entry = cfg.retry_table.at(decision);
+            return {entry.slots,entry.stage};
+        }
         if (gen==0 || cfg.later_splits.empty()) return {cfg.cache,cfg.stage};
         return cfg.later_splits.at(gen-1);
     }
+    int reserved = 0;
     int capacity() const {
         int pool = cfg.cache*slot_bytes + cfg.stage;
         for (auto [slots,stage] : cfg.later_splits)
             pool = std::max(pool,slots*slot_bytes + stage);
+        // Admission includes every table entry, even if the trace never uses it.
+        for (const auto& entry : cfg.retry_table)
+            pool = std::max(pool,entry.slots*slot_bytes + entry.stage);
         return bank_a + bank_b + pool;
     }
 
@@ -167,13 +176,17 @@ class Stream {
             if (cfg.retain) {
                 int live = cache_bytes+staged.size()+sink.visible_bytes()+sink.buffered();
                 if (cache_bytes>slot_bytes*split(generation).first || sink.buffered()>sink.reserved_bytes() ||
-                    sink.visible_bytes()+sink.reserved_bytes()>bank_a+bank_b || live>capacity())
+                    sink.visible_bytes()+sink.reserved_bytes()>bank_a+bank_b || live>reserved)
                     throw std::logic_error("payload exceeds reserved capacity");
                 peak_live = std::max(peak_live,live);
                 usage.push_back({cache_bytes,sink.visible_bytes(),sink.reserved_bytes(),live});
             }
             log.push_back({phase,id,step,staged.size(),accepted,port,generation,
                            sink.buffered(),sink.visible()});
+        }
+        if (s.cycles<cfg.read_bits) {
+            const bool read = accepted && (port.panel=='A' || port.panel=='B');
+            history = (history<<1) | int(read);
         }
         ++s.cycles;
         if (port.valid() && !accepted) ++s.blocked;
@@ -182,7 +195,13 @@ class Stream {
 
     // Sample reset before any other action at this edge.
     void edge() {
-        if (s.cycles != cfg.reset_at) return;
+        if (s.cycles != reset_clock) return;
+        if (!cfg.retry_table.empty()) {
+            if (s.cycles<cfg.read_bits) throw std::invalid_argument("incomplete read history");
+            const int modulus = int(cfg.retry_table.size()) >> cfg.read_bits;
+            decision = history*modulus + s.cycles%modulus;
+            retry_delay = cfg.retry_table.at(decision).wait;
+        }
         port = Beat{};
         staged = Panels{};
         if (cfg.retain && generation==0)
@@ -249,6 +268,11 @@ class Stream {
             if (fire) {
                 sink.accept(port.generation,port.tile,port.offset,port.bytes,
                             cfg.audit_output ? &stores : nullptr,s.cycles);
+                if (generation==1 && cfg.reset_after) {
+                    if (sink.buffered()>cfg.reset_after)
+                        throw std::invalid_argument("reset byte count splits a beat");
+                    if (sink.buffered()==cfg.reset_after) reset_clock = s.cycles+1;
+                }
                 sent += int(port.bytes.size());
                 s.write_bytes += int(port.bytes.size());
             }
@@ -296,7 +320,7 @@ class Stream {
         }
         // An explicit delay after setup, paid only on an actual retry.
         if (cfg.retain && generation==2) {
-            for (int i=0; i<cfg.retry_wait; ++i) {
+            for (int i=0; i<retry_delay; ++i) {
                 edge();
                 record("wait",-1,-1,false);
             }
@@ -353,7 +377,8 @@ class Stream {
 
 public:
     Stream(const Problem& problem, const Config& config, const Plan& plan)
-        : p(problem), cfg(config), tiles(plan.tiles) {}
+        : p(problem), reset_clock(config.reset_at), retry_delay(config.retry_wait),
+          cfg(config), tiles(plan.tiles) {}
 
     const std::vector<Sample>& samples() const { return log; }
     const StreamStats& stats() const { return s; }
@@ -376,13 +401,16 @@ public:
         if (update) {
             // Bank A holds the first publication until B commits. Aborted and
             // replacement jobs share B. Cache slots fit any panel in the sequence.
+            if (cfg.reset_after>4*update->m*update->n)
+                throw std::invalid_argument("reset byte count exceeds update size");
             bank_a = 4*p.m*p.n;
             bank_b = 4*std::max(update->m*update->n,replacement->m*replacement->n);
             const Problem* jobs[] = {&p,update,replacement};
             for (const Problem* job : jobs)
                 slot_bytes = std::max(slot_bytes,job->k*std::min(cfg.size,std::max(job->m,job->n)));
-            if (cfg.capacity>=0 && cfg.capacity<capacity())
-                throw std::invalid_argument("retention requires "+std::to_string(capacity())+" bytes");
+            reserved = capacity();
+            if (cfg.capacity>=0 && cfg.capacity<reserved)
+                throw std::invalid_argument("retention requires "+std::to_string(reserved)+" bytes");
             previous = attempt();
             ++generation;
             select_job(*update);
@@ -412,7 +440,7 @@ public:
             o << R"(,"read_ready":")" << cfg.read_ready
               << R"(","write_ready":")" << cfg.write_ready << '"';
         }
-        o << R"(,"reset_at":)" << cfg.reset_at
+        o << R"(,"reset_at":)" << reset_clock
           << R"(,"size":)" << cfg.size << R"(,"cache":)" << cfg.cache
           << R"(,"stalls":)" << cfg.stalls << R"(,"order":")" << cfg.order
           << R"(","m":)" << p.m << R"(,"k":)" << p.k << R"(,"n":)" << p.n
@@ -434,9 +462,14 @@ public:
               << R"(,"committed_bytes":)" << 4*p.m*p.n << '}';
         if (cfg.retain)
             o << R"(,"footprint":{"bank_a":)" << bank_a << R"(,"bank_b":)" << bank_b
-              << R"(,"slot":)" << slot_bytes << R"(,"capacity":)" << capacity()
+              << R"(,"slot":)" << slot_bytes << R"(,"capacity":)" << reserved
               << R"(,"peak_live":)" << peak_live << '}';
-        if (cfg.retry_wait) o << R"(,"retry_wait":)" << cfg.retry_wait;
+        if (cfg.reset_after) o << R"(,"reset_after":)" << cfg.reset_after;
+        if (decision>=0)
+            o << R"(,"observation":{"bits":)" << cfg.read_bits << R"(,"history":)" << history
+              << R"(,"modulus":)" << (cfg.retry_table.size() >> cfg.read_bits)
+              << R"(,"index":)" << decision << '}';
+        if (retry_delay) o << R"(,"retry_wait":)" << retry_delay;
         if (!cfg.later_splits.empty()) {
             o << R"(,"switch_cost":)" << cfg.switch_cost << R"(,"splits":[)";
             for (int g=0;g<3;++g) {

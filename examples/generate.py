@@ -30,6 +30,7 @@ import retain_study
 import partition_study
 import blind_study
 import align_study
+import feedback_study
 
 BINARY = HERE.parent / "build" / "arrayscope"
 ORDERS = ("snake", "row", "col")
@@ -133,6 +134,7 @@ def outputs():
     yield from partition_study.outputs(BINARY)
     yield from blind_study.outputs(BINARY)
     yield from align_study.outputs(BINARY)
+    yield from feedback_study.outputs(BINARY)
 
 
 if __name__ == '__main__':

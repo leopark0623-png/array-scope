@@ -32,17 +32,35 @@ Config options(int argc, char** argv) {
         else if (key == "--resume") c.resume = number(s,0,1,key);
         else if (key == "--retry-wait") c.retry_wait = number(s,0,4096,key);
         else if (key == "--switch-cost") c.switch_cost = number(s,0,4096,key);
-        else if (key == "--later-splits") {
+        else if (key == "--reset-after") c.reset_after = number(s,1,1000000000,key);
+        else if (key == "--read-bits") c.read_bits = number(s,0,6,key);
+        else if (key == "--retry-table") {
             std::string_view rest(s);
-            for (int i=0; i<2; ++i) {
+            while (true) {
+                auto comma = rest.find(',');
+                auto field = rest.substr(0,comma);
+                auto a = field.find(':'), b = field.rfind(':');
+                if (a==b || c.retry_table.size()>=256)
+                    throw std::invalid_argument("expected up to 256 slots:bytes:wait entries");
+                c.retry_table.push_back({number(field.substr(0,a),2,128,key),
+                                         number(field.substr(a+1,b-a-1),0,4096,key),
+                                         number(field.substr(b+1),0,4096,key)});
+                if (comma==rest.npos) break;
+                rest.remove_prefix(comma+1);
+            }
+        }
+        else if (key == "--later-splits" || key == "--update-split") {
+            std::string_view rest(s);
+            int count = key=="--update-split" ? 1 : 2;
+            for (int i=0; i<count; ++i) {
                 auto comma = rest.find(',');
                 auto field = rest.substr(0,comma);
                 auto colon = field.find(':');
-                if ((comma == rest.npos) != (i == 1) || colon == field.npos)
-                    throw std::invalid_argument("expected slots:bytes,slots:bytes");
+                if ((comma == rest.npos) != (i == count-1) || colon == field.npos)
+                    throw std::invalid_argument("expected a slots:bytes pair for each layout");
                 c.later_splits.emplace_back(number(field.substr(0,colon),2,128,key),
                                             number(field.substr(colon+1),0,4096,key));
-                if (i==0) rest.remove_prefix(comma+1);
+                if (i+1<count) rest.remove_prefix(comma+1);
             }
         }
         else if (key == "--retain") c.retain = number(s,0,1,key);
@@ -80,8 +98,18 @@ Config options(int argc, char** argv) {
     if (!c.resume && (seen.count("--reset-at") || seen.count("--read-ready") ||
                       seen.count("--write-ready")))
         throw std::invalid_argument("port controls require --resume 1");
-    if (c.replace && (!c.resume || c.reset_at < 0 || c.order == "custom"))
-        throw std::invalid_argument("--replace 1 requires --resume 1, --reset-at and a fixed order");
+    if (c.reset_after && (!c.retain || c.reset_at>=0))
+        throw std::invalid_argument("--reset-after requires retention without --reset-at");
+    if (!c.retry_table.empty()) {
+        const auto rows = 1u << c.read_bits;
+        if (!c.reset_after || !seen.count("--update-split") || seen.count("--later-splits") ||
+            seen.count("--retry-wait") || c.retry_table.size()%rows || c.retry_table.size()/rows>128)
+            throw std::invalid_argument("need an event reset, one update split and a rectangular retry table");
+    } else if (seen.count("--read-bits") || seen.count("--update-split")) {
+        throw std::invalid_argument("observation controls require --retry-table");
+    }
+    if (c.replace && (!c.resume || (c.reset_at < 0 && !c.reset_after) || c.order == "custom"))
+        throw std::invalid_argument("--replace 1 requires --resume 1, a reset and a fixed order");
     if (!c.replace && seen.count("--commit-ready"))
         throw std::invalid_argument("--commit-ready requires --replace 1");
     if (c.scripted && (!c.resume || seen.count("--reset-at") ||
@@ -94,7 +122,7 @@ Config options(int argc, char** argv) {
     if (seen.count("--retry-wait") && !c.retain)
         throw std::invalid_argument("--retry-wait requires --retain 1");
     if (seen.count("--switch-cost") && c.later_splits.empty())
-        throw std::invalid_argument("--switch-cost requires --later-splits");
+        throw std::invalid_argument("--switch-cost requires layout controls");
     if (c.capacity>=0 && !c.retain)
         throw std::invalid_argument("capacity requires --retain 1");
     if (c.audit_output && !(c.replace && c.trace))

@@ -84,7 +84,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Independent port timing](ALIGNMENT.md) preserves all 451,008 C++ comparisons. Keep the missed publication at (0, 1, 1), the two setup costs, the slower individual run and the difference between 479 clocks with group information and 482 without it.
 
-## Next experiment — hardware comparison and observed timing
+## Verified milestone — event-driven retry decisions
+
+[Four observed bits](FEEDBACK.md) reduce the worst time from 482 to 479 clocks. Preserve the reset-only comparison, the 16-entry controller, all 4,096 editor assignments and the lost gain when a separate decision clock is charged.
+
+## Next experiment — hardware comparison and service disturbance
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Choose retry layout and delay using only signals observable by reset. Start with the reset clock modulo the service period. Require identical actions on indistinguishable histories and charge setup time. Compare against the best static and fully informed policies, verify the decision table by C++ replay and report how many entries a controller needs.
+2. Freeze the controller and suppress one otherwise accepted read. Keep the cancellation event tied to accepted update bytes. Find the earliest deadline failure, separate a wrong table decision from a lost service slot by replaying a frozen action, and retain a minimal counterexample. Test the first three clocks and later offers separately.

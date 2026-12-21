@@ -56,7 +56,7 @@ def annotate(log,job,gen,first_bytes,opts):
                  cache_bytes=cache,live=cache+staged+published+e['pending'])
 
 
-def check(run,jobs,opts,reset,splits=None,cost=0,wait=0):
+def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None):
     require(run.get('retry_wait',0)==wait,'wrong retry wait')
     require(len(jobs)==3 and run['reset_at']==reset,'wrong retained sequence')
     d,order,slots,width,stage,holds,read,write,commit = opts
@@ -71,6 +71,11 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0):
                 run['splits']==list(map(list,splits)) and run['switch_cost']==cost,
                 'wrong split schedule')
         cap['capacity'] = max(allocation(jobs,d,l,s)['capacity'] for l,s in splits)
+    if controller is not None:
+        bits,modulus,actions,cut = controller
+        require(len(actions)==modulus*(1<<bits),'incomplete retry table')
+        cap['capacity'] = max([cap['capacity']]+[allocation(jobs,d,l,s)['capacity']
+                                               for l,s,_ in actions])
     expected = []
     discarded = 0
     routes = []
@@ -102,6 +107,19 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0):
         else:
             expected.extend(log)
             break
+    if controller is not None:
+        # Derive the address from the reference prefix. No observed DUT
+        # metadata participates in selecting the row or the reset edge.
+        boundary = next((e['cycle']+1 for e in expected if e['generation']==1
+                         and e['panel']=='C' and e['ready'] and e['pending']==cut),None)
+        require(run.get('reset_after')==cut and boundary==reset,'wrong cut event')
+        history = 0
+        for e in expected[:bits]:
+            history = 2*history+int(e['panel'] in ('A','B') and e['ready'])
+        index = history*modulus+boundary%modulus
+        require(run.get('observation')==dict(bits=bits,history=history,modulus=modulus,index=index),
+                'wrong controller observation')
+        require(tuple(actions[index])==(*splits[2],wait),'wrong retry action')
     require(len(run['trace'])==run['stats']['cycles']==len(expected),'length mismatch')
     require(run['c']==result and run['origins']==origins,'wrong final matrix or route')
     require(run['stats']['resets']==gen-1,'wrong reset count')

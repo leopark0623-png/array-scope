@@ -19,14 +19,18 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--resume` | 0 | 1 selects the port model and its own trace schema |
 | `--read-ready`, `--write-ready` | 1 | Repeating binary masks of 1–64 digits with at least one 1, only in resume mode |
 | `--delays` | 0 | 1 reads per-beat waits after the matrix data. Requires resume mode without masks, reset or replacement. See [bounded service](WAITS.md). |
-| `--replace` | 0 | 1 reads a second problem for reset recovery. Requires resume mode, a fixed order and an explicit reset clock |
+| `--replace` | 0 | 1 reads a second problem for reset recovery. Requires resume mode, a fixed order and either a reset clock or a retained update byte trigger |
 | `--audit-output` | 0 | 1 records each accepted output byte after storage. Requires replacement and trace. See [bank audit](BANK.md). |
 | `--retain` | 0 | 1 reads three problems in order (first publication, update, retry). Requires replacement and trace. Reset must follow the first commit |
 | `--later-splits` | omitted | Update and retry layouts as slots:stage,slots:stage in retention mode. Same bounds as cache and stage. See [partition search](PARTITION.md) |
-| `--switch-cost` | 0 | 0–4,096 idle clocks on a layout change. Requires explicit later splits |
+| `--switch-cost` | 0 | 0–4,096 idle clocks on a layout change. Requires explicit later splits or a controller update split |
 | `--retry-wait` | 0 | In retention mode, 0–4,096 idle clocks after retry setup. See [unknown start offsets](BLIND.md) |
 | `--capacity` | omitted | Optional fixed payload budget of 0–1,000,000,000 bytes for retention. Rejects undersized allocations before running |
 | `--commit-ready` | 1 | Repeating readiness for output publication, same mask limits as reads. Only with replacement |
+| `--reset-after` | omitted | In retention mode, cancel on the edge after exactly this many accepted update bytes. Must be positive and end on an accepted beat. Excludes an absolute reset |
+| `--update-split` | omitted | Update layout as slots:stage for the retry table. Replaces later splits |
+| `--read-bits` | 0 | With a retry table, record input handshakes on the first 0–6 clocks |
+| `--retry-table` | omitted | Comma-separated slots:stage:wait entries. Requires an update split and event reset. Excludes explicit retry wait and later splits |
 | `--reset-at` | omitted | Single synchronous reset at absolute clock 0–1,000,000,000, only in resume mode |
 
 A fixed schedule visits rows first, columns first, or alternates left-to-right and right-to-left on successive tile rows. A custom path can describe any full permutation. For each origin (i,j), the tile height h and width w are clipped at the output edges. All tiles use the full K dimension.
@@ -72,6 +76,8 @@ Use `--resume 1` for all rules in this section. With S = 0 the consumer requests
 **Retained output.** The [three-job protocol](RETENTION.md) adds `initial`, final `c` and a `footprint` summary. Use [the retention checker](../verify/retention.py) for the [three-job examples](../examples/retain_study.py) and [the original store checker](../verify/stores.py) for two-job replacement. Output byte auditing is optional.
 
 **Changing layouts.** With explicit later splits, `cache` and `stage` describe the first job. `splits` contains all three pairs and `switch_cost` gives the penalty per change. The largest combined input allocation across jobs determines admission. Reset can interrupt a switch. The newly selected layout is the reference for the retry.
+
+**[Observed retry](FEEDBACK.md).** A table contains 1–256 entries with the usual layout and wait bounds. Its length must equal 2^bits times a modulus from 1 to 128. The address is the binary read history (oldest first) times this modulus plus the reset clock modulo that modulus. All entries count for payload admission. The JSON includes the trigger count in `reset_after`, the actual clock in `reset_at` and the chosen layouts in `splits`. The `observation` object gives bits, history, modulus and index. Lookup adds no separate clock by default.
 
 **Deliberate retry delay.** A positive `retry_wait` appears in JSON when configured. Only generation 2 pays the delay. Each `wait` clock advances the masks with no active offer, empty input storage and the original result visible. If the update commits without reset, there is no wait.
 
