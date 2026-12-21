@@ -156,6 +156,41 @@ class Stream {
         live_peak = std::max(live_peak,current+ahead);
         borrowed_peak = std::max(borrowed_peak,ahead-cfg.stage);
     }
+    // With a fixed-address slot, staged tracks the length of the accepted
+    // stream. Its leading holes become valid only as the copy engine runs.
+    std::vector<std::int8_t> prefix;
+    int cursor = 0, copied = 0, copy_clocks = 0, exposed = 0, direct = 0;
+    struct Move { int clock, offset; std::vector<std::int8_t> bytes; };
+    std::vector<Move> moves;
+
+    bool pending_copy() const { return cursor < int(prefix.size()); }
+
+    void copy_step() {
+        if (!pending_copy()) return;
+        if (port.valid() && port.panel != 'C') throw std::logic_error("two slot writers");
+        auto& bank = staged.a.empty() ? staged.b : staged.a;
+        if (!cfg.copy_width || bank.size()<prefix.size() || int(bank.size())>slot())
+            throw std::logic_error("bad prefix destination");
+        int end = std::min(cursor+cfg.copy_width,int(prefix.size()));
+        if (cfg.trace) moves.push_back({s.cycles,cursor,{prefix.begin()+cursor,prefix.begin()+end}});
+        std::copy(prefix.begin()+cursor,prefix.begin()+end,bank.begin()+cursor);
+        copied += end-cursor;
+        ++copy_clocks;
+        cursor = end;
+    }
+
+    void lookahead(int id) {
+        // Once issued, even a blocked read owns the destination until
+        // acceptance. A release can redirect that beat to its final offset.
+        if (freed && pending_copy() && !port.valid() && cfg.copy_order=="first") {
+            copy_step();
+            return;
+        }
+        request(id+1,staged,true);
+        if (freed && pending_copy() && !port.valid() && cfg.copy_order=="idle")
+            copy_step();
+    }
+
     struct Capture {
         int clock, generation, tile, row, col, resident;
         bool a_hit, b_hit;
@@ -338,7 +373,14 @@ class Stream {
             auto& v = port.panel == 'A' ? dest.a : dest.b;
             if (port.tile != id + int(port.early) || port.offset != int(v.size()))
                 throw std::logic_error("read discontinuity");
-            for (int x : port.bytes) v.push_back(std::int8_t(x));
+            if (cfg.copy_width && port.early && !freed) {
+                if (cursor || prefix.size()!=v.size()) throw std::logic_error("prefix gap");
+                for (int x : port.bytes) prefix.push_back(std::int8_t(x));
+                v.resize(prefix.size()); // invalid positions, never read by the mesh
+            } else {
+                if (cfg.copy_width && port.early) direct += int(port.bytes.size());
+                for (int x : port.bytes) v.push_back(std::int8_t(x));
+            }
             if (cfg.retain && !port.early) cache_bytes += int(port.bytes.size());
             s.read_bytes += int(port.bytes.size());
             if (port.early) {
@@ -398,6 +440,9 @@ class Stream {
                     loaded = transfer(staged,id);
                 std::swap(input,port);
             }
+            // C uses a separate source. A held store also leaves the
+            // internal stage-to-slot path available for one whole cycle.
+            if (cfg.copy_width) copy_step();
             record("store",id,-1,fire,input.valid() ? &input : nullptr,loaded);
             if (loaded) input = Beat{};
         }
@@ -494,23 +539,37 @@ class Stream {
                 }
                 if (cfg.stalls && step%5 == 2) {
                     edge();
-                    request(id+1,staged,true);
+                    lookahead(id);
                     observe(mesh,t,id,resident,false);
                     read(staged,"stall",id,step);
                     if (cfg.recycle) account(resident,staged.size());
                 }
                 edge();
-                request(id+1,staged,true);
+                lookahead(id);
                 mesh.tick_cached(p.k,t,step,inputs);
                 observe(mesh,t,id,resident,true);
                 read(staged,"mac",id,step);
                 if (cfg.recycle) account(resident,staged.size());
             }
             mesh.retire(t,sums,p.k);
+            if (cfg.copy_width && id+1<int(tiles.size())) {
+                auto& victim = tiles[id+1].a_hit ? inputs.b : inputs.a;
+                victim.clear();
+            }
             cache.release(t,std::move(inputs));
             if (generation!=2 || cfg.retry_ports==1) drain(id);
             if (cfg.recycle) account(resident,staged.size());
             write(id,sums);
+            if (cfg.copy_width) {
+                while (pending_copy()) {
+                    edge();
+                    copy_step();
+                    ++exposed;
+                    record("copy",id,-1,false);
+                }
+                prefix.clear();
+                cursor = 0;
+            }
         }
         publish();
         return sink.snapshot();
@@ -581,6 +640,11 @@ public:
         o << std::boolalpha
           << R"({"policy":"resume","stage":)" << cfg.stage
           << R"(,"bandwidth":)" << cfg.bandwidth;
+        if (cfg.copy_width)
+            o << R"(,"copy":{"width":)" << cfg.copy_width
+              << R"(,"order":")" << cfg.copy_order
+              << R"(","bytes":)" << copied << R"(,"clocks":)" << copy_clocks
+              << R"(,"exposed":)" << exposed << R"(,"direct":)" << direct << '}';
         if (cfg.recycle)
             o << R"(,"recycle":{"releases":)" << releases
               << R"(,"input_budget":)" << 2*slot()+cfg.stage
@@ -676,6 +740,7 @@ public:
         if (cfg.inspect) inspection(o);
         o << R"(,"trace":[)";
         const char* digits = "0123456789abcdef";
+        std::size_t move=0;
         int tick=0;
         for (const auto& f : log) {
             if (tick) o << ',';
@@ -688,6 +753,12 @@ public:
               << R"(,"early":)" << b.early << R"(,"data":")";
             for (int x : b.bytes) o << digits[(x&255)>>4] << digits[x&15];
             o << '"';
+            if (move<moves.size() && moves[move].clock==tick-1) {
+                const auto& m = moves[move++];
+                o << R"(,"copy":{"offset":)" << m.offset << R"(,"data":")";
+                for (std::uint8_t x : m.bytes) o << digits[x>>4] << digits[x&15];
+                o << "\"}";
+            }
             if (f.concurrent.valid()) {
                 const auto& a = f.concurrent;
                 o << R"(,"input":{"panel":")" << a.panel << R"(","target":)" << a.tile

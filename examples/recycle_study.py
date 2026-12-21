@@ -19,10 +19,12 @@ def mask(period, closed):
     return ''.join('0' if i in closed else '1' for i in range(period))
 
 
-def run_job(binary, source, side, stage, read, write, on):
-    args = (f'--resume 1 --cache 2 --order snake --bandwidth 2 --size {side} '
+def run_job(binary, source, side, stage, read, write, on, width=2, rate=0, order="defer"):
+    args = (f'--resume 1 --cache 2 --order snake --bandwidth {width} --size {side} '
             f'--stage {stage} --read-ready {read} --write-ready {write} '
             f'--recycle {on} --trace 1 --inspect 1 --tap 1')
+    if rate:
+        args += f' --copy-width {rate} --copy-order {order}'
     data = source.read_bytes()
     rows = [list(map(int, line.split())) for line in data.splitlines()]
     m, _, _ = rows[0]
@@ -31,7 +33,7 @@ def run_job(binary, source, side, stage, read, write, on):
     require(run['c'] == [[sum(x*y for x,y in zip(row,col)) for col in zip(*b)]
                          for row in a], 'wrong dot product')
     require(not residency.check(run, [(a,b)])['mismatches'], 'PE mismatch')
-    if on:
+    if on or rate:
         recycle.check(run)
     return run
 
@@ -45,6 +47,45 @@ def pack(run):
         stream.append('.' if not f['valid'] else symbol if f['ready'] else symbol.lower())
     starts = [e['cycle'] for e in run['trace'] if e['phase']=='mac' and e['step']==0]
     return dict(bus=''.join(stream), starts=starts)
+
+
+def copies(binary):
+    """Keep fixed-address experiments separate from the ideal remap series."""
+    buf = io.StringIO()
+    out = csv.writer(buf, lineterminator='\n')
+    out.writerow('job,rate,policy,cycles,copied_B,direct_B,copy_clocks,exposed,read_B,write_B'.split(','))
+    data = {}
+    for name, file, side, stage, width, read, write in [
+            ('long','scale-24x16x24.txt',8,20,2,mask(62,[1,56]),mask(62,[16,19])),
+            ('short','copy-tail.txt',3,8,8,'1','1'),
+            ('held','copy-tail.txt',3,2,2,'000111','0110101')]:
+        data[name] = {}
+        for rate in (1,2,3,4,8):
+            group = []
+            for policy in ('fixed','first','defer','idle'):
+                on = int(policy!='fixed')
+                order = policy if on else 'defer'
+                run = run_job(binary,HERE/file,side,stage,read,write,on,width,rate,order)
+                stats, cp = run['stats'],run['copy']
+                out.writerow([name,rate,policy,stats['cycles'],cp['bytes'],cp['direct'],
+                              cp['clocks'],cp['exposed'],stats['read_bytes'],stats['write_bytes']])
+                first = next(e['cycle'] for e in run['trace']
+                             if e['phase']=='mac' and e['step']==run['k']+side-1)
+                count = 28 if name=='long' else 10
+                # Slot writes from the first release through the store window.
+                cells = []
+                for e in run['trace'][first:first+count]:
+                    if e['tile'] != 0:
+                        cells.append(['next'])
+                    elif 'copy' in e:
+                        cells.append([e['phase'],'copy',e['copy']['offset'],e['copy']['data']])
+                    elif e['early']:
+                        cells.append([e['phase'],'direct' if e['ready'] else 'held',e['offset'],e['data']])
+                    else:
+                        cells.append([e['phase']])
+                group.append(dict(start=first,cells=cells,cycles=stats['cycles'],tail=cp['exposed']))
+            data[name][rate] = group
+    return buf.getvalue(), data
 
 
 def outputs(binary):
@@ -89,7 +130,13 @@ def outputs(binary):
     page = (ROOT/'recycle.html').read_text()
     start = page.index('<script id="cases" type="application/json">') + len('<script id="cases" type="application/json">')
     end = page.index('</script>',start)
-    yield '../recycle.html', page[:start]+json.dumps(cases,separators=(',',':'))+page[end:]
+    page = page[:start]+json.dumps(cases,separators=(',',':'))+page[end:]
+    table, data = copies(binary)
+    yield 'copy.csv', table
+    marker = '<script id="copies" type="application/json">'
+    start = page.index(marker)+len(marker)
+    end = page.index('</script>',start)
+    yield '../recycle.html', page[:start]+json.dumps(data,separators=(',',':'))+page[end:]
 
 
 if __name__ == '__main__':

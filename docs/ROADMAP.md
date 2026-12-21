@@ -142,7 +142,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — input lifetime
 
-[Panel reuse](RECYCLE.md) addresses the 62-clock reversal with a last-use controller. A fixed byte pool reproduces the observed inputs. Preserve the 36 → 40 clock loss when exploring a guard on new offers. Next, charge for bank conflicts or a prefix copy and find when that cost erases the gain. Keep the 62 offsets separate from the 64-clock envelope.
+[Panel reuse](RECYCLE.md) addresses the 62-clock reversal with a last-use controller. A fixed byte pool reproduces the observed inputs. Preserve the 36 → 40 clock loss when exploring a guard on new offers. The fixed-address experiment below charges for copying the prefix. Keep the 62 offsets separate from the 64-clock envelope.
+
+## Verified milestone — one slot writer
+
+[Finite prefix copying](COPY.md) preserves the 60-clock gain when copies overlap stores. Keep the 110 → 112 reversal as a regression. Next, constrain addresses to bank boundaries and check whether an unaligned suffix or a simultaneous lane read needs a stall. Preserve the fixed-address baseline and use the same bank rules for both policies.
 
 ## Next experiment — hardware comparison and capture quality
 

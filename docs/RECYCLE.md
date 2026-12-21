@@ -4,6 +4,8 @@
 
 The last multiply in a systolic array can happen several clocks after the last input enters the array. Can the memory controller use that gap? On a synthetic 24 × 16 by 16 × 24 signed INT8 multiplication, one change to the C++ controller drops latency from **2,044 to 1,984 clocks** with the same 276 B input budget. A second example shows why issuing every possible read can backfire.
 
+[Compare fixed-address copies](COPY.md) to test whether the saving survives a finite local bandwidth.
+
 ## Follow one tile
 
 Download the [ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip), extract it and open the timeline. Choose **62-clock pattern**, tile 0. Move from offset 22 to 23. Clock 156 was idle. Now it accepts the next two bytes of B. Select tile 2 to see a row turn where A changes instead.

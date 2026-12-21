@@ -6,7 +6,9 @@
 
 ## Reuse a panel before the final multiply
 
-[Step through the shared port](recycle.html) in an extracted copy. At clock 156 the first tile still has work to do, but its B input slot is free. Reusing it cuts the 8 × 8 job from **2,044 to 1,984 simulated clocks** at the same 276 B input budget. [Check the byte accounting and the 36 → 40 clock counterexample](docs/RECYCLE.md). The model assumes free address remapping.
+[Step through the shared port](recycle.html) in an extracted copy. At clock 156 the first tile still has work to do, but its B input slot is free. Reusing it cuts the 8 × 8 job from **2,044 to 1,984 simulated clocks** at the same 276 B input budget. [Check the byte accounting and the 36 → 40 clock counterexample](docs/RECYCLE.md). This baseline assumes free address remapping.
+
+[Give the slot one writer](docs/COPY.md) and [inspect explicit copies](recycle.html#copy). At 2 B/clock, scheduling the copy during output preserves the 60-clock gain. Copying first loses it. On a smaller job, doubling local copy bandwidth makes a held read delay the first store by two clocks.
 
 ## When do 36 cells beat 64?
 

@@ -48,3 +48,46 @@ for (const [index, study] of cases.entries()) {
   }
 }
 console.log('Verified',checked,'aligned bus positions and byte totals');
+
+fields.copies.textContent = page.match(/id="copies" type="application\/json">([^<]*)</)[1];
+fields.job.value = 'long';
+fields.rate.value = '2';
+vm.runInContext(page.split('<script>')[2].split('</script>')[0],context);
+const costs = fs.readFileSync('examples/copy.csv','utf8').trim().split('\n')
+  .slice(1).map(r=>r.split(','));
+const records = JSON.parse(fields.copies.textContent);
+let slots = 0;
+for (const job of ['long','short','held']) {
+  fields.job.value = job;
+  fields.job.onchange();
+  for (const rate of ['1','2','3','4','8']) {
+    fields.rate.value = rate;
+    fields.rate.onchange();
+    const group = records[job][rate];
+    const expected = costs.filter(r=>r[0]===job && r[1]===rate);
+    assert.equal(expected.length,4);
+    for(let t=fields.tick.min;t<=fields.tick.max;t++){
+      fields.tick.value=t;
+      fields.tick.oninput();
+      assert.equal(fields.time.textContent,'Clock '+t);
+      const lines=fields.policies.innerHTML.split('<div class="track">').slice(1);
+      assert.equal(lines.length,4);
+      lines.forEach((line,i)=>{
+        const row=group[i];
+        assert.equal(row.cycles,Number(expected[i][3]));
+        assert.equal(row.tail,Number(expected[i][7]));
+        assert.ok(line.includes(row.cycles+' clocks'));
+        const [phase, action, offset, hex]=row.cells[t-row.start];
+        assert.ok(line.includes('<code>'+phase+' · '));
+        if(action) {
+          const label=action==='copy'?'Stage':action==='held'?'Pending':'Port';
+          assert.ok(line.includes(label+' → B['+offset+'] · '+hex.match(/../g).join(' ')));
+        }
+        assert.equal((line.match(/ selected/g)||[]).length,1);
+        slots++;
+      });
+    }
+  }
+}
+assert.equal(slots,960);
+console.log('Checked',slots,'input slot positions for 60 copy schedules');

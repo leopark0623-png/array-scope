@@ -13,7 +13,8 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
                 early=False, data="")
 
 
-def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False):
+def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False,
+           copy_width=0, copy_order="defer"):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -94,19 +95,37 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                     occupied = {s['cycle'] for s in stores if s['ready']}
                 del trace[begin:]
                 stop += len(stores)
-            while (ahead and len(trace) < stop
+            # The last lane use defines the first possible slot write.
+            release = stop
+            if recycle and ahead:
+                lanes = tiles[tile][2 if ahead[0][0] == 'A' else 3]
+                release = 1 + max(pos for pos, (phase, step) in enumerate(window, begin)
+                                  if phase == 'mac' and any(0 <= step-i < len(b) for i in range(lanes)))
+            while (ahead and len(trace) < release
                    and fill + len(ahead[0][2]) <= limit):
                 reserve(ahead.pop(0), 'drain', True)
-            if recycle and ahead and len(trace) < stop:
-                # Derive the last use from the lane schedule, including
-                # any holds, then schedule a second reservation interval.
-                lanes = tiles[tile][2 if ahead[0][0] == 'A' else 3]
-                last = max(pos for pos, (phase, step) in enumerate(window, begin)
-                           if phase == 'mac' and any(0 <= step-i < len(b) for i in range(lanes)))
-                while len(trace) <= last:
+
+            def pad(bound):
+                while len(trace) < bound:
                     trace.append(sample(start+len(trace), 'idle', tile, fill=fill))
+
+            # A read held across release writes directly on acceptance.
+            # Without a release, even a drained beat goes through the stage.
+            if copy_width:
+                cutoff = release if release < stop else len(trace)
+                raw = b''.join(bytes.fromhex(e['data']) for e in trace[begin:cutoff] if e['ready'])
+                chunks = [dict(offset=x, data=raw[x:x+copy_width].hex())
+                          for x in range(0,len(raw),copy_width)]
+                early = []
+            if release < stop:
+                pad(release)
+                if copy_width and copy_order == 'first':
+                    early = list(range(len(trace), min(stop, len(trace)+len(chunks))))
+                    pad(len(trace)+len(early))
                 while ahead and len(trace) < stop:
                     reserve(ahead.pop(0), 'drain', True)
+                if copy_width and copy_order == 'idle':
+                    early = list(range(len(trace), min(stop, len(trace)+len(chunks))))
             for pos, (phase, step) in enumerate(window, begin):
                 if pos == len(trace):
                     trace.append(sample(start+pos, phase, tile, step, fill))
@@ -126,8 +145,15 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                         store['fill'] = fill
                         trace.append(store)
             else:
+                store_start = len(trace)
                 for beat in results[tile]:
                     reserve(beat, 'store')
+                if copy_width:
+                    positions = early + list(range(store_start,store_start+len(chunks)-len(early)))
+                    for pos, chunk in zip(positions,chunks):
+                        if pos == len(trace):
+                            trace.append(sample(start+pos,'copy',tile,fill=fill))
+                        trace[pos]['copy'] = chunk
         return trace
 
     log = schedule(0)

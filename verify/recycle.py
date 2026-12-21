@@ -1,4 +1,4 @@
-"""Replay accepted reads into a fixed byte pool. Only address maps may move."""
+"""Replay accepted reads into a fixed byte pool. Check either renaming or explicit moves."""
 from itertools import groupby
 from .edges import require
 
@@ -13,6 +13,8 @@ def check(run):
     stage = list(range(2*size, len(pool)))
     taps = {f['cycle']: f['lanes'] for f in run['boundary']}
     origins = run['origins']
+    engine = run.get('copy')
+    moved = direct = active = exposed = 0
     releases = borrowed = peak = transfers = 0
     for tile, group in groupby(run['trace'], key=lambda x: x['tile']):
         events = list(group)
@@ -27,19 +29,23 @@ def check(run):
             lanes = slice(d, 2*d) if victim == 'B' else slice(0, d)
             last = max(e['cycle'] for e in events if e['phase'] == 'mac'
                        and any(q >= 0 for q, _ in taps[e['cycle']][lanes]))
-        fill = 0
+        fill = copied = staged = 0
         released = False
         for e in events:
             t = e['cycle']
             # With no MAC window left, a pending read still belongs
             # to the old stage through drain. Remap it at store entry.
-            if victim and not released and t > last and e['phase'] != 'drain':
-                # Rename the staged prefix into this slot, including when
-                # the last use was the last MAC. Payload bytes never move.
+            can_release = e['phase']=='store' or ('recycle' in run and e['phase'] in ('mac','stall'))
+            if victim and not released and t > last and can_release:
                 bank = banks[victim]
-                bank[:fill], stage[:fill] = stage[:fill], bank[:fill]
-                require(sorted(banks['A'] + banks['B'] + stage) == list(range(len(pool))),
-                        'aliased byte allocation')
+                if engine:
+                    # Fixed addresses. Invalidate all previous contents.
+                    for addr in bank:
+                        pool[addr] = None
+                else:
+                    bank[:fill], stage[:fill] = stage[:fill], bank[:fill]
+                    require(sorted(banks['A'] + banks['B'] + stage) == list(range(len(pool))),
+                            'aliased byte allocation')
                 released = True
                 current -= (w if victim == 'B' else h)*depth
                 releases += int(e['phase'] in ('stall', 'mac'))
@@ -58,6 +64,24 @@ def check(run):
                     transfers += len(data)
                     if e['early']:
                         fill += len(data)
+                        if released:
+                            direct += len(data)
+                        else:
+                            staged += len(data)
+            if 'copy' in e:
+                require(engine and released and e['panel'] in ('C','-'), 'slot conflict')
+                chunk = e['copy']
+                raw = bytes.fromhex(chunk['data'])
+                require(chunk['offset']==copied and len(raw)==min(engine['width'],staged-copied)
+                        and raw, 'wrong copy interval')
+                for pos, val in enumerate(raw, copied):
+                    item = pool[stage[pos]]
+                    require(item and item[-1] == val, 'wrong copy data')
+                    pool[bank[pos]], pool[stage[pos]] = item, None
+                copied += len(raw)
+                moved += len(raw)
+                active += 1
+                exposed += int(e['phase']=='copy')
             require(fill == e['fill'], 'wrong prefetched length')
             if e['phase'] in ('mac','stall'):
                 for lane, (q, val) in enumerate(taps[t]):
@@ -68,6 +92,12 @@ def check(run):
                             f'wrong input at cycle {t}, lane {lane}')
             peak = max(peak, current+fill)
             borrowed = max(borrowed, fill-space)
-    require(run['recycle'] == dict(input_budget=len(pool), releases=releases,
+        if engine:
+            require(copied == staged, 'incomplete prefix')
+    if engine:
+        require((moved,direct,active,exposed) == tuple(engine[k] for k in ('bytes','direct','clocks','exposed')),
+                'copy totals disagree')
+    if 'recycle' in run:
+        require(run['recycle'] == dict(input_budget=len(pool), releases=releases,
                                    live_peak=peak, borrowed_peak=borrowed), 'wrong allocation summary')
     require(transfers == run['stats']['read_bytes'], 'read total mismatch')

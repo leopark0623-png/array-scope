@@ -10,6 +10,8 @@ namespace arrayscope {
 using Matrix = std::vector<std::vector<int>>;
 struct Config {
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
+    int copy_width = 0;
+    std::string copy_order = "defer";
     bool stalls = false, trace = false;
     bool recycle = false, resume = false, replace = false, inspect = false, tap = false, audit_output = false;
     bool retain = false, prepare_pair = false, write_priority = false;

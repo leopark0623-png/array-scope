@@ -11,13 +11,15 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--size P` | 4 | Square mesh dimension, 1–16 |
 | `--cache L` | 2 | Shared number of input panel slots, 2–128 |
 | `--bandwidth W` | 8 | Transfer width in bytes per clock, 1–65,536 |
-| `--stage S` | 0 | Extra staging bytes, 0–4,096. Zero disables prefetch |
+| `--stage S` | 0 | Extra staging bytes, 0–4,096. Zero disables staging. Recycling can still prefetch into a released slot |
 | `--order` | row | row, col or snake |
 | `--path` | omitted | Comma-separated permutation of zero-based row-major output tile IDs. Mutually exclusive with an explicit order |
 | `--stalls` | 0 | 1 inserts one clock immediately before each compute step numbered 2, 7, 12, … within every tile |
 | `--trace` | 0 | 1 records all cycles. The baseline cap is two million PE slots (cycles × P²) |
 | `--resume` | 0 | 1 selects the port model and its own trace schema |
 | `--recycle` | 0 | 1 enables [last-use panel reuse](RECYCLE.md) for two-slot snake resume without reset, replacement or scripted delays |
+| `--copy-width N` | omitted | [Explicit prefix copying](COPY.md), 1–4096 B/clock. Requires two-slot snake resume without reset, replacement or scripted delays |
+| `--copy-order` | defer | first, defer or idle. Requires a copy width. The three orders coincide without early release |
 | `--read-ready`, `--write-ready` | 1 | Repeating binary masks of 1–64 digits with at least one 1, only in resume mode |
 | `--delays` | 0 | 1 reads per-beat waits after the matrix data. Requires resume mode without masks, reset or replacement. See [bounded service](WAITS.md). |
 | `--replace` | 0 | 1 reads a second problem for reset recovery. Requires resume mode, a fixed order and either a reset clock or a retained update byte trigger |
@@ -80,6 +82,8 @@ Use `--resume 1` for all rules in this section. By default with S = 0 the consum
 4. On a shared port, end compute by draining a blocked offer to acceptance. Start no more reads during drain or store. Write the clipped tile in row-major order, four little-endian bytes per signed INT32. Beats may split words. Reassemble output from accepted bytes only. The stage remains allocated through the final store.
 5. Reset has priority over every action, even a ready transfer. Consume one idle reset clock and cancel the offer. Clear staging, cache state, mesh and partial writes. A previously committed result survives. By default replay the same problem from tile zero with the original absolute mask phase continuing. An edge after completion has no effect. With `--replace 1` the [transactional sink](RECOVERY.md) starts a different problem after reset and requires a separate commit before publication.
 
+**[Fixed addresses](COPY.md).** A copy width replaces zero-clock remapping with a single writer per slot. Local moves can overlap store clocks. Unfinished moves insert `copy` clocks before the next tile. The optional per-frame `copy` object records the destination offset and bytes. The top-level `copy` summary separates direct bytes from locally moved bytes.
+
 **Split retry.** With `--retry-ports 2`, C starts immediately after compute. A held prefetch continues on the read channel. Allow new prefetches during stores under the same limits, including the final write clock. The store frame describes C. Only when a read is valid does it also contain an `input` object with `panel`, `target`, `offset`, `ready` and hex `data`. This is always an early read in the same generation. By default each channel accepts independently. Both payloads count toward the trace limit. The reported fill includes any input accepted on that clock. Two blocked offers count twice in `blocked`, while time advances once. After the last tile write beat, drain any remaining held offer without starting another before remapping the stage. Commit remains separate.
 
 **Write priority.** When enabled, at most one beat transfers on each clock, including short final beats. A waiting write leaves the path available. When both masks permit service and C transfers, the nested `input` has `contended: true` and `ready: false`. It retains its bytes until granted. All other nested offers have `contended: false`. A masked or contended input cannot be the target of `--deny-read-at`. An injected denial suppresses an otherwise granted read. Its absolute clock is recorded in `denied_read_at`. The nested `ready` field describes final acceptance after arbitration and injection.
@@ -94,7 +98,7 @@ Use `--resume 1` for all rules in this section. By default with S = 0 the consum
 
 **Deliberate retry delay.** A positive `retry_wait` appears in JSON when configured. Only generation 2 pays the delay. Each `wait` clock advances the masks with no active offer, empty input storage and the original result visible. If the update commits without reset, there is no wait.
 
-**Port JSON.** The result contains `policy`, configuration, ordered tile `origins`, `stats`, output `c` and an optional port trace. The input file supplies the original matrices. Each frame has a zero-based `cycle`, foreground `tile`, `phase` (load, mac, stall, drain, store, switch, wait, commit or reset), mesh `step` and staged `fill` after the edge. The offer fields are `valid`, `ready`, `panel`, `target` (route position), `offset`, `early` and `data` (hex bytes in transfer order). Idle uses panel `-`, target −1 and ready false. Trace limits are 100,000 clocks and 2,000,000 offered bytes including repeats. Disable tracing for larger cases.
+**Port JSON.** The result contains `policy`, configuration, ordered tile `origins`, `stats`, output `c` and an optional port trace. The input file supplies the original matrices. Each frame has a zero-based `cycle`, foreground `tile`, `phase` (load, mac, stall, drain, store, copy, switch, wait, commit or reset), mesh `step` and staged `fill` after the edge. The offer fields are `valid`, `ready`, `panel`, `target` (route position), `offset`, `early` and `data` (hex bytes in transfer order). Idle uses panel `-`, target −1 and ready false. Trace limits are 100,000 clocks and 2,000,000 offered bytes including repeats. Disable tracing for larger cases.
 
 Statistics include aborted attempts. Read, write and prefetched bytes count accepted transfers. The peak counts prefetched payload, including bytes in a recycled slot when enabled. `resumed` counts incomplete nonempty panels promoted to demand service. `blocked` counts unaccepted valid offers. `drain` includes the final acceptance clock. These counters can overlap compute or each other, so they cannot be summed for latency. The original planner below covers serial and whole-panel operation. The [resumable scheduler](PHASE.md) adds clock phase to its state. Repeating readiness can make the same remaining route cost different amounts at different absolute clock phases.
 
