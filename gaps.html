@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ArrayScope · Read backpressure</title>
+<title>ArrayScope · Read and write backpressure</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#edf2f4;color:#112e42;font:16px/1.45 Arial,sans-serif}
@@ -37,14 +37,16 @@ footer{margin-top:18px}
 </style>
 <main>
 <header><span>ArrayScope / Memory service</span><span>INT8 · Synthetic simulation</span></header>
-<h1>Can the faster array still tie?</h1>
-<p>Two read slots close every 64 clocks. Choose their positions and see which array finishes first. Both run the same 24 × 16 × 24 job on a two-byte port.</p>
+<h1>Can a one-clock shift flip the winner?</h1>
+<p>Two read slots close every 64 clocks. Shift the same pattern on writes and compare both arrays on a 24 × 16 × 24 job at two bytes per clock.</p>
 <div class="controls">
 <label>Input budget &nbsp;<output id="capText" for="cap"></output><input type="range" min="256" max="274" value="273" id="cap"></label>
 <label>Row slot &nbsp;<output id="aText" for="a"></output><input type="range" min="0" max="63" value="2" id="a"></label>
 <label>Column slot &nbsp;<output id="bText" for="b"></output><input type="range" min="0" max="63" value="42" id="b"></label>
-<div><button id="tie">Rare tie</button><button id="drain">Move one slot</button><button id="beat">Try 274 B</button></div>
+<label>Write shift &nbsp;<output id="shiftText" for="shift"></output><input type="range" min="-1" max="63" value="-1" id="shift"></label>
+<div style="flex-basis:100%"><button id="before">Shift +2</button><button id="after">Shift +3</button><button id="tie">Rare tie</button><button id="drain">Move one slot</button><button id="beat">Try 274 B</button></div>
 </div>
+<p style="margin:10px 0">Compare <b>Shift +2</b> with <b>Shift +3</b>. Both use read slots 23 and 44. At the far left of the write slider, stores always succeed. At zero, reads and writes close together.</p>
 <div class="grid">
 <section>
 <h2>All 2,016 distinct pairs</h2>
@@ -72,14 +74,15 @@ footer{margin-top:18px}
 <details><summary>6 × 6 · 16 tiles</summary><div id="six" class="scroll" tabindex="0"></div></details>
 <details><summary>8 × 8 · 9 tiles</summary><div id="eight" class="scroll" tabindex="0"></div></details>
 </section>
-<footer>Cold cache · two panel slots · snake route · always-ready stores · no compute holds. The 6 × 6 array reserves 52 B for prefetch. The 8 × 8 array uses the budget above 256 B. Only complete two-byte reads fit. All times are model clocks. No RTL simulation or hardware measurements.</footer>
+<footer>Cold cache · two panel slots · snake route · periodic service · no compute holds. The 6 × 6 array reserves 52 B for prefetch. The 8 × 8 array uses the budget above 256 B. Only complete two-byte reads fit. All times are model clocks. No RTL simulation or hardware measurements.</footer>
 </main>
 <script>
 const el=id=>document.getElementById(id);
 // Walk individual edges without using the Python rank/select predictor.
-function run(p,stage,a,b,trace=false){
+function run(p,stage,a,b,trace=false,shift=-1){
  const tiles=(24/p)**2,beats=8*p,span=14+2*p,capacity=Math.floor(stage/2);
- let t=0,wait=0,blocked=0,drain=0,early=0,due=2*beats;
+ const wa=(a+shift)%64,wb=(b+shift)%64;
+ let stores=0,t=0,wait=0,blocked=0,drain=0,early=0,due=2*beats;
  const rows=[];
  const ready=()=>t%64!==a&&t%64!==b;
  for(let tile=0;tile<tiles;tile++){
@@ -95,23 +98,32 @@ function run(p,stage,a,b,trace=false){
    }
   }
   const extra=Math.max(0,t-stop);
-  t=stop+extra+2*p*p;
+  t=stop+extra;
+  const storeStart=t;
+  let pending=2*p*p;
+  if(shift<0)t+=pending;
+  else while(pending){
+   if(t%64!==wa&&t%64!==wb)pending--;
+   t++;
+  }
+  const delay=t-storeStart-2*p*p;
+  stores+=delay;
   early+=got;drain+=extra;
-  if(trace)rows.push([tile,begin,mac,got,blocked,extra,t]);
+  if(trace)rows.push([tile,begin,mac,got,blocked,extra,storeStart,delay,t]);
   due=beats-got;
 
  }
  const ideal=Math.min(capacity,span)*(tiles-1);
  const clean=2*p*p*tiles+span*tiles+beats*(tiles+1)-ideal;
- return {t,clean,wait,lost:ideal-early,drain,early,rows};
+ return {t,clean,wait,stores,lost:ideal-early,drain,early,rows};
 }
 function table(target,rows){
- const head=['Tile','Begin','MAC start','Early beats','Early waits','Drain','End'];
+ const head=['Tile','Begin','MAC start','Early beats','Early waits','Drain','Store start','Store waits','End'];
  el(target).innerHTML='<table><thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+
  rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 }
-let previous=-1,base;
-function paint(stage){
+let previous=-2,base;
+function paint(stage,shift){
  const canvas=el('map'),g=canvas.getContext('2d');
  let wins=0,ties=0,small=0,large=0;
  g.fillStyle='white';g.fillRect(0,0,704,704);
@@ -120,7 +132,7 @@ function paint(stage){
   g.fillText(i,49+10*i,31);g.fillText(i,19,56+10*i);
  }
  for(let i=0;i<64;i++)for(let j=i;j<64;j++){
-  const u=run(6,52,i,j).t,v=run(8,stage,i,j).t,d=u-v;
+  const u=run(6,52,i,j,false,shift).t,v=run(8,stage,i,j,false,shift).t,d=u-v;
   if(i!==j){
    small=Math.max(small,u);large=Math.max(large,v);
    wins+=Number(d>0);ties+=Number(d===0);
@@ -132,31 +144,43 @@ function paint(stage){
  }
  el('summary').textContent='8 × 8 wins '+wins+' · Ties '+ties+' · 6 × 6 wins '+(2016-wins-ties)+'. Darker colors show larger leads. Dots mark single slots.';
  el('worst').textContent='Across distinct pairs, 6 × 6 takes up to '+small+' clocks and 8 × 8 takes up to '+large+'. Their slowest runs can occur at different positions.';
- el('policy').textContent=large<small&&ties?'The larger array has a lower worst case, yet some paired runs tie. Try 274 B to remove the ties.':wins===2016?'The larger array wins every distinct pair at this budget.':'Try the rare tie at 273 B, then move one slot to see a pending read delay a store.';
+ el('policy').textContent=shift>=0?
+  (wins===2016?'The larger array wins all distinct pairs at this shift.':(2016-wins-ties)+' pairs favor the smaller array at this shift. Compare neighboring shifts to check sensitivity.'):
+  large<small&&ties?'The larger array has a lower worst case, yet some paired runs tie. Try 274 B to remove the ties.':wins===2016?'The larger array wins every distinct pair at this budget.':'Try the rare tie at 273 B, then move one slot to see a pending read delay a store.';
  base=g.getImageData(0,0,704,704);
 }
 function update(){
  const a=+el('a').value,b=+el('b').value,cap=+el('cap').value,s=cap-256;
  el('capText').textContent=cap+' B';el('aText').textContent=a;el('bText').textContent=b;
- if(previous!==s){paint(s);previous=s}
+ const shift=+el('shift').value,key=s*65+shift+1;
+ el('shiftText').textContent=shift<0?'Off':'+'+shift;
+ if(previous!==key){paint(s,shift);previous=key}
  const g=el('map').getContext('2d');
  g.putImageData(base,0,0);
  for(const [w,color] of [[6,'white'],[3,'#102f48']]){
   g.lineWidth=w;g.strokeStyle=color;g.strokeRect(40+b*10,40+a*10,18,18);
  }
- const x=run(6,52,a,b,true),y=run(8,s,a,b,true),d=x.t-y.t;
+ const x=run(6,52,a,b,true,shift),y=run(8,s,a,b,true,shift),d=x.t-y.t;
  el('phase').textContent=(a===b?'Single slot '+a:'Slots '+a+' and '+b)+' / 64 clocks';
+ if(shift>=0)el('phase').textContent+=' · Write '+((a+shift)%64)+(a===b?'':' and '+((b+shift)%64));
  el('result').textContent=d===0?'Tie at '+x.t+' clocks':(d>0?'8 × 8':'6 × 6')+' wins by '+Math.abs(d)+(Math.abs(d)===1?' clock':' clocks');
- el('ledger').innerHTML=[['Clean time','clean'],['Demand waits','wait'],['Missed prefetches','lost'],['Drain','drain'],['Total','t']].map(([name,key])=>
+ el('ledger').innerHTML=[['Clean time','clean'],['Demand waits','wait'],['Missed prefetches','lost'],['Drain','drain'],['Store waits','stores'],['Total','t']].map(([name,key])=>
  '<tr class="'+(key==='t'?'total':'')+'"><td>'+name+'</td><td>'+x[key]+'</td><td>'+y[key]+'</td></tr>').join('');
  el('why').textContent='The 6 × 6 schedule prefetches '+x.early+' of 390 planned reads. The 8 × 8 schedule prefetches '+y.early+' of '+(8*Math.floor(s/2))+'. '+(s%2?'One staging byte is unused.':'All staging bytes fit complete beats.');
+ if(a===23&&b===44&&cap===273&&(shift===2||shift===3)){
+  el('why').textContent=shift===2?
+   '8 × 8 starts its third store at clock 602. The first beat is accepted immediately. Tile 3 begins at 734.':
+   '8 × 8 holds bytes 78 05 at clock 602 until 603. Tile 3 begins at 735. Two later loads hit closed slots at 791 and 1452.';
+ }
  table('six',x.rows);table('eight',y.rows);
 }
-function preset(cap,b){el('a').value=2;el('b').value=b;el('cap').value=cap;update()}
+function preset(cap,b,a=2,shift=-1){el('shift').value=shift;el('a').value=a;el('b').value=b;el('cap').value=cap;update()}
+el('before').onclick=()=>preset(273,44,23,2);
+el('after').onclick=()=>preset(273,44,23,3);
 el('tie').onclick=()=>preset(273,42);
 el('drain').onclick=()=>preset(273,43);
 el('beat').onclick=()=>preset(274,42);
-for(const id of ['cap','a','b'])el(id).oninput=update;
+for(const id of ['cap','a','b','shift'])el(id).oninput=update;
 el('map').onclick=e=>{
  const box=el('map').getBoundingClientRect();
  const slot=v=>Math.min(63,Math.max(0,Math.floor((v*704/box.width-44)/10)));

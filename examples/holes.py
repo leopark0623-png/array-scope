@@ -22,14 +22,14 @@ def calendar(holes):
     return Calendar(''.join('0' if i in holes else '1' for i in range(64)))
 
 
-def predict(port,p,stage,rows=None):
+def predict(port,p,stage,rows=None,*,write=None):
     """Jump between tile events by counting grants on a periodic calendar."""
     require(type(p) is int and p in (6,8) and type(stage) is int
             and 0<=stage<=274-32*p,'invalid mesh or stage for this study')
     count = (24//p)**2
     beats = p*8
     window = 16+2*p-2
-    t = blocked = drains = staged = 0
+    t = blocked = drains = staged = stores = 0
     needed = 2*beats
     for tile in range(count):
         start = port.finish(t,needed)
@@ -42,7 +42,11 @@ def predict(port,p,stage,rows=None):
         done = port.finish(start,issued)
         drain = max(0,done-stop)
         early_wait = done-start-issued
-        end = stop+drain+2*p*p
+        store_start = stop+drain
+        end = store_start+2*p*p
+        if write is not None:
+            end = write.finish(store_start,2*p*p)
+            stores += end-store_start-2*p*p
         if rows is not None:
             rows.append((p,tile,t,needed,load_wait,start,issued,early_wait,drain,end))
         t = end
@@ -50,7 +54,8 @@ def predict(port,p,stage,rows=None):
         drains += drain
         staged += 2*issued
         needed = beats-issued
-    return t,blocked,drains,staged
+    result = (t,blocked+stores,drains,staged)
+    return result if write is None else (*result,stores)
 
 
 def sweep(exe):

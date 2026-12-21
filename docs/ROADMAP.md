@@ -130,7 +130,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — read backpressure and paired guarantees
 
-[Read calendars](HOLES.md) separate the 272 B worst-case crossover from the 274 B strict win for exactly two closed read slots per 64 clocks. Keep the five paired ties and the one-slot move that exposes a drain clock. Next, test whether blocking writes on the same calendar changes the crossover. Count store waits separately and check each held output against the byte-level reference.
+[Read calendars](HOLES.md) separate the 272 B worst-case crossover from the 274 B strict win for exactly two closed read slots per 64 clocks. Keep the five paired ties and the one-slot move that exposes a drain clock.
+
+## Verified milestone — write timing and data stability
+
+[Write rotation](SHIFTS.md) adds a dedicated store-wait counter and a paired replay. Preserve the held output at clocks 602 and 603, the later demand waits and all five losses at 273 B. The two masks still have equal spacing. Test whether an independent write pattern can break the 274 B margin. Keep the exact counterexample or document the scope of a bound.
 
 ## Next experiment — hardware comparison and capture quality
 

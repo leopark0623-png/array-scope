@@ -1,9 +1,21 @@
 // Batch-drive the production stream. Every row starts with a cold two-slot cache.
 #include "../src/stream.hpp"
 #include <iostream>
+#include <charconv>
 using namespace arrayscope;
 
-int main() try {
+int main(int argc, char** argv) try {
+    // Without a shift, retain the original read-only sweep and row format.
+    int shift=-1;
+    if (argc!=1) {
+        if (argc!=3 || std::string(argv[1])!="--shift")
+            throw std::invalid_argument("usage: holes [--shift 0..63]");
+        std::string value=argv[2];
+        const char* end=value.data()+value.size();
+        auto parsed=std::from_chars(value.data(),end,shift);
+        if (parsed.ec!=std::errc{} || parsed.ptr!=end || shift<0 || shift>=64)
+            throw std::invalid_argument("expected a write shift in 0..63");
+    }
     int m,k,n;
     if (!(std::cin>>m>>k>>n) || m!=24 || k!=16 || n!=24)
         throw std::invalid_argument("expected 24 16 24");
@@ -25,15 +37,21 @@ int main() try {
     cfg.resume=true;
     cfg.cache=2;
     cfg.bandwidth=2;
-    for (int a=-1;a<63;++a) for (int b=a<0 ? -1 : a+1;b<64;++b) {
+    for (int a=(shift<0 ? -1 : 0);a<63;++a) for (int b=a<0 ? -1 : a+1;b<64;++b) {
         cfg.read_ready.assign(64,'1');
         if (a>=0) cfg.read_ready[a]='0';
         if (b>=0) cfg.read_ready[b]='0';
+        if (shift>=0) {
+            cfg.write_ready.assign(64,'1');
+            cfg.write_ready[(a+shift)%64]='0';
+            cfg.write_ready[(b+shift)%64]='0';
+        }
         for (int p : {6,8}) {
             cfg.size=p;
             cfg.stage=0;
             auto route=schedule(job,cfg);
-            for (int s=0;s<=(p==6 ? 52 : 18);s+=2) {
+            const int first=shift<0 ? 0 : (p==6 ? 52 : 14);
+            for (int s=first;s<=(p==6 ? 52 : 18);s+=2) {
                 cfg.stage=s;
                 Stream model(job,cfg,route);
                 if (model.run(nullptr)!=expected) throw std::logic_error("wrong product");
@@ -42,7 +60,9 @@ int main() try {
                     throw std::logic_error("unexpected traffic");
                 std::cout << a << ' ' << b << ' ' << p << ' ' << s << ' '
                           << stats.cycles << ' ' << stats.blocked << ' '
-                          << stats.drain << ' ' << stats.prefetched << '\n';
+                          << stats.drain << ' ' << stats.prefetched;
+                if (shift>=0) std::cout << ' ' << stats.store_waits;
+                std::cout << '\n';
             }
         }
     }

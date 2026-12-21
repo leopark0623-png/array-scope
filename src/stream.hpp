@@ -26,6 +26,7 @@ struct Sample {
 };
 
 struct StreamStats {
+    int store_waits = 0;  // Blocked output beats, including retries.
     int cycles = 0, blocked = 0, read_bytes = 0, write_bytes = 0;
     int prefetched = 0, peak = 0, drain = 0, resets = 0, resumed = 0;
 };
@@ -351,6 +352,7 @@ class Stream {
                 }
             }
             bool fire = handshake();
+            if (!fire) ++s.store_waits;
             if (fire) {
                 sink.accept(port.generation,port.tile,port.offset,port.bytes,
                             cfg.audit_output ? &stores : nullptr,s.cycles);

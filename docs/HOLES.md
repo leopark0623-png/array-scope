@@ -6,6 +6,8 @@ At a 273 B input budget with two unavailable read slots per 64 clocks, the 8 × 
 
 Open the heatmap offline. Select **Rare tie**, then **Move one slot** and expand the tile tables. The two runs lose the same number of service opportunities per period. The cost depends on which transfers need them.
 
+[Add write stalls](SHIFTS.md) to see how moving the output calendar affects later reads. For the read-only results below, keep the write slider at **Off**.
+
 ## What changes the decision?
 
 All runs use the same [synthetic INT8 job](../examples/scale-24x16x24.txt) with 9,216 MACs. A slot is a zero-based value of the absolute clock modulo 64. Closing it blocks a read only when one is offered. The phase continues through computation and output writes. Each row below holds the number of closed slots fixed. Counts describe exhaustive placements, with no assumed probability distribution.

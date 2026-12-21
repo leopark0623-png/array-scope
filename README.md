@@ -12,6 +12,8 @@
 
 ## What if memory stalls?
 
+[Shift write stalls by one clock](gaps.html). Select **Shift +2** and **Shift +3**. The 8 × 8 lead changes from two clocks ahead to one behind. [Trace the held bytes at clock 602](docs/SHIFTS.md) and see why two later loads also slow down.
+
 [Explore the read calendar](gaps.html). Close two of every 64 read slots at a 273 B budget. The 8 × 8 mesh wins 2,011 of 2,016 paired runs and ties five. [Inspect the 2,018-clock tie](docs/HOLES.md) and move one slot to see a pending read delay the first store of a tile.
 
 ## Can you replay a failure from the input pins alone?
@@ -271,6 +273,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Write shift tests](tests/test_shifts.py) check 48 packed traces and the [one-clock reversal](examples/reversal.csv). [Reproduce the full sweep](docs/SHIFTS.md#reproduce) for 516,096 compiled runs.
 - [Read calendar tests](tests/test_holes.py) compare 55 full traces. The [sweep](examples/holes.csv) covers 76,997 cold starts. [Check every heatmap cell](docs/HOLES.md#reproduce-from-the-project-root) against the compiled stream.
 - [Array sizing tests](tests/test_scaling.py) compare cache and staging choices against 639 brute-force cases. The [compiled sweep](examples/scale_study.py) checks 687 designs. The [design lab](scaling.html) exposes 780 workload, budget and bus selections.
 - [Packed replay tests](tests/test_replay.py) exercise all signed byte pairs and 128-bit buses. The [mask sweep](examples/replay_masks.py) compares two decoders with forward enumeration. [Reproduce the results](docs/REPLAY.md).

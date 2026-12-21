@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('gaps.html','utf8');
 const fields=Object.fromEntries([...html.matchAll(/ id="(\w+)"/g)].map(m=>[m[1],{}]));
-fields.a.value=2;fields.b.value=42;fields.cap.value=273;
+fields.shift.value=-1;fields.a.value=2;fields.b.value=42;fields.cap.value=273;
 const g={fillRect(){},strokeRect(){},fillText(){},getImageData(){return {}},putImageData(){}};
 fields.map.getContext=()=>g;
 fields.map.getBoundingClientRect=()=>({width:704,top:0,left:0});
@@ -59,3 +59,43 @@ if(process.argv[2]){
  assert.equal(i,count);
  console.log('Matched',i,'individual C++ records including waits, drain and bytes');
 }
+
+fields.before.onclick();
+assert.equal(fields.result.textContent,'8 × 8 wins by 2 clocks');
+assert.match(fields.why.textContent,/734/);
+fields.after.onclick();
+assert.equal(fields.result.textContent,'6 × 6 wins by 1 clock');
+assert.match(fields.why.textContent,/78 05/);
+assert.match(fields.summary.textContent,/wins 2008 · Ties 5 · 6 × 6 wins 3/);
+assert.match(fields.phase.textContent,/Write 26 and 47/);
+fields.shift.value=0;
+fields.shift.oninput();
+assert.match(fields.summary.textContent,/wins 2016/);
+fields.tie.onclick();
+assert.equal(fields.shiftText.textContent,'Off');
+
+const summary=fs.readFileSync('examples/shifts.csv','utf8').trim().split('\n').slice(1);
+assert.equal(summary.length,192);
+for(const line of summary){
+ const [d,s,...expected]=line.split(',').map(Number);
+ const log=process.argv[3]?fs.readFileSync(process.argv[3]+'/'+d+'.txt','utf8').trim().split('\n'):null;
+ if(log)assert.equal(log.length,8064);
+ let low=Infinity,high=-Infinity,wa,wb,m6=0,m8=0,u=0,v=0,w=0,t=0,n=0;
+ for(let a=0;a<63;a++)for(let b=a+1;b<64;b++){
+  const x=ctx.run(6,52,a,b,!!log,d),y=ctx.run(8,s,a,b,!!log,d),lead=x.t-y.t;
+  for(const r of [x,y]){
+   assert.equal(r.t,r.clean+r.wait+r.lost+r.drain+r.stores);
+   if(log){
+    const blocked=r.wait+r.stores+r.rows.reduce((sum,row)=>sum+row[4],0);
+    const small=r===x;
+    assert.deepEqual(log[4*n+(small?0:s/2-6)].split(' ').map(Number),
+      [a,b,small?6:8,small?52:s,r.t,blocked,r.drain,2*r.early,r.stores]);
+   }
+  }
+  if(lead<low){low=lead;wa=a;wb=b}
+  high=Math.max(high,lead);w+=Number(lead>0);t+=Number(lead===0);
+  m6=Math.max(m6,x.t);m8=Math.max(m8,y.t);u+=x.t;v+=y.t;n++;
+ }
+ assert.deepEqual([n,w,t,n-w-t,low,high,wa,wb,m6,m8,u,v],expected);
+}
+console.log('Verified all 64 write shifts at three staging sizes',process.argv[3]?'against individual logs':'against CSV summaries');
