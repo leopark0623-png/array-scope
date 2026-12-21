@@ -36,6 +36,24 @@ Config options(int argc, char** argv) {
         else if (key == "--reset-after") c.reset_after = number(s,1,1000000000,key);
         else if (key == "--repeat-after") c.repeat_after = number(s,1,64,key);
         else if (key == "--read-bits") c.read_bits = number(s,0,6,key);
+        else if (key == "--retry-caps") {
+            std::string_view rest(s);
+            while (true) {
+                if (c.retry_caps.size()>=256) throw std::invalid_argument("too many cap rows");
+                auto slash = rest.find('/');
+                auto row = rest.substr(0,slash);
+                auto& limits = c.retry_caps.emplace_back();
+                while (true) {
+                    auto comma = row.find(',');
+                    limits.push_back(number(row.substr(0,comma),0,4096,key));
+                    if (limits.size()>16383) throw std::invalid_argument("too many tile limits");
+                    if (comma==row.npos) break;
+                    row.remove_prefix(comma+1);
+                }
+                if (slash==rest.npos) break;
+                rest.remove_prefix(slash+1);
+            }
+        }
         else if (key == "--retry-table") {
             std::string_view rest(s);
             while (true) {
@@ -106,6 +124,9 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--reset-after requires retention without --reset-at");
     if (c.repeat_after && (!c.read_bits || c.repeat_after<c.read_bits))
         throw std::invalid_argument("require non-overlapping read windows");
+    if (!c.retry_caps.empty() && (c.retry_table.empty() ||
+        (c.retry_caps.size()!=1 && c.retry_caps.size()!=c.retry_table.size())))
+        throw std::invalid_argument("need a retry table and one cap row or one per decision");
     if (!c.retry_table.empty()) {
         const auto rows = 1u << c.read_bits;
         if (!c.reset_after || !seen.count("--update-split") || seen.count("--later-splits") ||

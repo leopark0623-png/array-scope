@@ -13,7 +13,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
                 early=False, data="")
 
 
-def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None):
+def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -70,8 +70,9 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                 reserve(beat, 'load')
             begin = len(trace)
             ahead = queues[tile+1]
+            limit = caps[tile] if caps is not None and ahead else space
             while (ahead and len(trace) < begin + len(window)
-                   and fill + len(ahead[0][2]) <= space):
+                   and fill + len(ahead[0][2]) <= limit):
                 reserve(ahead.pop(0), 'drain', True)
             for pos, (phase, step) in enumerate(window, begin):
                 if pos == len(trace):

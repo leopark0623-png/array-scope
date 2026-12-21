@@ -22,6 +22,7 @@ struct Config {
     struct Retry { int slots, stage, wait; };
     int reset_after = 0, read_bits = 0, repeat_after = 0;
     std::vector<Retry> retry_table;
+    std::vector<std::vector<int>> retry_caps;
     std::string read_ready = "1", write_ready = "1";
     std::string order = "row";
     std::vector<int> path;

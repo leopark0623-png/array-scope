@@ -9,14 +9,14 @@ from test_model import encode, invoke, operands
 from test_stream import oracle, sample
 
 
-def calendar(job, start, gen, size, order, cache, width, space, holds, read, write, commit, *, deny=None):
+def calendar(job, start, gen, size, order, cache, width, space, holds, read, write, commit, *, deny=None, caps=None):
     def rotate(mask):
         n = start % len(mask)
         return mask[n:]+mask[:n]
 
     result, origins, trace, _ = oracle(*job,size,order,cache,width,space,holds,
                                        rotate(read),rotate(write),-1,
-                                       None if deny is None else deny-start)
+                                       None if deny is None else deny-start,caps)
     pending = 0
     for f in trace:
         if f['panel']=='C' and f['ready']:

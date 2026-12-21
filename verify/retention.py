@@ -56,7 +56,7 @@ def annotate(log,job,gen,first_bytes,opts):
                  cache_bytes=cache,live=cache+staged+published+e['pending'])
 
 
-def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=None,repeat=0):
+def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=None,repeat=0,caps=None):
     require(not repeat or controller is not None,'repeat without controller')
     require(run.get('denied_read_at')==deny,'wrong denied read clock')
     require(run.get('retry_wait',0)==wait,'wrong retry wait')
@@ -78,7 +78,26 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=Non
         require(len(actions)==modulus*(1<<bits),'incomplete retry table')
         cap['capacity'] = max([cap['capacity']]+[allocation(jobs,d,l,s)['capacity']
                                                for l,s,_ in actions])
+    chosen = None
+    if caps is not None:
+        require(controller is not None and len(caps) in (1,len(actions)),'bad cap rows')
+        a,b = jobs[2]
+        count = len(list(layout(len(a),len(b[0]),d,order)))-1
+        for row,(_,limit,_) in enumerate(actions):
+            v = caps[row%len(caps)]
+            require(len(v)==count and all(0<=x<=limit for x in v),'invalid tile limits')
+    else:
+        require('retry_caps' not in run,'unexpected limits')
     expected = []
+    def sample_history():
+        require(not repeat or 1<=bits<=repeat<=64,'invalid repeat window')
+        require(len(expected)>reset>=repeat+bits,'incomplete repeated history')
+        history = 0
+        for j in range(bits):
+            history = 2*history+int(any(expected[t]['panel'] in ('A','B') and
+                                        expected[t]['ready'] for t in (j,j+repeat)))
+        return history
+
     discarded = 0
     routes = []
     for gen,job in enumerate(jobs):
@@ -89,7 +108,12 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=Non
         if gen==2:
             delay += wait
         start = len(expected)
-        result,origins,log = calendar(job,start+delay,gen,*local,deny=deny)
+        if gen==2 and caps is not None:
+            # The entire pre-reset reference prefix is now known.
+            word = sample_history()
+            chosen = caps[(word*modulus+reset%modulus)%len(caps)]
+            require(run.get('retry_caps')==list(chosen),'wrong tile limits')
+        result,origins,log = calendar(job,start+delay,gen,*local,deny=deny,caps=chosen)
         routes.append(reference(job,d,order)[2])
         annotate(log,job,gen,cap['bank_a'],local)
         size = 4*len(job[0])*len(job[1][0])
@@ -115,12 +139,7 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=Non
         boundary = next((e['cycle']+1 for e in expected if e['generation']==1
                          and e['panel']=='C' and e['ready'] and e['pending']==cut),None)
         require(run.get('reset_after')==cut and boundary==reset,'wrong cut event')
-        require(not repeat or 1<=bits<=repeat<=64,'invalid repeat window')
-        require(reset>=repeat+bits,'incomplete repeated history')
-        history = 0
-        for j in range(bits):
-            history = 2*history+int(any(expected[t]['panel'] in ('A','B') and
-                                        expected[t]['ready'] for t in (j,j+repeat)))
+        history = sample_history()
         index = history*modulus+boundary%modulus
         obs = dict(bits=bits,history=history,modulus=modulus,index=index)
         if repeat:

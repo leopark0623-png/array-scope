@@ -80,6 +80,9 @@ class Stream {
     using Split = std::pair<int,int>;
     int reset_clock, retry_delay, history = 0, decision = -1;
     int repeated = 0;
+    const std::vector<int>& limits(int row) const {
+        return cfg.retry_caps.at(cfg.retry_caps.size()==1 ? 0 : row);
+    }
     Split split(int gen) const {
         if (gen==2 && decision>=0) {
             const auto& entry = cfg.retry_table.at(decision);
@@ -236,7 +239,13 @@ class Stream {
         bool left = int(partial.a.size()) < a;
         int start = int(left ? partial.a.size() : partial.b.size());
         int count = std::min(cfg.bandwidth, (left ? a : b)-start);
-        if (count <= 0 || (early && count + partial.size() > split(generation).second)) return;
+        if (count <= 0) return;
+        if (early) {
+            // Gate only new prefetch offers. A blocked beat still owns the port.
+            int cap = generation==2 && !cfg.retry_caps.empty()
+                ? limits(decision).at(id-1) : split(generation).second;
+            if (count + partial.size() > cap) return;
+        }
         port = {left ? 'A' : 'B', id, start, early, {}, generation};
         for (int x = start; x < start + count; ++x)
             port.bytes.push_back(left ? p.a[t.i+x/p.k][x%p.k] : p.b[x/t.w][t.j+x%t.w]);
@@ -419,6 +428,17 @@ public:
             const Problem* jobs[] = {&p,update,replacement};
             for (const Problem* job : jobs)
                 slot_bytes = std::max(slot_bytes,job->k*std::min(cfg.size,std::max(job->m,job->n)));
+            if (!cfg.retry_caps.empty()) {
+                const auto& job = *replacement;
+                const int d = cfg.size;
+                const int transitions = ((job.m+d-1)/d)*((job.n+d-1)/d)-1;
+                for (int row=0;row<int(cfg.retry_table.size());++row) {
+                    const auto& v = limits(row);
+                    if (int(v.size())!=transitions ||
+                        *std::max_element(v.begin(),v.end())>cfg.retry_table[row].stage)
+                        throw std::invalid_argument("need one in-stage limit per retry tile transition");
+                }
+            }
             reserved = capacity();
             if (cfg.capacity>=0 && cfg.capacity<reserved)
                 throw std::invalid_argument("retention requires "+std::to_string(reserved)+" bytes");
@@ -487,6 +507,12 @@ public:
                   << R"(,"second":)" << repeated;
             o << R"(,"modulus":)" << (cfg.retry_table.size() >> cfg.read_bits)
               << R"(,"index":)" << decision << '}';
+        }
+        if (!cfg.retry_caps.empty()) {
+            o << R"(,"retry_caps":[)";
+            const auto& v = limits(decision);
+            for (int i=0;i<int(v.size());++i) o << (i ? "," : "") << v[i];
+            o << ']';
         }
         if (retry_delay) o << R"(,"retry_wait":)" << retry_delay;
         if (!cfg.later_splits.empty()) {

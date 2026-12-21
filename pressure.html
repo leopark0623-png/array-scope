@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Prefetch limits</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf2f5;color:#122f45;margin:0;font:15px/1.48 Arial,sans-serif}
+main{max-width:1050px;margin:auto;padding:26px 3%}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header,small,label{font:bold 12px/1.5 monospace;text-transform:uppercase;letter-spacing:.035em}
+header{border-bottom:1px solid #bfd0d9;padding-bottom:12px}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,4.4vw,46px);line-height:1.08;letter-spacing:-.05em;margin:24px 0 10px}
+h2{font-size:20px;letter-spacing:-.03em}p,footer{color:#405d70;font-size:14px}.intro{font-size:16px;max-width:760px}
+section{padding:18px;border:1px solid #cedae1;border-radius:12px;background:white;min-width:0}
+nav{justify-content:flex-start;margin:18px 0 12px}
+button,select{font:600 14px Arial;cursor:pointer;background:white;border:1px solid #9bb3c4;color:#16364e;border-radius:6px;padding:9px;max-width:100%}
+select{display:block;width:100%;margin:5px 0 14px}
+button:hover,select:hover{background:#e2f0f7}
+:focus-visible{outline:3px solid #368ad3;outline-offset:2px}
+.layout,.pair,.stats{display:grid;gap:12px;grid-template-columns:1fr 1.8fr;margin:12px 0}
+.pair{grid-template-columns:1fr 1fr;margin-bottom:0}
+.stats{grid-template-columns:repeat(3,1fr)}
+.stats div{padding:13px 17px;border-radius:10px;background:#12324a;color:white}
+.stats b{display:block;font-size:28px;line-height:1.25}.stats span{font-size:13px;color:#d3e6f1}
+.stats div:nth-child(2){background:#005e55}
+.stats div:nth-child(3){background:#78351f}
+button[aria-pressed=true]{background:#143953;color:white;border-color:#143953}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;border-bottom:1px solid #dce5ea;padding:7px 4px}
+th:first-child,td:first-child{text-align:left}
+tr:last-child{font-weight:bold;background:#eff4f7}
+.gain{color:#006455}.loss{color:#a33715}
+#result{font-size:21px;font-weight:bold;letter-spacing:-.03em;margin-bottom:6px}
+#policy{white-space:pre-line;font:13px/1.6 monospace;margin:10px 0}
+#rail{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin:14px 0 8px}
+#rail button{padding:8px 0;font:600 13px monospace;background:#edf2f5;border:1px solid transparent}
+#rail .gain{background:#c6f2e4}#rail .loss{background:#ffe0ce}
+#rail .late{background:#f8ecc3;color:#725200}
+#rail [aria-pressed=true]{color:#102c42;box-shadow:0 0 0 2px #193951}
+footer{margin:16px 0}
+@media(min-width:761px) and (max-width:980px){#rail{grid-template-columns:repeat(6,1fr)}}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.stats b{font-size:21px}.stats div{padding:10px}.stats{gap:5px}}
+@media(max-width:520px){section{padding:12px}#rail{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}td,th{font-size:12px;padding:6px 2px}.stats b{font-size:17px}.stats span{font-size:12px}.stats div{padding:8px}.pair{grid-template-columns:1fr}button{font-size:13px}}
+#ticks{margin:12px 0;display:grid;gap:2px;align-items:center;text-align:center;font:12px monospace}
+#ticks b{font-size:13px;line-height:27px;background:#edf2f5;border-radius:3px}
+#ticks .store{background:#163b5d;color:white}#ticks .wait{background:#ffe6bb;color:#723700}
+#ticks .commit{background:#006859;color:white}#ticks .open{border-bottom:3px solid #008574}
+#ticks .over{color:#a33715;font-weight:bold}
+@media(max-width:520px){#ticks{font-size:10px;gap:1px}#ticks b{font-size:11px}}
+</style>
+<main>
+<header>ArrayScope / Memory lab <span>2 × 2 mesh · synthetic replay</span></header>
+<h1>When less prefetch wins</h1>
+<p class="intro">A read can hold the port past the last multiply. Limit the bytes issued ahead of each tile and see which stores catch the next publication window.</p>
+<nav aria-label="Cap objective">
+<button id="protect">Protect previous passes</button><button id="fewest">Minimize total misses</button>
+</nav>
+<div class="stats" aria-live="polite">
+<div><small>Late</small><b id="miss"></b><span>205 before limits</span></div>
+<div><small>Saved</small><b id="saved"></b><span>Now on time</span></div>
+<div><small>Lost</small><b id="lost"></b><span>Newly late</span></div>
+</div>
+<p>Retry only · 60 starts × 17 single read denials · 479 clocks allowed. Both policies were fitted on the same workload, including 2,170 earlier denials outside this view.</p>
+<div class="layout">
+<section>
+<h2>Replay a read</h2>
+<nav><button id="win">Saved example</button><button id="cost">New miss</button></nav>
+<label>Read / write / commit offsets<select id="start"></select></label>
+<label>Denied transfer<select id="beat"></select></label>
+<div id="rail" aria-label="Outcomes by transfer number"></div>
+<p>+ saved · − lost · × still late · = both pass</p>
+<div id="policy"></div>
+<p>Limits apply to the five transitions between six tiles. The stage still reserves 3 bytes. An outstanding read must finish.</p>
+</section>
+<section aria-live="polite">
+<small>Baseline → selected policy</small>
+<div id="result"></div>
+<p id="target"></p>
+<table><thead><tr><th>Clocks</th><th>Base</th><th>Limited</th><th>Change</th></tr></thead><tbody id="parts"></tbody></table>
+<p id="explain"></p>
+</section>
+</div>
+<section><h2>Follow the last store</h2><div id="ticks" aria-hidden="true"></div>
+<p>C final store · + waiting · K published · underlined clocks accept K · red clock numbers exceed the deadline</p>
+<div class="pair" id="end"></div></section>
+<footer>All transfer clocks are zero-based. Totals count elapsed clocks from launch. Each replay denies the same tile, panel and byte at its own clean acceptance clock. The model assumes no extra delay for selecting limits. No device timing was measured.</footer>
+</main>
+<script src="examples/pressure.js"></script>
+<script>
+const el=id=>document.getElementById(id), {labels,rows,plans}=pressure;
+let mode=1;
+function total(row,plan,n){
+  const [clean,events]=row.trials[plan];
+  return row.start+101+(n<0?clean:events[n].slice(3)).reduce((a,b)=>a+b,0);
+}
+function status(row,n){
+  const a=total(row,0,n)>479,b=total(row,mode,n)>479;
+  return a?(b?'late':'gain'):(b?'loss':'pass');
+}
+function draw(){
+  const row=rows[+el('start').value],n=+el('beat').value;
+  const a=total(row,0,n),b=total(row,mode,n),state=status(row,n);
+  const [before,after]=[0,mode].map(i=>row.trials[i][1][n]);
+  el('rail').innerHTML=labels.map((_,i)=>{
+    const s=status(row,i),mark={gain:'+',loss:'−',late:'×',pass:'='}[s];
+    return '<button class="'+s+'" aria-label="Read '+(i+1)+' '+s+'" aria-pressed="'+(i===n)+'">'+(i+1)+mark+'</button>';
+  }).join('');
+  el('rail').querySelectorAll('button').forEach((button,i)=>button.onclick=()=>{
+    el('beat').value=String(i);draw();el('rail').querySelectorAll('button')[i].focus();
+  });
+  el('policy').textContent='Row '+row.addr+' · caps in bytes\n'+plans[mode-1][row.addr].join(' / ');
+  el('result').className=state;
+  el('result').textContent=a+' → '+b+' clocks · '+({gain:'saved',loss:'new miss',late:'still late',pass:'both pass'})[state];
+  const timing=e=>(e[2]?'prefetch':'demand')+' denied at '+e[0]+', accepted at '+e[1];
+  el('target').textContent='Base '+timing(before)+'. Limited '+timing(after)+'.';
+  const lines=[['Through retry wait',row.start,row.start],['Fixed work',101,101],
+    ...['Demand loads','Prefetch drain','Blocked stores','Commit waits'].map((label,j)=>[label,before[j+3],after[j+3]]),
+    ['Elapsed',a,b]];
+  el('parts').innerHTML=lines.map(([label,x,y])=>'<tr><td>'+label+'</td><td>'+x+'</td><td>'+y+'</td><td class="'+(x>y?'gain':x<y?'loss':'')+'">'+(y>x?'+':'')+(y-x)+'</td></tr>').join('');
+  el('explain').textContent='Without a denial, these schedules finish in '+total(row,0,-1)+' and '+total(row,mode,-1)+' clocks. Fixed work includes 20 mesh clocks, 80 accepted stores and one publication.';
+  const begin=Math.min(a-2-before[6],b-2-after[6]),stop=Math.max(a,b);
+  const ticks=Array.from({length:stop-begin},(_,i)=>begin+i);
+  el('ticks').style.gridTemplateColumns='48px repeat('+ticks.length+',minmax(0,1fr))';
+  const stride=Math.ceil(ticks.length/8);
+  el('ticks').innerHTML='<span>Clock</span>'+ticks.map((t,i)=>
+    '<span class="'+(t>=479?'over ':'')+((t+row.key[2])%5===4?'open':'')+'">'+
+    (i%stride===0?t:'&nbsp;')+'</span>').join('')+
+    [['Base',a,before[6]],['Limit',b,after[6]]].map(([name,t,w])=>
+      '<span>'+name+'</span>'+ticks.map(j=>j===t-1?'<b class="commit">K</b>':
+        j===t-2-w?'<b class="store">C</b>':j>t-2-w&&j<t-1?'<b class="wait">+</b>':'<b>·</b>').join('')).join('');
+  el('end').innerHTML=[['Base',a,before[6]],['Limited',b,after[6]]].map(([name,t,w])=>
+    '<div><small>'+name+'</small><p>Last store at '+(t-2-w)+' · first commit offer at '+(t-1-w)+' · published at '+(t-1)+'</p></div>').join('');
+}
+function choose(plan){
+  mode=plan;
+  const counts={gain:0,loss:0,late:0,pass:0};
+  for(const row of rows)labels.forEach((_,i)=>counts[status(row,i)]++);
+  el('miss').textContent=(counts.loss+counts.late)+' / 1020';
+  el('saved').textContent=String(counts.gain);el('lost').textContent=String(counts.loss);
+  el('protect').setAttribute('aria-pressed',mode===1);
+  el('fewest').setAttribute('aria-pressed',mode===2);
+  draw();
+}
+function preset(plan,row,beat){
+  el('start').value=String(row);el('beat').value=String(beat);choose(plan);
+}
+const options=items=>items.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('');
+el('start').innerHTML=options(rows.map(r=>r.key.join(' / ')));
+el('beat').innerHTML=options(labels.map(([tile,panel,offset],i)=>(i+1)+' · Tile '+tile+' · '+panel+' byte '+offset));
+el('start').onchange=el('beat').onchange=draw;
+el('protect').onclick=()=>choose(1);
+el('fewest').onclick=()=>choose(2);
+el('win').onclick=()=>preset(1,2,8);
+el('cost').onclick=()=>preset(2,8,14);
+el('win').onclick();
+</script>
+</html>

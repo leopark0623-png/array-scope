@@ -96,7 +96,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Repeat sampling](WINDOWS.md) recovers 13 deadline misses with a 16-entry table. Keep the short-demand and misaligned-window failures, separate latency charge and the exhaustive 3,190-target comparison. Of 372 remaining misses, 360 begin after the two windows. The [wait bound](WINDOWS.md#how-much-could-a-better-wait-recover) recovers only six of 155 pre-reset misses.
 
-## Next experiment — hardware comparison and late read stalls
+## Verified milestone — tile prefetch limits
+
+[Matched denials](PRESSURE.md) recover 105 of the remaining 372 misses without losing a pass. Keep the 483 → 478 recovery, 477 → 482 regression and the one-clock sensitivity experiment. With fixed retry waits even a separate vector per disturbance leaves 429 misses if selection adds a clock.
+
+## Next experiment — hardware comparison and lookup latency
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Study the 205 read losses during retry that miss the deadline. Freeze the decision. Measure how much of each penalty comes from blocking a store or missing a commit window, then evaluate a bounded staging change with identical payload limits. Compare corresponding transfers by job, panel, tile and offset when timing changes.
+2. Test whether the controller can prepare both parity choices before reset and select one without adding a retry clock. Specify when each input becomes available, include control storage and compare against joint wait and cap selection with one clock of latency. Preserve the same fault identities. Evaluate the frozen tables on unseen service patterns separately from the fitting set.
