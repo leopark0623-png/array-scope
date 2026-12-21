@@ -29,6 +29,7 @@ Config options(int argc, char** argv) {
         else if (key == "--cache") c.cache = number(s,2,128,key);
         else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
         else if (key == "--delays") c.scripted = number(s,0,1,key);
+        else if (key == "--recycle") c.recycle = number(s,0,1,key);
         else if (key == "--resume") c.resume = number(s,0,1,key);
         else if (key == "--retry-wait") c.retry_wait = number(s,0,4096,key);
         else if (key == "--switch-cost") c.switch_cost = number(s,0,4096,key);
@@ -119,6 +120,9 @@ Config options(int argc, char** argv) {
     }
     if (seen.count("--order") && seen.count("--path"))
         throw std::invalid_argument("choose either --order or --path");
+    if (c.recycle && (!c.resume || c.cache!=2 || c.order!="snake" ||
+                      c.reset_at>=0 || c.replace || c.scripted))
+        throw std::invalid_argument("recycle requires resume, snake, two slots and no reset or delay replay");
     if (!c.resume && (seen.count("--reset-at") || seen.count("--read-ready") ||
                       seen.count("--write-ready")))
         throw std::invalid_argument("port controls require --resume 1");

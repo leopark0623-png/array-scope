@@ -84,6 +84,13 @@ def check(run, jobs, path=None):
             refs = expected(dict(size=d,epochs=[epoch]))
             next(refs)  # Implicit tile clear takes no port clock.
         require(controls and controls.pop(0)==(event['phase'],event['step']),'bad mesh control')
+        if 'recycle' in run and tile+1 < rows*cols:
+            # A snake changes rows only at a turn. Invalidate once the
+            # retiring operand has no remaining skewed input lanes.
+            victim = 0 if (tile+1) % cols == 0 else 1
+            if tags[victim] in stamps and event['step'] >= k + sizes[victim]//k - 1:
+                del stamps[tags[victim]]
+                resident -= sizes[victim]
         require(frame['origin']==[i,j] and frame['resident']==resident and
                 frame['hits']==hits,'cache metadata mismatch')
         cells = frame['cells']

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Last input, first free slot</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff3f6;color:#162c43;font:16px/1.5 Arial,"DejaVu Sans",sans-serif}
+main{width:min(980px,95%);margin:32px auto}
+h1{font-size:clamp(27px,4vw,42px);line-height:1.1;letter-spacing:-.04em;margin:8px 0}
+h2{font-size:20px;line-height:1.3;margin:0}
+small{font-weight:bold;letter-spacing:.11em;color:#09645f}
+p{margin:10px 0}
+section{margin:16px 0;border:1px solid #ccd7e0;border-radius:14px;background:white;padding:clamp(12px,3vw,26px)}
+select,button{font:inherit;background:#fff;border:1px solid #99acba;border-radius:7px;padding:7px;color:#162c43;max-width:100%}
+button{cursor:pointer}button:hover{background:#daefed}
+.controls,.line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.controls{margin:20px 0}
+#score{background:#142e46;color:white;padding:20px;border-radius:14px}
+#score strong{display:block;font-size:clamp(23px,4vw,36px);font-variant-numeric:tabular-nums}
+#score div:first-child{color:#ccdce8}
+#score div:last-child{color:#85ead6}
+#why{max-width:80ch;margin:16px 0 0}
+.bar{display:flex;height:36px;margin:6px 0;background:#f4f7fa}
+.bar i{flex:1;min-width:0;border-radius:2px;border-right:1px solid white}
+.bar i.selected{outline:2px solid #102030;outline-offset:1px;z-index:1}
+.idle{background:#dce4eb}.accept{background:#0a716a}.hold{background:repeating-linear-gradient(135deg,#bf4b28,#bf4b28 3px,#fff0df 3px,#fff0df 5px)}
+.store{background:#4264a4}.load{background:#9566b5}.end{background:white}
+.key{display:flex;flex-wrap:wrap;row-gap:8px;font-size:14px}
+.key span{margin-right:10px}.key i{display:inline-block;width:12px;height:12px;margin-right:5px;border-radius:2px}
+#scrub{width:100%;margin:18px 0;accent-color:#0a716a}
+.track{margin:18px 0;font-variant-numeric:tabular-nums}
+.track span{font-size:14px}
+#note{background:#f1f6f8;border-left:4px solid #0a716a;padding:12px}
+footer{color:#435973;font-size:14px}
+@media(max-width:540px){main{margin:16px auto}.controls label{display:block;font-size:14px}#score{gap:18px;padding:15px}}
+</style>
+</head>
+<body>
+<main>
+<small>ARRAYSCOPE &nbsp; / &nbsp; MEMORY TIMING</small>
+<h1>When can a panel be reused?</h1>
+<p>Watch the shared port as the last inputs enter the mesh. A free slot can hide a read or leave the next store waiting.</p>
+<div class="controls">
+<label>Service <select id="scenario"><option>62-clock pattern</option><option>Always ready</option><option>Loss on a 2 × 2 mesh</option></select></label>
+<label>Tile <select id="tile"></select></label>
+</div>
+<div class="line" id="score" aria-live="polite">
+<div>Fixed stage<strong id="old"></strong></div>
+<div>Reuse enabled<strong id="now"></strong></div>
+<div>Whole job<strong id="delta"></strong></div>
+</div>
+<p id="why"></p>
+<section>
+<div class="line"><h2 id="position"></h2><button id="jump">First free step</button></div>
+<p id="caption"></p>
+<div class="key"><span><i class="accept"></i>Prefetch</span><span><i class="idle"></i>Idle</span><span><i class="hold"></i>Held</span><span><i class="store"></i>Store</span><span><i class="load"></i>Load</span></div>
+<div class="track"><div class="line"><b>Fixed stage</b><span id="detail0"></span></div><div class="bar" id="bar0"></div></div>
+<div class="track"><div class="line"><b>Reuse enabled</b><span id="detail1"></span></div><div class="bar" id="bar1"></div></div>
+<label for="scrub">Move through the tile with the slider or arrow keys.</label>
+<input id="scrub" type="range" min="0" value="0">
+<div class="line"><button id="prev">Back</button><b id="offset"></b><button id="next">Next</button></div>
+<p id="note" aria-live="polite"></p>
+</section>
+<footer>Offline C++17 traces · Synthetic signed INT8 · 2 B per transfer · Two panel slots · Zero-based clocks. The bars align each tile’s first multiply. They may start at different absolute clocks. Input capacity excludes PE registers, address routing and output storage. Hardware timing remains untested.</footer>
+</main>
+<script id="cases" type="application/json">[{"d":8,"k":16,"stage":20,"origins":[[0,0],[0,8],[0,16],[8,16],[8,8],[8,0],[16,0],[16,8],[16,16]],"runs":[{"bus":"RrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRRRRRrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRRRRRrRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRrRRRRRRrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRRRRRrRRRRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRrRRRRRRrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRRRRRrRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRrRRRRRRrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPpPP...................wWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRRRRRrRRRRRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPpPPPPP...................wWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRRRRRrRRRRRRRRRRRRRRRRRRRR..............................WWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","starts":[133,351,570,788,1008,1226,1446,1663,1882]},{"bus":"RrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRRRRRrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRRRRRrRRRRRRRPPPPPPPPPP.............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRrRRRRRRrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPPPpDWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRPPPPpPPPPPP............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRrRRRRRRrRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPPPPWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRRRRRrRRRRRRRRRPPPPPPPPPP.............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRrRRRRRRrRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPpPPWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRRRPPpPPPPPPPP............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRrRRRRRRrRRRRRRRRRRRRRRRRRRRRRR..............................WWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWwWWwWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","starts":[133,344,555,766,976,1189,1400,1611,1822]}]},{"d":8,"k":16,"stage":20,"origins":[[0,0],[0,8],[0,16],[8,16],[8,8],[8,0],[16,0],[16,8],[16,16]],"runs":[{"bus":"RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP....................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR..............................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","starts":[128,340,552,764,976,1188,1400,1612,1824]},{"bus":"RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRPPPPPPPPPP.............PPPPPPPWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR..............................WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW","starts":[128,333,538,743,948,1153,1358,1563,1768]}]},{"d":2,"k":2,"stage":0,"origins":[[0,0],[0,2]],"runs":[{"bus":"rrrRRRrrrR....WWWWWWWWRR....WWWWWWWW","starts":[10,24]},{"bus":"rrrRRRrrrR...pdDWWWWWWWWrrrR....WWWWWWWW","starts":[10,28]}]}]</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const cases=JSON.parse(el('cases').textContent);
+const labels={P:'prefetch',D:'drain read',W:'store',R:'load','.':'idle'};
+const styles={P:'accept',D:'accept',W:'store',R:'load','.':'idle'};
+const reason=[
+  'Read slots 1 and 56 and write slots 16 and 19 close every 62 clocks. Reusing the slot saves 57 load clocks and four store clocks. A held read costs one drain clock.',
+  'Each of eight transitions hides seven more two-byte reads while the last products move through the array. The total traffic stays the same.',
+  'Reads open only in slots 3–5 of each six-clock period. The offer at clock 13 must stay valid until clock 15. It delays the first store and shifts the next load into a closed interval.'
+];
+let study, tile, first, span, count;
+function move(step){
+  const x=Math.max(0,Math.min(count-1,step));
+  el('scrub').value=x;
+  el('offset').textContent='Offset +'+x;
+  el('prev').disabled=x===0;
+  el('next').disabled=x===count-1;
+  const notes=[];
+  study.runs.forEach((run,i)=>{
+    const start=run.starts[tile], t=start+x, raw=run.bus[t], code=raw.toUpperCase();
+    const action=(raw===code?'':'held ')+labels[code];
+    const bytes=2*(run.bus.slice(start,t+1).match(/[PD]/g)||[]).length;
+    el('detail'+i).textContent='Clock '+t+' · '+action+' · '+bytes+' B ahead';
+    el('bar'+i).innerHTML=Array.from(run.bus.slice(start,start+count),(c,j)=>
+      '<i class="'+(c===c.toUpperCase()?styles[c]:'hold')+(x===j?' selected':'')+'"></i>').join('');
+    if(i)notes.push(bytes+' B prefetched, '+Math.max(0,bytes-study.stage)+' B beyond the fixed stage.');
+  });
+  let state=x<first?'Both panels are still needed.':x<span?'One panel is free. Products are still moving through the mesh.':'Computation has finished. A pending read must finish before the first store.';
+  el('note').textContent=state+' With reuse enabled, '+notes[0];
+}
+function selectTile(){
+  tile=Number(el('tile').value);
+  const [i,j]=study.origins[tile], operand=i===study.origins[tile+1][0]?'B':'A';
+  el('position').textContent='Tile '+tile+' · output origin ('+i+', '+j+')';
+  el('caption').textContent='Panel '+operand+' sends its last input at step '+(first-1)+'. The bars show '+span+' multiply clocks and four following clocks.';
+  el('scrub').max=count-1;
+  move(first);
+}
+function change(){
+  const index=el('scenario').selectedIndex;
+  study=cases[index];
+  first=study.k+study.d-1;
+  span=first+study.d-1;
+  count=span+4;
+  const [a,b]=study.runs.map(r=>r.bus.length);
+  el('old').textContent=a+' clocks';
+  el('now').textContent=b+' clocks';
+  el('delta').textContent=Math.abs(a-b)+(a>b?' saved':' extra');
+  el('why').textContent=study.d+' × '+study.d+' mesh with '+(2*study.d*study.k+study.stage)+' B of input storage. '+reason[index];
+  el('tile').innerHTML=study.origins.slice(0,-1).map(([i,j],t)=>'<option value="'+t+'">'+t+' · ('+i+', '+j+')</option>').join('');
+  el('tile').value='0';
+  selectTile();
+}
+el('scenario').onchange=change;
+el('tile').onchange=selectTile;
+el('scrub').oninput=()=>move(Number(el('scrub').value));
+el('prev').onclick=()=>move(Number(el('scrub').value)-1);
+el('next').onclick=()=>move(Number(el('scrub').value)+1);
+el('jump').onclick=()=>move(first);
+change();
+</script>
+</body>
+</html>

@@ -140,6 +140,10 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Buffer sizing](ENVELOPE.md) covers zero through two closures per direction every 64 clocks. Preserve the three write-only losses at 274 B and the seven-clock minimum at 276 B. The state bound depends on the period and the compute window. Before applying it elsewhere, test sensitivity to a changed service period and look for a way to check a whole family without enumerating every pair.
 
+## Verified milestone — input lifetime
+
+[Panel reuse](RECYCLE.md) addresses the 62-clock reversal with a last-use controller. A fixed byte pool reproduces the observed inputs. Preserve the 36 → 40 clock loss when exploring a guard on new offers. Next, charge for bank conflicts or a prefix copy and find when that cost erases the gain. Keep the 62 offsets separate from the 64-clock envelope.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

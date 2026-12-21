@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Reuse a panel before the final multiply
+
+[Step through the shared port](recycle.html) in an extracted copy. At clock 156 the first tile still has work to do, but its B input slot is free. Reusing it cuts the 8 × 8 job from **2,044 to 1,984 simulated clocks** at the same 276 B input budget. [Check the byte accounting and the 36 → 40 clock counterexample](docs/RECYCLE.md). The model assumes free address remapping.
+
 ## When do 36 cells beat 64?
 
 [Move the input budget by one byte](scaling.html). With an always-ready two-byte port the 6 × 6 mesh wins by four clocks at 273 B. At 274 B the 8 × 8 mesh wins by four. [Follow the eight transfers that change the ranking](docs/SCALING.md) and compare throughput, cell use and traffic across two synthetic workloads.

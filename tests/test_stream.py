@@ -13,7 +13,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
                 early=False, data="")
 
 
-def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False):
+def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -97,6 +97,16 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
             while (ahead and len(trace) < stop
                    and fill + len(ahead[0][2]) <= limit):
                 reserve(ahead.pop(0), 'drain', True)
+            if recycle and ahead and len(trace) < stop:
+                # Derive the last use from the lane schedule, including
+                # any holds, then schedule a second reservation interval.
+                lanes = tiles[tile][2 if ahead[0][0] == 'A' else 3]
+                last = max(pos for pos, (phase, step) in enumerate(window, begin)
+                           if phase == 'mac' and any(0 <= step-i < len(b) for i in range(lanes)))
+                while len(trace) <= last:
+                    trace.append(sample(start+len(trace), 'idle', tile, fill=fill))
+                while ahead and len(trace) < stop:
+                    reserve(ahead.pop(0), 'drain', True)
             for pos, (phase, step) in enumerate(window, begin):
                 if pos == len(trace):
                     trace.append(sample(start+pos, phase, tile, step, fill))

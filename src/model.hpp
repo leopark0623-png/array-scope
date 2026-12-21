@@ -11,7 +11,7 @@ using Matrix = std::vector<std::vector<int>>;
 struct Config {
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     bool stalls = false, trace = false;
-    bool resume = false, replace = false, inspect = false, tap = false, audit_output = false;
+    bool recycle = false, resume = false, replace = false, inspect = false, tap = false, audit_output = false;
     bool retain = false, prepare_pair = false, write_priority = false;
     int capacity = -1;
     std::vector<std::pair<int,int>> later_splits;

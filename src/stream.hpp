@@ -31,7 +31,7 @@ struct StreamStats {
     int prefetched = 0, peak = 0, drain = 0, resets = 0, resumed = 0;
 };
 
-// The two active slots live in Panels until the tile retires. Other slots
+// The two active slots live in Panels through their last use. Other slots
 // stay in LRU order. A and B use disjoint tags, even at the same origin.
 class ResidentCache {
     using Bytes = std::vector<std::int8_t>;
@@ -66,8 +66,8 @@ public:
         return n;
     }
     void release(const Tile& t, Panels&& inputs) {
-        idle.push_back({t.i,std::move(inputs.a)});
-        idle.push_back({-1-t.j,std::move(inputs.b)});
+        if (!inputs.a.empty()) idle.push_back({t.i,std::move(inputs.a)});
+        if (!inputs.b.empty()) idle.push_back({-1-t.j,std::move(inputs.b)});
     }
 };
 
@@ -132,6 +132,30 @@ class Stream {
     int payload = 0;
     Beat port;
     Panels staged;
+
+    // A two-slot snake transition retains exactly one operand. Invalidate
+    // the other after its final boundary token. Already injected values
+    // travel in PE registers, independent of this input storage.
+    int freed = 0, releases = 0, borrowed_peak = 0, live_peak = 0;
+    int slot() const { return cfg.size * p.k; }
+    void recycle_slot(int id, int step, Panels& inputs) {
+        if (id+1 == int(tiles.size())) return;
+        const auto& next = tiles[id+1];
+        if (next.a_hit == next.b_hit) throw std::logic_error("expected one snake hit");
+        auto& victim = next.a_hit ? inputs.b : inputs.a;
+        int lanes = next.a_hit ? tiles[id].w : tiles[id].h;
+        if (step != p.k + lanes - 1) return;
+        if (int(victim.size()) != lanes*p.k) throw std::logic_error("invalid victim");
+        victim.clear();
+        freed = slot();
+        ++releases;
+    }
+    void account(int current, int ahead) {
+        if (current > 2*slot()-freed || ahead > cfg.stage+freed)
+            throw std::logic_error("input allocation exceeds payload budget");
+        live_peak = std::max(live_peak,current+ahead);
+        borrowed_peak = std::max(borrowed_peak,ahead-cfg.stage);
+    }
     struct Capture {
         int clock, generation, tile, row, col, resident;
         bool a_hit, b_hit;
@@ -301,7 +325,7 @@ class Stream {
             // Gate only new prefetch offers. A blocked beat still owns the port.
             int cap = generation==2 && !cfg.retry_caps.empty()
                 ? selected_caps().at(id-1) : split(generation).second;
-            if (count + partial.size() > cap) return;
+            if (count + partial.size() > cap + freed) return;
         }
         port = {left ? 'A' : 'B', id, start, early, {}, generation};
         for (int x = start; x < start + count; ++x)
@@ -320,7 +344,7 @@ class Stream {
             if (port.early) {
                 s.prefetched += int(port.bytes.size());
                 s.peak = std::max(s.peak,dest.size());
-                if (dest.size() > split(generation).second) throw std::logic_error("stage overflow");
+                if (dest.size() > split(generation).second + freed) throw std::logic_error("stage overflow");
             }
         }
         return fire;
@@ -444,6 +468,7 @@ class Stream {
         for (int id=0;id<int(tiles.size());++id) {
             edge();  // Reset precedes promotion and resume accounting.
             Tile t = tiles[id];
+            freed = 0;
             Panels inputs = std::move(staged);
             staged = Panels{};
             // A remapped prefix now occupies the demand cache slot.
@@ -459,24 +484,32 @@ class Stream {
                 read(inputs,"load",id,-1);
             }
             inputs.ready(p,t);
+            if (cfg.recycle) account(inputs.size(),0);
             int resident = cfg.inspect ? cache.occupied(inputs) : 0;
             mesh.clear();
             for (int step=0;step<p.k+t.h+t.w-2;++step) {
+                if (cfg.recycle) {
+                    recycle_slot(id,step,inputs);
+                    resident = inputs.size();
+                }
                 if (cfg.stalls && step%5 == 2) {
                     edge();
                     request(id+1,staged,true);
                     observe(mesh,t,id,resident,false);
                     read(staged,"stall",id,step);
+                    if (cfg.recycle) account(resident,staged.size());
                 }
                 edge();
                 request(id+1,staged,true);
                 mesh.tick_cached(p.k,t,step,inputs);
                 observe(mesh,t,id,resident,true);
                 read(staged,"mac",id,step);
+                if (cfg.recycle) account(resident,staged.size());
             }
             mesh.retire(t,sums,p.k);
             cache.release(t,std::move(inputs));
             if (generation!=2 || cfg.retry_ports==1) drain(id);
+            if (cfg.recycle) account(resident,staged.size());
             write(id,sums);
         }
         publish();
@@ -548,6 +581,11 @@ public:
         o << std::boolalpha
           << R"({"policy":"resume","stage":)" << cfg.stage
           << R"(,"bandwidth":)" << cfg.bandwidth;
+        if (cfg.recycle)
+            o << R"(,"recycle":{"releases":)" << releases
+              << R"(,"input_budget":)" << 2*slot()+cfg.stage
+              << R"(,"borrowed_peak":)" << borrowed_peak
+              << R"(,"live_peak":)" << live_peak << '}';
         if (cfg.scripted) {
             auto emit = [&](const std::vector<int>& waits) {
                 o << '[';
