@@ -14,12 +14,13 @@ static int number(int lo, int hi) {
 }
 
 struct Job {
-    int reset, latency;
+    int reset;
+    std::vector<int> delays;
     Matrix a, b;
 };
 
 struct Packet {
-    int issue, due, tag;
+    int issue, due, tag, slot;
     std::vector<Token> lanes;
 };
 
@@ -30,7 +31,43 @@ static Matrix matrix(int rows, int cols) {
     return m;
 }
 
-int main() try {
+// A reply names a physical slot. Only the trace needs its full issue clock.
+struct Slot {
+    int sent = -1;
+    std::vector<Token> data;
+    bool filled() const { return !data.empty(); }
+};
+
+static std::vector<int> delays() {
+    std::string raw;
+    if (!(std::cin >> raw) || raw.size()>191 || raw.back()==',')
+        throw std::invalid_argument("invalid delay pattern");
+    std::istringstream parts(raw);
+    std::vector<int> result;
+    for (std::string item; std::getline(parts,item,',');) {
+        if (result.size()==64 || item.empty() || item.size()>2 ||
+            item.find_first_not_of("0123456789")!=std::string::npos ||
+            std::stoi(item)<1 || std::stoi(item)>64)
+            throw std::invalid_argument("expected 1 to 64 delays in 1..64");
+        result.push_back(std::stoi(item));
+    }
+    return result;
+}
+
+int main(int argc, char** argv) try {
+    const bool windowed=argc!=1;
+    int width=1;
+    std::string consume="1";
+    if (windowed) {
+        if (argc!=4 || std::string(argv[1])!="--window" ||
+            std::string(argv[2]).size()!=1 || argv[2][0]<'1' || argv[2][0]>'4')
+            throw std::invalid_argument("usage: late --window DEPTH MESH_READY");
+        width=argv[2][0]-'0';
+        consume=argv[3];
+        if (consume.size()>64 || consume.find('1')==std::string::npos ||
+            consume.find_first_not_of("01")!=std::string::npos)
+            throw std::invalid_argument("invalid mesh-ready mask");
+    }
     const int d=number(1,16), h=number(1,d), k=number(1,128), w=number(1,d);
     const int bits=number(0,2), n=number(1,64);
     std::string ready;
@@ -40,7 +77,8 @@ int main() try {
     std::vector<Job> jobs;
     for (int i=0;i<n;++i) {
         int reset = i ? number(jobs.back().reset+1,199999) : number(-1,-1);
-        jobs.push_back({reset,number(1,64),matrix(h,k),matrix(k,w)});
+        auto pattern=windowed ? delays() : std::vector<int>{number(1,64)};
+        jobs.push_back({reset,pattern,matrix(h,k),matrix(k,w)});
     }
     std::cin >> std::ws;
     if (!std::cin.eof()) throw std::invalid_argument("extra input");
@@ -54,7 +92,8 @@ int main() try {
     const std::vector<Token> empty(2*d);
     std::vector<Packet> flight;
     int epoch=0, step=0, finish=-1, peak=0, waits=0, dropped=0;
-    bool waiting=false;
+    std::vector<Slot> ring(width);
+    int next=0, occupied_peak=0, ready_peak=0, overtakes=0, blocked=0;
     std::ostringstream out;
     out << R"({"trace":[)";
     int t=0;
@@ -64,7 +103,8 @@ int main() try {
         if (reset) {
             ++epoch;
             step=0;
-            waiting=false;
+            next=0;
+            std::fill(ring.begin(),ring.end(),Slot{});
             mesh.clear();
         }
         const int tag=epoch% (1<<bits);
@@ -74,17 +114,21 @@ int main() try {
         const char* action=reset ? "reset" : "idle";
         // Due time orders the queue. A later request cannot displace a
         // blocked head because latency is positive and the head is due.
+        int retire=-1, offered_slot=-1;
+        bool gap=false;
         if (!flight.empty() && flight.front().due<=t) {
-            const auto& p=flight.front();
+            auto& p=flight.front();
             offer=p.issue;
             offered_tag=p.tag;
+            offered_slot=p.slot;
             if (!reset) {
                 if (ready[t%ready.size()]=='0') action="hold";
                 else {
-                    if (waiting && p.tag==tag) {
-                        mesh.tick_pins(tile,step,p.lanes);
-                        advance=true;
-                        waiting=false;
+                    if (next>step && p.tag==tag) {
+                        auto& slot=ring.at(p.slot);
+                        if (slot.sent<0 || slot.filled()) throw std::logic_error("unreserved response");
+                        slot.data=std::move(p.lanes);
+                        if (p.slot!=step%width && !ring[step%width].filled()) ++overtakes;
                         action="take";
                     } else {
                         ++dropped;
@@ -95,31 +139,43 @@ int main() try {
             }
         }
         if (!reset && finish<0) {
-            if (step>=inputs) {
-                mesh.tick_pins(tile,step,empty);
+            // A return can bypass to the mesh or wait in its reserved slot.
+            // Only the oldest diagonal may advance. Tail bubbles also need enable.
+            auto& head=ring[step%width];
+            gap=step<inputs && !head.filled() &&
+                std::any_of(ring.begin(),ring.end(),[](const Slot& x){return x.filled();});
+            if (gap) ++blocked;
+            if (consume[t%consume.size()]=='1' && (step>=inputs || head.filled())) {
+                mesh.tick_pins(tile,step,step>=inputs ? empty : head.data);
+                if (step<inputs) {
+                    retire=head.sent;
+                    head=Slot{};
+                }
                 advance=true;
+                ++step;
             }
-            if (advance) ++step;
             if (step==length) {
                 if (epoch+1<n) throw std::invalid_argument("reset scheduled after retirement");
                 mesh.retire(tile,result,k);
                 finish=t;
-            } else if (!waiting && step<inputs) {
-                // A reset advances the generation even when it interrupts
-                // another restart. Never reuse a tag still owned by memory.
-                guard=std::any_of(flight.begin(),flight.end(),
+            } else if (next<inputs && next-step<width) {
+                // Before the first issue all same-tag packets are obsolete.
+                // Later issues can only see this generation under that tag.
+                guard=next==0 && std::any_of(flight.begin(),flight.end(),
                                   [tag](const Packet& p){return p.tag==tag;});
                 if (guard) ++waits;
                 else {
-                    Packet packet{t,t+job.latency,tag,empty};
+                    const int slot=next%width;
+                    if (ring[slot].sent!=-1) throw std::logic_error("slot still owned");
+                    ring[slot].sent=t;
+                    Packet packet{t,t+job.delays[next%job.delays.size()],tag,slot,empty};
                     for (int i=0;i<d;++i) {
-                        const int q=step-i;
+                        const int q=next-i;
                         if (q<0 || q>=k) continue;
                         if (i<h) packet.lanes[i]={q,job.a[i][q]};
                         if (i<w) packet.lanes[d+i]={q,job.b[q][i]};
                     }
-                    issue=step;
-                    waiting=true;
+                    issue=next++;
                     flight.push_back(std::move(packet));
                     std::sort(flight.begin(),flight.end(),[](const Packet& a,const Packet& b){
                         return std::tie(a.due,a.issue)<std::tie(b.due,b.issue);
@@ -132,8 +188,20 @@ int main() try {
         out << R"({"epoch":)" << epoch << R"(,"issue":)" << issue
             << R"(,"offer":)" << offer << R"(,"tag":)" << offered_tag
             << R"(,"action":")" << action << R"(","advance":)" << advance
-            << R"(,"guard":)" << guard << R"(,"live":)" << flight.size()
-            << R"(,"cells":[)";
+            << R"(,"guard":)" << guard << R"(,"live":)" << flight.size();
+        if (windowed) {
+            const int count=std::count_if(ring.begin(),ring.end(),[](const Slot& x){return x.filled();});
+            ready_peak=std::max(ready_peak,count);
+            occupied_peak=std::max(occupied_peak,count+int(flight.size()));
+            out << R"(,"retire":)" << retire << R"(,"slot":)" << offered_slot
+                << R"(,"gap":)" << gap << R"(,"ring":[)";
+            for (int i=0;i<width;++i) {
+                if (i) out << ',';
+                out << '[' << ring[i].sent << ',' << ring[i].filled() << ']';
+            }
+            out << ']';
+        }
+        out << R"(,"cells":[)";
         bool sep=false;
         for (const auto& pe:mesh.cells()) {
             if (sep) out << ',';
@@ -145,7 +213,12 @@ int main() try {
     }
     out << R"(],"finish":)" << finish << R"(,"quiet":)" << t-1
         << R"(,"peak":)" << peak << R"(,"waits":)" << waits
-        << R"(,"dropped":)" << dropped << R"(,"c":[)";
+        << R"(,"dropped":)" << dropped;
+    if (windowed)
+        out << R"(,"depth":)" << width << R"(,"resident_peak":)" << occupied_peak
+            << R"(,"buffered_peak":)" << ready_peak << R"(,"overtakes":)" << overtakes
+            << R"(,"gap_clocks":)" << blocked;
+    out << R"(,"c":[)";
     for (int i=0;i<h;++i) {
         if (i) out << ',';
         out << '[';

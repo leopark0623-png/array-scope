@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## When do four read slots lose to two?
+
+[Open the reorder buffer](reorder.html) after extracting the ZIP and switch between two and four slots at clock 14. Four slots reduce mean latency from 22.75 to 19.43 clocks across [896 matched inputs](examples/reorder.csv), yet lose in 28 cases. [Follow the three-clock slowdown](docs/REORDER.md) or reproduce a tag reuse bug that changes −62 into 1.
+
 ## Can an earlier restart finish later?
 
 [Move the reset clock](return-path.html) after extracting the ZIP. At clock 128, tagged restart issues 18 clocks earlier and finishes 150 clocks later. At clock 568 it saves 150 clocks. [Trace the shared return port](docs/RETURN_PATH.md) and [compare all 646 pairs](examples/return-path.csv) across four tiles. Tagged doubles the modeled packet payload capacity from 6 to 12 bytes.

@@ -41,6 +41,10 @@ This separate [sweep](../examples/late.csv) resets at 1 and 3, with a fixed two-
 
 With b tag bits, a fully provisioned return store reserves 2^b packets, each with up to 2D bytes of operands and b tag bits. At D = 8 the three payload budgets are 16, 32 and 64 bytes. Tag storage adds 0, 2 or 8 bits if tags are explicit. This estimate excludes valid bits, ordering metadata, control, routing, memory and the mesh. These are model budgets and simulated clocks. No physical timing, area or power is inferred.
 
+## Multiple reads per job
+
+The optional [bounded window](REORDER.md) supports one to four reservations, per-diagonal delays and independent mesh enables. The interface below describes the default mode.
+
 ## Interface and ordering
 
 [The C++ probe](../src/late.cpp) uses the production mesh on one preloaded tile. Supply whitespace-separated input.
@@ -55,4 +59,4 @@ JSON trace rows give the active job (`epoch`), issued diagonal (`issue`), offere
 
 [Python](../verify/late.py) tracks full job identities independently of the finite hardware tags, reconstructs cells from geometric prefix sums and computes a direct final product. [The viewer test](../tests/late.cjs) compares return decisions against C++ across 31,779 clocks. The viewer covers the single-cell sweep. [Additional tests](../tests/test_late.py) cover rectangular tiles, repeated resets, held replies, signed limits and malformed inputs.
 
-The [multi-tile bank model](BANK_RESET.md) still clears its local response register on reset. This separate probe assumes a single clock, one active request at a time and a fixed latency per job. It does not simulate a shared multi-tile return bus, asynchronous crossings or RTL.
+The [multi-tile bank model](BANK_RESET.md) still clears its local response register on reset. The default probe assumes a single clock, one active request at a time and a fixed latency per job. It does not simulate a shared multi-tile return bus, asynchronous crossings or RTL.

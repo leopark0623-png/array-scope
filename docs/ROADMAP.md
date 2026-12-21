@@ -170,7 +170,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — delayed bank responses across tiles
 
-[Shared returns](RETURN_PATH.md) compares 646 reset positions under two policies. Preserve the opposite 150-clock differences and the stale packet at clock 229 after slot reassignment. Next, allow two active reads from the same job. Bound the reorder buffer, force a later diagonal to arrive first and check ordered retirement against full identities before extending finite tag reuse to repeated resets.
+[Shared returns](RETURN_PATH.md) compares 646 reset positions under two policies. Preserve the opposite 150-clock differences and the stale packet at clock 229 after slot reassignment.
+
+## Verified milestone — bounded out-of-order returns
+
+[The preloaded mesh](REORDER.md) now accepts up to four reads per tag, independent consumer stalls and repeated resets. Preserve the 28 slower four-slot cases and the partial guard failure at clock 3. Next, carry two credits into the multi-tile bank model. Check bank conflicts on speculative reads, separation of issued and consumed panel lifetimes, and reset after an overtaking response. Keep depth one as the compatibility reference.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -4,6 +4,8 @@
 
 ## Memory outside the reset domain
 
+[Bounded reordering](REORDER.md) extends the preloaded probe with independent mesh backpressure, per-diagonal delays and up to four reads per tag.
+
 [Shared returns](RETURN_PATH.md) adds a variable-latency bank port to the multi-tile stream. One obsolete packet can survive a restart.
 
 [Late replies](LATE.md) describes the separate `build/late` probe, including tag ownership, reset priority and post-retirement drain time.
