@@ -31,6 +31,7 @@ Config options(int argc, char** argv) {
         else if (key == "--delays") c.scripted = number(s,0,1,key);
         else if (key == "--align-reads") c.align_reads = number(s,0,1,key);
         else if (key == "--split-words") c.split_words = number(s,0,1,key);
+        else if (key == "--response" && (s=="serial" || s=="elastic")) c.response = s;
         else if (key == "--banks") c.banks = number(s,1,16,key);
         else if (key == "--skew-a") c.skew_a = number(s,0,15,key);
         else if (key == "--skew-b") c.skew_b = number(s,0,15,key);
@@ -98,12 +99,14 @@ Config options(int argc, char** argv) {
         else if (key == "--capacity") c.capacity = number(s,0,1000000000,key);
         else if (key == "--replace") c.replace = number(s,0,1,key);
         else if (key == "--reset-at") c.reset_at = number(s,0,1000000000,key);
-        else if (key == "--read-ready" || key == "--write-ready" || key == "--commit-ready") {
+        else if (key == "--read-ready" || key == "--write-ready" || key == "--commit-ready" ||
+                 key == "--response-ready") {
             if (s.size()>64 || s.find_first_not_of("01") != std::string::npos ||
                 s.find('1') == std::string::npos)
                 throw std::invalid_argument("ready mask needs 1 to 64 bits with at least one 1");
             if (key == "--commit-ready") c.commit_ready = s;
             else if (key == "--read-ready") c.read_ready = s;
+            else if (key == "--response-ready") c.response_ready = s;
             else c.write_ready = s;
         }
         else if (key == "--stage") c.stage = number(s,0,4096,key);
@@ -131,6 +134,10 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("skew requires --banks");
     if (c.banks && (c.skew_a>=c.banks || c.skew_b>=c.banks))
         throw std::invalid_argument("each skew must be smaller than the bank count");
+    if (!c.response.empty() && !c.banks)
+        throw std::invalid_argument("registered responses require banks");
+    if (seen.count("--response-ready") && c.response.empty())
+        throw std::invalid_argument("response mask requires a registered response");
     if (c.align_reads && !c.split_words)
         throw std::invalid_argument("aligned reads require --split-words 1");
     if (c.split_words && (!c.banks || !c.copy_width || c.copy_width>c.banks || c.bandwidth>c.banks))

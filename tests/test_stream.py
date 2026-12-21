@@ -14,7 +14,8 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
 
 
 def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False,
-           copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0, split_words=False, align_reads=False):
+           copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0, split_words=False, align_reads=False,
+           response=None, response_ready="1"):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -22,7 +23,7 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
         tiles = [tiles[i] for i in order]
     history, requests, results, windows = [], [], [], []
 
-    lane_reads = {}
+    plans = []
 
     def split(kind, raw):
         if align_reads and kind!='C':
@@ -41,19 +42,14 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                          if tag not in hit for beat in split(tag[0], raw)])
         results.append(split('C', b''.join(pack('<i', x) for row in c[i:i+h]
                                            for x in row[j:j+w])))
+        length = len(b) + h + w - 2
         if banks:
             from verify.banking import rounds
-            steps = iter(rounds(a[i:i+h],[row[j:j+w] for row in b],size,banks,skew_a,skew_b))
-        span = []
-        for k in range(len(b) + h + w - 2):
-            if holds and k % 5 == 2:
-                span.append(('stall', k))
-            for packets in next(steps) if banks else [[]]:
-                if packets:
-                    lane_reads[len(windows),len(span)] = packets
-                span.append(('stall', k))
-            span[-1] = ('mac', k)
-        windows.append(span)
+            plans.append(list(rounds(a[i:i+h],[row[j:j+w] for row in b],size,banks,skew_a,skew_b)))
+        else:
+            plans.append(None)
+        windows.append([('stall' if tick else 'mac',k) for k in range(length)
+                        for tick in range(int(holds and k%5==2),-1,-1)])
 
     def schedule(start):
         trace = []
@@ -105,6 +101,10 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
             for beat in queues[tile]:
                 reserve(beat, 'load')
             begin = len(trace)
+            if banks:
+                from verify.banking import calendar
+                events = calendar(plans[tile],start+begin,holds,response,response_ready)
+                window = [(phase,step) for phase,step,_,_ in events]
             ahead = queues[tile+1]
             limit = caps[tile] if caps is not None and ahead else space
             # Schedule C independently, starting right after compute.
@@ -160,8 +160,12 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                     trace.append(sample(start+pos, phase, tile, step, fill))
                 else:
                     trace[pos].update(phase=phase, step=step)
-                if (tile,pos-begin) in lane_reads:
-                    trace[pos]['grants'] = lane_reads[tile,pos-begin]
+                if banks:
+                    _,_,issued,returned = events[pos-begin]
+                    if issued:
+                        trace[pos]['grants'] = issued
+                    if returned:
+                        trace[pos]['response'] = returned
             if dual:
                 for pos,store in enumerate(stores,begin+len(window)):
                     if pos<len(trace):

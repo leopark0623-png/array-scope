@@ -154,7 +154,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — split writes
 
-[Word boundaries](WORDS.md) now cover a one-fragment buffer and aligned offers. Retain the opposite winners at four open slots, the blocked store case and the cycle 43–45 handoff. Next, model a registered bank read response with an explicit valid bit, backpressure and invalidation. Test the final outstanding response before releasing a slot. Preserve same-clock reads as the baseline.
+[Word boundaries](WORDS.md) now cover a one-fragment buffer and aligned offers. Retain the opposite winners at four open slots, the blocked store case and the cycle 43–45 handoff. Preserve same-clock reads as the baseline.
+
+## Verified milestone — registered responses
+
+[Response timing](RESPONSES.md) covers one pending packet, blocked returns, same-edge refill and final injection before reuse. Preserve the 935 versus 800 result, the 935 tie and the 223 versus 226 counterexample. Next, test cancellation on reset before acceptance, on the refill edge and during a split write. Check that a restarted tile cannot observe data or grants from the abandoned run. The current bank mode rejects reset.
 
 ## Next experiment — hardware comparison and capture quality
 

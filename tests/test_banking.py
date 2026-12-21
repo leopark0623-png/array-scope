@@ -12,13 +12,16 @@ from verify import recycle, residency
 
 class BankingTests(unittest.TestCase):
     def compare(self, job, d, banks, a, b, width=1, rate=1, stage=0, policy='idle',
-                read='1', write='1', holds=0, split_words=False, align_reads=False):
+                read='1', write='1', holds=0, split_words=False, align_reads=False,
+                response=None, response_ready='1'):
         reuse = policy != 'fixed'
         order = policy if reuse else 'defer'
         args = (f'--resume 1 --order snake --size {d} --stage {stage} --bandwidth {width} '
                 f'--recycle {int(reuse)} --copy-width {rate} --copy-order {order} '
                 f'--read-ready {read} --write-ready {write} --stalls {holds} '
                 f'--banks {banks} --skew-a {a} --skew-b {b} --trace 1 --inspect 1 --tap 1')
+        if response:
+            args += f' --response {response} --response-ready {response_ready}'
         if split_words:
             args += f' --split-words 1 --align-reads {int(align_reads)}'
         p = invoke(encode(*job), *args.split())
@@ -26,7 +29,8 @@ class BankingTests(unittest.TestCase):
         run = json.loads(p.stdout)
         c, origins, log, stats = oracle(*job,d,'snake',2,width,stage,holds,read,write,-1,
                                        recycle=reuse,copy_width=rate,copy_order=order,
-                                       banks=banks,skew_a=a,skew_b=b,split_words=split_words,align_reads=align_reads)
+                                       banks=banks,skew_a=a,skew_b=b,split_words=split_words,align_reads=align_reads,
+                                       response=response,response_ready=response_ready)
         self.assertEqual(run['c'],c)
         self.assertEqual(run['origins'],origins)
         self.assertEqual(run['stats'],stats)

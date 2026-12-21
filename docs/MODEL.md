@@ -125,3 +125,7 @@ The flat row-major cell array contains [q, a, b, sum after this product] for eac
 ## Inspecting a retained retry
 
 [Mesh replay](PINS.md) uses the existing stream trace and inspection together. A successful initial commit changes the generation even without a reset. The update and retry have independent cold caches and may use different slot counts. During a retry store, the top-level handshake belongs to the write. Read acceptance comes from the nested input, which can remain held into drain. Only MAC and stall edges have inspected registers. A replay inserts an explicit local clear per observed tile and records its bus clock as null.
+
+## Registered bank reads
+
+[Response timing](RESPONSES.md) specifies the optional `--response serial|elastic` return register and `--response-ready` mask. A trace row can simultaneously retire the current packet in `response` and issue another in `grants`. No row may issue while a response is blocked. The `responses` summary separates local backpressure from external bus stalls and lists the additional payload capacity in bytes.

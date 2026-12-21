@@ -185,39 +185,87 @@ class Stream {
             if (claim(side,pos)<0) throw std::logic_error("bank write conflict");
     }
 
-    void bank_step(Mesh& mesh, const Panels& inputs, int id, int step, int resident) {
+    // Arbitration consumes physical ports now. Only the response edge
+    // makes registered data visible to the lane collector.
+    struct Packet {
+        int issued = -1, step = -1;
+        bool last = true;
+        std::vector<std::pair<int,Token>> data;
+        bool valid() const { return !data.empty(); }
+    };
+    struct Return { int clock; bool ready; Packet packet; };
+    std::vector<Return> returns;
+    int packets = 0, blocked_returns = 0, overlaps = 0;
+
+    Packet issue(const Tile& t, const Panels& inputs, int step, const std::vector<Token>& lanes) {
+        Packet packet{s.cycles,step,true,{}};
+        for (int lane=0; lane<2*cfg.size; ++lane) {
+            int side = lane/cfg.size, index = lane%cfg.size;
+            int q = step-index;
+            if (index >= (side ? t.w : t.h) || q<0 || q>=p.k || lanes[lane].q>=0)
+                continue;
+            int off = side ? q*t.w+index : index*p.k+q;
+            int bank = claim(side,off);
+            if (bank<0) {
+                packet.last = false;
+                continue;
+            }
+            int value = (side ? inputs.b : inputs.a).at(off);
+            packet.data.push_back({lane,{q,value}});
+            ++bank_reads;
+            if (cfg.trace) grants.push_back({s.cycles,lane,bank,off,value});
+        }
+        if (!packet.last) ++bank_waits;
+        return packet;
+    }
+
+    void bank_step(Mesh& mesh, const Panels& inputs, int id, int step, int resident,
+                   Packet& pending) {
         const auto& t = tiles[id];
+        const bool registered = !cfg.response.empty();
+        const int last_input = p.k+std::max(t.h,t.w)-2;
         std::vector<Token> lanes(2*cfg.size);
         int rounds = 0;
-        bool waiting;
+        bool advance = step>last_input;
         do {
             edge();
-            waiting = false;
-            ++rounds;
-            for (int lane=0; lane<2*cfg.size; ++lane) {
-                int side = lane/cfg.size, index = lane%cfg.size;
-                int q = step-index;
-                if (index >= (side ? t.w : t.h) || q<0 || q>=p.k || lanes[lane].q>=0)
-                    continue;
-                int off = side ? q*t.w+index : index*p.k+q;
-                int bank = claim(side,off);
-                if (bank<0) {
-                    waiting = true;
-                    continue;
+            bool valid = pending.valid();
+            if (valid && (pending.step!=step || pending.issued>=s.cycles))
+                throw std::logic_error("misaligned bank response");
+            if (!registered && !advance) pending = issue(t,inputs,step,lanes);
+            if (pending.valid()) {
+                const auto& mask = cfg.response_ready;
+                bool ready = !registered || mask[s.cycles%mask.size()]=='1';
+                if (registered && cfg.trace) returns.push_back({s.cycles,ready,pending});
+                if (ready) {
+                    for (const auto& item : pending.data)
+                        lanes[item.first] = item.second;
+                    ++rounds;
+                    advance = pending.last;
+                    pending = Packet{};
+                } else ++blocked_returns;
+            }
+            if (advance) mesh.tick_pins(t,step,lanes);
+            // Elastic refill can start the following diagonal on retirement.
+            // An explicit hold before that diagonal disables speculative issue.
+            if (registered && !pending.valid() && step<=last_input &&
+                (!valid || cfg.response=="elastic")) {
+                if (!advance) pending = issue(t,inputs,step,lanes);
+                else if (step<last_input && !(cfg.stalls && (step+1)%5==2)) {
+                    std::fill(lanes.begin(),lanes.end(),Token{});
+                    pending = issue(t,inputs,step+1,lanes);
                 }
-                int value = (side ? inputs.b : inputs.a).at(off);
-                lanes[lane] = {q,value};
-                ++bank_reads;
-                if (cfg.trace) grants.push_back({s.cycles,lane,bank,off,value});
+                if (pending.valid()) {
+                    ++packets;
+                    overlaps += int(valid);
+                }
             }
             lookahead(id);
-            if (waiting) ++bank_waits;
-            else mesh.tick_pins(t,step,lanes);
-            observe(mesh,t,id,resident,!waiting);
-            read(staged,waiting ? "stall" : "mac",id,step);
+            observe(mesh,t,id,resident,advance);
+            read(staged,advance ? "mac" : "stall",id,step);
             if (cfg.recycle) account(resident,staged.size());
-        } while (waiting);
-        max_rounds = std::max(max_rounds,rounds);
+        } while (!advance);
+        max_rounds = std::max(max_rounds,std::max(1,rounds));
     }
 
     bool pending_copy() const { return cursor < int(prefix.size()); }
@@ -641,6 +689,7 @@ class Stream {
             if (cfg.recycle) account(inputs.size(),0);
             int resident = cfg.inspect ? cache.occupied(inputs) : 0;
             mesh.clear();
+            Packet pending;
             for (int step=0;step<p.k+t.h+t.w-2;++step) {
                 if (cfg.recycle) {
                     recycle_slot(id,step,inputs);
@@ -654,7 +703,7 @@ class Stream {
                     if (cfg.recycle) account(resident,staged.size());
                 }
                 if (cfg.banks) {
-                    bank_step(mesh,inputs,id,step,resident);
+                    bank_step(mesh,inputs,id,step,resident,pending);
                     continue;
                 }
                 edge();
@@ -664,6 +713,7 @@ class Stream {
                 read(staged,"mac",id,step);
                 if (cfg.recycle) account(resident,staged.size());
             }
+            if (pending.valid()) throw std::logic_error("unconsumed bank response");
             mesh.retire(t,sums,p.k);
             if (cfg.copy_width && id+1<int(tiles.size())) {
                 auto& victim = tiles[id+1].a_hit ? inputs.b : inputs.a;
@@ -753,6 +803,12 @@ public:
         o << std::boolalpha
           << R"({"policy":"resume","stage":)" << cfg.stage
           << R"(,"bandwidth":)" << cfg.bandwidth;
+        if (!cfg.response.empty())
+            o << R"(,"responses":{"mode":")" << cfg.response
+              << R"(","mask":")" << cfg.response_ready
+              << R"(","packets":)" << packets << R"(,"blocked":)" << blocked_returns
+              << R"(,"overlap":)" << overlaps
+              << R"(,"bytes":)" << 2*std::min(cfg.size,cfg.banks) << '}';
         if (cfg.split_words)
             o << R"(,"split":{"aligned":)" << cfg.align_reads
               << R"(,"capacity":)" << tail_capacity() << R"(,"peak":)" << tail_peak
@@ -865,7 +921,7 @@ public:
         if (cfg.inspect) inspection(o);
         o << R"(,"trace":[)";
         const char* digits = "0123456789abcdef";
-        std::size_t move=0, grant=0, fragment=0;
+        std::size_t move=0, grant=0, fragment=0, response=0;
         int tick=0;
         for (const auto& f : log) {
             if (tick) o << ',';
@@ -884,6 +940,18 @@ public:
                   << R"(,"offset":)" << x.offset << R"(,"data":")";
                 for (int byte : x.bytes) o << digits[(byte&255)>>4] << digits[byte&15];
                 o << "\"}";
+            }
+            if (response<returns.size() && returns[response].clock==tick-1) {
+                const auto& r = returns[response++];
+                o << R"(,"response":{"issued":)" << r.packet.issued
+                  << R"(,"ready":)" << r.ready << R"(,"lanes":[)";
+                bool comma = false;
+                for (const auto& item : r.packet.data) {
+                    if (comma) o << ',';
+                    comma = true;
+                    o << '[' << item.first << ',' << item.second.value << ']';
+                }
+                o << "]}";
             }
             if (grant<grants.size() && grants[grant].clock==tick-1) {
                 o << R"(,"grants":[)";

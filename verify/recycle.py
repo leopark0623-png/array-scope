@@ -1,6 +1,7 @@
 """Replay accepted reads into a fixed byte pool. Check either renaming or explicit moves."""
 from itertools import groupby
 from .edges import require
+from .banking import response_config
 
 
 def check(run):
@@ -9,6 +10,7 @@ def check(run):
     require(run['cache'] == 2 and run['order'] == 'snake', 'unsupported layout')
     size = d * depth
     banking = run.get('banking')
+    channel = response_config(run)
     span = banking['slot_bytes'] if banking else size
     pool = [None] * (2*span + space)
     banks = {'A': list(range(size)), 'B': list(range(size, 2*size))}
@@ -46,6 +48,7 @@ def check(run):
         fill = copied = staged = 0
         released = False
         gathered = {}
+        flight = None
         for e in events:
             t = e['cycle']
             # With no MAC window left, a pending read still belongs
@@ -72,16 +75,41 @@ def check(run):
                     require(index not in ports,'bank used twice')
                     ports.add(index)
 
+                # Rebuild the return register from physical reads. A blocked
+                # response must repeat byte-for-byte without a new request.
+                if flight is not None:
+                    issued,step,values = flight
+                    mask = channel['mask']
+                    ready = mask[t%len(mask)]=='1'
+                    require(e['step']==step and e.get('response')==
+                            dict(issued=issued,ready=ready,lanes=values),'changed response')
+                    if ready:
+                        for lane,value in values:
+                            require(lane not in gathered,'repeated response lane')
+                            gathered[lane] = [step-lane%d,value]
+                        flight = None
+                    else:
+                        require(e['phase']=='stall','advance under backpressure')
+                else:
+                    require('response' not in e,'unsolicited response')
+                incoming = []
                 for lane, selected, pos, value in e.get('grants',[]):
                     require(e['phase'] in ('stall','mac') and 0 <= lane < 2*d and
                             0 <= pos < size and -128 <= value < 128, 'invalid bank access')
                     kind = 'A' if lane < d else 'B'
                     addr = banks[kind][pos]
                     access(addr)
-                    require((addr//rows)%count == selected and lane not in gathered,
+                    require((addr//rows)%count == selected and (channel or lane not in gathered),
                             'incorrect bank or duplicate lane')
                     require(pool[addr] == (kind,i if lane<d else j,pos,value%256),'wrong bank value')
-                    gathered[lane] = [e['step']-lane%d,value]
+                    if channel:
+                        incoming.append([lane,value])
+                    else:
+                        gathered[lane] = [e['step']-lane%d,value]
+                if incoming:
+                    require(flight is None and (channel['mode']=='elastic' or 'response' not in e),
+                            'response overwrite')
+                    flight = (t,e['step']+int(e['phase']=='mac'),incoming)
                 if e['phase'] in ('mac','stall'):
                     expected = [gathered.get(x,[-1,0]) for x in range(2*d)]
                     if e['phase']=='mac':
@@ -169,6 +197,7 @@ def check(run):
                             f'wrong input at cycle {t}, lane {lane}')
             peak = max(peak, current+fill)
             borrowed = max(borrowed, fill-space)
+        require(flight is None and not gathered,'unconsumed bank data')
         require(pending is None,'unfinished fragment')
         if engine:
             require(copied == staged, 'incomplete prefix')

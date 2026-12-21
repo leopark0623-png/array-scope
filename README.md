@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can saving nine stalls cost three clocks?
+
+[Replay both schedules](responses.html) from the extracted ZIP. At clock 50, one design reads the next tile while the other waits to write its result. Overlapping bank requests with returning data cuts a larger job from 935 to 800 clocks, yet the smaller job takes 226 instead of 223. [Follow the missed read](docs/RESPONSES.md) or [inspect all 38 simulated runs](examples/responses.csv).
+
 ## Does the timing of four read opportunities matter?
 
 [Toggle the eight read slots](words.html) in the extracted ZIP. With four open slots in a row, stopping at word boundaries saves 14 clocks. With alternating slots, a four-byte buffer wins by 12. [Reproduce the reversal](docs/WORDS.md) or [compare all 255 live masks](examples/words.csv). Both policies run the same signed matrix-vector multiply.

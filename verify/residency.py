@@ -1,5 +1,6 @@
 """Compare stream captures with independent cache timestamps and PE prefix sums."""
-from .banking import rounds
+from collections import deque
+from .banking import rounds, calendar, response_config
 from .edges import expected, FIELDS, require
 
 
@@ -20,6 +21,8 @@ def check(run, jobs, path=None):
         require(len(jobs)==3,'need initial, update and retry jobs')
     banking = run.get('banking')
     reads = waits = longest = 0
+    channel = response_config(run)
+    issued = blocked = overlap = 0
     frames = iter(run['inspection'])
     mismatches = []
     active = None
@@ -32,6 +35,9 @@ def check(run, jobs, path=None):
     for clock,event in enumerate(run['trace']):
         require(event['cycle']==clock,'nonconsecutive trace')
         require((not retained or 'generation' in event) and event.get('generation',generation)==generation,'wrong transaction')
+        if 'response' in event:
+            require(channel and event['phase'] in ('mac','stall') and event['response'],
+                    'unexpected response')
         if 'grants' in event:
             require(banking and event['phase'] in ('mac','stall') and event['grants'],
                     'unexpected bank grants')
@@ -81,27 +87,26 @@ def check(run, jobs, path=None):
                 del stamps[min(stamps,key=stamps.get)]
             resident = sum(pair[1] for pair in stamps.values())
             peak = max(peak,resident)
-            controls = []
-            packets = []
-            if banking:
-                plan = rounds(left,top,d,banking['count'],banking['skew_a'],banking['skew_b'])
-            for step in range(k+len(left)+len(top[0])-2):
-                if run['stalls'] and step%5==2:
-                    controls.append(('stall',step))
-                    packets.append([])
-                groups = next(plan) if banking else [[]]
+            plan = list(rounds(left,top,d,banking['count'],banking['skew_a'],banking['skew_b'])) if banking else [
+                [[]] for _ in range(k+len(left)+len(top[0])-2)]
+            for groups in plan:
                 reads += sum(map(len, groups))
                 waits += len(groups)-1
                 longest = max(longest,len(groups))
-                packets.extend(groups)
-                controls.extend([('stall',step)]*(len(groups)-1))
-                controls.append(('mac',step))
+            rows_plan = calendar(plan,clock,run['stalls'],channel.get('mode'),channel.get('mask'))
+            controls = deque((phase,step) for phase,step,_,_ in rows_plan)
+            packets = iter(rows_plan)
             epoch = dict(a=left,b=top,enable=''.join('1' if p=='mac' else '0' for p,_ in controls))
             refs = expected(dict(size=d,epochs=[epoch]))
             next(refs)  # Implicit tile clear takes no port clock.
-        require(controls and controls.pop(0)==(event['phase'],event['step']),'bad mesh control')
+        require(controls and controls.popleft()==(event['phase'],event['step']),'bad mesh control')
         if banking:
-            require(event.get('grants',[]) == packets.pop(0), 'incorrect bank grant')
+            _,_,grants,returned = next(packets)
+            require(event.get('grants',[]) == grants, 'incorrect bank grant')
+            require(event.get('response') == returned, 'wrong response timing or contents')
+            issued += bool(grants)
+            blocked += returned is not None and not returned['ready']
+            overlap += returned is not None and bool(grants)
         if 'recycle' in run and tile+1 < rows*cols:
             # A snake changes rows only at a turn. Invalidate once the
             # retiring operand has no remaining skewed input lanes.
@@ -129,4 +134,8 @@ def check(run, jobs, path=None):
         require([reads, waits, longest, 2*d, ((d*k+count-1)//count)*count] ==
                 [banking[key] for key in ('reads','waits','rounds_max','lane_bytes','slot_bytes')],
                 'bank totals disagree')
+    if channel:
+        require([issued,blocked,overlap,2*min(d,count)] ==
+                [channel.get(key) for key in ('packets','blocked','overlap','bytes')],
+                'response totals disagree')
     return dict(samples=samples,peak=peak,reused=reused,mismatches=mismatches)
