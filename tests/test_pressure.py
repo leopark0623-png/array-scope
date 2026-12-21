@@ -13,6 +13,7 @@ from disturbance import (CAPACITY, COST, CUT, JOBS, LAYOUTS, MASKS, WAITS,
 from replay_repairs import load
 from test_model import EXE, invoke, operands, layout
 from test_replace import calendar
+from verify.lineage import locate
 
 
 class PressureTests(unittest.TestCase):
@@ -97,9 +98,11 @@ class PressureTests(unittest.TestCase):
             for ports,priority in ((1,False),(2,False),(2,True)):
                 with self.subTest(seed=i,ports=ports,priority=priority):
                     flags = ['--write-priority','1'] if priority else []
-                    proc = invoke(inputs(jobs),*args,'--retry-caps',table,'--retry-ports',str(ports),*flags)
+                    proc = invoke(inputs(jobs),*args,'--retry-caps',table,'--retry-ports',str(ports),'--inspect','1',*flags)
                     self.assertEqual(proc.returncode,0,proc.stderr)
-                    check(json.loads(proc.stdout),jobs,local,reset,(*LAYOUTS[:2],(slots,space)),
+                    run = json.loads(proc.stdout)
+                    self.assertIsNone(locate(run,jobs))
+                    check(run,jobs,local,reset,(*LAYOUTS[:2],(slots,space)),
                           COST,wait,(1,2,actions,cut),caps=caps,dual=ports==2,priority=priority)
 
     def test_search_and_timing(self):

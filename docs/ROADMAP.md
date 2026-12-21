@@ -112,7 +112,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Write priority](ARBITRATION.md) matches split elapsed time on 15,654 of 15,840 cases across 13 balanced masks. Preserve the phase lock at clock 333, read acceptance at 365, and the six differences hidden by the deadline count on 00011101. Keep the sufficient slot test separate from empirical ties.
 
+## Verified milestone — retained memory to mesh replay
+
+[Retry replay](PINS.md) links accepted bytes and cache hits to mesh registers through the initial commit, interrupted update and retry. Preserve the deliberately wrong sum at bus clock 368, replay clock 50 and isolated clock 1. Keep local clears separate from the 366,080 inspected PE samples in the paired software sweep.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Check the mesh boundary stimulus independently before connecting the complete memory schedule. Include held valid operands, consecutive resets, clipped rectangles, interrupted tiles and signed extremes. Require failures for missing edges and unknown values. Keep the grant explorer as a regression for later integration.
+2. Drive the verified packed stimulus into an external simulation and check the observed stream against both software references. Start with the two-edge example, then all 65 local edges. Include held valid operands, consecutive resets, clipped rectangles, interrupted tiles and signed extremes. Require failures for missing edges and unknown values. Keep the grant explorer as a regression for later integration.

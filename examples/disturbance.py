@@ -23,9 +23,11 @@ def read(e):
     return e['panel'] in ('A','B') and e['ready']
 
 
-def capture(binary,key,tick=None,fixed=None,bits=3,waits=WAITS,*,repeat=0,masks=MASKS,caps=None,prepare=False,dual=False,priority=False):
+def capture(binary,key,tick=None,fixed=None,bits=3,waits=WAITS,*,repeat=0,masks=MASKS,caps=None,prepare=False,dual=False,priority=False,inspect=False):
     actions = [(2,3,w if fixed is None else fixed) for w in waits]
     local,args = command(shift(masks,key),LAYOUTS[:2],CAPACITY,CUT,COST,bits,actions)
+    if inspect:
+        args.extend(['--inspect','1'])
     if dual:
         args.extend(['--retry-ports','2'])
     if priority:

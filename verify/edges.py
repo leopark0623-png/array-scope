@@ -149,6 +149,7 @@ def main():
             f.write("\n")
     if args.html:
         template = (ROOT/'divergence.html').read_text(encoding='utf8')
+        template = template.replace('<script src="examples/retry-pins.js"></script>', '')
         data = json.dumps([result], separators=(',', ':'))
         page = template.replace('<script src="examples/faults.js"></script>',
                                 '<script>window.captures='+data+'</script>')

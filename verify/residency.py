@@ -2,9 +2,21 @@
 from .edges import expected, FIELDS, require
 
 
+def slots(run, generation):
+    return run['splits'][generation][0] if 'splits' in run else run['cache']
+
+
+def handoff(run, event):
+    return ('footprint' in run and event['generation']==0 and
+            event['phase']=='commit' and event['ready'])
+
+
 def check(run, jobs, path=None):
-    """jobs contains (A,B) pairs, with an optional second job for replacement."""
+    """jobs contains (A,B) pairs, including initial, update and retry for retention."""
     d = run['size']
+    retained = 'footprint' in run
+    if retained:
+        require(len(jobs)==3,'need initial, update and retry jobs')
     frames = iter(run['inspection'])
     mismatches = []
     active = None
@@ -16,7 +28,13 @@ def check(run, jobs, path=None):
     prior = -1
     for clock,event in enumerate(run['trace']):
         require(event['cycle']==clock,'nonconsecutive trace')
-        if event['phase']=='reset':
+        require((not retained or 'generation' in event) and event.get('generation',generation)==generation,'wrong transaction')
+        if handoff(run,event) or event['phase']=='reset':
+            if event['phase']=='reset':
+                require(generation==int(retained),'unexpected reset generation')
+            else:
+                require(active is not None and prior==rows*cols-1 and not controls,
+                        'incomplete retained result')
             generation += 1
             stamps.clear()
             active = None
@@ -53,7 +71,7 @@ def check(run, jobs, path=None):
                 if hits[q]:
                     reused += sizes[q]
                 stamps[tag] = (2*tile+q,sizes[q])
-            while len(stamps)>run['cache']:
+            while len(stamps)>slots(run,generation):
                 del stamps[min(stamps,key=stamps.get)]
             resident = sum(pair[1] for pair in stamps.values())
             peak = max(peak,resident)
@@ -77,6 +95,7 @@ def check(run, jobs, path=None):
                 mismatches.append(dict(cycle=clock,tile=tile,row=pos//d,col=pos%d,
                                        fields=[f for f,x,y in zip(FIELDS,want,got) if x!=y],
                                        expected=want,observed=got))
+    require(generation==run['stats']['resets']+int(retained),'missing generation')
     require(next(frames,None) is None and len(run['trace'])==run['stats']['cycles'],
             'extra frame or incomplete trace')
     require(active is not None and prior==rows*cols-1 and not controls,'incomplete computation')

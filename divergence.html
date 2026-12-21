@@ -44,6 +44,9 @@ tr.bad{background:#ffe3d9;color:#962b14;font-weight:700}
 #explain{font-size:14px;color:#395665;margin:6px 0 0}
 footer{color:#4a6471;text-transform:none;font-weight:400;letter-spacing:0}
 @media(max-width:690px){.compare{grid-template-columns:1fr}main{padding:14px 10px}section,article{padding:12px}select{margin-top:10px}#seek{order:5;min-width:100%;margin:12px 0 0}nav button{padding:8px}#key{margin-top:6px}#clock{font-size:13px}td{font-size:13px}}
+#origin{margin:0 0 12px;border-left:4px solid #176864}
+#origin p{margin:8px 0 0;font:14px/1.5 monospace;color:#395665}
+#origin h2{font-size:16px}
 </style>
 <main>
 <header><span id="title">ArrayScope / PE registers</span><select aria-label="Recording" id="pick"></select></header>
@@ -61,12 +64,16 @@ footer{color:#4a6471;text-transform:none;font-weight:400;letter-spacing:0}
 <table><thead><tr><th>Register</th><th>Expected</th><th>Observed</th></tr></thead><tbody id="rows"></tbody></table>
 <p id="explain"></p></article>
 </div>
+<section id="origin" hidden aria-live="polite">
+<h2 id="bus"></h2><p id="left"></p><p id="top"></p>
+</section>
 <footer id="source"></footer>
 </main>
 <script src="examples/faults.js"></script>
+<script src="examples/retry-pins.js"></script>
 <script>
 "use strict";
-const el=id=>document.getElementById(id), data=window.captures;
+const el=id=>document.getElementById(id), data=window.captures.concat(window.retryPins||[]);
 const notes={
  sign:["01 · Signed operand","The final matrix hides a sign error",
  "At clock 2 a negative operand is multiplied as unsigned. At clock 4 the next product cancels that error in PE (0,1). By clock 9 every register matches. Step through the orange clocks to see why a final matrix check misses it."],
@@ -76,10 +83,35 @@ const notes={
  "At clock 10 a new, smaller tile resets the whole mesh. The faulty reset leaves old sums even in cells that will stay inactive. Select a cell to inspect its registers."],
  clean:["04 · Clean C++","Every sampled register agrees",
  "This unmodified run uses the same two tiles as the three fault injections. Compare a hold with the preceding edge or inspect the first edge of the second tile."],
+ retry:["05 · Retry fault","One wrong sum survives for one clock",
+ "A temporary C++ mutation adds one at bus clock 368 and subtracts it on the next advance. All writes and the final matrix agree with the control. Step forward or select another cell to follow the accepted bytes. Replay clocks omit bus-only work."],
+ control:["06 · Retry control","Follow a byte past sixteen blocked slots",
+ "This is the original C++ run. Inspect PE (0,0) at replay clock 50. Its B byte was offered at 332 and accepted at 365. The earlier writes use every eligible slot in between. Each replay clear takes zero bus clocks."],
  custom:["Imported capture","Inspect the first divergent edge","Compare each observed register with a dot-product prefix calculated from the input matrices. Select a cell to follow it through time."]
 };
 let capture,t,pos,d;
 el("pick").innerHTML=data.map(x=>"<option>"+notes[x.label||"custom"][0]+"</option>").join("");
+function provenance(epoch,control,r,c,q){
+ const stream=capture.stream;
+ el("origin").hidden=!stream;
+ if(!stream)return;
+ const {generation,tile,panels,origin}=stream.tiles[epoch],clock=stream.absolute[t];
+ const {a,b}=capture.case.epochs[epoch],k=b.length,w=b[0].length;
+ el("bus").textContent=(clock===null?"Local clear · no bus sample":"Bus clock "+clock+" of "+stream.cycles+" cycles")+
+   " · Generation "+generation+" · Tile "+tile+" · Origin ("+origin.join(",")+")";
+ el("left").textContent=el("top").textContent="";
+ if(control==="R"||r>=a.length||c>=w||q<0||q>=k){
+   el("left").textContent="No live operand pair on this edge.";
+   return;
+ }
+ function describe(name,row,col,x){
+   return name+"["+row+","+col+"] = "+x.byte+" · offered "+x.offer+" · accepted "+x.accepted+
+     " · lane "+x.lane+(x.early?" · prefetched":" · demand")+
+     (x.fill_tile===tile?"":" · cached from tile "+x.fill_tile)+(control==="0"?" · held":"");
+ }
+ el("left").textContent=describe("A",origin[0]+r,q,panels[0][r*k+q]);
+ el("top").textContent=describe("B",q,origin[1]+c,panels[1][q*w+c]);
+}
 function show(index,cell){
  t=Math.max(0,Math.min(index,capture.frames.length-1));
  pos=cell;
@@ -102,6 +134,8 @@ function show(index,cell){
  el("rows").innerHTML=["East valid","East byte","South valid","South byte","Sum"].map((k,i)=>
    '<tr class="'+(a[i]===b[i]?"":"bad")+'"><td>'+k+'</td><td>'+a[i]+'</td><td>'+b[i]+'</td></tr>').join("");
  const q=count-1-r-c;
+ provenance(epoch,control,r,c,q);
+ if(capture.stream)el("state").textContent="Replay epoch "+epoch+" · "+state;
  el("explain").textContent=control==="R"?"Reset clears every register, including inactive cells.":
    control==="0"?"Hold preserves both links and the sum. No new product is added.":
    a[0]?"Expected product at k = "+q+" is "+a[1]+" × "+a[3]+" = "+(a[1]*a[3])+".":"No product reaches this cell on this edge.";
@@ -112,7 +146,7 @@ function show(index,cell){
 }
 function jump(){
  const f=capture.first;
- show(f?f.clock:0,f?f.row*d+f.col:0);
+ show(f?f.clock:capture.label==="control"?50:0,f?f.row*d+f.col:0);
 }
 function select(){
  capture=data[el("pick").selectedIndex];
@@ -122,7 +156,7 @@ function select(){
  el("intro").textContent=body;
  el("summary").textContent=capture.mismatches+" / "+capture.samples+" PE samples differ";
  el("seek").max=capture.frames.length-1;
- el("first").textContent=capture.first?"First error":"Start";
+ el("first").textContent=capture.first?"First error":capture.label==="control"?"Retry MAC":"Start";
  const rail=el("rail"), chunks=[];
  rail.stride=Math.ceil(capture.frames.length/180);
  rail.selected=0;
@@ -132,7 +166,7 @@ function select(){
     (f.some(x=>x[1]==="R")?"reset ":"")+(f.some(x=>x[1]==="0")?"held":"")+'"></span>');
  }
  rail.innerHTML=chunks.join("");
- el("source").textContent=(capture.label?"Synthetic C++ experiment · "+(capture.label==="clean"?"Original mesh":"Deliberately mutated mesh"):"User capture")+
+ el("source").textContent=(capture.label?"Synthetic C++ experiment · "+(["clean","control"].includes(capture.label)?"Original mesh":"Deliberately mutated mesh"):"User capture")+
   " · Independent Python reference · "+rail.stride+" clock(s) per segment · Select a cell or scrub the timeline.";
  jump();
 }
@@ -143,6 +177,7 @@ el("prev").onclick=()=>show(t-1,pos);
 el("next").onclick=()=>show(t+1,pos);
 el("first").onclick=jump;
 el("pick").onchange=select;
+if(window.retryPins&&window.location.hash==="#retry")el("pick").selectedIndex=window.captures.length;
 select();
 </script>
 </html>

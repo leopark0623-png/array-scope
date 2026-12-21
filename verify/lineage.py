@@ -1,7 +1,7 @@
 """Recover the expected origin of an operand at the first bad mesh edge."""
 from collections import OrderedDict
 from .edges import require
-from .residency import check
+from .residency import check, handoff, slots
 
 
 class WrongRead(ValueError):
@@ -12,7 +12,7 @@ class WrongRead(ValueError):
                          f"lane {source['lane']}")
 
 
-def locate(run, jobs, path=None):
+def locate(run, jobs, path=None, *, operands=None):
     """Audit reads and return the first register error with its expected sources.
 
     A source is a logical dependency. An equal byte elsewhere in the trace
@@ -43,6 +43,30 @@ def locate(run, jobs, path=None):
             held = current = None
             continue
         require(clock!=run['reset_at'],'missing reset')
+        if handoff(run,e):
+            require(e['valid'] and e['panel']=='K' and not pending and held is None,
+                    'invalid retained handoff')
+            generation += 1
+            lines.clear()
+            current = None
+            continue
+        # A store can carry a second, independently held input offer.
+        concurrent = 'input' in e
+        if concurrent:
+            beat = e['input']
+            keys = {'panel','target','offset','ready','data'}
+            if run.get('write_priority'):
+                keys.add('contended')
+            require(set(beat)==keys and type(beat['ready']) is bool,'invalid input fields')
+            require(generation==2 and run.get('retry_ports')==2 and e['phase']=='store'
+                    and e['panel']=='C' and e['valid'] and beat['panel'] in ('A','B'),
+                    'unexpected concurrent read')
+            eligible = run['read_ready'][clock%len(run['read_ready'])]=='1'
+            busy = run.get('write_priority',False) and e['ready']
+            require(beat.get('contended',False)==(eligible and busy)
+                    and beat['ready']==(eligible and not busy and clock!=run.get('denied_read_at')),
+                    'invalid concurrent grant')
+            e = dict(e,early=True,**{k:beat[k] for k in ('panel','target','offset','ready','data')})
         a,b = jobs[min(generation,len(jobs)-1)]
         tile = e['tile']
         panel = e['panel']
@@ -60,7 +84,7 @@ def locate(run, jobs, path=None):
             early = e['early']
             target = e['target']
             require(target==tile+int(early) and tile>=0 and
-                    (e['phase'] in ('mac','stall','drain') if early else e['phase']=='load'),
+                    (concurrent or e['phase'] in ('mac','stall','drain') if early else e['phase']=='load'),
                     'wrong read destination')
             offer = panel,target,e['offset'],early,e['data']
             if held is None:
@@ -105,8 +129,11 @@ def locate(run, jobs, path=None):
                         raise WrongRead(dict(item,generation=generation,panel=side,
                                              coord=coord,offset=offset,expected=want))
                 lines[tag] = data
-            while len(lines)>run['cache']:
+            while len(lines)>slots(run,generation):
                 lines.popitem(last=False)
+        if operands is not None:
+            # Keep the two packed panels once per tile for interactive lookup.
+            operands.setdefault((generation,tile), (lines[tags[0]],lines[tags[1]]))
         if first and first['cycle']==clock:
             r,c = first['row'],first['col']
             q = e['step']-int(e['phase']=='stall')-r-c
@@ -118,8 +145,7 @@ def locate(run, jobs, path=None):
                     sources[tag[0]] = dict(item,coord=coord,offset=offset,
                                             hit=item['fill_tile']!=tile,observed=first['observed'][idx])
             answer = dict(first,generation=generation,origin=[i,j],sources=sources)
-    require(not pending and held is None and accepted==run['stats']['read_bytes']
-            and generation==run['stats']['resets'],'incomplete input trace')
+    require(not pending and held is None and accepted==run['stats']['read_bytes'],'incomplete input trace')
     if scripts:
         require(not blocked and delays['read']==run['read_waits']
                 and delays['write']==run['write_waits'],'wait script mismatch')

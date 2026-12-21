@@ -106,3 +106,7 @@ The optimal path minimizes the tuple (load clocks, input bytes, tile sequence) l
 The JSON includes the configuration, input matrices, result C, statistics, tiles and an optional trace. Each tile reports its origin, extents, hits and half-open clock interval [begin,end). Phases are `loadA`, `loadB`, `mac`, `stall` and `store`. A frame identifies the zero-based cycle and tile position. Its step is −1 outside computation or holds.
 
 The flat row-major cell array contains [q, a, b, sum after this product] for each active multiply. A null slot records no update. During a hold the viewer carries the previous sum forward. At the next tile boundary all sums start from zero. The example generator labels the planner's custom replay as `optimal` only after checking its path, timing and memory statistics against the analytical plan.
+
+## Inspecting a retained retry
+
+[Mesh replay](PINS.md) uses the existing stream trace and inspection together. A successful initial commit changes the generation even without a reset. The update and retry have independent cold caches and may use different slot counts. During a retry store, the top-level handshake belongs to the write. Read acceptance comes from the nested input, which can remain held into drain. Only MAC and stall edges have inspected registers. A replay inserts an explicit local clear per observed tile and records its bus clock as null.
