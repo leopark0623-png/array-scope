@@ -15,7 +15,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
 
 def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False,
            copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0, split_words=False, align_reads=False,
-           response=None, response_ready="1"):
+           response=None, response_ready="1", link=None):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -103,7 +103,7 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
             begin = len(trace)
             if banks:
                 from verify.banking import calendar
-                events = calendar(plans[tile],start+begin,holds,response,response_ready)
+                events = calendar(plans[tile],start+begin,holds,response,response_ready,link)
                 window = [(phase,step) for phase,step,_,_ in events]
             ahead = queues[tile+1]
             limit = caps[tile] if caps is not None and ahead else space

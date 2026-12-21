@@ -32,6 +32,17 @@ Config options(int argc, char** argv) {
         else if (key == "--align-reads") c.align_reads = number(s,0,1,key);
         else if (key == "--split-words") c.split_words = number(s,0,1,key);
         else if (key == "--response" && (s=="serial" || s=="elastic")) c.response = s;
+        else if (key == "--return-path" && (s=="drain" || s=="tagged")) c.return_path = s;
+        else if (key == "--latency") {
+            std::string_view times(s);
+            while (true) {
+                if (c.latency.size()>=64) throw std::invalid_argument("latency period exceeds 64");
+                auto comma = times.find(',');
+                c.latency.push_back(number(times.substr(0,comma),1,64,key));
+                if (comma == std::string_view::npos) break;
+                times.remove_prefix(comma+1);
+            }
+        }
         else if (key == "--banks") c.banks = number(s,1,16,key);
         else if (key == "--skew-a") c.skew_a = number(s,0,15,key);
         else if (key == "--skew-b") c.skew_b = number(s,0,15,key);
@@ -134,6 +145,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("skew requires --banks");
     if (c.banks && (c.skew_a>=c.banks || c.skew_b>=c.banks))
         throw std::invalid_argument("each skew must be smaller than the bank count");
+    if (c.latency.empty()!=c.return_path.empty() || (!c.latency.empty() && c.response.empty()))
+        throw std::invalid_argument("use --return-path with --latency and registered responses");
     if (!c.response.empty() && !c.banks)
         throw std::invalid_argument("registered responses require banks");
     if (seen.count("--response-ready") && c.response.empty())

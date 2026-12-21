@@ -74,6 +74,7 @@ viewer: build/late
 	node tests/responses.cjs
 	node tests/bank_reset.cjs
 	node tests/late.cjs
+	node tests/return_path.cjs
 check: test viewer
 	$(PYTHON) -B tests/late_fault.py
 	node tests/waits.cjs --compiled

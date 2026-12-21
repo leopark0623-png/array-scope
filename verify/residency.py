@@ -1,6 +1,7 @@
 """Compare stream captures with independent cache timestamps and PE prefix sums."""
 from collections import deque
 from .banking import rounds, calendar, response_config
+from .return_path import reservation
 from .edges import expected, FIELDS, require
 
 
@@ -22,6 +23,7 @@ def check(run, jobs, path=None):
     banking = run.get('banking')
     reads = waits = longest = 0
     channel = response_config(run)
+    link = reservation(run.get('return_path'),channel.get('mask'),-1,0)
     issued = blocked = overlap = 0
     frames = iter(run['inspection'])
     mismatches = []
@@ -44,6 +46,9 @@ def check(run, jobs, path=None):
         if handoff(run,event) or event['phase']=='reset':
             if event['phase']=='reset':
                 require(generation==int(retained),'unexpected reset generation')
+                if link:
+                    link = reservation(run['return_path'],channel['mask'],
+                                       run['cancelled']['issued'],clock+1)
             else:
                 require(active is not None and prior==rows*cols-1 and not controls,
                         'incomplete retained result')
@@ -94,7 +99,7 @@ def check(run, jobs, path=None):
             conflicts = iter(pos+1<len(groups) for groups in plan
                              for pos,group in enumerate(groups) if group)
             longest = max(longest,max(map(len,plan)))
-            rows_plan = calendar(plan,clock,run['stalls'],channel.get('mode'),channel.get('mask'))
+            rows_plan = calendar(plan,clock,run['stalls'],channel.get('mode'),channel.get('mask'),link)
             controls = deque((phase,step) for phase,step,_,_ in rows_plan)
             packets = iter(rows_plan)
             epoch = dict(a=left,b=top,enable=''.join('1' if p=='mac' else '0' for p,_ in controls))

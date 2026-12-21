@@ -1,0 +1,64 @@
+"""Audit the shared bank return port by issue time and full generation ID."""
+from .edges import require
+
+
+def audit(run, channel):
+    link = run.get('return_path')
+    if link is None:
+        require(all('stale' not in e for e in run['trace']), 'stale reply on local link')
+        return
+    require(channel and isinstance(link, dict) and link.get('policy') in ('drain','tagged'),
+            'invalid return policy')
+    latency = link.get('latency')
+    require(type(latency) is list and 1 <= len(latency) <= 64 and
+            all(type(v) is int and 1 <= v <= 64 for v in latency),'invalid latency')
+    mask = channel['mask']
+    slots = 1 if link['policy']=='drain' else 2
+    outstanding = {}
+    peak = epoch = 0
+    drop = -1
+    for t, row in enumerate(run['trace']):
+        expected = {}
+        if row['phase']=='reset':
+            require(not epoch and not row.get('grants') and t==run['reset_at'],'invalid reset')
+            require(run.get('cancelled',{}).get('issued')==next(iter(outstanding),-1),
+                    'wrong cancellation')
+            epoch += 1
+        elif outstanding:
+            due, issued = min((x+latency[x%len(latency)],x) for x in outstanding)
+            if due<=t:
+                owner, values = outstanding[issued]
+                ready = mask[t%len(mask)]=='1'
+                key = 'response' if owner==epoch else 'stale'
+                expected[key] = dict(ready=ready,issued=issued,lanes=values)
+                if ready:
+                    del outstanding[issued]
+                    if owner!=epoch:
+                        drop = t
+        require({k:row[k] for k in ('response','stale') if k in row}==expected,
+                f'wrong return at clock {t}')
+        if row.get('grants'):
+            require(len(outstanding)<slots and all(job!=epoch for job,_ in outstanding.values()),
+                    'occupied response slot')
+            outstanding[t] = epoch, [[g[0],g[3]] for g in row['grants']]
+            peak = max(peak,len(outstanding))
+    require(all(job!=epoch for job,_ in outstanding.values()),'active packet at completion')
+    require(link==dict(policy=link['policy'],latency=latency,drop=drop,peak=peak,
+                       outstanding=next(iter(outstanding),-1),
+                       payload_bytes=slots*2*min(run['size'],run['banking']['count'])),
+            'incorrect link totals')
+
+
+def reservation(link, mask, issued, start, *, origin=0):
+    """Plan the obsolete packet's first free service slot, relative to origin."""
+    if not link:
+        return None
+    lat = link['latency']
+    times = lat[origin%len(lat):]+lat[:origin%len(lat)]
+    old = dict(times=times,policy=link['policy'],due=-1,release=-1)
+    if issued>=0:
+        due = issued+lat[issued%len(lat)]
+        first = max(due,start)
+        offset = first%len(mask)
+        old.update(due=due-origin,release=first-origin+(mask+mask).index('1',offset)-offset)
+    return old

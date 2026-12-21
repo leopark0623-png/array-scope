@@ -4,6 +4,8 @@
 
 ## Memory outside the reset domain
 
+[Shared returns](RETURN_PATH.md) adds a variable-latency bank port to the multi-tile stream. One obsolete packet can survive a restart.
+
 [Late replies](LATE.md) describes the separate `build/late` probe, including tag ownership, reset priority and post-retirement drain time.
 
 ## Word boundaries

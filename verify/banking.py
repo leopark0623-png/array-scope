@@ -2,11 +2,13 @@
 from collections import defaultdict
 from itertools import zip_longest
 from .edges import require
+from .return_path import audit
 
 
 def response_config(run):
     """Reject invalid masks before using them to schedule edges."""
     if 'responses' not in run:
+        audit(run,{})
         return {}
     channel = run['responses']
     require(run.get('banking') and isinstance(channel,dict) and
@@ -14,6 +16,7 @@ def response_config(run):
     mask = channel.get('mask')
     require(isinstance(mask,str) and 1 <= len(mask) <= 64 and '1' in mask and
             set(mask) <= {'0','1'},'invalid response mask')
+    audit(run,channel)
     return channel
 
 
@@ -34,7 +37,7 @@ def rounds(left, top, d, count, skew_a, skew_b):
                for row in zip_longest(*queues)] or [[]]
 
 
-def calendar(plan, begin, holds, mode, mask):
+def calendar(plan, begin, holds, mode, mask, link=None):
     """Reserve the earliest legal service slot for each precomputed bank round.
 
     A row contains the mesh phase, active diagonal, issues and visible response.
@@ -50,9 +53,24 @@ def calendar(plan, begin, holds, mode, mask):
                 continue
             if mode!='elastic' or not rows or rows[-1][3] is None:
                 rows.append(['stall',step,[],None])
+            if link and link['policy']=='drain':
+                while begin+len(rows)-1 < link['release']:
+                    rows.append(['stall',step,[],None])
             rows[-1][2] = group
             issued = begin+len(rows)-1
-            offset = (issued+1)%len(mask)
+            times = link['times'] if link else [1]
+            due = issued+times[issued%len(times)]
+            # Reserve the first available slot. An earlier current packet
+            # can move the old reservation once, even across a tile boundary.
+            if link and due <= link['release']:
+                if due >= link['due']:
+                    due = link['release']+1
+                elif '1' not in ''.join(mask[t%len(mask)] for t in range(due,link['release'])):
+                    release = link['release']+1
+                    off = release%len(mask)
+                    link['release'] = release+(mask+mask).index('1',off)-off
+            rows.extend(['stall',step,[],None] for _ in range(due-issued-1))
+            offset = due%len(mask)
             wait = (mask+mask).index('1',offset)-offset
             payload = [[lane,value] for lane,_,_,value in group]
             for elapsed in range(wait+1):

@@ -11,6 +11,8 @@ using Matrix = std::vector<std::vector<int>>;
 struct Config {
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     std::string response, response_ready = "1";
+    std::string return_path;
+    std::vector<int> latency;
     int banks = 0, skew_a = 0, skew_b = 0;
     bool split_words = false, align_reads = false;
     int copy_width = 0;

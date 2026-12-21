@@ -95,7 +95,10 @@ def check(run):
 
                 # Rebuild the return register from physical reads. A blocked
                 # response must repeat byte-for-byte without a new request.
-                if flight is not None:
+                if flight is not None and 'return_path' in run and 'response' not in e:
+                    # The ownership audit checked latency and port selection.
+                    require(e['phase']=='stall' and e['step']==flight[1],'advance before return')
+                elif flight is not None:
                     issued,step,values = flight
                     mask = channel['mask']
                     ready = mask[t%len(mask)]=='1'

@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can an earlier restart finish later?
+
+[Move the reset clock](return-path.html) after extracting the ZIP. At clock 128, tagged restart issues 18 clocks earlier and finishes 150 clocks later. At clock 568 it saves 150 clocks. [Trace the shared return port](docs/RETURN_PATH.md) and [compare all 646 pairs](examples/return-path.csv) across four tiles. Tagged doubles the modeled packet payload capacity from 6 to 12 bytes.
+
 ## Could a late memory reply change 35 into 6?
 
 [Replay the return path](late.html) from the extracted ZIP. Two resets can bring a one-bit tag back to zero while the original request is still live. [Reproduce the faulty build](docs/LATE.md) and see why waiting for tag reuse matters. Across [960 simulated inputs](examples/late.csv), two-bit tags beat draining 429 times and lose 156 times.

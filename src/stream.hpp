@@ -193,11 +193,33 @@ class Stream {
         std::vector<std::pair<int,Token>> data;
         bool valid() const { return !data.empty(); }
     };
-    Packet pending;
+    Packet pending, stale;
+    int stale_offer = -1, dropped_at = -1, peak_packets = 0;
+
+    int due(const Packet& p) const {
+        return p.issued + (cfg.latency.empty() ? 1 : cfg.latency[p.issued%cfg.latency.size()]);
+    }
     int cancelled_issue = -1, cancelled_suffix = 0, cancelled_prefix = 0;
-    struct Return { int clock; bool ready; Packet packet; };
+    struct Return { int clock; bool ready; Packet packet; bool obsolete = false; };
     std::vector<Return> returns;
     int packets = 0, blocked_returns = 0, overlaps = 0;
+
+    // At most one reset per stream. Keep the old payload independent of
+    // the slots which can already have been overwritten by the new tile.
+    // The earlier due packet keeps the port through a hold. Ties go to
+    // the older issue. edge() may be called repeatedly before record().
+    void serve_stale() {
+        if (!stale.valid() || stale_offer==s.cycles || due(stale)>s.cycles) return;
+        if (pending.valid() && due(pending)<due(stale)) return;
+        stale_offer = s.cycles;
+        const auto& mask = cfg.response_ready;
+        bool ready = mask[s.cycles%mask.size()]=='1';
+        if (cfg.trace) returns.push_back({s.cycles,ready,stale,true});
+        if (ready) {
+            dropped_at = s.cycles;
+            stale = Packet{};
+        }
+    }
 
     Packet issue(const Tile& t, const Panels& inputs, int step, const std::vector<Token>& lanes) {
         Packet packet{s.cycles,step,true,{}};
@@ -234,7 +256,8 @@ class Stream {
             if (valid && (pending.step!=step || pending.issued>=s.cycles))
                 throw std::logic_error("misaligned bank response");
             if (!registered && !advance) pending = issue(t,inputs,step,lanes);
-            if (pending.valid()) {
+            if (pending.valid() && (!registered ||
+                (due(pending)<=s.cycles && stale_offer!=s.cycles))) {
                 const auto& mask = cfg.response_ready;
                 bool ready = !registered || mask[s.cycles%mask.size()]=='1';
                 if (registered && cfg.trace) returns.push_back({s.cycles,ready,pending});
@@ -250,6 +273,7 @@ class Stream {
             // Elastic refill can start the following diagonal on retirement.
             // An explicit hold before that diagonal disables speculative issue.
             if (registered && !pending.valid() && step<=last_input &&
+                (!stale.valid() || cfg.return_path=="tagged") &&
                 (!valid || cfg.response=="elastic")) {
                 if (!advance) pending = issue(t,inputs,step,lanes);
                 else if (step<last_input && !(cfg.stalls && (step+1)%5==2)) {
@@ -258,6 +282,7 @@ class Stream {
                 }
                 if (pending.valid()) {
                     ++packets;
+                    peak_packets = std::max(peak_packets,1+int(stale.valid()));
                     overlaps += int(valid);
                 }
             }
@@ -456,7 +481,10 @@ class Stream {
     // Sample reset before any other action at this edge.
     void edge() {
         if (cfg.banks) busy[0] = busy[1] = 0;
-        if (s.cycles != reset_clock) return;
+        if (s.cycles != reset_clock) {
+            serve_stale();
+            return;
+        }
         if (!cfg.retry_table.empty()) {
             if (s.cycles<cfg.read_bits+cfg.repeat_after) throw std::invalid_argument("incomplete read history");
             const int modulus = int(cfg.retry_table.size()) >> cfg.read_bits;
@@ -474,6 +502,7 @@ class Stream {
         // Reset wins over a returning packet, a split write and a prefix move.
         // The stack unwind also drops partial lanes, the mesh and resident slots.
         cancelled_issue = pending.issued;
+        if (!cfg.return_path.empty()) stale = std::move(pending);
         cancelled_suffix = int(tail.bytes.size());
         cancelled_prefix = int(prefix.size()) - cursor;
         pending = Packet{};
@@ -816,6 +845,16 @@ public:
         o << std::boolalpha
           << R"({"policy":"resume","stage":)" << cfg.stage
           << R"(,"bandwidth":)" << cfg.bandwidth;
+        if (!cfg.return_path.empty()) {
+            o << R"(,"return_path":{"policy":")" << cfg.return_path << R"(","latency":[)";
+            for (std::size_t j=0; j<cfg.latency.size(); ++j) {
+                if (j) o << ',';
+                o << cfg.latency[j];
+            }
+            o << R"(],"drop":)" << dropped_at << R"(,"outstanding":)" << stale.issued
+              << R"(,"peak":)" << peak_packets << R"(,"payload_bytes":)"
+              << (cfg.return_path=="tagged" ? 4 : 2)*std::min(cfg.size,cfg.banks) << '}';
+        }
         if (!cfg.response.empty() && s.resets)
             o << R"(,"cancelled":{"issued":)" << cancelled_issue
               << R"(,"suffix":)" << cancelled_suffix
@@ -960,7 +999,8 @@ public:
             }
             if (response<returns.size() && returns[response].clock==tick-1) {
                 const auto& r = returns[response++];
-                o << R"(,"response":{"issued":)" << r.packet.issued
+                o << (r.obsolete ? R"(,"stale":{"issued":)" : R"(,"response":{"issued":)")
+                  << r.packet.issued
                   << R"(,"ready":)" << r.ready << R"(,"lanes":[)";
                 bool comma = false;
                 for (const auto& item : r.packet.data) {

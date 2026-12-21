@@ -166,7 +166,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — replies that survive reset
 
-[Late replies](LATE.md) isolates one preloaded tile. A missing reuse check first diverges at clock 3 and returns 6 instead of 35. Preserve the 960 matched schedules and the separate retirement and drain times. Next, connect variable-latency replies to the shared bank path across tiles. Check slot reassignment, held stale data and restart during writeback against full request identities.
+[Late replies](LATE.md) isolates one preloaded tile. A missing reuse check first diverges at clock 3 and returns 6 instead of 35. Preserve the 960 matched schedules and the separate retirement and drain times.
+
+## Verified milestone — delayed bank responses across tiles
+
+[Shared returns](RETURN_PATH.md) compares 646 reset positions under two policies. Preserve the opposite 150-clock differences and the stale packet at clock 229 after slot reassignment. Next, allow two active reads from the same job. Bound the reorder buffer, force a later diagonal to arrive first and check ordered retirement against full identities before extending finite tag reuse to repeated resets.
 
 ## Next experiment — hardware comparison and capture quality
 
