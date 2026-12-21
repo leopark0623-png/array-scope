@@ -15,6 +15,9 @@ build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/sink.hpp
 build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/sink.cpp -o $@
+build/holes: tests/holes.cpp src/model.hpp src/stream.hpp src/sink.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) tests/holes.cpp -o $@
 build/blind: tests/blind.cpp src/model.hpp src/stream.hpp src/sink.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/blind.cpp -o $@
@@ -24,10 +27,10 @@ build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/sink.hpp
 build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/sink.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/waits.cpp -o $@
-test: all build/sink-test build/enumerate build/waits build/blind
+test: all build/sink-test build/enumerate build/waits build/blind build/holes
 	./build/sink-test
 	$(PYTHON) -B -m unittest discover -s tests -v
-demo: all build/waits
+demo: all build/waits build/holes
 	$(PYTHON) -B examples/generate.py
 viewer:
 	node tests/inspector.cjs
@@ -58,8 +61,9 @@ viewer:
 	node tests/ports.cjs
 	node tests/arbitration.cjs
 	node tests/scaling.cjs
+	node tests/gaps.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/arrayscope build/probe build/replay build/sink-test build/enumerate build/waits build/blind
+	rm -f build/arrayscope build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes

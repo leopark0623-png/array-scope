@@ -126,7 +126,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — array size under a shared input budget
 
-[Array sizing](SCALING.md) accounts for exposed transfers, useful MACs, wavefront losses and clipped cells. Preserve the latency reversal at 273 and 274 bytes. The current breakpoints assume an always-ready port. A follow-up should test whether the crossover survives read backpressure across starting phases and retain a failing trace if the ranking changes.
+[Array sizing](SCALING.md) accounts for exposed transfers, useful MACs, wavefront losses and clipped cells. Preserve the latency reversal at 273 and 274 bytes. The current breakpoints assume an always-ready port.
+
+## Verified milestone — read backpressure and paired guarantees
+
+[Read calendars](HOLES.md) separate the 272 B worst-case crossover from the 274 B strict win for exactly two closed read slots per 64 clocks. Keep the five paired ties and the one-slot move that exposes a drain clock. Next, test whether blocking writes on the same calendar changes the crossover. Count store waits separately and check each held output against the byte-level reference.
 
 ## Next experiment — hardware comparison and capture quality
 

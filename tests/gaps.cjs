@@ -1,0 +1,61 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('gaps.html','utf8');
+const fields=Object.fromEntries([...html.matchAll(/ id="(\w+)"/g)].map(m=>[m[1],{}]));
+fields.a.value=2;fields.b.value=42;fields.cap.value=273;
+const g={fillRect(){},strokeRect(){},fillText(){},getImageData(){return {}},putImageData(){}};
+fields.map.getContext=()=>g;
+fields.map.getBoundingClientRect=()=>({width:704,top:0,left:0});
+const ctx=vm.createContext({document:{getElementById:id=>fields[id]},Math,Number});
+vm.runInContext(html.split('<script>')[1].split('</script>')[0],ctx);
+assert.equal(fields.result.textContent,'Tie at 2018 clocks');
+assert.match(fields.summary.textContent,/wins 2011 · Ties 5/);
+assert.match(fields.worst.textContent,/2022 .*2019/);
+fields.drain.onclick();
+assert.equal(fields.result.textContent,'8 × 8 wins by 4 clocks');
+assert.match(fields.ledger.innerHTML,/Drain<\/td><td>1<\/td><td>0/);
+fields.beat.onclick();
+assert.match(fields.summary.textContent,/wins 2016 · Ties 0/);
+fields.tie.onclick();
+fields.map.onclick({clientX:149,clientY:149});
+assert.equal(fields.result.textContent,'8 × 8 wins by 2 clocks');
+fields.map.onclick({clientX:49,clientY:49});
+assert.equal(fields.result.textContent,'6 × 6 wins by 1 clock');
+for(let b=256;b<=274;b++){
+ fields.cap.value=b;fields.cap.oninput();
+ assert(!/NaN|undefined/.test(fields.summary.textContent+fields.ledger.innerHTML));
+}
+const csv=fs.readFileSync('examples/holes.csv','utf8').trim().split('\n').slice(1);
+let count=0;
+for(const line of csv){
+ const [k,p,s,,n,min,max,w,t,l,total]=line.split(',').map(Number);
+ let best=Infinity,worst=0,wins=0,ties=0,cases=0,sum=0;
+ for(let a=-1;a<63;a++)for(let b=a<0?-1:a+1;b<64;b++){
+  if(Number(a>=0)+Number(b>=0)!==k)continue;
+  const x=ctx.run(p,s,a,b),small=ctx.run(6,52,a,b);
+  assert.equal(x.t,x.clean+x.wait+x.lost+x.drain);
+  wins+=Number(x.t<small.t);ties+=Number(x.t===small.t);
+  sum+=x.t;best=Math.min(best,x.t);worst=Math.max(worst,x.t);cases++;
+ }
+ assert.deepEqual([cases,best,worst,wins,ties,cases-wins-ties,sum],[n,min,max,w,t,l,total]);
+ count+=cases;
+}
+assert.equal(count,76997);
+console.log('Verified',count,'browser schedules grouped by stage and loss count');
+
+// Aggregate checks can miss a permutation of the heatmap. Compare each
+// position and each counter with the batch driver when a log is supplied.
+if(process.argv[2]){
+ const log=fs.readFileSync(process.argv[2],'utf8').trim().split('\n');
+ let i=0;
+ for(let a=-1;a<63;a++)for(let b=a<0?-1:a+1;b<64;b++){
+  for(const p of [6,8])for(let s=0;s<=(p===6?52:18);s+=2){
+   const x=ctx.run(p,s,a,b,true);
+   const blocked=x.wait+x.rows.reduce((sum,row)=>sum+row[4],0);
+   assert.deepEqual(log[i++].split(' ').map(Number),
+                    [a,b,p,s,x.t,blocked,x.drain,2*x.early]);
+  }
+ }
+ assert.equal(i,log.length);
+ assert.equal(i,count);
+ console.log('Matched',i,'individual C++ records including waits, drain and bytes');
+}

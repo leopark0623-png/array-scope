@@ -14,6 +14,7 @@ import mutations
 import pin_study
 import tap_study
 import scale_study
+import holes
 import recovery
 
 HERE = Path(__file__).resolve().parent
@@ -128,6 +129,7 @@ def outputs():
     yield from pin_study.outputs(BINARY)
     yield from tap_study.outputs(BINARY)
     yield from scale_study.outputs(BINARY)
+    yield from holes.outputs(BINARY)
     yield from recovery.outputs(BINARY)
     yield from phase_study.outputs(BINARY,stimulus)
     yield from uncertainty.outputs(stimulus)

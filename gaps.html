@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Read backpressure</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f4;color:#112e42;font:16px/1.45 Arial,sans-serif}
+main{max-width:1060px;margin:auto;padding:26px 20px}
+header,.line,.legend,.controls{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}
+header,small,th,label{font:700 12px/1.5 monospace;text-transform:uppercase;letter-spacing:.04em}
+header{color:#16665f}h1{font-size:clamp(28px,4vw,39px);margin:16px 0 4px;line-height:1.15}
+h2{font-size:21px;margin:0 0 8px}p{margin:0 0 13px;color:#3d5769}
+section,.controls{background:white;padding:20px;border:1px solid #d1dde1;border-radius:14px;margin-top:14px}
+.controls{background:#12354a;color:white;padding:14px 18px}
+label{display:block}input{display:block;accent-color:#f9c363;width:100%;cursor:pointer;margin:8px 0}
+.controls label{flex:1;margin:3px 22px 3px 0;min-width:130px}
+output{color:#ffcc75;font-size:16px}
+button{background:white;border:1px solid #bdcdd6;border-radius:7px;color:#12354a;font:bold 14px Arial;padding:9px 11px;margin:3px 4px 3px 0;cursor:pointer}
+button:hover,button:focus{background:#d3f3ed}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:14px}
+canvas{width:100%;display:block;cursor:crosshair}
+.legend,footer{font-size:14px;color:#3d5769;margin:8px 0}
+.legend b{margin-right:5px}strong{font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font:15px/1.35 monospace}
+td,th{padding:8px 5px;border-bottom:1px solid #dfe8ed}
+td:first-child,th:first-child{text-align:left}
+tr.total{color:#005f56;background:#e3f5ef;font-weight:bold}
+.scroll{overflow:auto}
+#account{margin:12px 0}
+.note{border-left:4px solid #db922d;background:#fff6e6;padding:12px 14px;margin-top:14px}
+.note p{margin:0}
+details{margin-top:12px}summary{font-weight:bold;cursor:pointer}
+#summary{margin:10px 0 0}
+footer{margin-top:18px}
+@media(max-width:750px){main{padding:16px 10px}.grid{display:flex;flex-direction:column;gap:0}section,.controls{padding:13px}.controls label{margin-right:8px;min-width:98px}.controls label:first-child{flex-basis:100%}td,th{padding:7px 3px}table{font-size:13px}th{font-size:11px}.legend{font-size:12px}}
+</style>
+<main>
+<header><span>ArrayScope / Memory service</span><span>INT8 · Synthetic simulation</span></header>
+<h1>Can the faster array still tie?</h1>
+<p>Two read slots close every 64 clocks. Choose their positions and see which array finishes first. Both run the same 24 × 16 × 24 job on a two-byte port.</p>
+<div class="controls">
+<label>Input budget &nbsp;<output id="capText" for="cap"></output><input type="range" min="256" max="274" value="273" id="cap"></label>
+<label>Row slot &nbsp;<output id="aText" for="a"></output><input type="range" min="0" max="63" value="2" id="a"></label>
+<label>Column slot &nbsp;<output id="bText" for="b"></output><input type="range" min="0" max="63" value="42" id="b"></label>
+<div><button id="tie">Rare tie</button><button id="drain">Move one slot</button><button id="beat">Try 274 B</button></div>
+</div>
+<div class="grid">
+<section>
+<h2>All 2,016 distinct pairs</h2>
+<p>Select a square. The two halves mirror each other. The diagonal closes just one slot.</p>
+<canvas id="map" width="704" height="704" aria-label="Latency map. Adjust row and column with the sliders above."></canvas>
+<div class="legend"><b style="color:#ad481d">6 × 6 leads</b><b style="color:#866003">Tie</b><b style="color:#006e67">8 × 8 leads</b></div>
+<p id="summary"></p>
+</section>
+<section>
+<small id="phase"></small>
+<h2 id="result" aria-live="polite"></h2>
+<table id="account">
+<thead><tr><th>Clocks</th><th>6 × 6</th><th>8 × 8</th></tr></thead>
+<tbody id="ledger"></tbody></table>
+<p>Missed prefetches become demand reads. A pending read can also delay the store. Only exposed delays add to the clean time.</p>
+<div class="note"><p id="why"></p></div>
+<h2 style="margin-top:18px">Worst case for each design</h2>
+<p id="worst"></p>
+<p id="policy"></p>
+</section>
+</div>
+<section>
+<h2>Trace the selected schedule</h2>
+<p>Expand either array to inspect tile boundaries. Early waits count blocked prefetch attempts, including those hidden by compute. End times are exclusive.</p>
+<details><summary>6 × 6 · 16 tiles</summary><div id="six" class="scroll" tabindex="0"></div></details>
+<details><summary>8 × 8 · 9 tiles</summary><div id="eight" class="scroll" tabindex="0"></div></details>
+</section>
+<footer>Cold cache · two panel slots · snake route · always-ready stores · no compute holds. The 6 × 6 array reserves 52 B for prefetch. The 8 × 8 array uses the budget above 256 B. Only complete two-byte reads fit. All times are model clocks. No RTL simulation or hardware measurements.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+// Walk individual edges without using the Python rank/select predictor.
+function run(p,stage,a,b,trace=false){
+ const tiles=(24/p)**2,beats=8*p,span=14+2*p,capacity=Math.floor(stage/2);
+ let t=0,wait=0,blocked=0,drain=0,early=0,due=2*beats;
+ const rows=[];
+ const ready=()=>t%64!==a&&t%64!==b;
+ for(let tile=0;tile<tiles;tile++){
+  const begin=t;
+  while(due){if(ready())due--;else wait++;t++}
+  const mac=t,stop=t+span;
+  let got=0,held=false;blocked=0;
+  if(tile+1<tiles){
+   while((t<stop||held)&&got<capacity){
+    held=!ready();
+    if(held)blocked++;else got++;
+    t++;
+   }
+  }
+  const extra=Math.max(0,t-stop);
+  t=stop+extra+2*p*p;
+  early+=got;drain+=extra;
+  if(trace)rows.push([tile,begin,mac,got,blocked,extra,t]);
+  due=beats-got;
+
+ }
+ const ideal=Math.min(capacity,span)*(tiles-1);
+ const clean=2*p*p*tiles+span*tiles+beats*(tiles+1)-ideal;
+ return {t,clean,wait,lost:ideal-early,drain,early,rows};
+}
+function table(target,rows){
+ const head=['Tile','Begin','MAC start','Early beats','Early waits','Drain','End'];
+ el(target).innerHTML='<table><thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+let previous=-1,base;
+function paint(stage){
+ const canvas=el('map'),g=canvas.getContext('2d');
+ let wins=0,ties=0,small=0,large=0;
+ g.fillStyle='white';g.fillRect(0,0,704,704);
+ g.fillStyle='#304f63';g.font='22px monospace';g.textAlign='center';
+ for(const i of [0,8,16,24,32,40,48,56,63]){
+  g.fillText(i,49+10*i,31);g.fillText(i,19,56+10*i);
+ }
+ for(let i=0;i<64;i++)for(let j=i;j<64;j++){
+  const u=run(6,52,i,j).t,v=run(8,stage,i,j).t,d=u-v;
+  if(i!==j){
+   small=Math.max(small,u);large=Math.max(large,v);
+   wins+=Number(d>0);ties+=Number(d===0);
+  }
+  g.fillStyle=d===0?'#ffca53':(d>0?'rgba(0,106,100,':'rgba(181,66,16,')+Math.min(1,.3+Math.abs(d)/12)+')';
+  g.fillRect(44+10*j,44+10*i,10,10);
+  if(i!==j)g.fillRect(44+10*i,44+10*j,10,10);
+  else {g.fillStyle='#193a55';g.fillRect(47+10*i,47+10*i,4,4)}
+ }
+ el('summary').textContent='8 × 8 wins '+wins+' · Ties '+ties+' · 6 × 6 wins '+(2016-wins-ties)+'. Darker colors show larger leads. Dots mark single slots.';
+ el('worst').textContent='Across distinct pairs, 6 × 6 takes up to '+small+' clocks and 8 × 8 takes up to '+large+'. Their slowest runs can occur at different positions.';
+ el('policy').textContent=large<small&&ties?'The larger array has a lower worst case, yet some paired runs tie. Try 274 B to remove the ties.':wins===2016?'The larger array wins every distinct pair at this budget.':'Try the rare tie at 273 B, then move one slot to see a pending read delay a store.';
+ base=g.getImageData(0,0,704,704);
+}
+function update(){
+ const a=+el('a').value,b=+el('b').value,cap=+el('cap').value,s=cap-256;
+ el('capText').textContent=cap+' B';el('aText').textContent=a;el('bText').textContent=b;
+ if(previous!==s){paint(s);previous=s}
+ const g=el('map').getContext('2d');
+ g.putImageData(base,0,0);
+ for(const [w,color] of [[6,'white'],[3,'#102f48']]){
+  g.lineWidth=w;g.strokeStyle=color;g.strokeRect(40+b*10,40+a*10,18,18);
+ }
+ const x=run(6,52,a,b,true),y=run(8,s,a,b,true),d=x.t-y.t;
+ el('phase').textContent=(a===b?'Single slot '+a:'Slots '+a+' and '+b)+' / 64 clocks';
+ el('result').textContent=d===0?'Tie at '+x.t+' clocks':(d>0?'8 × 8':'6 × 6')+' wins by '+Math.abs(d)+(Math.abs(d)===1?' clock':' clocks');
+ el('ledger').innerHTML=[['Clean time','clean'],['Demand waits','wait'],['Missed prefetches','lost'],['Drain','drain'],['Total','t']].map(([name,key])=>
+ '<tr class="'+(key==='t'?'total':'')+'"><td>'+name+'</td><td>'+x[key]+'</td><td>'+y[key]+'</td></tr>').join('');
+ el('why').textContent='The 6 × 6 schedule prefetches '+x.early+' of 390 planned reads. The 8 × 8 schedule prefetches '+y.early+' of '+(8*Math.floor(s/2))+'. '+(s%2?'One staging byte is unused.':'All staging bytes fit complete beats.');
+ table('six',x.rows);table('eight',y.rows);
+}
+function preset(cap,b){el('a').value=2;el('b').value=b;el('cap').value=cap;update()}
+el('tie').onclick=()=>preset(273,42);
+el('drain').onclick=()=>preset(273,43);
+el('beat').onclick=()=>preset(274,42);
+for(const id of ['cap','a','b'])el(id).oninput=update;
+el('map').onclick=e=>{
+ const box=el('map').getBoundingClientRect();
+ const slot=v=>Math.min(63,Math.max(0,Math.floor((v*704/box.width-44)/10)));
+ el('a').value=slot(e.clientY-box.top);el('b').value=slot(e.clientX-box.left);update();
+};
+update();
+</script>
+</html>

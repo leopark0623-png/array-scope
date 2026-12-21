@@ -6,9 +6,13 @@
 
 ## When do 36 cells beat 64?
 
-[Move the input budget by one byte](scaling.html). With a two-byte port the 6 × 6 mesh wins by four clocks at 273 B. At 274 B the 8 × 8 mesh wins by four. [Follow the eight transfers that change the ranking](docs/SCALING.md) and compare throughput, cell use and traffic across two synthetic workloads.
+[Move the input budget by one byte](scaling.html). With an always-ready two-byte port the 6 × 6 mesh wins by four clocks at 273 B. At 274 B the 8 × 8 mesh wins by four. [Follow the eight transfers that change the ranking](docs/SCALING.md) and compare throughput, cell use and traffic across two synthetic workloads.
 
 ![One more byte lets the 8 by 8 mesh hide eight more transfers](docs/crossover.svg)
+
+## What if memory stalls?
+
+[Explore the read calendar](gaps.html). Close two of every 64 read slots at a 273 B budget. The 8 × 8 mesh wins 2,011 of 2,016 paired runs and ties five. [Inspect the 2,018-clock tie](docs/HOLES.md) and move one slot to see a pending read delay the first store of a tile.
 
 ## Can you replay a failure from the input pins alone?
 
@@ -267,6 +271,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Read calendar tests](tests/test_holes.py) compare 55 full traces. The [sweep](examples/holes.csv) covers 76,997 cold starts. [Check every heatmap cell](docs/HOLES.md#reproduce-from-the-project-root) against the compiled stream.
 - [Array sizing tests](tests/test_scaling.py) compare cache and staging choices against 639 brute-force cases. The [compiled sweep](examples/scale_study.py) checks 687 designs. The [design lab](scaling.html) exposes 780 workload, budget and bus selections.
 - [Packed replay tests](tests/test_replay.py) exercise all signed byte pairs and 128-bit buses. The [mask sweep](examples/replay_masks.py) compares two decoders with forward enumeration. [Reproduce the results](docs/REPLAY.md).
 - [Input tap tests](tests/test_tap.py) compare instrumented and uninstrumented models and reject invalid lanes. The [fault study](examples/tap_study.py) compares eight C++ recordings. [Viewer tests](tests/boundary.cjs) cover 24 evidence selections.
