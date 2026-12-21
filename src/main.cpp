@@ -29,6 +29,9 @@ Config options(int argc, char** argv) {
         else if (key == "--cache") c.cache = number(s,2,128,key);
         else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
         else if (key == "--delays") c.scripted = number(s,0,1,key);
+        else if (key == "--banks") c.banks = number(s,1,16,key);
+        else if (key == "--skew-a") c.skew_a = number(s,0,15,key);
+        else if (key == "--skew-b") c.skew_b = number(s,0,15,key);
         else if (key == "--copy-width") c.copy_width = number(s,1,4096,key);
         else if (key == "--copy-order" && (s=="first" || s=="defer" || s=="idle")) c.copy_order = s;
         else if (key == "--recycle") c.recycle = number(s,0,1,key);
@@ -122,6 +125,12 @@ Config options(int argc, char** argv) {
     }
     if (seen.count("--order") && seen.count("--path"))
         throw std::invalid_argument("choose either --order or --path");
+    if (!c.banks && (seen.count("--skew-a") || seen.count("--skew-b")))
+        throw std::invalid_argument("skew requires --banks");
+    if (c.banks && (c.skew_a>=c.banks || c.skew_b>=c.banks))
+        throw std::invalid_argument("each skew must be smaller than the bank count");
+    if (c.banks && (!c.copy_width || c.banks%c.copy_width || c.banks%c.bandwidth))
+        throw std::invalid_argument("bank mode needs explicit copy width and both widths must divide the bank count");
     if (seen.count("--copy-order") && !c.copy_width)
         throw std::invalid_argument("copy order requires --copy-width");
     if ((c.recycle || c.copy_width) && (!c.resume || c.cache!=2 || c.order!="snake" ||

@@ -14,13 +14,15 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
 
 
 def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False,
-           copy_width=0, copy_order="defer"):
+           copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
     if isinstance(order, list):
         tiles = [tiles[i] for i in order]
     history, requests, results, windows = [], [], [], []
+
+    lane_reads = {}
 
     def split(kind, raw):
         return [(kind, o, raw[o:o+width]) for o in range(0, len(raw), width)]
@@ -35,11 +37,18 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                          if tag not in hit for beat in split(tag[0], raw)])
         results.append(split('C', b''.join(pack('<i', x) for row in c[i:i+h]
                                            for x in row[j:j+w])))
+        if banks:
+            from verify.banking import rounds
+            steps = iter(rounds(a[i:i+h],[row[j:j+w] for row in b],size,banks,skew_a,skew_b))
         span = []
         for k in range(len(b) + h + w - 2):
             if holds and k % 5 == 2:
                 span.append(('stall', k))
-            span.append(('mac', k))
+            for packets in next(steps) if banks else [[]]:
+                if packets:
+                    lane_reads[len(windows),len(span)] = packets
+                span.append(('stall', k))
+            span[-1] = ('mac', k)
         windows.append(span)
 
     def schedule(start):
@@ -131,6 +140,8 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                     trace.append(sample(start+pos, phase, tile, step, fill))
                 else:
                     trace[pos].update(phase=phase, step=step)
+                if (tile,pos-begin) in lane_reads:
+                    trace[pos]['grants'] = lane_reads[tile,pos-begin]
             if dual:
                 for pos,store in enumerate(stores,begin+len(window)):
                     if pos<len(trace):

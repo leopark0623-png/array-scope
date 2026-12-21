@@ -2,6 +2,10 @@
 
 [Back to ArrayScope](../README.md)
 
+## Optional bank arbitration
+
+[Bank timing and trace contract](BANKING.md) extends explicit prefix copying with per-operand single-port banks. In this mode a stall can collect input bytes while the mesh holds. Use the grant log for physical reads and the boundary tap for injection. The input payload budget includes padded slots, stage bytes and lane latches.
+
 ## Input and output
 
 The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from standard input. Give M, K, N in the range 1 through 128, then the M × K entries of A and the K × N entries of B in row-major order. Operands range from −128 through 127. Input and option errors exit with status 2. A completed simulation writes one JSON object to standard output.

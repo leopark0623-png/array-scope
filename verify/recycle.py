@@ -8,9 +8,20 @@ def check(run):
     d, depth, space = run['size'], run['k'], run['stage']
     require(run['cache'] == 2 and run['order'] == 'snake', 'unsupported layout')
     size = d * depth
-    pool = [None] * (2*size + space)
+    banking = run.get('banking')
+    span = banking['slot_bytes'] if banking else size
+    pool = [None] * (2*span + space)
     banks = {'A': list(range(size)), 'B': list(range(size, 2*size))}
-    stage = list(range(2*size, len(pool)))
+    stage = list(range(2*span, len(pool)))
+    if banking:
+        # Lay out each physical bank as one contiguous array of words.
+        count = banking['count']
+        require(1 <= count <= 16 and span == ((size+count-1)//count)*count, 'wrong slot size')
+        rows = span//count
+        for base, kind in [(0,'A'),(span,'B')]:
+            skew = banking['skew_'+kind.lower()]
+            banks[kind] = [base+((x+skew*(x//count))%count)*rows+x//count for x in range(size)]
+            require(len(set(banks[kind])) == size, 'aliased bank address')
     taps = {f['cycle']: f['lanes'] for f in run['boundary']}
     origins = run['origins']
     engine = run.get('copy')
@@ -31,6 +42,7 @@ def check(run):
                        and any(q >= 0 for q, _ in taps[e['cycle']][lanes]))
         fill = copied = staged = 0
         released = False
+        gathered = {}
         for e in events:
             t = e['cycle']
             # With no MAC window left, a pending read still belongs
@@ -49,6 +61,31 @@ def check(run):
                 released = True
                 current -= (w if victim == 'B' else h)*depth
                 releases += int(e['phase'] in ('stall', 'mac'))
+            if banking:
+                ports = set()
+
+                def access(addr):
+                    index = addr//rows
+                    require(index not in ports,'bank used twice')
+                    ports.add(index)
+
+                for lane, selected, pos, value in e.get('grants',[]):
+                    require(e['phase'] in ('stall','mac') and 0 <= lane < 2*d and
+                            0 <= pos < size and -128 <= value < 128, 'invalid bank access')
+                    kind = 'A' if lane < d else 'B'
+                    addr = banks[kind][pos]
+                    access(addr)
+                    require((addr//rows)%count == selected and lane not in gathered,
+                            'incorrect bank or duplicate lane')
+                    require(pool[addr] == (kind,i if lane<d else j,pos,value%256),'wrong bank value')
+                    gathered[lane] = [e['step']-lane%d,value]
+                if e['phase'] in ('mac','stall'):
+                    expected = [gathered.get(x,[-1,0]) for x in range(2*d)]
+                    if e['phase']=='mac':
+                        require(taps[t] == expected,'incomplete or wrong boundary')
+                        gathered.clear()
+                    else:
+                        require(taps[t] == [[-1,0]]*(2*d),'injection while stalled')
             if e['panel'] in banks:
                 kind, off, data = e['panel'], e['offset'], bytes.fromhex(e['data'])
                 dest = banks[kind]
@@ -60,6 +97,8 @@ def check(run):
                 if e['ready']:
                     origin = origins[e['target']][0 if kind == 'A' else 1]
                     for pos, val in enumerate(data, off):
+                        if banking and dest is not stage:
+                            access(dest[pos])
                         pool[dest[pos]] = (kind, origin, pos, val)
                     transfers += len(data)
                     if e['early']:
@@ -77,6 +116,8 @@ def check(run):
                 for pos, val in enumerate(raw, copied):
                     item = pool[stage[pos]]
                     require(item and item[-1] == val, 'wrong copy data')
+                    if banking:
+                        access(bank[pos])
                     pool[bank[pos]], pool[stage[pos]] = item, None
                 copied += len(raw)
                 moved += len(raw)
@@ -98,6 +139,6 @@ def check(run):
         require((moved,direct,active,exposed) == tuple(engine[k] for k in ('bytes','direct','clocks','exposed')),
                 'copy totals disagree')
     if 'recycle' in run:
-        require(run['recycle'] == dict(input_budget=len(pool), releases=releases,
+        require(run['recycle'] == dict(input_budget=2*size+space, releases=releases,
                                    live_peak=peak, borrowed_peak=borrowed), 'wrong allocation summary')
     require(transfers == run['stats']['read_bytes'], 'read total mismatch')

@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## What happens when all eight lanes read bank 7?
+
+[Explore the bank grants](lanes.html) in the extracted ZIP. At step 7, toggle **Rotate A** and watch eight reads collapse into one clock. The 24 × 9 × 24 job falls from **2,136 to 1,633 simulated clocks** at the same 180 B input capacity. Rotating both operands brings back all 504 bank stalls. [Trace the addresses and the K = 16 reversal](docs/BANKING.md) or [inspect the 12 runs](examples/lanes.csv).
+
 ## Reuse a panel before the final multiply
 
 [Step through the shared port](recycle.html) in an extracted copy. At clock 156 the first tile still has work to do, but its B input slot is free. Reusing it cuts the 8 × 8 job from **2,044 to 1,984 simulated clocks** at the same 276 B input budget. [Check the byte accounting and the 36 → 40 clock counterexample](docs/RECYCLE.md). This baseline assumes free address remapping.

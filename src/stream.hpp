@@ -163,6 +163,62 @@ class Stream {
     struct Move { int clock, offset; std::vector<std::int8_t> bytes; };
     std::vector<Move> moves;
 
+    // A and B have disjoint single-ported banks. The panel vectors use
+    // logical offsets. Rotating each word permutes only its bank indices.
+    struct Grant { int clock, lane, bank, offset, value; };
+    std::vector<Grant> grants;
+    int bank_waits = 0, bank_reads = 0, max_rounds = 0;
+    unsigned busy[2] = {};
+
+    int claim(int side, int offset) {
+        int skew = side ? cfg.skew_b : cfg.skew_a;
+        int bank = (offset + (offset/cfg.banks)*skew) % cfg.banks;
+        unsigned bit = 1u << bank;
+        if (busy[side] & bit) return -1;
+        busy[side] |= bit;
+        return bank;
+    }
+
+    void claim_write(int side, int begin, int end) {
+        for (int pos=begin; pos<end; ++pos)
+            if (claim(side,pos)<0) throw std::logic_error("bank write conflict");
+    }
+
+    void bank_step(Mesh& mesh, const Panels& inputs, int id, int step, int resident) {
+        const auto& t = tiles[id];
+        std::vector<Token> lanes(2*cfg.size);
+        int rounds = 0;
+        bool waiting;
+        do {
+            edge();
+            waiting = false;
+            ++rounds;
+            for (int lane=0; lane<2*cfg.size; ++lane) {
+                int side = lane/cfg.size, index = lane%cfg.size;
+                int q = step-index;
+                if (index >= (side ? t.w : t.h) || q<0 || q>=p.k || lanes[lane].q>=0)
+                    continue;
+                int off = side ? q*t.w+index : index*p.k+q;
+                int bank = claim(side,off);
+                if (bank<0) {
+                    waiting = true;
+                    continue;
+                }
+                int value = (side ? inputs.b : inputs.a).at(off);
+                lanes[lane] = {q,value};
+                ++bank_reads;
+                if (cfg.trace) grants.push_back({s.cycles,lane,bank,off,value});
+            }
+            lookahead(id);
+            if (waiting) ++bank_waits;
+            else mesh.tick_pins(t,step,lanes);
+            observe(mesh,t,id,resident,!waiting);
+            read(staged,waiting ? "stall" : "mac",id,step);
+            if (cfg.recycle) account(resident,staged.size());
+        } while (waiting);
+        max_rounds = std::max(max_rounds,rounds);
+    }
+
     bool pending_copy() const { return cursor < int(prefix.size()); }
 
     void copy_step() {
@@ -172,6 +228,7 @@ class Stream {
         if (!cfg.copy_width || bank.size()<prefix.size() || int(bank.size())>slot())
             throw std::logic_error("bad prefix destination");
         int end = std::min(cursor+cfg.copy_width,int(prefix.size()));
+        if (cfg.banks) claim_write(staged.a.empty(),cursor,end);
         if (cfg.trace) moves.push_back({s.cycles,cursor,{prefix.begin()+cursor,prefix.begin()+end}});
         std::copy(prefix.begin()+cursor,prefix.begin()+end,bank.begin()+cursor);
         copied += end-cursor;
@@ -319,6 +376,7 @@ class Stream {
 
     // Sample reset before any other action at this edge.
     void edge() {
+        if (cfg.banks) busy[0] = busy[1] = 0;
         if (s.cycles != reset_clock) return;
         if (!cfg.retry_table.empty()) {
             if (s.cycles<cfg.read_bits+cfg.repeat_after) throw std::invalid_argument("incomplete read history");
@@ -378,6 +436,7 @@ class Stream {
                 for (int x : port.bytes) prefix.push_back(std::int8_t(x));
                 v.resize(prefix.size()); // invalid positions, never read by the mesh
             } else {
+                if (cfg.banks) claim_write(port.panel=='B',port.offset,port.offset+int(port.bytes.size()));
                 if (cfg.copy_width && port.early) direct += int(port.bytes.size());
                 for (int x : port.bytes) v.push_back(std::int8_t(x));
             }
@@ -544,6 +603,10 @@ class Stream {
                     read(staged,"stall",id,step);
                     if (cfg.recycle) account(resident,staged.size());
                 }
+                if (cfg.banks) {
+                    bank_step(mesh,inputs,id,step,resident);
+                    continue;
+                }
                 edge();
                 lookahead(id);
                 mesh.tick_cached(p.k,t,step,inputs);
@@ -640,6 +703,13 @@ public:
         o << std::boolalpha
           << R"({"policy":"resume","stage":)" << cfg.stage
           << R"(,"bandwidth":)" << cfg.bandwidth;
+        if (cfg.banks)
+            o << R"(,"banking":{"count":)" << cfg.banks
+              << R"(,"skew_a":)" << cfg.skew_a << R"(,"skew_b":)" << cfg.skew_b
+              << R"(,"reads":)" << bank_reads << R"(,"waits":)" << bank_waits
+              << R"(,"rounds_max":)" << max_rounds
+              << R"(,"slot_bytes":)" << ((slot()+cfg.banks-1)/cfg.banks)*cfg.banks
+              << R"(,"lane_bytes":)" << 2*cfg.size << '}';
         if (cfg.copy_width)
             o << R"(,"copy":{"width":)" << cfg.copy_width
               << R"(,"order":")" << cfg.copy_order
@@ -740,7 +810,7 @@ public:
         if (cfg.inspect) inspection(o);
         o << R"(,"trace":[)";
         const char* digits = "0123456789abcdef";
-        std::size_t move=0;
+        std::size_t move=0, grant=0;
         int tick=0;
         for (const auto& f : log) {
             if (tick) o << ',';
@@ -753,6 +823,17 @@ public:
               << R"(,"early":)" << b.early << R"(,"data":")";
             for (int x : b.bytes) o << digits[(x&255)>>4] << digits[x&15];
             o << '"';
+            if (grant<grants.size() && grants[grant].clock==tick-1) {
+                o << R"(,"grants":[)";
+                bool first = true;
+                while (grant<grants.size() && grants[grant].clock==tick-1) {
+                    const auto& g = grants[grant++];
+                    if (!first) o << ',';
+                    first = false;
+                    o << '[' << g.lane << ',' << g.bank << ',' << g.offset << ',' << g.value << ']';
+                }
+                o << ']';
+            }
             if (move<moves.size() && moves[move].clock==tick-1) {
                 const auto& m = moves[move++];
                 o << R"(,"copy":{"offset":)" << m.offset << R"(,"data":")";

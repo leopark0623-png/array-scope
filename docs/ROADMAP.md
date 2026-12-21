@@ -146,7 +146,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — one slot writer
 
-[Finite prefix copying](COPY.md) preserves the 60-clock gain when copies overlap stores. Keep the 110 → 112 reversal as a regression. Next, constrain addresses to bank boundaries and check whether an unaligned suffix or a simultaneous lane read needs a stall. Preserve the fixed-address baseline and use the same bank rules for both policies.
+[Finite prefix copying](COPY.md) preserves the 60-clock gain when copies overlap stores. Keep the 110 → 112 reversal as a regression. The bank experiment below uses the same access rules for the fixed-stage and recycle policies.
+
+## Verified milestone — bank conflicts
+
+[Single-port banks](BANKING.md) now hold the mesh until every requested byte arrives. Keep both the 503-clock saving and the 62-clock penalty as regressions. The model requires aligned widths. Next, split unaligned writes across words, bound the pending storage, and test that a blocked second fragment cannot duplicate a byte or release an incompletely written panel.
 
 ## Next experiment — hardware comparison and capture quality
 
