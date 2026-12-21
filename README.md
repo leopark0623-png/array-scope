@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a write pass a stalled read?
+
+[Replay the two channels](ports.html). At clock 334 a write succeeds while a read waits. The same input loss costs **488 clocks on one shared port and 478 on split channels**. Across 1,020 burst trials, separating reads and writes during retry cuts late completions from **677 to 425**. Even a shared controller told which byte will stall misses 633 within the tested wait and cap choices. The extra port doubles peak aggregate bandwidth. [Reproduce the comparison and inspect its limits](docs/PORTS.md).
+
 ## Can the controller hide a one-clock table read?
 
 [Try the lookup timing lab](lookup.html). Read two candidate rows before reset, then choose by clock parity. Compared with a serial lookup, the paired model cuts late completions from **449 to 224 out of 3,190** at the cost of a wider read and 22 temporary data bits. Sharing the existing idle clock instead gives 319. The advantage depends on the pattern of read grants. Switch to the burst pattern to see it shrink or reverse on individual inputs.
@@ -241,6 +245,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Retry port tests](tests/test_ports.py) cover independent holds, post-store drain, invalid options, corrupted traces and the shared minimum. [Viewer checks](tests/ports.cjs) cover 3,400 matched selections. The [full port sweep](docs/PORTS.md#reproduce-the-comparison) is separate from the quick fixture checks.
 - [Lookup tests](tests/test_lookup.py) cover row capture, the last legal setup clock, invalid configurations and joint optima. [Viewer checks](tests/lookup.cjs) cover 15,300 completions. Run the [optional replay and fixture check](docs/LOOKUP.md#reproduce) to regenerate these comparisons separately.
 - [Prefetch tests](tests/test_pressure.py) check per-tile admission and trace integrity across 72 seeded configurations. The [viewer checks](tests/pressure.cjs) compare 2,040 retry pairs. The [calendar audit](examples/check_caps.py) covers 432 candidate vectors at two lookup costs.
 - [Sampling tests](tests/test_windows.py) cover held-out read patterns, short demand, metadata mutations and capture boundaries. The [viewer checks](tests/windows.cjs) score 4,620 choices. Run [closed-loop validation](examples/replay_windows.py) for a C++ replay of each choice.

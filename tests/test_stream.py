@@ -13,7 +13,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
                 early=False, data="")
 
 
-def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None):
+def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -71,7 +71,18 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
             begin = len(trace)
             ahead = queues[tile+1]
             limit = caps[tile] if caps is not None and ahead else space
-            while (ahead and len(trace) < begin + len(window)
+            # Schedule C independently, starting right after compute.
+            # Overlay A/B reservations on the resulting clock intervals.
+            stores = []
+            stop = begin+len(window)
+            if dual:
+                trace.extend([None]*len(window))
+                for beat in results[tile]:
+                    reserve(beat, 'store')
+                stores = trace[stop:]
+                del trace[begin:]
+                stop += len(stores)
+            while (ahead and len(trace) < stop
                    and fill + len(ahead[0][2]) <= limit):
                 reserve(ahead.pop(0), 'drain', True)
             for pos, (phase, step) in enumerate(window, begin):
@@ -79,15 +90,28 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                     trace.append(sample(start+pos, phase, tile, step, fill))
                 else:
                     trace[pos].update(phase=phase, step=step)
-            for beat in results[tile]:
-                reserve(beat, 'store')
+            if dual:
+                for pos,store in enumerate(stores,begin+len(window)):
+                    if pos<len(trace):
+                        e = trace[pos]
+                        store['input'] = {key:e[key] for key in ('panel','target','offset','ready','data')}
+                        store['fill'] = e['fill']
+                        trace[pos] = store
+                    else:
+                        store['fill'] = fill
+                        trace.append(store)
+            else:
+                for beat in results[tile]:
+                    reserve(beat, 'store')
         return trace
 
     log = schedule(0)
     if 0 <= reset < len(log):
         log = log[:reset] + [sample(reset, 'reset')] + schedule(reset+1)
-    fired = [f for f in log if f['ready']]
-    stats = dict(cycles=len(log), blocked=sum(f['valid'] for f in log)-len(fired),
+    channels = log+[dict(f['input'],early=True,valid=True,phase='store')
+                    for f in log if 'input' in f]
+    fired = [f for f in channels if f['ready']]
+    stats = dict(cycles=len(log), blocked=sum(f['valid'] for f in channels)-len(fired),
                  drain=sum(f['phase'] == 'drain' for f in log),
                  prefetched=sum(len(f['data'])//2 for f in fired if f['early']),
                  peak_bytes=max(f['fill'] for f in log),

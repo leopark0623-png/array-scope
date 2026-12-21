@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Port overlap</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf2f5;color:#122f45;margin:0;font:15px/1.48 Arial,sans-serif}
+main{max-width:1050px;margin:auto;padding:26px 3%}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header,small,label{font:bold 12px/1.5 monospace;text-transform:uppercase;letter-spacing:.035em}
+header{border-bottom:1px solid #bfd0d9;padding-bottom:12px}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,4.4vw,46px);line-height:1.08;letter-spacing:-.05em;margin:24px 0 10px}
+h2{font-size:20px;letter-spacing:-.03em}p,footer{color:#405d70;font-size:14px}.intro{font-size:16px;max-width:760px}
+section{padding:18px;border:1px solid #cedae1;border-radius:12px;background:white;min-width:0}
+nav{justify-content:flex-start;margin:18px 0 12px}
+button,select{font:600 14px Arial;cursor:pointer;background:white;border:1px solid #9bb3c4;color:#16364e;border-radius:6px;padding:9px;max-width:100%}
+select{display:block;width:100%;margin:5px 0 14px}
+button:hover,select:hover{background:#e2f0f7}
+:focus-visible{outline:3px solid #368ad3;outline-offset:2px}
+nav button[aria-pressed=true]{background:#12324a;color:white;border-color:#12324a}
+.grid{display:grid;grid-template-columns:1.22fr 1fr;gap:12px;margin-bottom:12px}
+#score{font:bold 23px/1.2 Arial;letter-spacing:-.035em;margin:10px 0}
+.bar{margin:12px 0;font-size:14px}
+.track{background:#edf2f5;height:9px;border-radius:4px;overflow:hidden;margin-top:4px}
+.track b{display:block;height:100%;background:#137767}
+.bar:first-child b{background:#ac4e32}
+.bar:nth-child(4) b{background:#6a7496}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right}td,th{padding:6px 0;border-bottom:1px solid #e1eaef}
+td:first-child,th:first-child{text-align:left}
+.good,.late{font-weight:bold;color:#056454}.late{color:#a03b23}
+#note,#meta,footer{margin-top:12px}
+#legend{font-size:13px;margin:4px 0 12px}
+.ticks{display:grid;grid-template-columns:48px repeat(9,1fr);gap:4px;align-items:center;text-align:center;font:600 13px/2 monospace}
+.ticks span{background:#f1f5f8;border-radius:4px}
+.ticks .go{background:#c5f1e4;color:#075243}
+.ticks .hold{background:#ffe4ca;color:#79341e}
+.ticks .deny{background:#993823;color:white}
+.ticks .mark{background:#19354b;color:white}
+h3{margin:12px 0 6px;font-size:15px}
+#detail{margin:8px 0}
+#story{margin:13px 0 0}
+@media(max-width:760px){.grid{grid-template-columns:1fr}section{padding:13px}.ticks{grid-template-columns:28px repeat(9,1fr);gap:2px;font-size:clamp(10px,2.7vw,13px)}}
+</style>
+<main>
+<header><span>ArrayScope / Memory</span><span>Cycle model · Synthetic data</span></header>
+<h1>Can a write pass a stalled read?</h1>
+<p class="intro">Give stores their own channel during retry. Keep the same matrix jobs, 187 bytes of reserved payload and one byte per channel per clock. Compare each input byte under the same loss of service.</p>
+<nav aria-label="Periodic read mask">
+<button id="burst">000111 · Burst</button>
+<button id="long">00001111 · Longer burst</button>
+<button id="fit">001101 · Fitted</button>
+</nav>
+<div class="grid">
+<section>
+<small>Late after 479 clocks · One denial per run</small>
+<div id="score" aria-live="polite"></div>
+<div id="bars"></div>
+<p id="note"></p>
+</section>
+<section>
+<label for="start">Start · Read / write / commit offsets</label>
+<select id="start"></select>
+<label for="beat">Denied input · Zero-based tile and byte</label>
+<select id="beat"></select>
+<table><thead><tr><th>Clocks</th><th>Clean</th><th>Denied</th></tr></thead><tbody id="detail"></tbody></table>
+<p id="meta" aria-live="polite"></p>
+</section>
+</div>
+<section>
+<div class="line"><h2>Replay a rescued deadline</h2><button id="jump">Select this case ↑</button></div>
+<p id="legend">Fixed example per mask. Each column is one absolute clock. Cells show hex bytes. Green transfers, orange holds, red marks the denied read. A dot means idle.</p>
+<div id="strips"></div>
+<p id="story"></p>
+</section>
+<footer>Both capped designs use the same paired lookup. Full allows all three staging bytes. The shared minimum assumes advance knowledge of the denied byte and searches only waits and prefetch limits. Independent channels double peak aggregate bandwidth. Port logic, timing and area are outside this model.</footer>
+</main>
+<script src="examples/ports.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const names=['Shared · capped','Split · capped','Split · full','Shared minimum'];
+const masks=['000111','00001111','001101'],buttons=['burst','long','fit'];
+const offsets=i=>[Math.floor(i/10),Math.floor(i/5)%2,i%5].join(' / ');
+const label=j=>{const [tile,panel,byte]=ports.labels[j-1];return 'Tile '+tile+' · '+panel+'['+byte+']'};
+const options=items=>items.map((v,i)=>'<option value="'+i+'">'+v+'</option>').join('');
+el('beat').innerHTML=options(ports.labels.map((_,i)=>label(i+1)));
+let selected;
+function detail(){
+  const [reset,addr,events]=selected.rows[+el('start').value],v=events[+el('beat').value+1];
+  const cell=x=>'<td class="'+(x>479?'late':'good')+'">'+x+'</td>';
+  el('detail').innerHTML=names.slice(0,v.length-1).map((name,i)=>{
+    const k=i===3?4:i;
+    return '<tr><td>'+name+'</td>'+cell(events[0][k])+cell(v[k])+'</tr>';
+  }).join('');
+  el('meta').textContent='Reset at '+reset+' · row '+addr+' · '+v[3]+' simultaneous transfers on the capped split design. Green meets the deadline.';
+}
+function jump(){
+  const [i,j]=selected.example;
+  el('start').value=i;el('beat').value=j-1;detail();
+}
+function replay(){
+  const [i,j,times,strips]=selected.example;
+  el('strips').innerHTML=strips.map((strip,n)=>{
+    const tick=times[n],end=selected.rows[i][2][j][n];
+    const line=(title,fmt)=>'<b>'+title+'</b>'+strip.map((pair,k)=>fmt(pair,k)).join('');
+    const clocks=line('CLK',(_,k)=>'<span class="'+(k===3?'mark':'')+'">'+(tick+k-3)+'</span>');
+    const lane=m=>line(m?'C':'IN',(pair,k)=>{
+      const f=pair[m];
+      if(!f)return '<span>·</span>';
+      const status=f[4]?'go':k===3&&!m?'deny':'hold';
+      return '<span class="'+status+'" title="Tile '+f[0]+' '+f[1]+'['+f[2]+'] '+status+'">'+f[3]+'</span>';
+    });
+    return '<h3>'+(n?'Split':'Shared')+' · '+end+' clocks</h3><div class="ticks">'+clocks+lane(0)+lane(1)+'</div>';
+  }).join('');
+  const read=strips[1][3][0],store=strips[1][3][1];
+  el('story').textContent=offsets(i)+' · '+label(j)+'. At clock '+times[1]+' the split design writes 0x'+store[3]+' while holding 0x'+read[3]+'. The shared design reaches the same input at clock '+times[0]+'.';
+}
+function show(p){
+  buttons.forEach((id,i)=>el(id).setAttribute('aria-pressed',i===p));
+  selected=ports.data[masks[p]];
+  const rows=selected.rows,trials=rows.flatMap(r=>r[2].slice(1));
+  const indices=p===0?[0,1,2,4]:[0,1,2];
+  const late=indices.map(k=>trials.filter(v=>v[k]>479).length);
+  const clean=indices.map(k=>rows.filter(r=>r[2][0][k]>479).length);
+  const saved=trials.filter(v=>v[0]>479&&v[1]<=479).length;
+  const lost=trials.filter(v=>v[0]<=479&&v[1]>479).length;
+  el('score').textContent=saved+' saved · '+lost+' newly late';
+  el('bars').innerHTML=late.map((v,i)=>'<div class="bar"><div class="line">'+names[i]+'<strong>'+v+' / '+trials.length+'</strong></div><div class="track"><b style="width:'+100*v/trials.length+'%"></b></div></div>').join('');
+  el('note').textContent='With no denial, '+clean[0]+' of '+rows.length+' starts already miss on the shared port and '+clean[1]+' miss with split ports and identical caps. Each start has 17 matched trials.';
+  el('start').innerHTML=options(rows.map((_,i)=>offsets(i)));
+  jump();replay();
+}
+buttons.forEach((id,i)=>el(id).onclick=()=>show(i));
+el('start').onchange=el('beat').onchange=detail;
+el('jump').onclick=()=>{jump();el('start').focus()};
+show(0);
+</script>
+</html>

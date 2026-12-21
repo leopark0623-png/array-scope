@@ -51,6 +51,7 @@ viewer:
 	node tests/windows.cjs
 	node tests/pressure.cjs
 	node tests/lookup.cjs
+	node tests/ports.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check

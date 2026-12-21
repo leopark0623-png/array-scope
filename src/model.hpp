@@ -15,7 +15,7 @@ struct Config {
     bool retain = false, prepare_pair = false;
     int capacity = -1;
     std::vector<std::pair<int,int>> later_splits;
-    int switch_cost = 0, retry_wait = 0;
+    int switch_cost = 0, retry_wait = 0, retry_ports = 1;
     std::string commit_ready = "1";
     int reset_at = -1, deny_read_at = -1;
     // Event-driven cancellation and a lookup indexed only by past transfers.

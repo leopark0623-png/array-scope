@@ -21,6 +21,8 @@ struct Sample {
     bool ready;
     Beat beat;
     int generation, pending, visible;
+    Beat concurrent{};
+    bool read_ready = false;
 };
 
 struct StreamStats {
@@ -192,9 +194,11 @@ class Stream {
         return true;
     }
 
-    void record(const char* phase, int id, int step, bool accepted) {
+    void record(const char* phase, int id, int step, bool accepted,
+                const Beat* concurrent = nullptr, bool read_ready = false) {
         if (cfg.trace) {
             payload += int(port.bytes.size());
+            if (concurrent) payload += int(concurrent->bytes.size());
             if (s.cycles >= 100000 || payload > 2000000)
                 throw std::invalid_argument("stream trace limit exceeded");
             if (cfg.retain) {
@@ -207,6 +211,10 @@ class Stream {
             }
             log.push_back({phase,id,step,staged.size(),accepted,port,generation,
                            sink.buffered(),sink.visible()});
+            if (concurrent) {
+                log.back().concurrent = *concurrent;
+                log.back().read_ready = read_ready;
+            }
         }
         if (s.cycles<cfg.read_bits) {
             const bool read = accepted && (port.panel=='A' || port.panel=='B');
@@ -226,6 +234,7 @@ class Stream {
         }
         ++s.cycles;
         if (port.valid() && !accepted) ++s.blocked;
+        if (concurrent && concurrent->valid() && !read_ready) ++s.blocked;
         if (accepted) port = Beat{};
     }
 
@@ -279,7 +288,7 @@ class Stream {
             port.bytes.push_back(left ? p.a[t.i+x/p.k][x%p.k] : p.b[x/t.w][t.j+x%t.w]);
     }
 
-    void read(Panels& dest, const char* phase, int id, int step) {
+    bool transfer(Panels& dest, int id) {
         bool fire = handshake();
         if (fire) {
             auto& v = port.panel == 'A' ? dest.a : dest.b;
@@ -294,6 +303,11 @@ class Stream {
                 if (dest.size() > split(generation).second) throw std::logic_error("stage overflow");
             }
         }
+        return fire;
+    }
+
+    void read(Panels& dest, const char* phase, int id, int step) {
+        const bool fire = transfer(dest,id);
         record(phase,id,step,fire);
     }
 
@@ -301,6 +315,11 @@ class Stream {
     void write(int id, const Matrix& sums) {
         const auto& t = tiles[id];
         const int length = 4*t.h*t.w;
+        const bool dual = generation==2 && cfg.retry_ports==2;
+        Beat input;
+        // Preserve a read held across the final multiply. C now has its
+        // own channel and cannot withdraw or displace this input offer.
+        if (dual) std::swap(input,port);
         int sent = 0;
         while (sent < length) {
             edge();
@@ -324,7 +343,29 @@ class Stream {
                 sent += int(port.bytes.size());
                 s.write_bytes += int(port.bytes.size());
             }
-            record("store",id,-1,fire);
+            bool loaded = false;
+            if (dual) {
+                std::swap(input,port);
+                request(id+1,staged,true);
+                loaded = transfer(staged,id);
+                std::swap(input,port);
+            }
+            record("store",id,-1,fire,input.valid() ? &input : nullptr,loaded);
+            if (loaded) input = Beat{};
+        }
+        // A short store can finish before a blocked input. Stop issuing
+        // fresh offers, but retire this beat before remapping the stage.
+        if (input.valid()) {
+            std::swap(port,input);
+            drain(id);
+        }
+    }
+
+    void drain(int id) {
+        while (port.valid()) {
+            edge();
+            ++s.drain;
+            read(staged,"drain",id,-1);
         }
     }
 
@@ -411,12 +452,7 @@ class Stream {
             }
             mesh.retire(t,sums,p.k);
             cache.release(t,std::move(inputs));
-            // Store has priority over new reads, never over a held offer.
-            while (port.valid()) {
-                edge();
-                ++s.drain;
-                read(staged,"drain",id,-1);
-            }
+            if (generation!=2 || cfg.retry_ports==1) drain(id);
             write(id,sums);
         }
         publish();
@@ -526,6 +562,7 @@ public:
             o << R"(,"footprint":{"bank_a":)" << bank_a << R"(,"bank_b":)" << bank_b
               << R"(,"slot":)" << slot_bytes << R"(,"capacity":)" << reserved
               << R"(,"peak_live":)" << peak_live << '}';
+        if (cfg.retry_ports==2) o << R"(,"retry_ports":2)";
         if (denied) o << R"(,"denied_read_at":)" << cfg.deny_read_at;
         if (cfg.reset_after) o << R"(,"reset_after":)" << cfg.reset_after;
         if (decision>=0) {
@@ -588,6 +625,14 @@ public:
               << R"(,"early":)" << b.early << R"(,"data":")";
             for (int x : b.bytes) o << digits[(x&255)>>4] << digits[x&15];
             o << '"';
+            if (f.concurrent.valid()) {
+                const auto& a = f.concurrent;
+                o << R"(,"input":{"panel":")" << a.panel << R"(","target":)" << a.tile
+                  << R"(,"offset":)" << a.offset << R"(,"ready":)" << f.read_ready
+                  << R"(,"data":")";
+                for (int x : a.bytes) o << digits[(x&255)>>4] << digits[x&15];
+                o << "\"}";
+            }
             if (cfg.retain) {
                 const auto& u = usage.at(tick-1);
                 o << R"(,"cache_bytes":)" << u.cache << R"(,"visible_bytes":)" << u.visible

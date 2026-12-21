@@ -13,6 +13,8 @@ def identity(e):
 def transfers(run):
     out = {}
     for e in run['trace']:
+        if 'input' in e:
+            e = dict(e['input'],cycle=e['cycle'],generation=e['generation'],early=True)
         if read(e):
             key = identity(e)
             if key in out:

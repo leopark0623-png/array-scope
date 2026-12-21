@@ -104,7 +104,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Lookup timing](LOOKUP.md) separates serial, shared and prepared lookups. Preserve the last legal capture edge and both held-out masks. At constant average read bandwidth, paired retry misses range from 113 to 677 out of 1,020. Retain the 478 versus 488 burst counterexample.
 
-## Next experiment — hardware comparison and burst tolerance
+## Verified milestone — independent retry channels
+
+[Port overlap](PORTS.md) bounds the shared retry with advance knowledge of the lost byte. Preserve the 633-miss lower bound, 488 versus 478 case, simultaneous holds and last-store drain. Fixed caps with split ports reduce burst misses from 677 to 425 and longer-burst misses from 977 to 242. Keep the prefix-time counterfactual separate from implementable policies.
+
+## Next experiment — hardware comparison and bandwidth cost
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Separate the burst penalty incurred before reset from the portion a retry can still recover. Bound the best completion under every wait and cap vector with the burst mask. Compare a causal policy to that bound, include clean misses and test a new unseen service trace. Keep the fault targets matched. Avoid using the fitted read-spacing formula on other patterns.
+2. Separate the benefit of independent pending offers from simultaneous transfers. Keep a single accepted byte per clock with two pending channels and deterministic arbitration. Specify readiness at the grant boundary, verify held beats through contention, and replay the same logical faults and clean controls before comparing with both baselines. Include long stalls and possible starvation.

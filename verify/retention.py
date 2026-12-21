@@ -56,7 +56,8 @@ def annotate(log,job,gen,first_bytes,opts):
                  cache_bytes=cache,live=cache+staged+published+e['pending'])
 
 
-def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=None,repeat=0,caps=None,prepare=False):
+def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=None,repeat=0,caps=None,prepare=False,dual=False):
+    require(run.get('retry_ports',1)==(2 if dual else 1),'wrong retry ports')
     require(not repeat or controller is not None,'repeat without controller')
     require(run.get('denied_read_at')==deny,'wrong denied read clock')
     require(run.get('retry_wait',0)==wait,'wrong retry wait')
@@ -117,7 +118,8 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=Non
             word = sample_history()
             chosen = caps[(word*modulus+reset%modulus)%len(caps)]
             require(run.get('retry_caps')==list(chosen),'wrong tile limits')
-        result,origins,log = calendar(job,start+delay,gen,*local,deny=deny,caps=chosen)
+        result,origins,log = calendar(job,start+delay,gen,*local,deny=deny,caps=chosen,
+                                      dual=dual and gen==2)
         routes.append(reference(job,d,order)[2])
         annotate(log,job,gen,cap['bank_a'],local)
         size = 4*len(job[0])*len(job[1][0])
@@ -164,6 +166,8 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=Non
     if deny is not None:
         require(0<=deny<len(expected) and read[deny%len(read)]=='1','unavailable read slot')
         frame = expected[deny]
+        if 'input' in frame:
+            frame = dict(frame['input'],valid=True)
         require(frame['panel'] in ('A','B') and frame['valid'] and not frame['ready'],
                 'target did not hold an input offer')
     require(len(run['trace'])==run['stats']['cycles']==len(expected),'length mismatch')
@@ -182,13 +186,18 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=Non
                 stores.append([e['cycle'],indices[e['offset']+lane],value])
     require(len(stores)==run['stats']['write_bytes']==cap['bank_a']+discarded+final_size,
             'wrong write count')
-    reads = [e for e in expected if e['panel'] in ('A','B') and e['ready']]
+    extra = [dict(e['input'],valid=True,early=True) for e in expected if 'input' in e]
+    channels = expected+extra
+    reads = [e for e in channels if e['panel'] in ('A','B') and e['ready']]
     require(run['stats']['read_bytes']==sum(len(e['data'])//2 for e in reads),
             'wrong read count')
     require(run['stats']['prefetched']==sum(len(e['data'])//2 for e in reads if e['early']),
             'wrong prefetch count')
-    require(run['stats']['blocked']==sum(e['valid'] and not e['ready'] for e in expected),
+    require(run['stats']['blocked']==sum(e['valid'] and not e['ready'] for e in channels),
             'wrong blocked count')
+    require(run['stats']['drain']==sum(e['phase']=='drain' for e in expected),
+            'wrong drain count')
+    require(run['stats']['peak_bytes']==max(e['fill'] for e in expected),'wrong peak fill')
     if 'stores' in run:
         require(run['stores']==stores,'store mismatch')
     cap['peak_live'] = max(e['live'] for e in expected)

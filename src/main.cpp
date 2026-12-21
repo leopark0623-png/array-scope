@@ -36,6 +36,7 @@ Config options(int argc, char** argv) {
         else if (key == "--reset-after") c.reset_after = number(s,1,1000000000,key);
         else if (key == "--repeat-after") c.repeat_after = number(s,1,64,key);
         else if (key == "--read-bits") c.read_bits = number(s,0,6,key);
+        else if (key == "--retry-ports") c.retry_ports = number(s,1,2,key);
         else if (key == "--prepare-pair") c.prepare_pair = number(s,0,1,key);
         else if (key == "--retry-caps") {
             std::string_view rest(s);
@@ -125,6 +126,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--reset-after requires retention without --reset-at");
     if (c.repeat_after && (!c.read_bits || c.repeat_after<c.read_bits))
         throw std::invalid_argument("require non-overlapping read windows");
+    if (seen.count("--retry-ports") && (!c.retain || !c.reset_after))
+        throw std::invalid_argument("retry ports require an event-triggered retained retry");
     if (c.prepare_pair && (!c.read_bits || c.retry_table.size()!=(2u << c.read_bits)))
         throw std::invalid_argument("pair preparation needs read bits and two rows per history");
     if (!c.retry_caps.empty() && (c.retry_table.empty() ||
