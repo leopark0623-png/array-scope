@@ -56,7 +56,9 @@ def annotate(log,job,gen,first_bytes,opts):
                  cache_bytes=cache,live=cache+staged+published+e['pending'])
 
 
-def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=None,repeat=0,caps=None,prepare=False,dual=False):
+def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=None,repeat=0,caps=None,prepare=False,dual=False,priority=False):
+    require(not priority or dual,'arbitration requires concurrent offers')
+    require(run.get('write_priority',False) is priority,'wrong arbitration mode')
     require(run.get('retry_ports',1)==(2 if dual else 1),'wrong retry ports')
     require(not repeat or controller is not None,'repeat without controller')
     require(run.get('denied_read_at')==deny,'wrong denied read clock')
@@ -119,7 +121,7 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=Non
             chosen = caps[(word*modulus+reset%modulus)%len(caps)]
             require(run.get('retry_caps')==list(chosen),'wrong tile limits')
         result,origins,log = calendar(job,start+delay,gen,*local,deny=deny,caps=chosen,
-                                      dual=dual and gen==2)
+                                      dual=dual and gen==2,priority=priority and gen==2)
         routes.append(reference(job,d,order)[2])
         annotate(log,job,gen,cap['bank_a'],local)
         size = 4*len(job[0])*len(job[1][0])
@@ -167,6 +169,7 @@ def check(run,jobs,opts,reset,splits=None,cost=0,wait=0,controller=None,deny=Non
         require(0<=deny<len(expected) and read[deny%len(read)]=='1','unavailable read slot')
         frame = expected[deny]
         if 'input' in frame:
+            require(not frame['input'].get('contended'),'denied read had no grant')
             frame = dict(frame['input'],valid=True)
         require(frame['panel'] in ('A','B') and frame['valid'] and not frame['ready'],
                 'target did not hold an input offer')

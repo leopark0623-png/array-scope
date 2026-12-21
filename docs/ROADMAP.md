@@ -108,7 +108,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Port overlap](PORTS.md) bounds the shared retry with advance knowledge of the lost byte. Preserve the 633-miss lower bound, 488 versus 478 case, simultaneous holds and last-store drain. Fixed caps with split ports reduce burst misses from 677 to 425 and longer-burst misses from 977 to 242. Keep the prefix-time counterfactual separate from implementable policies.
 
-## Next experiment — hardware comparison and bandwidth cost
+## Verified milestone — a single path with two pending requests
+
+[Write priority](ARBITRATION.md) matches split elapsed time on 15,654 of 15,840 cases across 13 balanced masks. Preserve the phase lock at clock 333, read acceptance at 365, and the six differences hidden by the deadline count on 00011101. Keep the sufficient slot test separate from empirical ties.
+
+## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
-2. Separate the benefit of independent pending offers from simultaneous transfers. Keep a single accepted byte per clock with two pending channels and deterministic arbitration. Specify readiness at the grant boundary, verify held beats through contention, and replay the same logical faults and clean controls before comparing with both baselines. Include long stalls and possible starvation.
+2. Check the mesh boundary stimulus independently before connecting the complete memory schedule. Include held valid operands, consecutive resets, clipped rectangles, interrupted tiles and signed extremes. Require failures for missing edges and unknown values. Keep the grant explorer as a regression for later integration.

@@ -347,7 +347,10 @@ class Stream {
             if (dual) {
                 std::swap(input,port);
                 request(id+1,staged,true);
-                loaded = transfer(staged,id);
+                // One data path can serve either pending offer. A held
+                // write consumes no slot. Denials target granted reads only.
+                if (!cfg.write_priority || !fire)
+                    loaded = transfer(staged,id);
                 std::swap(input,port);
             }
             record("store",id,-1,fire,input.valid() ? &input : nullptr,loaded);
@@ -563,6 +566,7 @@ public:
               << R"(,"slot":)" << slot_bytes << R"(,"capacity":)" << reserved
               << R"(,"peak_live":)" << peak_live << '}';
         if (cfg.retry_ports==2) o << R"(,"retry_ports":2)";
+        if (cfg.write_priority) o << R"(,"write_priority":true)";
         if (denied) o << R"(,"denied_read_at":)" << cfg.deny_read_at;
         if (cfg.reset_after) o << R"(,"reset_after":)" << cfg.reset_after;
         if (decision>=0) {
@@ -628,8 +632,12 @@ public:
             if (f.concurrent.valid()) {
                 const auto& a = f.concurrent;
                 o << R"(,"input":{"panel":")" << a.panel << R"(","target":)" << a.tile
-                  << R"(,"offset":)" << a.offset << R"(,"ready":)" << f.read_ready
-                  << R"(,"data":")";
+                  << R"(,"offset":)" << a.offset << R"(,"ready":)" << f.read_ready;
+                if (cfg.write_priority) {
+                    const bool eligible = cfg.read_ready[(tick-1)%cfg.read_ready.size()]=='1';
+                    o << R"(,"contended":)" << (f.ready && eligible);
+                }
+                o << R"(,"data":")";
                 for (int x : a.bytes) o << digits[(x&255)>>4] << digits[x&15];
                 o << "\"}";
             }

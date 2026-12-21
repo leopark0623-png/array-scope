@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## How much bandwidth does overlap need?
+
+[Step through a grant conflict](arbitration.html). With two pending offers and a single byte path, write priority cuts deadline misses from **6,370 to 1,649 in 14,960 single-denial trials**. Two independent paths miss 1,496. Across the 880 clean starts and those trials, the single path matches split completion in 15,654 cases. In one counterexample a read loses 16 consecutive opportunities. [See the timing argument, costs and replays](docs/ARBITRATION.md).
+
 ## Can a write pass a stalled read?
 
 [Replay the two channels](ports.html). At clock 334 a write succeeds while a read waits. The same input loss costs **488 clocks on one shared port and 478 on split channels**. Across 1,020 burst trials, separating reads and writes during retry cuts late completions from **677 to 425**. Even a shared controller told which byte will stall misses 633 within the tested wait and cap choices. The extra port doubles peak aggregate bandwidth. [Reproduce the comparison and inspect its limits](docs/PORTS.md).
@@ -245,6 +249,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Arbitration checks](tests/test_arbitration.py) distinguish contention from unavailable service and injected losses. The [browser audit](tests/arbitration.cjs) compares 47,520 schedules and a sample of individual edges with fresh C++ records when run with the [optional sweep](docs/ARBITRATION.md#reproduce).
 - [Retry port tests](tests/test_ports.py) cover independent holds, post-store drain, invalid options, corrupted traces and the shared minimum. [Viewer checks](tests/ports.cjs) cover 3,400 matched selections. The [full port sweep](docs/PORTS.md#reproduce-the-comparison) is separate from the quick fixture checks.
 - [Lookup tests](tests/test_lookup.py) cover row capture, the last legal setup clock, invalid configurations and joint optima. [Viewer checks](tests/lookup.cjs) cover 15,300 completions. Run the [optional replay and fixture check](docs/LOOKUP.md#reproduce) to regenerate these comparisons separately.
 - [Prefetch tests](tests/test_pressure.py) check per-tile admission and trace integrity across 72 seeded configurations. The [viewer checks](tests/pressure.cjs) compare 2,040 retry pairs. The [calendar audit](examples/check_caps.py) covers 432 candidate vectors at two lookup costs.

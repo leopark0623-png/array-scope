@@ -94,12 +94,13 @@ class PressureTests(unittest.TestCase):
             reset = next(e['cycle']+1 for e in update if e['panel']=='C' and e['ready'])
             slots,space,wait = actions[2+reset%2]
             table = '/'.join(','.join(map(str,row)) for row in caps)
-            for ports in (1,2):
-                with self.subTest(seed=i,ports=ports):
-                    proc = invoke(inputs(jobs),*args,'--retry-caps',table,'--retry-ports',str(ports))
+            for ports,priority in ((1,False),(2,False),(2,True)):
+                with self.subTest(seed=i,ports=ports,priority=priority):
+                    flags = ['--write-priority','1'] if priority else []
+                    proc = invoke(inputs(jobs),*args,'--retry-caps',table,'--retry-ports',str(ports),*flags)
                     self.assertEqual(proc.returncode,0,proc.stderr)
                     check(json.loads(proc.stdout),jobs,local,reset,(*LAYOUTS[:2],(slots,space)),
-                          COST,wait,(1,2,actions,cut),caps=caps,dual=ports==2)
+                          COST,wait,(1,2,actions,cut),caps=caps,dual=ports==2,priority=priority)
 
     def test_search_and_timing(self):
         cases = load('disturbance','study')['cases']

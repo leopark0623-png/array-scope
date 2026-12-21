@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Grant explorer</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf2f5;color:#122f45;margin:0;font:15px/1.48 Arial,sans-serif}
+main{max-width:1050px;margin:auto;padding:26px 3%}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header,small,label{font:bold 12px/1.5 monospace;text-transform:uppercase;letter-spacing:.035em}
+header{border-bottom:1px solid #bfd0d9;padding-bottom:12px}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,4.4vw,46px);line-height:1.08;letter-spacing:-.05em;margin:24px 0 10px}
+h2{font-size:20px;letter-spacing:-.03em}p,footer{color:#405d70;font-size:14px}.intro{font-size:16px;max-width:760px}
+section{padding:18px;border:1px solid #cedae1;border-radius:12px;background:white;min-width:0}
+nav{justify-content:flex-start;margin:18px 0 12px}
+button,select{font:600 14px Arial;cursor:pointer;background:white;border:1px solid #9bb3c4;color:#16364e;border-radius:6px;padding:9px;max-width:100%}
+select{display:block;width:100%;margin:5px 0 14px}
+button:hover,select:hover{background:#e2f0f7}
+:focus-visible{outline:3px solid #368ad3;outline-offset:2px}
+nav button[aria-pressed=true]{background:#12324a;color:white;border-color:#12324a}
+.grid,.inputs{display:grid;gap:12px}.grid{grid-template-columns:1.1fr 1fr;margin-bottom:12px}.inputs{grid-template-columns:repeat(3,1fr);margin-top:18px}
+.inputs label{min-width:0}
+h2{margin-bottom:7px}button{margin:2px 2px 2px 0}nav{margin:14px 0 0}#mode{display:inline-block;width:auto;margin:0 4px 9px 0}
+.track{height:10px;background:#e7eef3;margin:4px 0 10px;border-radius:4px;overflow:hidden}
+.track div{background:#1e7180;height:100%}.track:nth-child(2) div{background:#934e37}.track:nth-child(4) div{background:#5783c2}
+#bars{font-size:14px;margin:10px 0}
+table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 0;border-bottom:1px solid #dde6ea}td:first-child,th:first-child{text-align:left}
+#proof,#case,#caption{margin-top:10px}
+#clock{width:100%;accent-color:#156777;margin:15px 0}
+#lanes{display:grid;grid-template-columns:60px repeat(11,1fr);gap:4px;text-align:center;font:bold 13px/2.25 monospace}
+#lanes span{border-radius:4px;background:#eef3f7}
+#lanes .go{background:#b3efda;color:#004a37}
+#lanes .hold{background:#dce4ec;color:#455769}
+#lanes .lost{background:#ffdab0;color:#843e08}
+#lanes .deny{background:#a63820;color:white}
+#lanes .current{box-shadow:inset 0 0 0 2px #102e48}
+#lanes .tick{background:#15364b;color:white}
+#caption{font-weight:bold;color:#203e54}
+footer{margin:14px 0}
+@media(max-width:760px){.grid,.inputs{grid-template-columns:1fr}.inputs{gap:0}section{padding:12px}#lanes{font-size:11px;grid-template-columns:38px repeat(7,1fr);gap:2px}#lanes span:nth-child(12n+2),#lanes span:nth-child(12n+3),#lanes span:nth-child(12n+11),#lanes span:nth-child(12n+12){display:none}button{font-size:13px}}
+</style>
+<main>
+<header><span>ArrayScope / Grant explorer</span><span>Synthetic · INT8 · 2 × 2</span></header>
+<h1>Two requests, one byte per clock</h1>
+<p class="intro">A write gets first choice. A pending read can take any unused slot. Explore when this matches two independent paths and when a single byte has to wait through an entire tile.</p>
+<nav aria-label="Example replays">
+<button id="lock">16 consecutive conflicts</button><button id="burst">Burst recovery</button><button id="free">Opposite phases</button><button id="rare">Hidden 5-clock gap</button>
+</nav>
+<div class="inputs">
+<label>Read slots · 1 means open<select id="mask"></select></label>
+<label>Read / write / commit phase<select id="start"></select></label>
+<label>Suppress one input grant<select id="loss"></select></label>
+</div>
+<div class="grid">
+<section>
+<h2>Late after 479 clocks</h2>
+<p>All starts for this mask · one denial per trial</p>
+<div id="bars"></div>
+<p id="proof"></p>
+</section>
+<section>
+<h2>Selected replay</h2>
+<p>Elapsed clocks through commit</p>
+<table><thead><tr><th>Path</th><th>Clean</th><th>Selected</th></tr></thead><tbody id="results"></tbody></table>
+<p id="case"></p>
+</section>
+</div>
+<section>
+<div class="line"><label>Retry timeline
+<select id="mode"><option value="2">Write priority</option><option value="1">Split</option><option value="0">Shared</option></select>
+</label><div>
+<button id="back" aria-label="Previous clock">−1</button><button id="forward" aria-label="Next clock">+1</button>
+<button id="next">Next conflict</button><button id="release">Read accepted</button>
+</div></div>
+<p>Before commit · offsets within a panel or output tile. Green transfers, grey waits, orange loses arbitration, red loses a grant. A dot means idle.</p>
+<input id="clock" type="range" aria-label="Absolute clock">
+<div id="lanes"></div>
+<p id="caption" aria-live="polite"></p>
+</section>
+<footer>All designs use 187 bytes of reserved payload. Shared and priority paths transfer at most 1 B/clock. Split paths allow 2 B/clock. The same logical byte can lose service at different clocks. The browser reconstructs the retry from the C++ reset time and lookup row. No area or frequency estimates.</footer>
+</main>
+<script src="examples/arb_data.js"></script>
+<script src="arb.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const names=['Shared','Split','Write priority'],modes=['shared','split','priority'];
+const label=j=>{const [tile,panel,off]=study.labels[j];return 'Tile '+tile+' · '+panel+'['+off+']'};
+const options=items=>items.map(([v,name])=>'<option value="'+v+'">'+name+'</option>').join('');
+el('mask').innerHTML=options(Object.keys(study.data).map(m=>[m,m]));
+el('loss').innerHTML=options([[-1,'No denial'],...study.labels.map((_,j)=>[j,label(j)])]);
+let current;
+function seek(t){
+  const {start,trace}=current;
+  const pos=Math.max(0,Math.min(t-start,trace.length-1)),f=trace[pos];
+  el('clock').value=f.t;
+  const row=(name,fn)=>{
+    let s='<b>'+name+'</b>';
+    for(let d=-5;d<=5;d++){
+      const v=trace[pos+d], [kind,txt]=v?fn(v):['',''];
+      s+='<span class="'+kind+(d===0?' current':'')+'">'+txt+'</span>';
+    }
+    return s;
+  };
+  el('lanes').innerHTML=row('CLK',v=>['tick',v.t])+
+    row('IN',v=>[v.status,v.input<0?'·':study.labels[v.input].slice(1).join('')])+
+    row('C',v=>[v.write?'go':'',v.output<0?'·':v.output]);
+  const desc={go:'accepted',hold:'waiting for a read slot',lost:'deferred by a write',deny:'grant suppressed'};
+  const read=f.input<0?'No input offer':label(f.input)+' '+desc[f.status];
+  el('caption').textContent='Clock '+f.t+' · '+f.phase+' · '+read+'. '+(f.output<0?'':('Tile '+f.tile+' output byte '+f.output+(f.write?' accepted.':' held.')));
+  el('release').disabled=f.input<0||f.status==='go';
+}
+function draw(){
+  const mask=el('mask').value,index=+el('start').value,j=+el('loss').value;
+  const data=study.data[mask],total=data.starts.length*17;
+  const runs=modes.map(m=>retry(mask,index,j,m));
+  current=runs[+el('mode').value];
+  el('results').innerHTML=names.map((name,i)=>'<tr><td>'+name+'</td><td>'+retry(mask,index,-1,modes[i]).record[0]+'</td><td><b>'+runs[i].record[0]+'</b></td></tr>').join('');
+  const {record,start,trace}=current;
+  const note=['One pending offer.',record[3]+' simultaneous read/write transfers.',record[4]+' conflicts · '+record[5]+' reads accepted during stores.'];
+  el('case').textContent=names[+el('mode').value]+' · '+note[+el('mode').value]+' '+(j<0?'Clean run.':'Grant suppressed at '+record[1]+', accepted at '+record[2]+'.');
+  el('bars').innerHTML=names.map((name,i)=>'<div class="line">'+name+'<strong>'+data.late[i]+' / '+total+'</strong></div><div class="track"><div style="width:'+100*data.late[i]/total+'%"></div></div>').join('');
+  el('proof').textContent='Minimum read slots for full and short tiles are '+data.slots[0][0]+' and '+data.slots[1][0]+'. '+(data.slots.every(([a,b])=>a>=b)?'Both meet the 4 and 3 slot thresholds. Equal completion is guaranteed here.':'The 4 and 3 slot test is inconclusive. Priority and split differ in '+data.different+' of '+(total+data.starts.length)+' runs including clean starts.');
+  el('clock').min=start;el('clock').max=start+trace.length-1;
+  el('next').disabled=!record[4];
+  const first=trace.find(f=>f.status==='lost');
+  const focus=first||trace.find(f=>f.input>=0&&f.output>=0)||trace.find(f=>f.phase==='store');
+  seek(j>=0?record[1]:focus.t);
+}
+function choose(mask,index=0,loss=-1){
+  el('mode').value=2;el('mask').value=mask;
+  el('start').innerHTML=options(study.data[mask].starts.map((_,i)=>[i,[Math.floor(i/10),Math.floor(i/5)%2,i%5].join(' / ')]));
+  el('start').value=index;el('loss').value=loss;draw();
+}
+el('mask').onchange=()=>choose(el('mask').value);
+el('mode').onchange=el('start').onchange=el('loss').onchange=draw;
+el('clock').oninput=()=>seek(+el('clock').value);
+el('back').onclick=()=>seek(+el('clock').value-1);
+el('forward').onclick=()=>seek(+el('clock').value+1);
+el('next').onclick=()=>{
+  const matches=current.trace.filter(f=>f.status==='lost');
+  if(matches.length)seek((matches.find(f=>f.t>+el('clock').value)||matches[0]).t);
+};
+el('release').onclick=()=>{
+  const t=+el('clock').value,f=current.trace[t-current.start];
+  const accepted=current.trace.find(v=>v.t>=t&&v.input===f.input&&v.status==='go');
+  if(accepted)seek(accepted.t);
+};
+el('lock').onclick=()=>choose('01');
+el('free').onclick=()=>choose('01',5);
+el('burst').onclick=()=>choose('000111',7,8);
+el("rare").onclick=()=>choose("00011101",38,15);
+choose('01');
+</script>
+</html>

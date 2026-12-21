@@ -23,11 +23,13 @@ def read(e):
     return e['panel'] in ('A','B') and e['ready']
 
 
-def capture(binary,key,tick=None,fixed=None,bits=3,waits=WAITS,*,repeat=0,masks=MASKS,caps=None,prepare=False,dual=False):
+def capture(binary,key,tick=None,fixed=None,bits=3,waits=WAITS,*,repeat=0,masks=MASKS,caps=None,prepare=False,dual=False,priority=False):
     actions = [(2,3,w if fixed is None else fixed) for w in waits]
     local,args = command(shift(masks,key),LAYOUTS[:2],CAPACITY,CUT,COST,bits,actions)
     if dual:
         args.extend(['--retry-ports','2'])
+    if priority:
+        args.extend(['--write-priority','1'])
     if prepare:
         args.extend(['--prepare-pair','1'])
     if caps is not None:
@@ -44,7 +46,7 @@ def capture(binary,key,tick=None,fixed=None,bits=3,waits=WAITS,*,repeat=0,masks=
     prefix = first+update
     index = 2*sum(int(read(prefix[i]) or read(prefix[i+repeat]))<<(bits-1-i)
                   for i in range(bits))+reset%2
-    check(run,JOBS,local,reset,LAYOUTS,COST,actions[index][2],(bits,2,actions,CUT),tick,repeat,caps,prepare,dual)
+    check(run,JOBS,local,reset,LAYOUTS,COST,actions[index][2],(bits,2,actions,CUT),tick,repeat,caps,prepare,dual,priority)
     return run
 
 

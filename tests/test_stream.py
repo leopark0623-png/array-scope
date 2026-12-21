@@ -1,4 +1,4 @@
-"""Independent packed-byte and absolute-time reference for the single port."""
+"""Independent packed-byte and absolute-time reference for shared and independent channels."""
 import json
 import random
 from struct import pack
@@ -13,7 +13,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
                 early=False, data="")
 
 
-def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False):
+def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -47,6 +47,8 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
         for tile, window in enumerate(windows):
             fill = 0
 
+            occupied = set()
+
             def reserve(beat, phase, early=False):
                 nonlocal fill
                 panel, off, data = beat
@@ -55,7 +57,15 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                 # Removing the first available slot leaves the mask running.
                 slots = mask[pos:] + mask[:pos]
                 wait = slots.index('1')
-                if panel!='C' and start+len(trace)+wait==deny:
+                if early and priority:
+                    # Remove all pre-booked output slots before choosing
+                    # a read grant. A store can span many mask periods.
+                    origin = start+len(trace)
+                    while origin+wait in occupied or origin+wait==deny:
+                        wait += 1
+                        while slots[wait%len(slots)]!='1':
+                            wait += 1
+                elif panel!='C' and start+len(trace)+wait==deny:
                     wait = (slots+slots).index('1',wait+1)
                 for tick in range(wait+1):
                     accepted = tick == wait
@@ -80,6 +90,8 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                 for beat in results[tile]:
                     reserve(beat, 'store')
                 stores = trace[stop:]
+                if priority:
+                    occupied = {s['cycle'] for s in stores if s['ready']}
                 del trace[begin:]
                 stop += len(stores)
             while (ahead and len(trace) < stop
@@ -95,6 +107,9 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                     if pos<len(trace):
                         e = trace[pos]
                         store['input'] = {key:e[key] for key in ('panel','target','offset','ready','data')}
+                        if priority:
+                            t = e['cycle']
+                            store['input']['contended'] = t in occupied and read[t%len(read)]=='1'
                         store['fill'] = e['fill']
                         trace[pos] = store
                     else:

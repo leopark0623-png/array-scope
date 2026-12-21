@@ -10,8 +10,16 @@ from lookup import policies
 PATTERNS = ('000111','00001111','001101')
 
 
-def run_study(binary,pattern):
-    if pattern not in PATTERNS:
+def balanced():
+    """One representative per primitive balanced rotation through period eight."""
+    for n in range(2,9,2):
+        for pattern in map(''.join,product('01',repeat=n)):
+            if pattern.count('1')*2==n and all(pattern<pattern[i:]+pattern[:i] for i in range(1,n)):
+                yield pattern
+
+
+def run_study(binary,pattern,*,arbitration=False):
+    if pattern not in (tuple(balanced()) if arbitration else PATTERNS):
         raise ValueError('unknown mask')
     caps = policies()['pair'][1]
     labels = load('pressure','pressure')['labels']
@@ -21,7 +29,8 @@ def run_study(binary,pattern):
         # Keep the original sampling window even on the eight-clock mask.
         def run(mode,tick=None):
             return capture(binary,key,tick,repeat=6,prepare=True,dual=mode>0,
-                           caps=caps if mode<2 else None,masks=masks)
+                           caps=caps if arbitration or mode<2 else None,masks=masks,
+                           priority=arbitration and mode==2)
         clean = [run(i) for i in range(3)]
         reset = clean[0]['reset_at']
         ref = transfers(clean[0])
@@ -47,7 +56,14 @@ def run_study(binary,pattern):
                     if release<=tick or trace[:tick]!=c['trace'][:tick]:
                         raise ValueError('denial mismatch')
                 both = sum(e['ready'] and e['input']['ready'] for e in trace if 'input' in e)
-                results.append([len(trace),tick,release,both])
+                record = [len(trace),tick,release,both]
+                if arbitration and i==2:
+                    if both:
+                        raise ValueError('two transfers on a single path')
+                    contested = sum(e['input']['contended'] for e in trace if 'input' in e)
+                    grants = sum(e['input']['ready'] for e in trace if 'input' in e)
+                    record.extend([contested,grants])
+                results.append(record)
             events.append(results)
         rows.append(dict(key=key,addr=addr,reset=reset,events=events))
     return rows
