@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Array sizing</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f1f4f5;color:#173348;margin:0;font:16px/1.5 Arial,sans-serif}
+main{max-width:1010px;margin:auto;padding:28px 20px}
+header,.controls,.key,.stats{display:flex;align-items:center;flex-wrap:wrap}
+.controls>*{margin:4px 7px 4px 0}.key>*{margin:3px 6px}header{justify-content:space-between;color:#136e69}
+header,small,label,th{font:bold 12px/1.5 ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase}
+h1,h2,p{margin:0 0 10px}h1{font-size:clamp(25px,4vw,38px);line-height:1.2;margin-top:18px}
+h2{font-size:20px;line-height:1.3}
+p,footer{color:#425e70}
+section,article{background:white;border:1px solid #cedade;border-radius:14px;padding:20px;margin:15px 0}
+select,button{border:1px solid #a7b9c3;border-radius:7px;background:white;padding:8px;color:inherit;font:600 15px Arial,sans-serif;cursor:pointer}
+select{display:block;margin-top:5px;width:100%}
+button:hover,button:focus{background:#def2ee}input{accent-color:#126b68;width:100%;margin:12px 0;cursor:pointer}
+.slider{flex:1;min-width:175px}output{color:#126b68;font-size:17px}
+#jump{background:#173348;color:white}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+article{margin:0;border-top:4px solid var(--color)}
+article h2,.key b{color:var(--color)}
+.stats{justify-content:space-between;font-size:14px;padding:5px 0}
+.bar{height:16px;border-radius:4px;overflow:hidden;display:flex;margin:10px 0}
+.key{font-size:13px;justify-content:center}
+.key span:before{display:inline-block;content:"";background:var(--color);width:10px;height:10px;border-radius:2px;margin-right:5px}
+svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+.axis{font:13px monospace;fill:#3e566a}
+.scroll{overflow:auto}
+table{width:100%;white-space:nowrap;border-collapse:collapse;text-align:right;font:14px/1.5 monospace}
+th,td{padding:7px 9px;border-bottom:1px solid #dee6e9}
+.best{color:#0e625b;background:#e3f5ee;font-weight:bold}
+footer{font-size:14px}
+@media(max-width:690px){main{padding:14px 10px}.grid{grid-template-columns:1fr}article,section{padding:13px}.controls label:not(.slider){flex:1}.controls .slider{flex-basis:100%}.axis{font-size:22px}header{gap:4px}}
+</style>
+<main>
+<header><span>ArrayScope / Design lab</span><span>INT8 · C++ simulation</span></header>
+<h1>When do 36 cells beat 64?</h1>
+<p>A larger array needs larger input panels. Move the budget one byte at a time to see how much room remains to fetch the next tile during a multiply.</p>
+<section>
+<div class="controls">
+<label>Shape M × K × N<select id="shape"><option value="24">24 × 16 × 24</option><option value="17">17 × 16 × 23</option></select></label>
+<label>Bytes / clock<select id="width"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>8</option><option>16</option></select></label>
+<label class="slider">Input budget &nbsp;<output id="bytes" for="budget"></output><input type="range" id="budget" min="256" max="320" value="273"></label>
+<button id="minus" aria-label="Remove one byte">-1</button><button id="plus" aria-label="Add one byte">+1</button>
+<button id="jump">Try 274 B</button>
+</div>
+</section>
+<section>
+<h2 id="headline" aria-live="polite"></h2>
+<p id="explain"></p>
+<div class="key"><b style="--color:#08766a">6 × 6 · solid</b><b style="--color:#a74912">8 × 8 · dashed</b><span>Clocks · lower is faster</span></div>
+<svg id="chart" viewBox="0 0 640 212" role="img" aria-label="Latency of two arrays as the input budget increases"></svg>
+<div class="key"><span style="--color:#435978">Exposed reads</span><span style="--color:#12867c">Compute</span><span style="--color:#dfab54">Stores</span></div>
+</section>
+<div class="grid" id="cards"></div>
+<section>
+<h2 id="winner"></h2>
+<p>Each row minimizes clocks for that side length across three routes and all feasible cache and staging splits. Ties use the smallest allocation. Scroll across for idle cell slots.</p>
+<div class="scroll" tabindex="0"><table>
+<thead><tr><th>Side</th><th>Clocks</th><th>MAC/clk</th><th>PE use</th><th>Used B</th><th>Route</th><th>Clipped</th><th>Wave</th><th>I/O</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+</section>
+<footer>One slot is one cell for one clock. Clipping counts cells outside the tile. Wave counts idle slots inside it during fill and drain. I/O counts exposed transfers. The budget covers cache payload and staging only. Cold start, always-ready shared port, no stalls. All points use synthetic matrices. No device timing, power or area measurements.</footer>
+</main>
+<script src="examples/scale.js"></script>
+<script>
+const el=id=>document.getElementById(id), colors=['#08766a','#a74912'];
+const fmt=n=>n.toLocaleString('en-US');
+function choices(data,budget){
+ const bySide=new Map();
+ for(const row of data.points)if(row.used<=budget)bySide.set(row.p,row);
+ return [...bySide.values()];
+}
+function draw(data,budget){
+ const lines=[6,8].map(p=>Array.from({length:65},(_,i)=>choices(data,i+256)[p-1].cycles));
+ const lo=Math.min(...lines.flat()),hi=Math.max(...lines.flat());
+ const x=i=>66+i*8.25,y=c=>18+150*(hi-c)/Math.max(1,hi-lo);
+ let svg='';
+ for(const c of [lo,Math.round((lo+hi)/2),hi]){
+  svg+='<path stroke="#d7e2e6" d="M66 '+y(c)+'H594"/><text class="axis" text-anchor="end" x="57" y="'+(y(c)+5)+'">'+c+'</text>';
+ }
+ for(let i=0;i<=64;i+=16)svg+='<text class="axis" text-anchor="middle" x="'+x(i)+'" y="198">'+(i+256)+' B</text>';
+ const at=budget-256;
+ svg+='<path stroke="#233c51" d="M'+x(at)+' 7V175"/>';
+ lines.forEach((line,j)=>{
+  let path='M66 '+y(line[0]);
+  for(let i=1;i<=64;i++)path+='H'+x(i)+'V'+y(line[i]);
+  svg+='<path d="'+path+'" stroke="'+colors[j]+'" fill="none" stroke-width="3" stroke-dasharray="'+(j?'7 3':'none')+'"/><circle cx="'+x(at)+'" cy="'+y(line[at])+'" r="5" fill="'+colors[j]+'" stroke="white"/>';
+ });
+ el('chart').innerHTML=svg;
+}
+function render(){
+ const b=Number(el('budget').value),data=window.scaleData.find(d=>d.shape[0]==el('shape').value&&d.width==el('width').value);
+ const rows=choices(data,b),pair=[rows[5],rows[7]],work=data.shape.reduce((a,b)=>a*b);
+ const [a,c]=pair,delta=c.cycles-a.cycles,side=delta>0?6:8;
+ el('bytes').textContent=b+' B';
+ el('minus').disabled=b===256;
+ el('plus').disabled=b===320;
+ el('headline').textContent=delta?side+' × '+side+' leads by '+Math.abs(delta)+' clocks':'Both arrays finish together';
+ const difference=(x,label)=>x?Math.abs(x)+' '+(x<0?'fewer':'more')+' '+label:'the same number of '+label;
+ el('explain').textContent='Moving from 6 × 6 to 8 × 8 takes '+difference(c.compute-a.compute,'compute clocks')+', '+difference(c.load-a.load,'exposed read clocks')+' and '+difference(c.store-a.store,'store clocks')+'.';
+ draw(data,b);
+ const max=Math.max(...pair.map(x=>x.cycles));
+ el('cards').innerHTML=pair.map((r,i)=>{
+  const stat=(label,value)=>'<div class="stats"><span>'+label+'</span><strong>'+value+'</strong></div>';
+  const bar=[r.load,r.compute,r.store].map((v,j)=>'<div style="background:'+['#435978','#12867c','#dfab54'][j]+';width:'+100*v/max+'%"></div>').join('');
+  return '<article style="--color:'+colors[i]+'"><h2>'+r.p+' × '+r.p+' · '+fmt(r.cycles)+' clocks</h2><div class="bar">'+bar+'</div>'+
+  stat('Read / compute / write',[r.load,r.compute,r.store].join(' / '))+
+  stat('Cache slots',r.slots+' × '+r.p*16+' B')+stat('Stage / spare',r.stage+' B / '+(b-r.used)+' B')+
+  stat('Input traffic',fmt(r.reads)+' B')+stat('Read clocks hidden',r.hidden+' of '+(r.load+r.hidden))+'</article>';
+ }).join('');
+ const min=Math.min(...rows.map(x=>x.cycles));
+ el('winner').textContent='Fastest at '+b+' B · '+rows.filter(x=>x.cycles===min).map(x=>x.p+' × '+x.p).join(' and ');
+ el('rows').innerHTML=rows.map(r=>'<tr class="'+(r.cycles===min?'best':'')+'">'+[r.p,fmt(r.cycles),(work/r.cycles).toFixed(2),(100*work/(r.p*r.p*r.cycles)).toFixed(2)+'%',r.used,r.order,fmt(r.clipped),fmt(r.wave),fmt(r.p*r.p*(r.load+r.store))].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+}
+function setBudget(v){el('budget').value=Math.min(320,Math.max(256,v));render()}
+el('plus').onclick=()=>setBudget(+el('budget').value+1);
+el('minus').onclick=()=>setBudget(+el('budget').value-1);
+el('jump').onclick=()=>{el('shape').value='24';el('width').value='2';setBudget(274)};
+el('chart').onclick=e=>{
+ const box=el('chart').getBoundingClientRect();
+ setBudget(256+Math.round(((e.clientX-box.left)*640/box.width-66)/8.25));
+};
+for(const id of ['shape','width','budget'])el(id).oninput=render;
+render();
+</script>
+</html>

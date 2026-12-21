@@ -57,6 +57,7 @@ viewer:
 	node tests/lookup.cjs
 	node tests/ports.cjs
 	node tests/arbitration.cjs
+	node tests/scaling.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check

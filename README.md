@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## When do 36 cells beat 64?
+
+[Move the input budget by one byte](scaling.html). With a two-byte port the 6 × 6 mesh wins by four clocks at 273 B. At 274 B the 8 × 8 mesh wins by four. [Follow the eight transfers that change the ranking](docs/SCALING.md) and compare throughput, cell use and traffic across two synthetic workloads.
+
+![One more byte lets the 8 by 8 mesh hide eight more transfers](docs/crossover.svg)
+
 ## Can you replay a failure from the input pins alone?
 
 [Run the packed replay](docs/REPLAY.md) with a 12-clock synthetic recording. A clean mesh predicts **−22** from the captured bytes while the recorded sum is **−6**. Step through the first mismatch in a generated offline viewer. The C++17 driver needs only the array size and input pins. Python checks every register independently.
@@ -261,6 +267,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Array sizing tests](tests/test_scaling.py) compare cache and staging choices against 639 brute-force cases. The [compiled sweep](examples/scale_study.py) checks 687 designs. The [design lab](scaling.html) exposes 780 workload, budget and bus selections.
 - [Packed replay tests](tests/test_replay.py) exercise all signed byte pairs and 128-bit buses. The [mask sweep](examples/replay_masks.py) compares two decoders with forward enumeration. [Reproduce the results](docs/REPLAY.md).
 - [Input tap tests](tests/test_tap.py) compare instrumented and uninstrumented models and reject invalid lanes. The [fault study](examples/tap_study.py) compares eight C++ recordings. [Viewer tests](tests/boundary.cjs) cover 24 evidence selections.
 - [Retry replay tests](tests/test_pins.py) cover retained handoffs, interrupted tiles, packed input corruption and accepted lanes. The [paired sweep](examples/pin_sweep.py) checks 366,080 C++ PE samples across 1,760 runs. [Viewer checks](tests/divergence.cjs) follow 192 live operand pairs across both retry recordings.

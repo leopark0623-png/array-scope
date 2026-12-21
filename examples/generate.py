@@ -13,6 +13,7 @@ import service
 import mutations
 import pin_study
 import tap_study
+import scale_study
 import recovery
 
 HERE = Path(__file__).resolve().parent
@@ -126,6 +127,7 @@ def outputs():
     yield from mutations.outputs()
     yield from pin_study.outputs(BINARY)
     yield from tap_study.outputs(BINARY)
+    yield from scale_study.outputs(BINARY)
     yield from recovery.outputs(BINARY)
     yield from phase_study.outputs(BINARY,stimulus)
     yield from uncertainty.outputs(stimulus)

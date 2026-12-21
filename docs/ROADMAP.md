@@ -124,6 +124,10 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Packed replay](REPLAY.md) drives the production C++ mesh directly from captured bytes. Preserve the two disagreements at local clocks 7 and 8, 496 next-mask trials and 457,600 PE samples including synthetic clears. A prefix can admit several depths. Keep independent constraints on all lanes when testing new drivers.
 
+## Verified milestone — array size under a shared input budget
+
+[Array sizing](SCALING.md) accounts for exposed transfers, useful MACs, wavefront losses and clipped cells. Preserve the latency reversal at 273 and 274 bytes. The current breakpoints assume an always-ready port. A follow-up should test whether the crossover survives read backpressure across starting phases and retain a failing trace if the ranking changes.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

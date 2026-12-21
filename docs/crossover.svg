@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 375" width="880" height="375" role="img" aria-labelledby="title desc">
+<title id="title">One byte changes which array finishes first</title>
+<desc id="desc">At a 273-byte input budget the 6 by 6 mesh finishes at 1994 clocks and the 8 by 8 at 1998. At 274 bytes the larger mesh hides eight more reads and finishes at 1990 clocks.</desc>
+<rect width="880" height="375" rx="18" fill="#102d40"/>
+<g font-family="Arial, sans-serif">
+<text x="34" y="38" font-size="14" letter-spacing="2" fill="#83ddcf">ARRAYSCOPE   /   COLD START</text>
+<text x="34" y="80" font-size="31" font-weight="bold" fill="#fff">One byte changes which array finishes first</text>
+<text x="34" y="112" font-size="17" fill="#cadbe7">24 × 16 × 24   ·   2 bytes per clock   ·   9,216 MACs   ·   synthetic C++ simulation</text>
+<g font-size="18" font-weight="bold" fill="#fff" text-anchor="middle">
+<text x="278" y="157">273 B budget</text><text x="605" y="157">274 B budget</text>
+</g>
+<g stroke="#446072" stroke-width="1" stroke-dasharray="3 5"><path d="M278 170V308M605 170V308"/></g>
+<path stroke="#66e2c9" stroke-width="4" d="M278 238H605"/>
+<path stroke="#ffb573" stroke-width="4" d="M278 182L605 294"/>
+<g fill="#66e2c9"><circle cx="278" cy="238" r="7"/><circle cx="605" cy="238" r="7"/></g>
+<g fill="#ffb573"><rect x="271" y="175" width="14" height="14"/><rect x="598" y="287" width="14" height="14"/></g>
+<g font-size="21" font-weight="bold">
+<g text-anchor="end"><text x="257" y="189" fill="#ffb573">8 × 8   ·   1,998</text><text x="257" y="245" fill="#66e2c9">6 × 6   ·   1,994</text></g>
+<text x="626" y="245" fill="#66e2c9">1,994   ·   6 × 6</text><text x="626" y="301" fill="#ffb573">1,990   ·   8 × 8</text>
+</g>
+<text x="34" y="348" font-size="17" fill="#cadbe7">Lower is faster. An extra 2-byte beat fits at each of eight tile changes, saving eight clocks.</text>
+</g></svg>
