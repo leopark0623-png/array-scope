@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which port alignment breaks the deadline?
+
+[Inspect the timing map](alignment.html). With a publication window every five clocks, shifting all three service masks together predicts a worst case of 473 clocks. Starting them independently exposes a **484-clock** run. A single layout sequence chosen across all 60 starts brings the worst case to **482**, including four setup clocks.
+
+[Reproduce the missed window](docs/ALIGNMENT.md) · [Inspect the search](alignment.py)
+
 ## Can waiting one clock save six?
 
 [Replay the retry at offset 4](blind.html). An immediate retry takes 473 clocks across all three jobs. Waiting one clock changes which reads overlap computation and brings the total to 467. Shift only the write mask and the same delay hurts.
@@ -205,6 +211,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Independent port tests](tests/test_alignment.py) compare 451,008 reset and finish times against C++. The [viewer checks](tests/alignment.cjs) cover 324 selections and 26 deadlines.
 - [Unknown start tests](tests/test_blind.py) compare 7,776 C++ executions against Python predictions. The [viewer test](tests/blind.cjs) exercises 1,144 retry frames and 12 deadlines.
 - [Partition tests](tests/test_partition.py) compare the planner with 1,064 full C++ layout combinations. The [viewer test](tests/partition.cjs) checks 200 settings and flags 46 unequal workloads.
 - [Retention tests](tests/test_retention.py) sweep 61 reset positions and check signed mesh state on 96 seeded streams. The [viewer test](tests/retention.cjs) checks 414 occupancy frames.

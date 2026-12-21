@@ -1,6 +1,7 @@
 // Exhaust the demo without using Python timing, pruning, or predicted reset clocks.
 #include "../src/stream.hpp"
 #include <iostream>
+#include <numeric>
 
 using namespace arrayscope;
 using Layout = std::pair<int,int>;
@@ -26,7 +27,12 @@ Matrix product(const Problem& p) {
     return out;
 }
 
-int main() {
+int main(int argc, char** argv) {
+    const bool independent = argc==2;
+    const std::string commit = independent ? argv[1] : "1";
+    if (argc>2 || (commit!="1" && commit!="001" && commit!="00001"))
+        return 2;
+    const int period = std::lcm(6,int(commit.size()));
     const auto a=input(4,2,6), b=input(1,1,5), c=input(5,1,4);
     const auto initial=product(a), update=product(b), retry=product(c);
     std::vector<Layout> choices;
@@ -37,11 +43,18 @@ int main() {
     cfg.size=2;
     cfg.bandwidth=1;
     cfg.resume=cfg.trace=cfg.retain=cfg.replace=cfg.stalls=true;
-    cfg.read_ready="001101";
-    cfg.write_ready="010101";
+
     cfg.switch_cost=2;
     cfg.capacity=188;
-    for (int phase=0;phase<6;++phase) {
+    // Cross the physical offsets directly. No orbit grouping or DP.
+    for (int phase=0;phase<(independent ? 12*int(commit.size()) : 6);++phase) {
+        const int r=phase%6, w=independent ? (phase/6)%2 : phase%2, k=phase/12;
+        cfg.read_ready="001101";
+        cfg.write_ready="01";
+        cfg.commit_ready=commit;
+        std::rotate(cfg.read_ready.begin(),cfg.read_ready.begin()+r,cfg.read_ready.end());
+        std::rotate(cfg.write_ready.begin(),cfg.write_ready.begin()+w,cfg.write_ready.end());
+        std::rotate(cfg.commit_ready.begin(),cfg.commit_ready.begin()+k,cfg.commit_ready.end());
         for (auto first : choices) {
             cfg.cache=first.first;
             cfg.stage=first.second;
@@ -66,13 +79,14 @@ int main() {
                 cfg.reset_at=clock;
                 for (auto third : choices) {
                     cfg.later_splits[1]=third;
-                    for (int delay=0;delay<6;++delay) {
+                    for (int delay=0;delay<period;++delay) {
                         cfg.retry_wait=delay;
                         Stream model(a,cfg,route);
                         if (model.run(&c,&b)!=retry || model.initial()!=initial ||
                             model.stats().write_bytes!=181 || model.stats().resets!=1)
                             return 1;
-                        std::cout << phase;
+                        std::cout << r;
+                        if (independent) std::cout << ' ' << w << ' ' << k;
                         for (auto [l,s] : {first,second,third})
                             std::cout << ' ' << l << ' ' << s;
                         std::cout << ' ' << delay << ' ' << clock << ' '
@@ -81,7 +95,5 @@ int main() {
                 }
             }
         }
-        for (auto* mask : {&cfg.read_ready,&cfg.write_ready})
-            std::rotate(mask->begin(),mask->begin()+1,mask->end());
     }
 }

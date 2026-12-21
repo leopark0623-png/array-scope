@@ -30,8 +30,10 @@ def _advance(arrivals, gen, layout, setup, period, duration):
     # elapsed time in each group can determine a worst-case completion.
     after = {}
     for phase,elapsed in arrivals:
-        step = setup+duration(gen,(phase+setup)%period,layout)
-        key = (phase+step)%period
+        # Each orbit occupies a separate block of period consecutive keys.
+        block,local = divmod(phase,period)
+        step = setup+duration[block](gen,(local+setup)%period,layout)
+        key = block*period+(local+step)%period
         arrival = elapsed+step
         after[key] = max(after.get(key,arrival),arrival)
     return tuple(sorted(after.items()))
@@ -61,11 +63,20 @@ def choose(jobs, opts, capacity, cut, cost, fixed=False, max_wait=0):
     layouts,period,duration = _problem(jobs,reduced,capacity,cut,cost)
     if period>128 or len(layouts)>32:
         raise ValueError('blind search limited to 128 phases and 32 layouts')
+    winner,counts = _search(layouts,period,(duration,),cost,fixed,max_wait)
+    profile = tuple(_profile(winner[3],cost,period,duration,winner[2]))
+    if max(p.cycles for p in profile)!=winner[0]:
+        raise RuntimeError('compressed and expanded bounds disagree')
+    return Decision(*winner,profile,counts)
+
+
+def _search(layouts, period, duration, cost, fixed, max_wait):
+    """One common policy, with a service table per relative alignment."""
     if type(max_wait) is not int or not 0<=max_wait<=4096:
         raise ValueError('invalid retry delay')
     # A full extra mask period cannot change service and only adds clocks.
     waits = range(min(max_wait+1,period))
-    initial = tuple((i,0) for i in range(period))
+    initial = tuple((i,0) for i in range(period*len(duration)))
     frontier = {(None,initial):(0,0,())}
     counts = []
     winner = None
@@ -93,7 +104,4 @@ def choose(jobs, opts, capacity, cut, cost, fixed=False, max_wait=0):
         frontier = following
         if gen<2:
             counts.append(len(frontier))
-    profile = tuple(_profile(winner[3],cost,period,duration,winner[2]))
-    if max(p.cycles for p in profile)!=winner[0]:
-        raise RuntimeError('compressed and expanded bounds disagree')
-    return Decision(*winner,profile,tuple(counts))
+    return winner,tuple(counts)

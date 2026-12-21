@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Independent port timing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff2ef;color:#132f36;font:16px/1.5 Arial,'DejaVu Sans',sans-serif}
+main{max-width:1160px;margin:auto;padding:32px 3%}
+header,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #b4c5c5;padding-bottom:12px}
+small,.eyebrow{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.07em}
+h1,h2,p{margin:0}h1{font-size:clamp(30px,4vw,49px);line-height:1.08;letter-spacing:-.047em;margin:24px 0 12px}
+h2{font-size:20px;letter-spacing:-.03em}p{color:#435e63;font-size:14px}
+.intro{max-width:730px;font-size:16px}
+.layout{display:grid;grid-template-columns:1.03fr 1fr;gap:16px;margin:14px 0}
+section{background:white;border:1px solid #d4dfdb;border-radius:14px;padding:20px;min-width:0}
+.controls{margin-top:22px;display:flex;align-items:center;gap:10px 22px;flex-wrap:wrap}
+select,button{font:inherit;color:inherit;background:white;border:1px solid #aac0bf;border-radius:6px;padding:6px;cursor:pointer}
+select{max-width:100%}label{font-weight:600;font-size:14px;max-width:100%}
+input{vertical-align:middle;accent-color:#006a62;max-width:100%}
+output{font:700 16px monospace}button:focus-visible,select:focus-visible{outline:3px solid #1563df}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.cards button{padding:13px 16px;text-align:left;border-radius:10px}
+.cards button[aria-pressed=true]{background:#133944;color:white;border-color:#133944}
+.cards span{display:block;font-size:13px}.cards strong{margin-right:4px;font-size:29px;letter-spacing:-.03em}
+#map{display:grid;grid-template-columns:1.2fr repeat(6,1fr);gap:4px;margin:12px 0;align-items:center;text-align:center;font:14px monospace}
+#map button{padding:8px 0;border:0;font-weight:600;position:relative}
+#map button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #162e36}
+.in{background:#d4f1e7;color:#035d50}.late{background:#ffdfcb;color:#963b1d}
+.dot:before{content:"";display:block;position:absolute;top:4px;right:4px;width:4px;height:4px;border-radius:50%;background:currentColor}
+.legend{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;margin:10px 0}
+.legend span{padding:2px 6px;border-radius:4px}
+#status{margin:8px 0;font-weight:600;color:#133944}
+table{width:100%;border-collapse:collapse;margin:15px 0;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 3px;text-align:right;border-bottom:1px solid #dae3e3}
+th:first-child{text-align:left}td:last-child{font-weight:bold}
+#window{display:grid;grid-template-columns:65px repeat(15,1fr);gap:2px;align-items:center;margin-top:12px;font:12px monospace}
+#window b{text-align:center;border-radius:3px;padding:6px 0;background:#edf1f1}
+#window .open{background:#b6e1d6;color:#083f37}
+#window .held{background:#f9d391;color:#683e0b}
+#window .sent{background:#056758;color:white}
+#window .idle{background:#fafbfb;color:#a1adad}
+#window .label{font-size:11px;color:#546569;white-space:nowrap}
+#note{margin-top:16px;padding:12px;border-left:3px solid #158875;background:#f0f7f5}
+footer{font-size:13px;color:#496069}
+@media(max-width:880px){.layout{grid-template-columns:1fr}}
+@media(max-width:560px){main{padding:15px 10px}section{padding:12px 9px}.cards{gap:4px}.cards button{font-size:12px;padding:8px 6px}.cards span{font-size:11px}.cards strong{margin-right:4px;font-size:23px}#map{gap:3px;font-size:12px}#window{grid-template-columns:51px repeat(15,1fr);font-size:10px;gap:1px}table{font-size:11px}th,td{padding:7px 1px}}
+</style>
+<main>
+<header><strong>ArrayScope</strong><small>Memory timing / 2 × 2 mesh / 188 B</small></header>
+<h1>Which start misses the deadline?</h1>
+<p class="intro">Read, write and result publication follow separate repeating schedules. Choose a policy before launch, then inspect its slowest start. Each cell is a checked C++ simulation.</p>
+<div class="controls">
+<label>Commit window <select id="mask"><option value="0">Every clock</option><option value="1">Every 3 clocks</option><option value="2" selected>Every 5 clocks</option></select></label>
+<label>Deadline <input id="limit" type="range" min="460" max="485" value="482"> <output id="goal" for="limit"></output></label>
+<button id="worst">Select slowest start</button>
+</div>
+<div class="cards" id="cards"></div>
+<div class="layout">
+<section>
+<div class="line"><h2 id="policy"></h2><small id="size"></small></div>
+<p id="split"></p>
+<div id="map"></div>
+<div class="legend"><span class="in">Meets deadline</span><span class="late">Late</span><span>• Common shift</span></div>
+<p id="status"></p>
+<p>Columns give the read offset. Rows give write / commit offsets. A dot marks starts reachable by shifting all masks together. Each cell shows elapsed clocks.</p>
+</section>
+<section>
+<div class="line"><h2 id="key"></h2><small id="group"></small></div>
+<p id="masks"></p>
+<table><thead><tr><th>Policy</th><th>First</th><th>Reset</th><th>Offer</th><th>Total</th></tr></thead><tbody id="times"></tbody></table>
+<p>Clock indices start at zero. First marks the original publication. Reset follows five accepted update bytes. Offer marks the retry’s first commit request. Total includes the final handshake.</p>
+<h2 style="margin-top:22px">Final commit window</h2>
+<div id="window"></div>
+<div class="legend"><span>1 ready</span><span>· computing or transferring</span><span>H held</span><span>Y accepted</span></div>
+<p id="note" aria-live="polite"></p>
+</section>
+</div>
+<footer>Periodic model · Synthetic signed matrices · 1 B per accepted beat · Two clocks per layout change. Counts cover distinct starts equally and do not estimate real-world probabilities. No hardware measurements.</footer>
+</main>
+<script src="examples/alignment.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+let policy=0,selected=0;
+const data=()=>alignments[Number(el('mask').value)];
+const maximum=p=>Math.max(...p.runs.map(v=>v[3]));
+const mark=t=>t<=Number(el('limit').value)?'in':'late';
+function slowest(){
+  const p=data().policies[policy];
+  selected=p.runs.findIndex(v=>v[3]===maximum(p));
+  render();
+}
+function detail(){
+  const {cases,policies,commit,period}=data(),{key,group}=cases[selected];
+  const runs=policies.map(p=>p.runs[selected]);
+  el('key').textContent='Start '+key.join(' / ');
+  el('group').textContent='Group '+(group+1)+' of '+cases.length/period;
+  el('masks').textContent='Masks at launch  '+['001101','01',commit].map((s,i)=>s.slice(key[i])+s.slice(0,key[i])).join(' / ');
+  el('times').innerHTML=runs.map(([first,reset,offer,t],i)=>
+    '<tr><th>'+policies[i].name+'</th><td>'+first+'</td><td>'+reset+'</td><td>'+offer+'</td><td class="'+mark(t)+'">'+t+'</td></tr>').join('');
+  const end=Math.max(...runs.map(v=>v[3]))-1;
+  const ticks=Array.from({length:15},(_,i)=>end-14+i);
+  const row=(name,draw)=>'<span>'+name+'</span>'+ticks.map(draw).join('');
+  const ready=t=>commit[(t+key[2])%commit.length]==='1';
+  let chart=row('Clock',t=>'<span class="label">'+((end-t)%5===0?t:'')+'</span>');
+  chart+=row('Ready',t=>ready(t)?'<b class="open">1</b>':'<b>0</b>');
+  runs.forEach(([,,offer,total],i)=>{
+    chart+=row(['Common','Fixed','Joint'][i],t=>{
+      if(t>=total)return '<b class="idle">-</b>';
+      if(t===total-1)return '<b class="sent">Y</b>';
+      return t>=offer?'<b class="held">H</b>':'<b>·</b>';
+    });
+  });
+  el('window').innerHTML=chart;
+  const [, ,offer,total]=runs[policy],delta=total-Number(el('limit').value);
+  el('note').textContent=policies[policy].name+' requests publication at clock '+offer+
+    ' and commits at '+(total-1)+'. '+(delta>0?delta+' clocks late.':delta===0?'Exactly on time.':-delta+' clocks to spare.');
+}
+function render(){
+  const {cases,policies,period,commit}=data(),p=policies[policy];
+  el('goal').textContent=el('limit').value+' clocks';
+  el('cards').innerHTML=policies.map((v,i)=>'<button aria-pressed="'+(i===policy)+'">'+v.name+
+    '<span><strong>'+maximum(v)+'</strong> worst</span><span>'+v.runs.filter(t=>mark(t[3])==='late').length+' of '+cases.length+' late</span></button>').join('');
+  el('cards').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+    policy=i;slowest();el('cards').querySelectorAll('button')[i].focus();
+  });
+  el('policy').textContent=p.name;
+  el('size').textContent=cases.length+' starts';
+  el('split').textContent='Stage bytes '+p.splits.map(s=>s[1]).join(' / ')+' · 2 slots · retry wait '+p.wait;
+  let grid='<span>W/K</span>'+Array.from({length:6},(_,i)=>'<span>R'+i+'</span>').join('');
+  const indices=[];
+  for(let k=0;k<commit.length;k++)for(let w=0;w<2;w++){
+    grid+='<span>'+w+'/'+k+'</span>';
+    for(let r=0;r<6;r++){
+      const i=cases.findIndex(c=>c.key[0]===r&&c.key[1]===w&&c.key[2]===k);
+      indices.push(i);
+      const t=p.runs[i][3];
+      grid+='<button aria-label="Read '+r+', write '+w+', commit '+k+', '+t+' clocks" aria-pressed="'+
+        (i===selected)+'" class="'+mark(t)+(cases[i].group===0?' dot':'')+'">'+t+'</button>';
+    }
+  }
+  el('map').innerHTML=grid;
+  el('map').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+    selected=indices[i];render();el('map').querySelectorAll('button')[i].focus();
+  });
+  el('status').textContent='Worst over '+period+' dotted cells: '+Math.max(...p.runs.slice(0,period).map(t=>t[3]))+
+    '. Over all starts: '+maximum(p)+'.';
+  detail();
+}
+el('mask').onchange=slowest;
+el('limit').oninput=render;
+el('worst').onclick=slowest;
+slowest();
+</script>
+</html>

@@ -45,6 +45,7 @@ viewer:
 	node tests/retention.cjs
 	node tests/partition.cjs
 	node tests/blind.cjs
+	node tests/alignment.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
