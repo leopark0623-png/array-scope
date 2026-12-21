@@ -2,7 +2,10 @@ CXX ?= c++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
 .PHONY: all test demo check clean viewer
-all: build/arrayscope build/probe build/replay
+all: build/arrayscope build/late build/probe build/replay
+build/late: src/late.cpp src/model.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) src/late.cpp -o $@
 build/replay: src/replay.cpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/replay.cpp -o $@
@@ -35,7 +38,7 @@ test: all build/sink-test build/enumerate build/waits build/blind build/holes bu
 	$(PYTHON) -B -m unittest discover -s tests -v
 demo: all build/waits build/holes
 	$(PYTHON) -B examples/generate.py
-viewer:
+viewer: build/late
 	node tests/inspector.cjs
 	node tests/bus.cjs
 	node tests/service.cjs
@@ -70,8 +73,10 @@ viewer:
 	node tests/words.cjs
 	node tests/responses.cjs
 	node tests/bank_reset.cjs
+	node tests/late.cjs
 check: test viewer
+	$(PYTHON) -B tests/late_fault.py
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/arrayscope build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

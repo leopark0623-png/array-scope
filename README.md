@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Could a late memory reply change 35 into 6?
+
+[Replay the return path](late.html) from the extracted ZIP. Two resets can bring a one-bit tag back to zero while the original request is still live. [Reproduce the faulty build](docs/LATE.md) and see why waiting for tag reuse matters. Across [960 simulated inputs](examples/late.csv), two-bit tags beat draining 429 times and lose 156 times.
+
 ## Can reset discard a complete result?
 
 [Move reset across the commit edge](bank-reset.html) after extracting the ZIP. Reset at clock 113 discards all 80 output bytes. One clock later the original result is already visible. [Reproduce the experiment](docs/BANK_RESET.md) across both issue policies and [inspect all 245 selections](examples/bank-reset.csv).

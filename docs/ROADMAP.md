@@ -162,7 +162,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — cancellation before commit
 
-[Bank reset](BANK_RESET.md) tests 243 active cuts and two controls with same-shape replacement. Keep the elastic commit boundary at 113 and the simultaneous packet and suffix cancellation at 229. Next, model a return path outside the reset domain. Compare waiting for the old packet with rejecting it by generation, including the cost of tags, late arrivals under backpressure and tag reuse after another reset.
+[Bank reset](BANK_RESET.md) tests 243 active cuts and two controls with same-shape replacement. Keep the elastic commit boundary at 113 and the simultaneous packet and suffix cancellation at 229. This mode clears the local response register.
+
+## Verified milestone — replies that survive reset
+
+[Late replies](LATE.md) isolates one preloaded tile. A missing reuse check first diverges at clock 3 and returns 6 instead of 35. Preserve the 960 matched schedules and the separate retirement and drain times. Next, connect variable-latency replies to the shared bank path across tiles. Check slot reassignment, held stale data and restart during writeback against full request identities.
 
 ## Next experiment — hardware comparison and capture quality
 

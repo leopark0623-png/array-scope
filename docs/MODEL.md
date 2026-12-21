@@ -2,6 +2,10 @@
 
 [Back to ArrayScope](../README.md)
 
+## Memory outside the reset domain
+
+[Late replies](LATE.md) describes the separate `build/late` probe, including tag ownership, reset priority and post-retirement drain time.
+
 ## Word boundaries
 
 [Split writes and aligned offers](WORDS.md) add a one-fragment buffer or cut requests at the destination word boundary. The external beat and local suffix are distinct events. Check the latter before promoting a partially written slot.

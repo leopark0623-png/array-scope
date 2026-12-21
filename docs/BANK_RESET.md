@@ -59,4 +59,4 @@ Use [registered bank responses](RESPONSES.md) for reset with explicit copying. T
 
 When reset occurs, `cancelled.issued` identifies the outstanding packet or −1, `prefix` counts uncopied bytes and `suffix` counts buffered split bytes. These are separate from discarded output bytes. Activity counters include work before the cut. Split beats are counted on acceptance, demand fragment clocks only on execution. No reset means no `cancelled` field.
 
-The local response register belongs to the reset domain. A physically independent memory returning stale packets later would require a drain or generation check. Repeated resets, asynchronous crossings, RTL equivalence, synthesis and device measurements remain unverified.
+The local response register belongs to the reset domain. See [late replies](LATE.md) for a separate single-tile experiment with repeated resets and outstanding requests. Repeated resets in this multi-tile path, asynchronous crossings, RTL equivalence, synthesis and device measurements remain unverified.

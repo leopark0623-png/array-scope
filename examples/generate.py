@@ -20,6 +20,7 @@ import lane_study
 import word_study
 import response_study
 import bank_reset_study
+import late_study
 import recovery
 
 HERE = Path(__file__).resolve().parent
@@ -140,6 +141,7 @@ def outputs():
     yield from word_study.outputs(BINARY)
     yield from response_study.outputs(BINARY)
     yield from bank_reset_study.outputs(BINARY)
+    yield from late_study.outputs(HERE.parent/'build/late')
     yield from recovery.outputs(BINARY)
     yield from phase_study.outputs(BINARY,stimulus)
     yield from uncertainty.outputs(stimulus)

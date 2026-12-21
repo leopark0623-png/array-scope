@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Late memory responses</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5ef;color:#18343e;font:16px/1.45 system-ui,Arial,sans-serif}
+main{max-width:1020px;margin:auto;padding:28px 22px}
+header,.row,nav,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,.row{justify-content:space-between}
+header,small{font:600 12px/1.6 monospace;letter-spacing:.08em;text-transform:uppercase;color:#34695d}
+header{padding-bottom:10px;border-bottom:1px solid #b3c9bf}
+h1{font-size:clamp(29px,4vw,43px);line-height:1.14;letter-spacing:-.045em;margin:20px 0 8px}
+p{margin:4px 0 15px}
+button,select{font:600 14px system-ui,Arial,sans-serif;color:inherit;background:white;border:1px solid #99adac;border-radius:7px;padding:8px 11px;cursor:pointer}
+button:hover,select:hover{background:#dfeee9}
+button[aria-pressed=true]{background:#153f48;color:white}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #bc521d}
+section{background:#fff;border:1px solid #d6dfd9;border-radius:14px;padding:20px;margin:16px 0}
+.controls{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:16px}
+label{font-size:14px;font-weight:600}select{margin-left:5px;font-family:monospace}
+#time{font:bold 20px monospace}
+#delta{font-weight:700;color:#963e20}
+.legend,footer,.metrics{font-size:13px;color:#44616c}
+.legend b{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px}
+.reset{background:#354965}.hold{background:#eaba55}.drop{background:#d0683e}.take{background:#08776c}.idle{background:#dfe9ec}
+.track{display:flex;align-items:stretch;margin:7px 0;height:22px}
+.track i{flex:1;border-right:2px solid white;cursor:pointer;position:relative}
+.track .current{outline:2px solid #162e3e;outline-offset:1px;z-index:1}
+.track .issue:after{content:"";position:absolute;width:6px;height:6px;left:calc(50% - 3px);top:8px;border-radius:50%;background:#102931;box-shadow:0 0 0 1px white}
+article{margin:16px 0}
+.status{font:14px/1.4 monospace;min-height:20px}
+input{width:100%;margin:5px 0;accent-color:#16465a;cursor:pointer}
+aside{border-left:4px solid #cf6237;padding:10px 14px;background:#fff2e8;margin-top:14px}
+@media(max-width:610px){main,section{padding:12px}button,select{padding:7px 8px}.controls{gap:6px}.status{min-height:40px}.track i{border-width:1px}.metrics{font-size:12px}.row{gap:3px}}
+</style>
+<body><main>
+<header><span>ArrayScope / Return path</span><span>INT8 · Single cell</span></header>
+<h1>Which reply belongs to the new job?</h1>
+<p>Reset the mesh at clocks 1 and 3. Memory keeps running. Three jobs request 2 × 3, −1 × 7 and 5 × 7. Only the last product, <b>35</b>, may reach the accumulator.</p>
+<nav aria-label="Timing examples">
+<button id="gain">Earlier result</button><button id="loss">Extra stale reply</button><button id="tail">Late cleanup</button><button id="wrap">Tag reuse</button>
+</nav>
+<section>
+<div class="controls">
+<label>First delay<select id="a"></select></label>
+<label>Second delay<select id="b"></select></label>
+<label>Ready mask<select id="mask"></select></label>
+</div>
+<div class="row"><output id="time"></output><span id="delta"></span></div>
+<div class="legend"><span><b class="reset"></b>Reset</span><span><b class="hold"></b>Held</span><span><b class="drop"></b>Discard</span><span><b class="take"></b>Take</span><span><b class="idle"></b>No reply</span><span>● Issue</span></div>
+<div id="runs"></div>
+<input id="clock" aria-label="Clock" type="range" min="0" step="1">
+<div class="row"><button id="back">Previous</button><span class="metrics" id="service"></span><button id="next">Next</button></div>
+<aside id="note"></aside>
+</section>
+<footer>Simulated clocks start at zero. The last job always has a two-clock delay. Masks repeat from the left. Result marks the accepted product. Quiet marks the last outstanding reply. Peak counts live packets after an edge. The three policies reserve 1, 2 and 4 packet slots.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const make=tag=>document.createElement(tag);
+const names=['Drain','1-bit tag','2-bit tag'];
+const presets={gain:[1,5,'0010',6],loss:[1,1,'0001',11],tail:[7,5,'0001',7],wrap:[5,4,'1111',4]};
+function replay(bits,a,b,mask){
+  const trace=[],queue=[],latency=[a,b,2];
+  let job=0,sent=false,finish=-1,waits=0,dropped=0,peak=0;
+  for(let t=0;finish<0||queue.length;t++){
+    if(t>64)throw Error('No progress');
+    const reset=t===1||t===3;
+    if(reset){job++;sent=false}
+    const tag=job%(1<<bits);
+    const head=queue.length&&queue[0].due<=t?queue[0]:null;
+    let action=reset?'reset':'idle',issue=false,guard=false;
+    if(!reset&&head){
+      if(mask[t%4]==='0')action='hold';
+      else{
+        queue.shift();
+        if(head.job===job){action='take';finish=t}
+        else{action='drop';dropped++}
+      }
+    }
+    if(!reset&&!sent&&finish<0){
+      guard=queue.some(p=>p.tag===tag);
+      if(guard)waits++;
+      else{
+        issue=sent=true;
+        queue.push({job,tag,t,due:t+latency[job]});
+        queue.sort((x,y)=>x.due-y.due||x.t-y.t);
+      }
+    }
+    peak=Math.max(peak,queue.length);
+    trace.push({action,head,issue,job,guard,live:queue.length});
+  }
+  return {trace,finish,quiet:trace.length-1,peak,waits,dropped};
+}
+let runs,tracks,last,mask;
+function seek(value){
+  const t=Math.max(0,Math.min(last,Number(value)));
+  el('clock').value=t;
+  el('time').textContent='Clock '+t+' / '+last;
+  el('service').textContent=(t===1||t===3)?'Reset wins':(mask[t%4]==='1'?'Ready':'Blocked');
+  runs.forEach((r,i)=>{
+    const e=r.trace[t];
+    tracks[i].forEach((b,j)=>b.className=b.base+(t===j?' current':''));
+    const desc=[];
+    if(!e)desc.push('Complete');
+    else{
+      if(e.action==='reset')desc.push('Reset to job '+e.job);
+      if(e.head)desc.push((e.action==='reset'?'keep':e.action)+' reply from '+e.head.t+' (job '+e.head.job+')');
+      if(e.issue)desc.push('issue job '+e.job);
+      if(e.guard)desc.push('wait for tag reuse');
+      desc.push(e.live+' live');
+    }
+    el('info'+i).textContent=desc.join(' · ');
+  });
+}
+function render(a,b,m,t){
+  mask=m;
+  el('a').value=a;el('b').value=b;el('mask').value=m;
+  runs=[0,1,2].map(bits=>replay(bits,a,b,m));
+  last=Math.max(...runs.map(r=>r.quiet));
+  el('clock').max=last;
+  const diff=runs[0].finish-runs[2].finish;
+  el('delta').textContent=diff===0?'Drain and 2-bit tie':'2-bit finishes '+Math.abs(diff)+' clocks '+(diff>0?'earlier':'later')+' than drain';
+  el('runs').innerHTML='';
+  tracks=runs.map((r,i)=>{
+    const article=make('article'),row=make('div'),title=make('b'),totals=make('span'),bar=make('div');
+    row.className='row';title.textContent=names[i];totals.className='metrics';
+    totals.textContent='Result '+r.finish+' · Quiet '+r.quiet+' · Peak '+r.peak;
+    row.appendChild(title);row.appendChild(totals);article.appendChild(row);
+    bar.className='track';
+    const blocks=[];
+    for(let j=0;j<=last;j++){
+      const e=r.trace[j],block=make('i');
+      block.base=e?e.action+(e.issue?' issue':''):'';
+      block.onclick=()=>seek(j);block.title='Clock '+j;
+      blocks.push(block);bar.appendChild(block);
+    }
+    article.appendChild(bar);
+    const info=make('div');info.className='status';info.id='info'+i;article.appendChild(info);
+    el('runs').appendChild(article);
+    return blocks;
+  });
+  const match=Object.keys(presets).find(key=>presets[key].slice(0,3).join() === [a,b,m].join());
+  for(const key of Object.keys(presets))el(key).setAttribute('aria-pressed',String(key===match));
+  el('note').textContent=({
+    gain:'The last reply passes the slower second job. It delivers 35 at clock 6. The old reply still needs service at 10.',
+    loss:'Drain skips the second request. Both tagged designs issue it before reset. Its stale reply uses clock 11, pushing the useful reply to 15.',
+    tail:'Two bits let job 2 finish at 7. Memory still owns two obsolete packets. The link becomes quiet at 15.',
+    wrap:'Job 2 would reuse tag 0 at clock 4. The 1-bit design waits until clock 5 to discard the first reply before issuing again.'
+  })[match]||'The oldest due reply wins. A held reply keeps the return port. Tags allow new issues while old replies wait, but each stale reply still needs a ready clock.';
+  seek(t);
+}
+for(const id of ['a','b','mask']){
+  for(let i=1;i<=(id==='mask'?15:8);i++){
+    const option=make('option');
+    option.textContent=option.value=id==='mask'?i.toString(2).padStart(4,'0'):i;
+    el(id).appendChild(option);
+  }
+  el(id).onchange=()=>render(+el('a').value,+el('b').value,el('mask').value,+el('clock').value);
+}
+for(const key of Object.keys(presets))el(key).onclick=()=>render(...presets[key]);
+el('clock').oninput=e=>seek(e.target.value);
+el('back').onclick=()=>seek(+el('clock').value-1);
+el('next').onclick=()=>seek(+el('clock').value+1);
+el('gain').onclick();
+</script>
+</body></html>
