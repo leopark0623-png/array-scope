@@ -89,10 +89,11 @@ def check(run, jobs, path=None):
             peak = max(peak,resident)
             plan = list(rounds(left,top,d,banking['count'],banking['skew_a'],banking['skew_b'])) if banking else [
                 [[]] for _ in range(k+len(left)+len(top[0])-2)]
-            for groups in plan:
-                reads += sum(map(len, groups))
-                waits += len(groups)-1
-                longest = max(longest,len(groups))
+            # Only issued groups count when reset truncates a tile.
+            # A complete retry has the same shape and reaches the same maximum.
+            conflicts = iter(pos+1<len(groups) for groups in plan
+                             for pos,group in enumerate(groups) if group)
+            longest = max(longest,max(map(len,plan)))
             rows_plan = calendar(plan,clock,run['stalls'],channel.get('mode'),channel.get('mask'))
             controls = deque((phase,step) for phase,step,_,_ in rows_plan)
             packets = iter(rows_plan)
@@ -104,6 +105,9 @@ def check(run, jobs, path=None):
             _,_,grants,returned = next(packets)
             require(event.get('grants',[]) == grants, 'incorrect bank grant')
             require(event.get('response') == returned, 'wrong response timing or contents')
+            if grants:
+                reads += len(grants)
+                waits += next(conflicts)
             issued += bool(grants)
             blocked += returned is not None and not returned['ready']
             overlap += returned is not None and bool(grants)

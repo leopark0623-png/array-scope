@@ -158,7 +158,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — registered responses
 
-[Response timing](RESPONSES.md) covers one pending packet, blocked returns, same-edge refill and final injection before reuse. Preserve the 935 versus 800 result, the 935 tie and the 223 versus 226 counterexample. Next, test cancellation on reset before acceptance, on the refill edge and during a split write. Check that a restarted tile cannot observe data or grants from the abandoned run. The current bank mode rejects reset.
+[Response timing](RESPONSES.md) covers one pending packet, blocked returns, same-edge refill and final injection before reuse. Preserve the 935 versus 800 result, the 935 tie and the 223 versus 226 counterexample.
+
+## Verified milestone — cancellation before commit
+
+[Bank reset](BANK_RESET.md) tests 243 active cuts and two controls with same-shape replacement. Keep the elastic commit boundary at 113 and the simultaneous packet and suffix cancellation at 229. Next, model a return path outside the reset domain. Compare waiting for the old packet with rejecting it by generation, including the cost of tags, late arrivals under backpressure and tag reuse after another reset.
 
 ## Next experiment — hardware comparison and capture quality
 

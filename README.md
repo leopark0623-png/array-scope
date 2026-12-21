@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can reset discard a complete result?
+
+[Move reset across the commit edge](bank-reset.html) after extracting the ZIP. Reset at clock 113 discards all 80 output bytes. One clock later the original result is already visible. [Reproduce the experiment](docs/BANK_RESET.md) across both issue policies and [inspect all 245 selections](examples/bank-reset.csv).
+
 ## Can saving nine stalls cost three clocks?
 
 [Replay both schedules](responses.html) from the extracted ZIP. At clock 50, one design reads the next tile while the other waits to write its result. Overlapping bank requests with returning data cuts a larger job from 935 to 800 clocks, yet the smaller job takes 226 instead of 223. [Follow the missed read](docs/RESPONSES.md) or [inspect all 38 simulated runs](examples/responses.csv).

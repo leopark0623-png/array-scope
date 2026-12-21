@@ -25,8 +25,8 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--stalls` | 0 | 1 inserts one clock immediately before each compute step numbered 2, 7, 12, … within every tile |
 | `--trace` | 0 | 1 records all cycles. The baseline cap is two million PE slots (cycles × P²) |
 | `--resume` | 0 | 1 selects the port model and its own trace schema |
-| `--recycle` | 0 | 1 enables [last-use panel reuse](RECYCLE.md) for two-slot snake resume without reset, replacement or scripted delays |
-| `--copy-width N` | omitted | [Explicit prefix copying](COPY.md), 1–4096 B/clock. Requires two-slot snake resume without reset, replacement or scripted delays |
+| `--recycle` | 0 | 1 enables [last-use panel reuse](RECYCLE.md) for two-slot snake resume without scripted delays or retention. Reset and replacement require [registered reads](BANK_RESET.md) |
+| `--copy-width N` | omitted | [Explicit prefix copying](COPY.md), 1–4096 B/clock. Requires two-slot snake resume without scripted delays or retention. Reset and replacement require [registered reads](BANK_RESET.md) |
 | `--copy-order` | defer | first, defer or idle. Requires a copy width. The three orders coincide without early release |
 | `--read-ready`, `--write-ready` | 1 | Repeating binary masks of 1–64 digits with at least one 1, only in resume mode |
 | `--delays` | 0 | 1 reads per-beat waits after the matrix data. Requires resume mode without masks, reset or replacement. See [bounded service](WAITS.md). |
@@ -127,5 +127,7 @@ The flat row-major cell array contains [q, a, b, sum after this product] for eac
 [Mesh replay](PINS.md) uses the existing stream trace and inspection together. A successful initial commit changes the generation even without a reset. The update and retry have independent cold caches and may use different slot counts. During a retry store, the top-level handshake belongs to the write. Read acceptance comes from the nested input, which can remain held into drain. Only MAC and stall edges have inspected registers. A replay inserts an explicit local clear per observed tile and records its bus clock as null.
 
 ## Registered bank reads
+
+[Reset and replacement](BANK_RESET.md) invalidate the local packet, lane latches, split suffix, uncopied prefix and provisional output before any handshake. In this mode a replacement uses the same dimensions. The optional `cancelled` object reports the packet issue clock and invalidated prefix and suffix lengths.
 
 [Response timing](RESPONSES.md) specifies the optional `--response serial|elastic` return register and `--response-ready` mask. A trace row can simultaneously retire the current packet in `response` and issue another in `grants`. No row may issue while a response is blocked. The `responses` summary separates local backpressure from external bus stalls and lists the additional payload capacity in bytes.

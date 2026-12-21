@@ -69,6 +69,7 @@ viewer:
 	node tests/lanes.cjs
 	node tests/words.cjs
 	node tests/responses.cjs
+	node tests/bank_reset.cjs
 check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check

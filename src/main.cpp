@@ -147,8 +147,8 @@ Config options(int argc, char** argv) {
     if (seen.count("--copy-order") && !c.copy_width)
         throw std::invalid_argument("copy order requires --copy-width");
     if ((c.recycle || c.copy_width) && (!c.resume || c.cache!=2 || c.order!="snake" ||
-                      c.reset_at>=0 || c.replace || c.scripted))
-        throw std::invalid_argument("recycle or copy requires resume, snake, two slots and no reset or delay replay");
+                      c.retain || c.scripted || ((c.reset_at>=0 || c.replace) && c.response.empty())))
+        throw std::invalid_argument("copy/recycle needs two-slot snake resume without retention or scripts. Reset needs registered reads");
     if (!c.resume && (seen.count("--reset-at") || seen.count("--read-ready") ||
                       seen.count("--write-ready")))
         throw std::invalid_argument("port controls require --resume 1");

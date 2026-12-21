@@ -32,8 +32,24 @@ def check(run):
     pending = None
     moved = direct = active = exposed = 0
     releases = borrowed = peak = transfers = 0
-    for tile, group in groupby(run['trace'], key=lambda x: x['tile']):
+    reset_at = run['reset_at'] if channel and run['reset_at']<len(run['trace']) else -1
+    cancelled = None
+    groups = groupby(run['trace'],key=lambda x:(x['tile'],x['phase'] in ('commit','reset')))
+    for (tile,control), group in groups:
         events = list(group)
+        if control:
+            for e in events:
+                require(tile==-1 and e['fill']==0 and not
+                        ({'response','grants','fragment','copy'} & e.keys()),'activity on control edge')
+                if e['phase']=='reset':
+                    require(e['cycle']==reset_at and not e['valid'] and not e['ready'] and
+                            e['panel']=='-' and not e['data'],'bad reset')
+                    pool = [None]*len(pool)
+                    pending = None
+                    if cancelled is None:
+                        cancelled = dict(issued=-1,prefix=0,suffix=0)
+            continue
+        interrupted = events[-1]['cycle']+1==reset_at
         i, j = origins[tile]
         h, w = min(d, run['m']-i), min(d, run['n']-j)
         current = depth*(h+w)
@@ -43,8 +59,10 @@ def check(run):
             require((ni == i) != (nj == j), 'not one retained panel')
             victim = 'B' if ni == i else 'A'
             lanes = slice(d, 2*d) if victim == 'B' else slice(0, d)
-            last = max(e['cycle'] for e in events if e['phase'] == 'mac'
-                       and any(q >= 0 for q, _ in taps[e['cycle']][lanes]))
+            # A truncated epoch can have taps without ever reaching last use.
+            width = h if victim=='A' else w
+            last = next((e['cycle'] for e in events if e['phase']=='mac'
+                         and taps[e['cycle']][lanes][width-1][0]==depth-1),len(run['trace']))
         fill = copied = staged = 0
         released = False
         gathered = {}
@@ -197,10 +215,21 @@ def check(run):
                             f'wrong input at cycle {t}, lane {lane}')
             peak = max(peak, current+fill)
             borrowed = max(borrowed, fill-space)
+        if interrupted:
+            cancelled = dict(issued=flight[0] if flight else -1,prefix=staged-copied,
+                             suffix=len(pending[3]) if pending else 0)
+            # A demand fragment counts as a load clock only if it executes.
+            if pending and not pending[4]:
+                demand -= 1
+            continue
         require(flight is None and not gathered,'unconsumed bank data')
         require(pending is None,'unfinished fragment')
         if engine:
             require(copied == staged, 'incomplete prefix')
+    if channel:
+        require(run.get('cancelled')==cancelled,'wrong cancelled state')
+        require([e['cycle'] for e in run['trace'] if e['phase']=='reset'] ==
+                ([reset_at] if 0<=reset_at<len(run['trace']) else []),'missing reset')
     if split:
         width = run['bandwidth']
         # All beat start residues reachable from an aligned panel base.

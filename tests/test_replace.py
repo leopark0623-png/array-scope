@@ -9,18 +9,22 @@ from test_model import encode, invoke, operands
 from test_stream import oracle, sample
 
 
-def calendar(job, start, gen, size, order, cache, width, space, holds, read, write, commit, *, deny=None, caps=None, dual=False, priority=False):
+def calendar(job, start, gen, size, order, cache, width, space, holds, read, write, commit, *, deny=None, caps=None, dual=False, priority=False, **local):
     def rotate(mask):
         n = start % len(mask)
         return mask[n:]+mask[:n]
 
+    if 'response_ready' in local:
+        local['response_ready'] = rotate(local['response_ready'])
     result, origins, trace, _ = oracle(*job,size,order,cache,width,space,holds,
                                        rotate(read),rotate(write),-1,
-                                       None if deny is None else deny-start,caps,dual,priority)
+                                       None if deny is None else deny-start,caps,dual,priority,**local)
     pending = 0
     for f in trace:
         if f['panel']=='C' and f['ready']:
             pending += len(f['data'])//2
+        if 'response' in f:
+            f['response']['issued'] += start
         f['cycle'] += start
         f.update(generation=gen, pending=pending, visible=-1)
     while True:

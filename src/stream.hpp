@@ -193,6 +193,8 @@ class Stream {
         std::vector<std::pair<int,Token>> data;
         bool valid() const { return !data.empty(); }
     };
+    Packet pending;
+    int cancelled_issue = -1, cancelled_suffix = 0, cancelled_prefix = 0;
     struct Return { int clock; bool ready; Packet packet; };
     std::vector<Return> returns;
     int packets = 0, blocked_returns = 0, overlaps = 0;
@@ -219,8 +221,7 @@ class Stream {
         return packet;
     }
 
-    void bank_step(Mesh& mesh, const Panels& inputs, int id, int step, int resident,
-                   Packet& pending) {
+    void bank_step(Mesh& mesh, const Panels& inputs, int id, int step, int resident) {
         const auto& t = tiles[id];
         const bool registered = !cfg.response.empty();
         const int last_input = p.k+std::max(t.h,t.w)-2;
@@ -470,6 +471,15 @@ class Stream {
         }
         port = Beat{};
         staged = Panels{};
+        // Reset wins over a returning packet, a split write and a prefix move.
+        // The stack unwind also drops partial lanes, the mesh and resident slots.
+        cancelled_issue = pending.issued;
+        cancelled_suffix = int(tail.bytes.size());
+        cancelled_prefix = int(prefix.size()) - cursor;
+        pending = Packet{};
+        tail = Beat{};
+        prefix.clear();
+        cursor = freed = 0;
         if (cfg.retain && generation==0)
             throw std::invalid_argument("reset must follow the initial commit");
         cache_bytes = 0;
@@ -689,9 +699,9 @@ class Stream {
             if (cfg.recycle) account(inputs.size(),0);
             int resident = cfg.inspect ? cache.occupied(inputs) : 0;
             mesh.clear();
-            Packet pending;
             for (int step=0;step<p.k+t.h+t.w-2;++step) {
                 if (cfg.recycle) {
+                    edge(); // Do not count a slot release on a cancelled edge.
                     recycle_slot(id,step,inputs);
                     resident = inputs.size();
                 }
@@ -703,7 +713,7 @@ class Stream {
                     if (cfg.recycle) account(resident,staged.size());
                 }
                 if (cfg.banks) {
-                    bank_step(mesh,inputs,id,step,resident,pending);
+                    bank_step(mesh,inputs,id,step,resident);
                     continue;
                 }
                 edge();
@@ -753,6 +763,9 @@ public:
             throw std::logic_error("missing or unexpected update");
         if (cfg.replace != (replacement != nullptr))
             throw std::logic_error("missing or unexpected replacement");
+        if (cfg.banks && replacement &&
+            (p.m!=replacement->m || p.k!=replacement->k || p.n!=replacement->n))
+            throw std::invalid_argument("banked replacement requires matching dimensions");
         if (cfg.scripted) {
             if (replacement || cfg.reset_at >= 0)
                 throw std::invalid_argument("delay replay requires a single uninterrupted job");
@@ -803,6 +816,10 @@ public:
         o << std::boolalpha
           << R"({"policy":"resume","stage":)" << cfg.stage
           << R"(,"bandwidth":)" << cfg.bandwidth;
+        if (!cfg.response.empty() && s.resets)
+            o << R"(,"cancelled":{"issued":)" << cancelled_issue
+              << R"(,"suffix":)" << cancelled_suffix
+              << R"(,"prefix":)" << cancelled_prefix << '}';
         if (!cfg.response.empty())
             o << R"(,"responses":{"mode":")" << cfg.response
               << R"(","mask":")" << cfg.response_ready
