@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from cache_study import PATH, ARGS
 from mutations import replace_once
-from verify import pins, tap
+from verify import pins, tap, edges, replay as raw
 from verify.edges import require
 
 
@@ -76,6 +76,19 @@ def study(binary, out=None):
                 replay,expected,csv = pins.replay(run,jobs,PATH)
                 report,actual = tap.audit(run,replay)
                 bad_input,bad_latch = bool(mode&1),bool(mode&2)
+                # Replay only the captured lanes in a clean process. Compare to
+                # both the planned operands and the observed registers.
+                recreated = raw.drive(run['size'],actual)
+                case = raw.decode(run['size'],actual)
+                require(edges.compare(case,recreated)['first'] is None,'raw replay failed')
+                planned = edges.compare(replay['case'],recreated)
+                recorded = edges.compare(case,csv)
+                for result,fault in ((planned,bad_input),(recorded,bad_latch)):
+                    require(result['mismatches']==int(fault)*(1+factor),'wrong replay count')
+                    if fault:
+                        first = result['first']
+                        require(first['clock']==7 and first['fields']==
+                                (['east','sum'] if factor else ['east']),'wrong replay edge')
                 different = bad_input!=bad_latch
                 require((report['input_errors'],report['latch_errors'])==(bad_input,bad_latch)
                         and (expected!=actual)==bad_input,'wrong classification')
@@ -102,6 +115,7 @@ def study(binary, out=None):
                     prefix.with_suffix('.json').write_text(json.dumps(run)+'\n')
                     prefix.with_suffix('.txt').write_text(actual)
                     prefix.with_suffix('.csv').write_text(csv)
+                    prefix.with_suffix('.replayed.csv').write_text(recreated)
                     if mode==0:
                         (out/f'{factor}-case.json').write_text(json.dumps(replay['case'])+'\n')
             # Even the complete bus, all registers and all output bytes are ambiguous.
@@ -112,7 +126,11 @@ def study(binary, out=None):
 
 
 def outputs(binary):
-    yield 'tap.js','window.tapRows='+json.dumps(study(binary),indent=2)+';\n'
+    with TemporaryDirectory(dir=ROOT/'build') as folder:
+        out = Path(folder)
+        yield 'tap.js','window.tapRows='+json.dumps(study(binary,out),indent=2)+';\n'
+        for suffix in ('txt','csv'):
+            yield 'cancel.'+suffix,(out/('1-both.'+suffix)).read_text()
 
 
 if __name__=='__main__':

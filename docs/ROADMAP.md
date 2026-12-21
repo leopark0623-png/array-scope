@@ -120,6 +120,10 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Input tap](TAP.md) separates two pairs of software faults that produce identical bus and post-edge records. Preserve clock 16, the prefetch for the following tile and the independent checks on the stored links. The index tag is a software diagnostic and is absent from physical-style vectors.
 
+## Verified milestone — executing a packed recording
+
+[Packed replay](REPLAY.md) drives the production C++ mesh directly from captured bytes. Preserve the two disagreements at local clocks 7 and 8, 496 next-mask trials and 457,600 PE samples including synthetic clears. A prefix can admit several depths. Keep independent constraints on all lanes when testing new drivers.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

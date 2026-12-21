@@ -128,6 +128,16 @@ def witness(result):
                 changes=result['frames'][first['clock']][4])
 
 
+def write_html(result, path):
+    template = (ROOT/'divergence.html').read_text(encoding='utf8')
+    template = template.replace('<script src="examples/retry-pins.js"></script>', '')
+    data = json.dumps([result], separators=(',', ':'))
+    page = template.replace('<script src="examples/faults.js"></script>',
+                            '<script>window.captures='+data+'</script>')
+    with path.open('x', encoding='utf8') as f:
+        f.write(page)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('case', type=Path)
@@ -148,13 +158,7 @@ def main():
             json.dump(witness(result), f, indent=2)
             f.write("\n")
     if args.html:
-        template = (ROOT/'divergence.html').read_text(encoding='utf8')
-        template = template.replace('<script src="examples/retry-pins.js"></script>', '')
-        data = json.dumps([result], separators=(',', ':'))
-        page = template.replace('<script src="examples/faults.js"></script>',
-                                '<script>window.captures='+data+'</script>')
-        with args.html.open('x', encoding='utf8') as f:
-            f.write(page)
+        write_html(result, args.html)
     print(json.dumps({k: result[k] for k in ('samples','mismatches','first')}))
     return int(result['first'] is not None)
 

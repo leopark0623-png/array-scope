@@ -5,6 +5,7 @@ from collections import Counter
 from arbitration import MASKS
 from pressure import transfers
 from pin_study import record, JOBS, ROOT, pins, edges
+from verify import replay
 
 
 def sweep(binary):
@@ -20,7 +21,10 @@ def sweep(binary):
             other = record(binary,pattern,key,tick)
             edges.require(transfers(other)[identity]['cycle']>tick,'denial missed')
             for kind,run in [('clean',clean),('denied',other)]:
-                result,_,_ = pins.replay(run,JOBS)
+                result,packed,csv = pins.replay(run,JOBS)
+                case = replay.decode(run['size'],packed)
+                edges.require(replay.drive(run['size'],packed)==csv and
+                              edges.compare(case,csv)['first'] is None,'packed replay failed')
                 edges.require(result['first'] is None,'unexpected divergence')
                 tap = result['tap']
                 edges.require(not tap['input_errors'] and not tap['latch_errors'],'unexpected tap mismatch')

@@ -246,20 +246,31 @@ public:
             [&](int v,int c) { return int(inputs.b[v*t.w+c]); });
     }
 
+    // Inputs have already been checked against the packed wavefront contract.
+    int tick_pins(const Tile& t, int step, const std::vector<Token>& lanes) {
+        return propagate(t,step,
+            [&](int r,int) { return lanes.at(r); },
+            [&](int c,int) { return lanes.at(size+c); });
+    }
+
 private:
     template<class Left, class Top>
     int advance(const Tile& t, int step, int depth, Left left, Top top) {
+        return propagate(t,step,
+            [&](int r,int u) { return 0 <= u && u < depth ? Token{u, left(r,u)} : Token{}; },
+            [&](int c,int v) { return 0 <= v && v < depth ? Token{v, top(v,c)} : Token{}; });
+    }
+
+    template<class West, class North>
+    int propagate(const Tile& t, int step, West west_input, North north_input) {
         int active = 0;
         std::fill(ingress.begin(), ingress.end(), Token{});
         for (int r = t.h - 1; r >= 0; --r) {
             for (int c = t.w - 1; c >= 0; --c) {
                 int z = r * size + c;
                 auto& pe = grid[z];
-                int u = step - r, v = step - c;
-                const Token west = c ? grid[z-1].east :
-                    (0 <= u && u < depth ? Token{u, left(r,u)} : Token{});
-                const Token north = r ? grid[z-size].south :
-                    (0 <= v && v < depth ? Token{v, top(v,c)} : Token{});
+                const Token west = c ? grid[z-1].east : west_input(r,step-r);
+                const Token north = r ? grid[z-size].south : north_input(c,step-c);
                 if (!ingress.empty()) {
                     if (!c) ingress[r] = west;
                     if (!r) ingress[size+c] = north;

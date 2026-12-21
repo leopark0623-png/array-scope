@@ -2,7 +2,10 @@ CXX ?= c++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
 .PHONY: all test demo check clean viewer
-all: build/arrayscope build/probe
+all: build/arrayscope build/probe build/replay
+build/replay: src/replay.cpp src/model.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) src/replay.cpp -o $@
 build/probe: src/probe.cpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/probe.cpp -o $@
@@ -58,4 +61,4 @@ check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/arrayscope build/probe build/sink-test build/enumerate build/waits build/blind
+	rm -f build/arrayscope build/probe build/replay build/sink-test build/enumerate build/waits build/blind

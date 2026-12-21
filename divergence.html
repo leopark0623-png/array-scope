@@ -87,10 +87,12 @@ const notes={
  "A temporary C++ mutation adds one at bus clock 368 and subtracts it on the next advance. All writes and the final matrix agree with the control. Step forward or select another cell to follow the accepted bytes. Replay clocks omit bus-only work."],
  control:["06 · Retry control","Follow a byte past sixteen blocked slots",
  "This is the original C++ run. Inspect PE (0,0) at replay clock 50. Its B byte was offered at 332 and accepted at 365. The earlier writes use every eligible slot in between. Each replay clear takes zero bus clocks."],
+ packed:["Packed input replay","Do the registers follow the recorded inputs?",
+ "Expected values come from the captured lanes. A clean C++ mesh and independent Python prefix sums agree on them. A mismatch points to a difference after the input tap or in the recording. A match alone cannot establish whether the right operands were sent."],
  custom:["Imported capture","Inspect the first divergent edge","Compare each observed register with a dot-product prefix calculated from the input matrices. Select a cell to follow it through time."]
 };
 let capture,t,pos,d;
-el("pick").innerHTML=data.map(x=>"<option>"+notes[x.label||"custom"][0]+"</option>").join("");
+el("pick").innerHTML=data.map(x=>"<option>"+notes[x.packed?"packed":x.label||"custom"][0]+"</option>").join("");
 function provenance(epoch,control,r,c,q){
  const stream=capture.stream;
  el("origin").hidden=!stream;
@@ -151,7 +153,7 @@ function jump(){
 function select(){
  capture=data[el("pick").selectedIndex];
  d=capture.case.size;
- const [,title,body]=notes[capture.label||"custom"];
+ const [,title,body]=notes[capture.packed?"packed":capture.label||"custom"];
  el("headline").textContent=title;
  el("intro").textContent=body;
  el("summary").textContent=capture.mismatches+" / "+capture.samples+" PE samples differ";
@@ -166,7 +168,7 @@ function select(){
     (f.some(x=>x[1]==="R")?"reset ":"")+(f.some(x=>x[1]==="0")?"held":"")+'"></span>');
  }
  rail.innerHTML=chunks.join("");
- el("source").textContent=(capture.label?"Synthetic C++ experiment · "+(["clean","control"].includes(capture.label)?"Original mesh":"Deliberately mutated mesh"):"User capture")+
+ el("source").textContent=(capture.packed?"Packed software replay":capture.label?"Synthetic C++ experiment · "+(["clean","control"].includes(capture.label)?"Original mesh":"Deliberately mutated mesh"):"User capture")+
   " · Independent Python reference · "+rail.stride+" clock(s) per segment · Select a cell or scrub the timeline.";
  jump();
 }
