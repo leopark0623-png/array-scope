@@ -37,16 +37,16 @@ footer{margin-top:18px}
 </style>
 <main>
 <header><span>ArrayScope / Memory service</span><span>INT8 · Synthetic simulation</span></header>
-<h1>Can a one-clock shift flip the winner?</h1>
-<p>Two read slots close every 64 clocks. Shift the same pattern on writes and compare both arrays on a 24 × 16 × 24 job at two bytes per clock.</p>
+<h1>How much staging protects the lead?</h1>
+<p>Compare 36 and 64 cells on a 24 × 16 × 24 job at two bytes per clock. Each pattern repeats every 64 clocks.</p>
 <div class="controls">
-<label>Input budget &nbsp;<output id="capText" for="cap"></output><input type="range" min="256" max="274" value="273" id="cap"></label>
+<label>Input budget &nbsp;<output id="capText" for="cap"></output><input type="range" min="256" max="276" value="273" id="cap"></label>
 <label>Row slot &nbsp;<output id="aText" for="a"></output><input type="range" min="0" max="63" value="2" id="a"></label>
 <label>Column slot &nbsp;<output id="bText" for="b"></output><input type="range" min="0" max="63" value="42" id="b"></label>
 <label>Write shift &nbsp;<output id="shiftText" for="shift"></output><input type="range" min="-1" max="63" value="-1" id="shift"></label>
-<div style="flex-basis:100%"><button id="before">Shift +2</button><button id="after">Shift +3</button><button id="tie">Rare tie</button><button id="drain">Move one slot</button><button id="beat">Try 274 B</button></div>
+<div style="flex-basis:100%"><button id="loss">Writes only · 274 B</button><button id="fix">Writes only · 276 B</button><button id="before">Shift +2</button><button id="after">Shift +3</button><button id="tie">Rare tie</button><button id="drain">Move one slot</button><button id="beat">Try 274 B</button></div>
 </div>
-<p style="margin:10px 0">Compare <b>Shift +2</b> with <b>Shift +3</b>. Both use read slots 23 and 44. At the far left of the write slider, stores always succeed. At zero, reads and writes close together.</p>
+<p style="margin:10px 0">Select <b>Writes only</b> to move the two write stalls while reads stay ready. Compare 274 B, 275 B and 276 B. Moving the write shift slider restores read stalls with an optional offset for writes.</p>
 <div class="grid">
 <section>
 <h2>All 2,016 distinct pairs</h2>
@@ -81,10 +81,12 @@ const el=id=>document.getElementById(id);
 // Walk individual edges without using the Python rank/select predictor.
 function run(p,stage,a,b,trace=false,shift=-1){
  const tiles=(24/p)**2,beats=8*p,span=14+2*p,capacity=Math.floor(stage/2);
- const wa=(a+shift)%64,wb=(b+shift)%64;
+ // -2 places both holes on writes only. -1 closes reads only.
+ const writesOnly=shift===-2;
+ const wa=writesOnly?a:(a+shift)%64,wb=writesOnly?b:(b+shift)%64;
  let stores=0,t=0,wait=0,blocked=0,drain=0,early=0,due=2*beats;
  const rows=[];
- const ready=()=>t%64!==a&&t%64!==b;
+ const ready=()=>writesOnly||(t%64!==a&&t%64!==b);
  for(let tile=0;tile<tiles;tile++){
   const begin=t;
   while(due){if(ready())due--;else wait++;t++}
@@ -101,7 +103,7 @@ function run(p,stage,a,b,trace=false,shift=-1){
   t=stop+extra;
   const storeStart=t;
   let pending=2*p*p;
-  if(shift<0)t+=pending;
+  if(shift===-1)t+=pending;
   else while(pending){
    if(t%64!==wa&&t%64!==wb)pending--;
    t++;
@@ -122,7 +124,7 @@ function table(target,rows){
  el(target).innerHTML='<table><thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+
  rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 }
-let previous=-2,base;
+let previous=-2,base,writesOnly=false;
 function paint(stage,shift){
  const canvas=el('map'),g=canvas.getContext('2d');
  let wins=0,ties=0,small=0,large=0;
@@ -144,7 +146,9 @@ function paint(stage,shift){
  }
  el('summary').textContent='8 × 8 wins '+wins+' · Ties '+ties+' · 6 × 6 wins '+(2016-wins-ties)+'. Darker colors show larger leads. Dots mark single slots.';
  el('worst').textContent='Across distinct pairs, 6 × 6 takes up to '+small+' clocks and 8 × 8 takes up to '+large+'. Their slowest runs can occur at different positions.';
- el('policy').textContent=shift>=0?
+ el('policy').textContent=shift===-2?
+  (stage>=20?'The larger array wins every pair on this map. Its smallest lead here is seven clocks.':'Try write slots 17 and 30. At 274 or 275 B the larger array loses by one clock.'):
+  shift>=0?
   (wins===2016?'The larger array wins all distinct pairs at this shift.':(2016-wins-ties)+' pairs favor the smaller array at this shift. Compare neighboring shifts to check sensitivity.'):
   large<small&&ties?'The larger array has a lower worst case, yet some paired runs tie. Try 274 B to remove the ties.':wins===2016?'The larger array wins every distinct pair at this budget.':'Try the rare tie at 273 B, then move one slot to see a pending read delay a store.';
  base=g.getImageData(0,0,704,704);
@@ -152,8 +156,8 @@ function paint(stage,shift){
 function update(){
  const a=+el('a').value,b=+el('b').value,cap=+el('cap').value,s=cap-256;
  el('capText').textContent=cap+' B';el('aText').textContent=a;el('bText').textContent=b;
- const shift=+el('shift').value,key=s*65+shift+1;
- el('shiftText').textContent=shift<0?'Off':'+'+shift;
+ const shift=writesOnly?-2:+el('shift').value,key=s*66+shift+2;
+ el('shiftText').textContent=writesOnly?'Writes only':shift<0?'Off':'+'+shift;
  if(previous!==key){paint(s,shift);previous=key}
  const g=el('map').getContext('2d');
  g.putImageData(base,0,0);
@@ -162,6 +166,7 @@ function update(){
  }
  const x=run(6,52,a,b,true,shift),y=run(8,s,a,b,true,shift),d=x.t-y.t;
  el('phase').textContent=(a===b?'Single slot '+a:'Slots '+a+' and '+b)+' / 64 clocks';
+ if(writesOnly)el('phase').textContent='Writes only · '+el('phase').textContent;
  if(shift>=0)el('phase').textContent+=' · Write '+((a+shift)%64)+(a===b?'':' and '+((b+shift)%64));
  el('result').textContent=d===0?'Tie at '+x.t+' clocks':(d>0?'8 × 8':'6 × 6')+' wins by '+Math.abs(d)+(Math.abs(d)===1?' clock':' clocks');
  el('ledger').innerHTML=[['Clean time','clean'],['Demand waits','wait'],['Missed prefetches','lost'],['Drain','drain'],['Store waits','stores'],['Total','t']].map(([name,key])=>
@@ -172,15 +177,22 @@ function update(){
    '8 × 8 starts its third store at clock 602. The first beat is accepted immediately. Tile 3 begins at 734.':
    '8 × 8 holds bytes 78 05 at clock 602 until 603. Tile 3 begins at 735. Two later loads hit closed slots at 791 and 1452.';
  }
+ if(writesOnly){
+  el('why').textContent='With no read stalls, the 8 × 8 saves '+(x.clean-y.clean)+' clocks before store waits. It waits '+y.stores+' clocks for writes versus '+x.stores+' on 6 × 6.'+(s%2?' One byte cannot hold another two-byte beat.':'');
+  if(y.clean>x.clean)el('why').textContent='Before store waits, 6 × 6 leads by '+(y.clean-x.clean)+' clocks. Both arrays have 1,152 accepted output beats.';
+ }
  table('six',x.rows);table('eight',y.rows);
 }
-function preset(cap,b,a=2,shift=-1){el('shift').value=shift;el('a').value=a;el('b').value=b;el('cap').value=cap;update()}
+function preset(cap,b,a=2,shift=-1){writesOnly=shift===-2;el('shift').value=writesOnly?-1:shift;el('a').value=a;el('b').value=b;el('cap').value=cap;update()}
+el('loss').onclick=()=>preset(274,30,17,-2);
+el('fix').onclick=()=>preset(276,30,17,-2);
 el('before').onclick=()=>preset(273,44,23,2);
 el('after').onclick=()=>preset(273,44,23,3);
 el('tie').onclick=()=>preset(273,42);
 el('drain').onclick=()=>preset(273,43);
 el('beat').onclick=()=>preset(274,42);
-for(const id of ['cap','a','b','shift'])el(id).oninput=update;
+el('shift').oninput=()=>{writesOnly=false;update()};
+for(const id of ['cap','a','b'])el(id).oninput=update;
 el('map').onclick=e=>{
  const box=el('map').getBoundingClientRect();
  const slot=v=>Math.min(63,Math.max(0,Math.floor((v*704/box.width-44)/10)));

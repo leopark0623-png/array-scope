@@ -99,3 +99,30 @@ for(const line of summary){
  assert.deepEqual([n,w,t,n-w-t,low,high,wa,wb,m6,m8,u,v],expected);
 }
 console.log('Verified all 64 write shifts at three staging sizes',process.argv[3]?'against individual logs':'against CSV summaries');
+
+fields.loss.onclick();
+assert.equal(fields.result.textContent,'6 × 6 wins by 1 clock');
+assert.match(fields.summary.textContent,/wins 1983 · Ties 30 · 6 × 6 wins 3/);
+assert.match(fields.why.textContent,/40 clocks for writes versus 35/);
+fields.cap.value=275;fields.cap.oninput();
+assert.match(fields.why.textContent,/One byte/);
+assert.equal(fields.result.textContent,'6 × 6 wins by 1 clock');
+fields.fix.onclick();
+assert.equal(fields.result.textContent,'8 × 8 wins by 9 clocks');
+assert.match(fields.summary.textContent,/wins 2016 · Ties 0/);
+fields.shift.value=0;fields.shift.oninput();
+assert.equal(fields.shiftText.textContent,'+0');
+fields.tie.onclick();
+assert.equal(fields.result.textContent,'Tie at 2018 clocks');
+const failures=[];
+let smallest=Infinity;
+for(let a=0;a<64;a++)for(let b=a;b<64;b++){
+ const ticks=(p,s)=>ctx.run(p,s,a,b,false,-2).t;
+ const x=ticks(6,52),y=ticks(8,18);
+ if(x<y)failures.push([a,b]);
+ assert.equal(y,ticks(8,19));
+ smallest=Math.min(smallest,x-ticks(8,20));
+}
+assert.deepEqual(failures,[[17,30],[17,31],[17,32]]);
+assert.equal(smallest,7);
+console.log('Verified 2,080 write-only patterns, odd capacity and three reversals');

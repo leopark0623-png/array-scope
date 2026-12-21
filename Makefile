@@ -15,6 +15,9 @@ build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/sink.hpp
 build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/sink.cpp -o $@
+build/envelope: src/envelope.cpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) src/envelope.cpp -o $@
 build/holes: tests/holes.cpp src/model.hpp src/stream.hpp src/sink.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/holes.cpp -o $@
@@ -27,7 +30,7 @@ build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/sink.hpp
 build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/sink.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/waits.cpp -o $@
-test: all build/sink-test build/enumerate build/waits build/blind build/holes
+test: all build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/sink-test
 	$(PYTHON) -B -m unittest discover -s tests -v
 demo: all build/waits build/holes
@@ -66,4 +69,4 @@ check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/arrayscope build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes
+	rm -f build/arrayscope build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

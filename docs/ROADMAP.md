@@ -134,7 +134,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — write timing and data stability
 
-[Write rotation](SHIFTS.md) adds a dedicated store-wait counter and a paired replay. Preserve the held output at clocks 602 and 603, the later demand waits and all five losses at 273 B. The two masks still have equal spacing. Test whether an independent write pattern can break the 274 B margin. Keep the exact counterexample or document the scope of a bound.
+[Write rotation](SHIFTS.md) adds a dedicated store-wait counter and a paired replay. Preserve the held output at clocks 602 and 603, the later demand waits and all five losses at 273 B. The two masks still have equal spacing.
+
+## Verified milestone — independent read and write patterns
+
+[Buffer sizing](ENVELOPE.md) covers zero through two closures per direction every 64 clocks. Preserve the three write-only losses at 274 B and the seven-clock minimum at 276 B. The state bound depends on the period and the compute window. Before applying it elsewhere, test sensitivity to a changed service period and look for a way to check a whole family without enumerating every pair.
 
 ## Next experiment — hardware comparison and capture quality
 

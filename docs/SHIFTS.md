@@ -36,7 +36,7 @@ Use the [same synthetic INT8 job](../examples/scale-24x16x24.txt), two-byte shar
 
 The 6 × 6 reference always uses 52 B of staging. At 273 B the larger mesh can hold eight whole two-byte beats with one byte left over. It wins every aligned case. Its five losses occur at +3 for (23,44), (31,44), (31,52), at +57 for (43,56) and at +58 for (43,60). Each loss is one clock. If the sign of the lead matters, even a single rare counterexample matters.
 
-This sweep preserves the spacing between closures. It excludes independently chosen write spacing. Pairs separated by 32 clocks repeat the same write pattern after 32 shifts. The counts include both parameter settings and imply no probabilities. Clock totals describe a software model with no compute holds or resets. They give no hardware timing, power or area estimates.
+[Independent mask results](ENVELOPE.md) cover zero to two closures per direction. This sweep preserves the spacing between closures. It excludes independently chosen write spacing. Pairs separated by 32 clocks repeat the same write pattern after 32 shifts. The counts include both parameter settings and imply no probabilities. Clock totals describe a software model with no compute holds or resets. They give no hardware timing, power or area estimates.
 
 ## Reproduce
 

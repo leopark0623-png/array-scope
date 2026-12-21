@@ -12,6 +12,8 @@
 
 ## What if memory stalls?
 
+[Size the input buffer](docs/ENVELOPE.md) for up to two read and two write stalls every 64 clocks. Three write patterns defeat the 8 × 8 mesh at 274 B. At 276 B it wins all 4,330,561 mask pairs for this job. In the [heatmap](gaps.html), compare the two **Writes only** presets.
+
 [Shift write stalls by one clock](gaps.html). Select **Shift +2** and **Shift +3**. The 8 × 8 lead changes from two clocks ahead to one behind. [Trace the held bytes at clock 602](docs/SHIFTS.md) and see why two later loads also slow down.
 
 [Explore the read calendar](gaps.html). Close two of every 64 read slots at a 273 B budget. The 8 × 8 mesh wins 2,011 of 2,016 paired runs and ties five. [Inspect the 2,018-clock tie](docs/HOLES.md) and move one slot to see a pending read delay the first store of a tile.
@@ -273,6 +275,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 
 ## What is checked
 
+- [Buffer sizing tests](tests/test_envelope.py) replay all 27 minimum-lead witnesses. [Compare every timing value](docs/ENVELOPE.md#reproduce) with an independent absolute calendar.
 - [Write shift tests](tests/test_shifts.py) check 48 packed traces and the [one-clock reversal](examples/reversal.csv). [Reproduce the full sweep](docs/SHIFTS.md#reproduce) for 516,096 compiled runs.
 - [Read calendar tests](tests/test_holes.py) compare 55 full traces. The [sweep](examples/holes.csv) covers 76,997 cold starts. [Check every heatmap cell](docs/HOLES.md#reproduce-from-the-project-root) against the compiled stream.
 - [Array sizing tests](tests/test_scaling.py) compare cache and staging choices against 639 brute-force cases. The [compiled sweep](examples/scale_study.py) checks 687 designs. The [design lab](scaling.html) exposes 780 workload, budget and bus selections.
