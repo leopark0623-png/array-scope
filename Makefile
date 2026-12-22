@@ -36,7 +36,11 @@ build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/sink.hpp src/wire.
 build/wire-test: tests/wire.cpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/wire.cpp -o $@
-test: all build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+build/guard-test: tests/guard.cpp src/wire.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) tests/guard.cpp -o $@
+test: all build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	./build/guard-test
 	./build/wire-test
 	./build/sink-test
 	$(PYTHON) -B -m unittest discover -s tests -v
@@ -83,6 +87,7 @@ viewer: build/late
 	node tests/credits.cjs
 	node tests/series.cjs
 	node tests/wire.cjs
+	node tests/guard.cjs
 check: test viewer
 	$(PYTHON) -B tests/late_fault.py
 	$(PYTHON) -B tests/series_fault.py
@@ -90,4 +95,4 @@ check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

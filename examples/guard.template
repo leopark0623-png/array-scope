@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Address reuse</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f4ed;color:#143438;font:16px/1.45 "DejaVu Sans",sans-serif}
+main{width:94%;max-width:1000px;margin:24px auto}
+header,footer,.buttons,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px}
+header,footer{padding:10px 0;border-bottom:1px solid #a6b7b2;font-size:14px}
+a{color:#00594f}
+h1{font-size:clamp(31px,5vw,50px);letter-spacing:-.05em;line-height:1.08;margin:26px 0 12px}
+h2{font-size:20px;letter-spacing:-.03em;margin:4px 0 12px}
+p{margin:8px 0 14px;max-width:78ch}
+button,select{cursor:pointer;background:white;color:#143438;font-weight:600;font-family:inherit;border:1px solid #91a6a4;border-radius:6px;padding:9px}
+button{background:#154049;color:white;font-size:14px}
+button:hover,button:focus-visible{background:#04695b}
+.buttons button,.controls label{margin:3px 6px 3px 0}.buttons{justify-content:flex-start;margin:20px 0 12px}
+.controls{padding:12px 0;margin-bottom:10px;justify-content:flex-start;gap:16px}
+label,strong,small{font:bold 13px/1.4 monospace}
+select{margin-left:6px;font-size:15px}
+section{display:grid;grid-template-columns:1.55fr 1fr;gap:12px}
+article,aside{min-width:0;padding:clamp(12px,2vw,22px);background:white;border:1px solid #cdd7cf;border-radius:14px}
+aside{background:#103a40;color:#f6faf5}
+aside a{color:#b4ebe1}
+.row{display:grid;align-items:center;grid-template-columns:64px 1fr 48px;gap:6px;margin:14px 0;font:15px monospace}
+.row span{text-align:right}
+.track{background:#eaf0ed;height:20px;border-radius:4px;overflow:hidden}
+.bar{height:100%;background:#128579}
+.row:first-child .bar{background:#7b8d91}
+.row:nth-child(2) .bar{background:#d1743f}
+table{width:100%;text-align:right;font:14px/1.6 monospace;border-collapse:collapse}
+th,td{padding:3px 1px;border-bottom:1px solid #dfe7e1}
+th:first-child,td:first-child{text-align:left}
+aside table{font-size:13px}
+aside th,aside td{border-color:#477375}
+aside small{color:#a7e8da}
+#headline{font-size:28px;line-height:1.2;font-weight:bold;margin:16px 0;color:#ffe3ac}
+.note,footer{font-size:13px;color:#3f5b5c}
+footer{border-top:1px solid #a6b7b2;border-bottom:0;margin-top:20px}
+@media(max-width:800px){section{grid-template-columns:1fr}.controls{gap:8px}main{margin:10px auto}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>ARRAYSCOPE / ADDRESS REUSE</strong><a href="docs/GUARD.md">Method &amp; assumptions</a></header>
+<h1>How long should a slot wait?</h1>
+<p>Compare the same 32 signed products through two read slots. A reused address can admit a duplicate. Wait longer or add sequence bits to give each slot more distinct addresses.</p>
+<div class="buttons"><button id="fast">Four-clock window</button><button id="phase">When waiting wins</button><button id="slow">Long duplicate lifetime</button></div>
+<div class="controls">
+<label>Lifetime<select id="bound"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>7</option><option>8</option><option>12</option><option>16</option><option>32</option><option>64</option></select></label>
+<label>Read delays<select id="delay"><option>1</option><option>4,1,3,2</option><option>8,2</option></select></label>
+<label>Ready mask<select id="mask"><option>1</option><option>1001</option><option>11000</option></select></label>
+</div>
+<section>
+<article aria-live="polite">
+<h2>Clocks through commit</h2>
+<p class="note">Shorter is faster. The baseline assumes exactly one reply per read. The other rows enforce the selected lifetime.</p>
+<div id="bars"></div>
+<h2>Storage and time in the buffer</h2>
+<table><thead><tr><th>Design</th><th>Timers</th><th>Wait sum</th><th>Delta</th></tr></thead><tbody id="table"></tbody></table>
+<p class="note">Timers count logical deadline entries. Wait sums the clocks between reply acceptance and collection over 32 reads. Delta is the change in total clocks from baseline.</p>
+</article>
+<aside>
+<small>SELECTED SCHEDULE</small>
+<div id="headline"></div>
+<p id="explain"></p>
+<hr>
+<h2>Where the guarantee ends</h2>
+<p>Fixed test with a four-clock lifetime, two sequence bits and one-clock reads. Replace a later reply with the one from clock 18.</p>
+<table><thead><tr><th>Clock</th><th>Age</th><th>Receiver</th></tr></thead><tbody id="faults"></tbody></table>
+<p id="witness"></p>
+<a href="examples/guard-faults.csv">All substitution trials</a>
+</aside>
+</section>
+<footer><span>360 synthetic C++ runs · 9 baselines · all healthy results = -77568</span><a href="examples/guard.csv">Timing CSV</a><a href="wire.html">Earlier reply lab</a></footer>
+</main>
+<script id="records" type="application/json">GUARD_DATA</script>
+<script>
+const el=id=>document.getElementById(id);
+const {rows,faults}=JSON.parse(el('records').textContent);
+const labels=['Base','0 bits','1 bit','2 bits','3 bits'];
+function show(){
+ const b=Number(el('bound').value),d=el('delay').value,m=el('mask').value;
+ const group=rows.filter(x=>x[0]===d&&x[1]===m&&x[2]===b);
+ const base=group[0][5],times=[base,...group.map(x=>x[6])],peak=Math.max(...times);
+ el('bars').innerHTML=times.map((t,i)=>'<div class="row">'+labels[i]+'<div class="track"><div class="bar" style="width:'+100*t/peak+'%"></div></div><span>'+t+'</span></div>').join('');
+ el('table').innerHTML=times.map((t,i)=>'<tr><td>'+labels[i]+'</td><td>'+(i?group[i-1][4]:0)+'</td><td>'+(i?group[i-1][9]:group[0][8])+'</td><td>'+(t>base?'+':'')+(t-base)+'</td></tr>').join('');
+ const best=Math.min(...times.slice(1)), winner=group.find(x=>x[6]===best);
+ el('headline').textContent=best+' clocks with '+labels[winner[3]+1];
+ el('explain').textContent=(b===1&&d==='8,2'&&m==='1')?
+ 'Waiting shifts the third issue from clock 19 to 20. Both runs have 16 slow reads. The buffered wait falls from 90 to zero as replies arrive in order.':
+ 'Among the fastest guarded designs, this uses the fewest sequence bits. It tracks '+winner[4]+' deadlines. The baseline takes '+base+' clocks.';
+}
+function select(b,d,m){
+ el('bound').value=b;el('delay').value=d;el('mask').value=m;show();
+}
+for(const id of ['bound','mask','delay'])el(id).onchange=show;
+el('fast').onclick=()=>select('4','1','1');
+el('phase').onclick=()=>select('1','8,2','1');
+el('slow').onclick=()=>select('64','4,1,3,2','1001');
+const tests=faults.filter(x=>x[0]===4&&x[1]===2);
+el('faults').innerHTML=tests.map(x=>'<tr><td>'+x[3]+'</td><td>'+x[4]+'</td><td>'+(x[6]===null?'Rejected':'Accepted')+'</td></tr>').join('');
+el('witness').textContent='At age 5 the address is live again. The output changes from -77568 to '+tests[4][6]+'.';
+show();
+</script>
+</body>
+</html>

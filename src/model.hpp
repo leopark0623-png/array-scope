@@ -13,6 +13,7 @@ struct Config {
     std::string response, response_ready = "1";
     int credits = 1, tags = 0;
     bool wire = false;
+    int lifetime = 0, sequence_bits = 0;
     std::vector<int> resets;
     std::string return_path;
     std::vector<int> latency;

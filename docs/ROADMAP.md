@@ -186,7 +186,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — finite reply addresses
 
-[Wire-level replay](WIRE.md) separates the tag and slot from the memory scheduler's absolute issue clock. Preserve equality with the reference in 252 configurations and the substitution at 17 that only the input traces expose. Next, model a bounded duplicate lifetime and compare slot quarantine with extra sequence bits under the same workload. Include a case one clock beyond the assumed bound. Keep the exactly-once interface as the baseline.
+[Wire-level replay](WIRE.md) separates the tag and slot from the memory scheduler's absolute issue clock. Preserve equality with the reference in 252 configurations and the substitution at 17 that only the input traces expose.
+
+## Verified milestone — bounded duplicate lifetime
+
+[Address reuse](GUARD.md) now compares waiting and sequence bits across 360 guarded configurations. Preserve the 149-to-116 clock reversal, the 97-to-52 fixed-latency comparison and the age-five failure. Next, inject extra traffic on the shared port, retain the legitimate pending transfer and measure contention through reset and final drain. Distinguish a bound on arrival from a bound on acceptance under backpressure. Keep the current fail-stop receiver as a control.
 
 ## Next experiment — hardware comparison and capture quality
 

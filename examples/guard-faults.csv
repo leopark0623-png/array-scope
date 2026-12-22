@@ -1,0 +1,17 @@
+lifetime,sequence_bits,saved,target,age,outcome,result
+0,0,18,19,1,wrong result,-83996
+0,0,18,20,2,wrong result,-89018
+0,0,18,21,3,wrong result,-92634
+0,0,18,22,4,wrong result,-94844
+0,0,18,23,5,wrong result,-95648
+4,0,18,19,1,reply to free slot,
+4,0,18,23,5,wrong result,-89018
+4,1,18,19,1,wrong reply sequence,
+4,1,18,20,2,reply to free slot,
+4,1,18,21,3,reply to free slot,
+4,1,18,23,5,wrong result,-94844
+4,2,18,19,1,wrong reply sequence,
+4,2,18,20,2,wrong reply sequence,
+4,2,18,21,3,wrong reply sequence,
+4,2,18,22,4,reply to free slot,
+4,2,18,23,5,wrong result,-95648

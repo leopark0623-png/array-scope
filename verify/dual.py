@@ -53,7 +53,7 @@ def calendar(plan, begin, holds, mask, link):
                 barrier = holds and future > step and future % 5 == 2
                 drain = link['policy'] == 'drain' and port and not order
                 alias = any(i in link.get('blocked', ()) for _,i in port)
-                if not barrier and not drain and not alias:
+                if not barrier and not drain and not alias and t not in link.get('unavailable', ()):
                     todo.popleft()
                     issue = group
                     live[t] = [[g[0], g[3]] for g in group]
@@ -143,7 +143,7 @@ def audit(run, link, mask):
                          flushed=flushed, drops=drops, outstanding=list(memory), peak=peak,
                          overtakes=overtakes, payload_bytes=slots*2*min(run['size'],run['banking']['count'])),
             'incorrect dual-credit totals')
-    if 'wire' in run:
+    if 'wire' in run or 'guard' in run:
         from .wire import check
         require(tags,'wire mode needs finite tags')
         check(run)

@@ -192,7 +192,7 @@ class Stream {
         int issued = -1, step = -1;
         bool last = true;
         std::vector<std::pair<int,Token>> data;
-        int tag = 0, slot = -1;
+        int tag = 0, slot = -1, sequence = 0;
         bool valid() const { return !data.empty(); }
     };
     Packet pending, stale;
@@ -251,15 +251,16 @@ class Stream {
     void reserve_wire(Packet& p) {
         std::uint32_t mask=0;
         for (const auto& item : p.data) mask |= std::uint32_t(1)<<item.first;
-        p.slot=receiver.reserve(p.tag,mask);
+        p.slot=receiver.reserve(p.tag,mask,s.cycles);
+        p.sequence=receiver.sequence(p.tag,p.slot);
         memory.push_back(p);
         // Keep only the lane destinations and reduction coordinates locally.
         for (auto& item : p.data) item.second.value=0;
-        if (cfg.trace) bus.push_back({s.cycles,"issue",{p.tag,p.slot,{}}});
+        if (cfg.trace) bus.push_back({s.cycles,"issue",{p.tag,p.slot,{},p.sequence}});
     }
 
     bool receive_wire(const Reply& reply, bool ready, int now) {
-        const bool old=receiver.offer(reply,ready);
+        const bool old=receiver.offer(reply,ready,now);
         if (cfg.trace) bus.push_back({now,old ? (ready?"drop":"hold-old") :
                                      (ready?"take":"hold"),reply});
         if (old) return true;
@@ -285,7 +286,7 @@ class Stream {
         if (it==memory.end() || due(*it)>now) return;
         const auto& mask=cfg.response_ready;
         const bool ready=mask[now%mask.size()]=='1';
-        Reply reply{it->tag,it->slot,{}};
+        Reply reply{it->tag,it->slot,{},it->sequence};
         for (const auto& item : it->data) reply.lanes.push_back({item.first,item.second.value});
         const bool old=receive_wire(reply,ready,now);
         if (cfg.trace && !draining) returns.push_back({now,ready,*it,old});
@@ -297,7 +298,8 @@ class Stream {
 
     bool may_issue() {
         if (cfg.wire) {
-            if (!receiver.draining(generation%cfg.tags)) return true;
+            if (!receiver.draining(generation%cfg.tags))
+                return receiver.can_issue(generation%cfg.tags,s.cycles);
             ++tag_wait;
             return false;
         }
@@ -373,7 +375,7 @@ class Stream {
                 for (const auto& item : head.data) lanes[item.first]=item.second;
                 if (cfg.wire) {
                     receiver.collect(head.tag,head.slot);
-                    if (cfg.trace) bus.push_back({s.cycles,"collect",{head.tag,head.slot,{}}});
+                    if (cfg.trace) bus.push_back({s.cycles,"collect",{head.tag,head.slot,{},head.sequence}});
                 }
                 if (cfg.trace) collections.push_back({s.cycles,head.issued});
                 ++rounds;
@@ -978,7 +980,7 @@ class Stream {
 public:
     Stream(const Problem& problem, const Config& config, const Plan& plan)
         : p(problem), reset_clock(config.reset_at), retry_delay(config.retry_wait),
-          cfg(config), tiles(plan.tiles), receiver(config.tags) {}
+          cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits) {}
 
     const std::vector<Sample>& samples() const { return log; }
     const StreamStats& stats() const { return s; }
@@ -1232,12 +1234,17 @@ public:
             }
             o << ']';
         }
+        if (cfg.lifetime)
+            o << R"(,"guard":{"lifetime":)" << cfg.lifetime
+              << R"(,"bits":)" << cfg.sequence_bits << '}';
         if (cfg.wire && cfg.trace) {
             o << R"(,"wire":[)";
             for (const auto& e : bus) {
                 if (&e!=&bus.front()) o << ',';
                 o << '[' << e.clock << ",\"" << e.kind << "\"," << e.reply.tag
-                  << ',' << e.reply.slot << ",[";
+                  << ',' << e.reply.slot;
+                if (cfg.lifetime) o << ',' << e.reply.sequence;
+                o << ",[";
                 bool comma=false;
                 for (auto [lane,value] : e.reply.lanes) {
                     if (comma) o << ',';

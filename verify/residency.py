@@ -2,6 +2,7 @@
 from collections import deque
 from .banking import rounds, calendar, response_config
 from .return_path import reservation
+from .wire import blocked_edges
 from .edges import expected, FIELDS, require
 
 
@@ -24,6 +25,7 @@ def check(run, jobs, path=None):
     reads = waits = longest = 0
     channel = response_config(run)
     link = reservation(run.get('return_path'),channel.get('mask'),-1,0)
+    unavailable = blocked_edges(run)
     issued = blocked = overlap = 0
     frames = iter(run['inspection'])
     mismatches = []
@@ -101,6 +103,8 @@ def check(run, jobs, path=None):
             conflicts = iter(pos+1<len(groups) for groups in plan
                              for pos,group in enumerate(groups) if group)
             longest = max(longest,max(map(len,plan)))
+            if unavailable:
+                link['unavailable'] = unavailable
             rows_plan = calendar(plan,clock,run['stalls'],channel.get('mode'),channel.get('mask'),link)
             controls = deque((phase,step) for phase,step,_,_ in rows_plan)
             packets = iter(rows_plan)

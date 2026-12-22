@@ -12,6 +12,7 @@ namespace arrayscope {
 struct Reply {
     int tag, slot;
     std::vector<std::pair<int,int>> lanes;
+    int sequence = 0;
 };
 
 class ReplySlots {
@@ -20,7 +21,15 @@ class ReplySlots {
         State state = Free;
         std::uint32_t mask = 0;
     };
-    int tags;
+    int tags, lifetime, modulus;
+    // History is separate from occupancy. It survives collection and reset.
+    std::array<int,8> next{};
+    std::array<std::array<std::int64_t,8>,8> reuse{};
+    bool available(int tag, int slot, int now) {
+        const auto& e=at(tag,slot);
+        int key=2*tag+slot;
+        return e.state==Free && now>=reuse[key][next[key]];
+    }
     std::array<Entry,8> table{};
     bool held = false;
     Reply prior{};
@@ -31,17 +40,29 @@ class ReplySlots {
         return table[2*tag+slot];
     }
 public:
-    explicit ReplySlots(int count=0) : tags(count) {
+    explicit ReplySlots(int count=0, int bound=0, int bits=0) : tags(count), lifetime(bound) {
+        if (bound<0 || bound>64 || bits<0 || bits>3 || (bits && !bound))
+            throw std::invalid_argument("invalid duplicate window");
+        modulus=1<<bits;
         if (count<0 || count>4) throw std::invalid_argument("invalid tag count");
     }
     bool draining(int tag) {
         return at(tag,0).state==Cancelled || at(tag,1).state==Cancelled;
     }
-    int reserve(int tag, std::uint32_t mask) {
+    bool can_issue(int tag, int now) {
+        return !draining(tag) && (available(tag,0,now) || available(tag,1,now));
+    }
+    int sequence(int tag, int slot) {
+        at(tag,slot);
+        return (next[2*tag+slot]+modulus-1)%modulus;
+    }
+    int reserve(int tag, std::uint32_t mask, int now=0) {
         if (!mask || draining(tag)) throw std::logic_error("invalid reservation");
         for (int slot=0;slot<2;++slot) {
             auto& e=at(tag,slot);
-            if (e.state==Free) {
+            if (available(tag,slot,now)) {
+                auto& seq=next[2*tag+slot];
+                seq=(seq+1)%modulus;
                 e={Waiting,mask};
                 return slot;
             }
@@ -55,12 +76,15 @@ public:
         }
         // Memory still owns a held packet. It must reoffer it after reset.
     }
-    bool offer(const Reply& r, bool ready) {
-        if (held && (prior.tag!=r.tag || prior.slot!=r.slot || prior.lanes!=r.lanes))
+    bool offer(const Reply& r, bool ready, int now=0) {
+        if (held && (prior.tag!=r.tag || prior.slot!=r.slot ||
+                     prior.sequence!=r.sequence || prior.lanes!=r.lanes))
             throw std::logic_error("changed held reply");
         auto& e=at(r.tag,r.slot);
         if (e.state==Free) throw std::logic_error("reply to free slot");
         if (e.state==Buffered) throw std::logic_error("duplicate buffered reply");
+        if (sequence(r.tag,r.slot)!=r.sequence)
+            throw std::logic_error("wrong reply sequence");
         std::uint32_t mask=0;
         int last=-1;
         for (auto [lane,value] : r.lanes) {
@@ -71,7 +95,11 @@ public:
         }
         if (mask!=e.mask) throw std::logic_error("reply lane mask mismatch");
         bool obsolete=e.state==Cancelled;
-        if (ready) e.state=obsolete ? Free : Buffered;
+        if (ready) {
+            // At clock t+B the return phase precedes any new reservation.
+            reuse[2*r.tag+r.slot][r.sequence]=std::int64_t(now)+lifetime;
+            e.state=obsolete ? Free : Buffered;
+        }
         else if (!held) prior=r;
         held=!ready;
         return obsolete;

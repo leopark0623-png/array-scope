@@ -2,6 +2,10 @@
 
 [Back to ArrayScope](../README.md)
 
+## Duplicate lifetime
+
+With `--wire 1`, use `--lifetime 1..64` and optional `--sequence-bits 0..3` to delay reuse of each reply address. A guarded event inserts the sequence before the lanes. [Timing, reset behavior and the age-five counterexample](GUARD.md) define the scope of this check.
+
 ## Finite reply addresses
 
 Add `--wire 1` to a repeated replacement run with `--tags`, `--reset-list` and two tagged credits. The receiver routes signed bytes by tag and slot. With `--trace 1`, the [event log](WIRE.md) includes held and discarded responses through the final drain. The default `--wire 0` retains the original reference path.
