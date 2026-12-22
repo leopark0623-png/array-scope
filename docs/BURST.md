@@ -54,6 +54,8 @@ In the CSV, `offer_age` is the last offer age on success or the predicted age of
 
 ## A reset defeats the reservation
 
+[Replay the failure with a reset budget](RESERVE.md) to compare the gap rule with an arbiter that reserves extra ready edges.
+
 The [reset test](../tests/test_burst.py) uses P = 4, three copies and lifetime 13. At edge 23 the scheduler can grant one original with exactly enough time left. Without interruption the last copy appears at 31. A reset at 26 removes the promised ready edge. The original holds until 30, the second copy occupies 31–34 and the third misses its deadline. Batch still fits because it offers the second copy at 23 and the third at 31.
 
 The ready mask bounds service gaps only while service is enabled. This experiment gives no general deadline guarantee under reset, simultaneous bursts, corruption or unbounded delays. All clocks are simulated. The study does not measure hardware area, clock rate or power.

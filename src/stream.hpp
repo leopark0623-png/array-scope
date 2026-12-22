@@ -254,7 +254,7 @@ class Stream {
     int transfers=0, saved_at=-1, offered_at=-1, discarded_at=-1;
     int copy_start=-1, max_wait=0;
     bool last_copy=false, original_held=false;
-    int service_gap=1;
+    int service_gap=1, resets_seen=0;
     std::vector<std::pair<int,int>> windows;
     bool replay_pending() const {
         return saved_at>=0 && int(windows.size())<cfg.echo_count;
@@ -297,13 +297,16 @@ class Stream {
         });
         const int target=saved_at+cfg.echo_delay;
         const bool original=it!=memory.end() && due(*it)<=now;
-        // Grant one original after a copy only if the policy permits it.
-        // With R copies left, serving an original costs at most R service
-        // intervals through the next R-1 discards, in the absence of reset.
+        // The gap policy permits one yield per copy. The reservation
+        // policy can spend multiple safe turns after the first copy.
         const int remaining=cfg.echo_count-int(windows.size());
         const bool slack=now-saved_at+remaining*service_gap<=cfg.lifetime;
-        const bool yield_turn=last_copy && (cfg.echo_policy=="alternate" ||
-                                            (cfg.echo_policy=="slack" && slack));
+        const bool yield_turn=cfg.echo_policy=="reserve"
+            ? original && !windows.empty() && remaining>0 && copy_start<0 &&
+              !original_held && spare_turn(cfg.response_ready,now,saved_at+cfg.lifetime,
+                                           remaining,cfg.reset_budget-resets_seen)
+            : last_copy && (cfg.echo_policy=="alternate" ||
+                            (cfg.echo_policy=="slack" && slack));
         // Lock either winner through backpressure, even when slack expires.
         const bool extra=copy_start>=0 || (!original_held && replay_pending() && now>=target &&
                          (!original || (!yield_turn && target<=due(*it))));
@@ -403,6 +406,9 @@ class Stream {
 
     void cancel_pair() {
         if (cfg.wire) receiver.cancel();
+        if (cfg.echo_policy=="reserve" && replay_pending() &&
+            (copy_start<0 || int(windows.size())+1<cfg.echo_count))
+            ++resets_seen;
         if (!active.empty()) cancelled_issue = active.front().packet.issued;
         for (auto& entry : active) {
             if (entry.filled) flushed.push_back(entry.packet.issued);
@@ -1310,6 +1316,9 @@ public:
               << R"(,"saved":)" << saved_at << R"(,"offered":)" << offered_at
               << R"(,"discarded":)" << discarded_at;
             if (cfg.echo_count>1) {
+                if (cfg.echo_policy=="reserve")
+                    o << R"(,"reset_budget":)" << cfg.reset_budget
+                      << R"(,"resets_seen":)" << resets_seen;
                 o << R"(,"count":)" << cfg.echo_count << R"(,"policy":")" << cfg.echo_policy
                   << R"(","max_wait":)" << max_wait << R"(,"windows":[)";
                 for (std::size_t i=0;i<windows.size();++i) {

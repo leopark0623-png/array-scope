@@ -29,6 +29,7 @@ import wire_study
 import guard_study
 import echo_study
 import burst_study
+import reserve_study
 import recovery
 
 HERE = Path(__file__).resolve().parent
@@ -158,6 +159,7 @@ def outputs():
     yield from guard_study.outputs(BINARY)
     yield from echo_study.outputs(BINARY)
     yield from burst_study.outputs(BINARY)
+    yield from reserve_study.outputs(BINARY)
     yield from recovery.outputs(BINARY)
     yield from phase_study.outputs(BINARY,stimulus)
     yield from uncertainty.outputs(stimulus)

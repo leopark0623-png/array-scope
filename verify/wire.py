@@ -1,6 +1,27 @@
 """Project a validated full-identity trace onto a finite tag/slot interface."""
+from functools import lru_cache
 from itertools import zip_longest
 from .edges import require
+
+
+def safe_turn(mask, now, deadline, transfers, budget):
+    """Worst-case continuation after granting an original on an awake edge.
+
+    Explore interruptions and normal service independently of the C++ slot
+    count. Once transfers finish, one non-reset edge must still be available.
+    """
+    if budget<0 or now>=deadline:
+        return False
+
+    @lru_cache(None)
+    def visit(t, left, cuts):
+        if t>deadline:
+            return False
+        if cuts and not visit(t+1,left,cuts-1):
+            return False
+        return left==0 or visit(t+1,left-int(mask[t%len(mask)]=='1'),cuts)
+
+    return visit(now+1,transfers-int(mask[now%len(mask)]=='1'),budget)
 
 
 def echo_edges(run):
@@ -11,12 +32,17 @@ def echo_edges(run):
     guard = run.get('guard')
     basic = {'index','delay','saved','offered','discarded'}
     burst = basic | {'count','policy','windows','max_wait'}
+    reserved = burst | {'reset_budget','resets_seen'}
     require(isinstance(guard,dict) and type(guard.get('lifetime')) is int and
             1<=guard['lifetime']<=64 and isinstance(cfg,dict) and
-            set(cfg) in (basic,burst) and all(type(cfg[k]) is int for k in basic) and
+            set(cfg) in (basic,burst,reserved) and all(type(cfg[k]) is int for k in basic) and
             1<=cfg['delay']<=guard['lifetime'],'invalid echo parameters')
     count = cfg.get('count',1)
-    if set(cfg)==burst:
+    if set(cfg)==reserved:
+        require(cfg['policy']=='reserve' and type(count) is int and 2<=count<=16 and
+                type(cfg['reset_budget']) is int and 0<=cfg['reset_budget']<=32 and
+                type(cfg['resets_seen']) is int,'invalid reset budget')
+    elif set(cfg)==burst:
         require(type(count) is int and 2<=count<=16 and
                 cfg['policy'] in ('batch','alternate','slack'),'invalid burst')
     link = run['return_path']
@@ -57,14 +83,21 @@ def echo_edges(run):
         start = max(end+1,target)
         while start in cuts:
             start += 1
-        turns = (saved+guard['lifetime']-start)//gap
-        if (k and i<len(queue) and queue[i]<=start and
-                (cfg['policy']=='alternate' or
-                 (cfg['policy']=='slack' and turns>=count-k))):
+        deadline = saved+guard['lifetime']
+        while k and i<len(queue) and queue[i]<=start:
+            policy = cfg['policy']
+            if policy=='reserve':
+                spent = sum(saved<t<start for t in cuts)
+                if not safe_turn(mask,start,deadline,count-k,cfg['reset_budget']-spent):
+                    break
+            elif policy=='batch' or (policy=='slack' and (deadline-start)//gap<count-k):
+                break
             original()
             start = end+1
             while start in cuts:
                 start += 1
+            if policy!='reserve':
+                break
         require(start-saved<=guard['lifetime'],'late copy')
         end = accepted(start)
         windows.append([start,end])
@@ -73,6 +106,9 @@ def echo_edges(run):
                 occupied[t] = 'discard' if t==end else 'hold-copy'
     require((saved,windows[0][0],end)==(cfg['saved'],cfg['offered'],cfg['discarded']),
             'incorrect echo schedule')
+    if set(cfg)==reserved:
+        require(cfg['resets_seen']==sum(saved<t<windows[-1][0] for t in cuts),
+                'incorrect interrupt count')
     if count>1:
         while i<len(queue):
             original()

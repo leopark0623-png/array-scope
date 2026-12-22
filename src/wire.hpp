@@ -1,11 +1,28 @@
 #pragma once
 #include <array>
+#include <string>
 #include <cstdint>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
 namespace arrayscope {
+
+// At an awake edge, can we grant an original and still present the last
+// copy on time? No future reset positions are visible. The mask repeats.
+inline bool spare_turn(const std::string& mask, int now, int deadline,
+                       int remaining, int losses) {
+    if (losses<0 || now>=deadline) return false;
+    // The last competing transfer completes now. Only one awake edge
+    // is needed to PRESENT the final copy, even with ready low.
+    if (remaining==1 && mask[now%mask.size()]=='1')
+        return deadline-now>losses;
+    // An original plus R-1 copies must handshake before D. Reserve
+    // one additional eligible edge per possible interruption.
+    int slots=0;
+    for (int t=now;t<deadline;++t) slots+=mask[t%mask.size()]=='1';
+    return slots>=remaining+losses;
+}
 
 // This is the complete data visible on a valid return. Lane positions are
 // ascending. The memory scheduler's issue time never crosses this boundary.

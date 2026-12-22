@@ -200,7 +200,13 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Three policies](BURST.md) now distinguish peak original wait from throughput. Preserve the 9-to-4 reduction at 62 clocks, the 614 rejected schedules and the reset at 26 that defeats a reservation. Keep the single-copy control.
 
-Next, bound service interruptions explicitly. Compare a reset-aware reservation with an independent search for feasible grants on short traces. Distinguish an impossible schedule from a poor arbitration choice. Keep held transfers locked and include drain after commit.
+## Verified milestone — bounded reset service
+
+[Reset timing](RESERVE.md) separates 155 avoidable misses from 207 infeasible inputs. The two-reset policy meets all 621 feasible deadlines. Keep the held grant at 26, the second interruption at 30, the ready-low final offer and the post-commit drain in regression.
+
+[Shared prefixes](../tests/test_causal.py) bound original service for a scheduler that sees only past and current resets. Reserve 2 reaches the bound on each feasible input, including all 117 gaps to the offline maximum.
+
+Next, check fairness among schedules that preserve deadlines. Measure peak wait through drain, then ask whether changing grant order can reduce it without losing any original service before the final offer. Compare against a search that accounts for cancelled reads and refill after reset.
 
 ## Next experiment — hardware comparison and capture quality
 

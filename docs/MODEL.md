@@ -2,9 +2,13 @@
 
 [Back to ArrayScope](../README.md)
 
+## Bounded interruptions
+
+Use `--echo-policy reserve --reset-budget N` for a burst with 0 to 32 anticipated reset edges. These options must appear together. The trace adds `echo.reset_budget` and `echo.resets_seen`. The latter counts resets strictly after the saved transfer and before the final first offer. A budget overrun stops optional grants to originals. The lifetime check still applies to every copy. See [reset timing and the independent search](RESERVE.md).
+
 ## Bursts on the return port
 
-For multiple copies of the same reply, add `--echo-count 2..16` and select `--echo-policy batch|alternate|slack` (default batch). [Burst arbitration](BURST.md) defines the per-copy first-offer bound, the held winner and the original wait metric.
+For multiple copies of the same reply, add `--echo-count 2..16` and select `--echo-policy batch|alternate|slack|reserve` (default batch). [Burst arbitration](BURST.md) defines the per-copy first-offer bound, the held winner and the original wait metric.
 
 ## One extra transfer
 
