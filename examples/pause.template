@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Startup bounds · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f5;color:#132d3a;font:16px/1.5 Arial,"DejaVu Sans",sans-serif}
+main{max-width:1080px;margin:auto;padding:32px 24px}
+header,section{border:1px solid #cbd7da;border-radius:16px;padding:24px;background:#fff;margin-bottom:14px}
+header{background:#102e3b;color:#f8fcfd;border:none}
+h1,h2,p{margin:0 0 .4em}h1{font-size:clamp(25px,4vw,40px);line-height:1.14;letter-spacing:-.035em}
+h2{font-size:21px}p:last-child{margin:0}
+header p{color:#d2e2e6}
+.kicker,small{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.kicker{color:#78e4ca;margin-bottom:12px}
+.controls,.actions,.stats{display:flex;flex-wrap:wrap;gap:12px}
+.controls{margin-top:20px}
+.controls,.actions,label{gap:0}
+label{margin:8px 24px 0 0}
+select{margin-left:10px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr)}
+.actions button{margin:3px 6px 3px 0}
+@media(max-width:850px){.stats{grid-template-columns:1fr 1fr}}
+label{font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,button{font:inherit;font-weight:600;background:white;color:#16445a;border-radius:8px;padding:8px 12px;border:1px solid #91abb3;cursor:pointer}
+button[aria-pressed=true]{background:#16445a;color:white}
+button:disabled{opacity:.46;cursor:default}
+.stats{margin-bottom:14px}
+.stats div{flex:1 1 165px;background:white;padding:16px;border-radius:12px;border:1px solid #cbd7da}
+small{color:#526777;letter-spacing:.04em}
+strong{font-size:28px;font-variant-numeric:tabular-nums}
+.loss{color:#af3c1a}.gain{color:#006d62}
+.actions{margin:14px 0;font-size:14px}
+#track{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;margin:12px 0}
+.bit{background:#d9f2ec;color:#105347;font-weight:bold;text-align:center;border-radius:5px;padding:5px 0}
+.bit.off{background:#ffdecd;color:#8a2911}
+.bit span{display:block;font-weight:normal;font-size:12px}
+code{word-break:break-all;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.7;font-variant-numeric:tabular-nums;text-align:right}
+caption{text-align:left;color:#154d68;font-weight:700;margin:10px 0}
+th,td{padding:4px 6px;border-bottom:1px solid #e3e9eb}
+th:first-child,td:first-child{text-align:left}
+td.wait{background:#ffe6d9;color:#8b2f10;font-weight:700}
+.note,footer{color:#466072;font-size:14px;margin:10px 0 0}
+#dist{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(51px,1fr));gap:5px;font:13px/1.4 system-ui;text-align:center}
+.bar{cursor:pointer;background:#f2f5f6;border:1px solid transparent;border-radius:5px;padding:4px 0;font-size:13px}
+.bar i{display:block;background:currentColor;margin:4px auto;width:45%;border-radius:3px 3px 0 0}
+.bar:focus,.bar:hover{border-color:currentColor}
+#count{font-variant-numeric:tabular-nums}
+@media(min-width:1010px){#dist{grid-template-columns:repeat(auto-fit,minmax(24px,1fr))}}
+@media(max-width:720px){label{display:grid;gap:4px}select{margin-left:0}main{padding:12px}section,header{padding:14px}.grid{grid-template-columns:1fr;gap:8px}#track{grid-template-columns:repeat(12,1fr)}.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}.stats div{padding:10px}strong{font-size:21px}small{font-size:10px}td,th{padding:3px}table{font-size:12px}#dist{grid-template-columns:repeat(auto-fit,minmax(36px,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="kicker">ArrayScope &nbsp; / &nbsp; Startup bounds</div>
+<h1>What can one extra clock cost?</h1>
+<p>Issue immediately or wait one clock at reset recovery. Both runs see the same receiver and memory timing. A positive difference means the pause loses time.</p>
+<div class="controls">
+<label>Flight times from clock 7 <select id="phase"></select></label>
+<label>Longest allowed stall <select id="cap"></select></label>
+</div>
+</header>
+<div class="stats" aria-live="polite">
+<div><small>Max. paired change</small><strong id="worst"></strong></div>
+<div><small>Separate maxima</small><strong id="maxima"></strong></div>
+<div><small>READY words</small><strong id="total"></strong></div>
+<div><small>Loss above +2</small><strong id="breaches"></strong></div>
+</div>
+<section>
+<h2 id="headline"></h2>
+<p id="interpretation"></p>
+<div class="actions">
+<button id="bad">Worst outcome</button><button id="few">Fewest drops above +2</button><button id="good">Best outcome</button>
+</div>
+<div class="note">Receiver READY by clock · Each tile shows the clock above its bit. Orange means stalled.</div>
+<div id="track"></div>
+<code id="mask"></code>
+<div class="grid" id="tables"></div>
+<p class="note">Orange cells show transfers delayed past their due clock. A later request can transfer first, but collection stays in request order.</p>
+</section>
+<section>
+<h2>How often does the difference occur?</h2>
+<p class="note">Select a bar for the exact count. Heights use a logarithmic scale so rare cases stay visible. Counts include unused suffixes.</p>
+<div id="dist"></div>
+<p id="count" aria-live="polite"></p>
+</section>
+<footer>Synthetic four-term signed dot product · Two read credits · Four-clock reuse guard · READY varies at clocks 8–31 and stays high afterwards. Flight times repeat every three clocks from clock 7. Separate maxima list immediate then paused cycles, potentially for different inputs. These finite counts describe the model only.</footer>
+</main>
+<script type="application/json" id="records">@DATA@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const records=JSON.parse(el('records').textContent);
+const fmt=n=>n.toLocaleString('en-US');
+const sign=n=>n>0?'+'+n:String(n);
+const tone=n=>n>0?'loss':n<0?'gain':'';
+let current;
+function inspect(d){
+ const n=current.hist[d]||0;
+ el('count').textContent='Difference '+sign(d)+' cycles on '+fmt(n)+' READY word'+(n===1?'':'s')+'.';
+}
+function display(which){
+ const example=current.cases[which];
+ if(!example)return;
+ const [a,b]=example.times,d=b-a;
+ el('headline').textContent='Immediate '+a+' vs. paused '+b+' cycles ('+sign(d)+')';
+ el('interpretation').textContent='READY is low on '+(example.mask.split('0').length-1)+' of 24 clocks. '+(d>2?'This input breaks the two-clock loss limit.':d>0?'This loss is within the two-clock limit.':d===0?'Both schedules finish together.':'Delaying the first read saves '+(-d)+' cycles.');
+ ['bad','good','few'].forEach((id,i)=>el(id).setAttribute('aria-pressed',String(i===which)));
+ el('track').innerHTML=Array.from(example.mask,(bit,i)=>'<div class="bit'+(bit==='0'?' off':'')+'"><span>'+(8+i)+'</span>'+bit+'</div>').join('');
+ el('mask').textContent=example.mask;
+ el('tables').innerHTML=example.events.map((rows,i)=>'<table><caption>'+(i?'Paused':'Immediate')+' · '+example.times[i]+' cycles</caption><thead><tr><th>Read</th><th>Issue</th><th>Due</th><th>Transfer</th><th>Collect</th></tr></thead><tbody>'+
+ rows.map(([s,u,t,c],j)=>'<tr><th>'+(j+1)+'</th><td>'+s+'</td><td>'+u+'</td><td class="'+(t>u?'wait':'')+'">'+t+'</td><td>'+c+'</td></tr>').join('')+'</tbody></table>').join('');
+ inspect(d);
+}
+function refresh(){
+ current=records.find(r=>r.phase===el('phase').value&&r.cap===Number(el('cap').value));
+ const values=Object.keys(current.hist).map(Number),lo=Math.min(...values),hi=Math.max(...values);
+ const total=values.reduce((s,d)=>s+current.hist[d],0);
+ el('worst').textContent=sign(hi)+' cycles';el('worst').className=tone(hi);
+ el('maxima').textContent=current.slowest.join(' / ');
+ el('total').textContent=fmt(total);
+ el('breaches').textContent=fmt(values.reduce((s,d)=>s+(d>2?current.hist[d]:0),0));
+ el('few').disabled=current.cases.length<3;
+ const peak=Math.log1p(Math.max(...Object.values(current.hist)));
+ let bars='';
+ for(let d=lo;d<=hi;d++){
+  const n=current.hist[d]||0,h=Math.round(85*Math.log1p(n)/peak);
+  bars+='<button class="bar '+tone(d)+'" title="'+fmt(n)+' words" data-d="'+d+'" style="padding-top:'+(89-h)+'px"><i style="height:'+h+'px"></i>'+sign(d)+'</button>';
+ }
+ el('dist').innerHTML=bars;display(0);
+}
+el('dist').onclick=e=>{const b=e.target.closest('button');if(b)inspect(Number(b.dataset.d))};
+for(const key of ['phase','cap']){
+ el(key).innerHTML=Array.from(new Set(records.map(r=>r[key])),v=>'<option value="'+v+'">'+(key==='phase'?v.split('').join(' · '):v===24?'24 (all words)':v)+'</option>').join('');
+ el(key).onchange=refresh;
+}
+el('phase').value='241';el('cap').value='24';
+el('bad').onclick=()=>display(0);el('good').onclick=()=>display(1);el('few').onclick=()=>display(2);
+refresh();
+</script>
+</body>
+</html>

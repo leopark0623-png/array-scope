@@ -264,7 +264,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Deployment screening](DEPLOYMENT.md) freezes six enabled families before testing. Keep the 16 subsets of family 44 input 3, the equal-weight audit and the load-only comparison. The screening limit of two clocks fails four times. A single startup pause explains most of the aggregate gain.
 
-Next, investigate bounded worst-case behavior for the startup pause. Enumerate a small, explicit set of permitted burst start times and lengths with uncertain flight phase. Compare a worst-case bound with independent C++ witnesses. Keep the deployment test set as development evidence for future changes.
+## Verified milestone — bounded startup losses
+
+[Startup bounds](PAUSE.md) compare both schedules on identical receiver words. The 24-clock experiment finds a 17-cycle loss despite equal separate maxima. A guaranteed 4,1 flight prefix is enough to isolate two phases where the pause never loses in this model.
+
+Next, test whether a decision using only past observable transfers can capture any of those gains when the flight prefix is unknown. Include ambiguous histories, a phase change after reset and a bypass control. Keep the previous deployment test panel as development evidence. Do not assume future latency pins.
 
 ## Next experiment — hardware comparison and capture quality
 

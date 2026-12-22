@@ -3,6 +3,9 @@ CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
 .PHONY: all test demo check clean viewer
 all: build/arrayscope build/late build/probe build/replay
+build/pause: tests/pause.cpp src/issue_window.hpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
 build/preview: tests/preview.cpp src/deployment.hpp src/issue_window.hpp src/policy_port.hpp src/policy_rom.hpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
@@ -51,7 +54,7 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/flight-range
 	./build/reserve-test
 	./build/echo-test
@@ -59,7 +62,7 @@ test: all build/preview build/flight-range build/reserve-test build/echo-test bu
 	./build/wire-test
 	./build/sink-test
 	$(PYTHON) -B -m unittest discover -s tests -v
-demo: all build/preview build/waits build/holes
+demo: all build/pause build/preview build/waits build/holes
 	$(PYTHON) -B examples/generate.py
 viewer: build/late
 	node tests/inspector.cjs
@@ -121,6 +124,7 @@ viewer: build/late
 	node tests/port.cjs
 	node tests/issue_window.cjs
 	node tests/deployment.cjs
+	node tests/pause.cjs
 check: test viewer
 	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py
@@ -129,4 +133,4 @@ check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
