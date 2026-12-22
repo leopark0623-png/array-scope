@@ -242,7 +242,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Budgeted refresh](REFRESH.md) obtains a new odd sample at 32 in case 445 and reduces completion to 95 clocks. Keep the repeated-flip regression in 988 and the 469 adjacent budget comparisons. More observations can hurt completion. Immediate issue remains the default.
 
-Next, distinguish service changes from periodic receiver stalls. Hold the observed prefix fixed and vary future service independently of readiness. Measure how many losses persist with perfect knowledge of ready signals alone. Keep the 512-entry replay limit and resets in the test matrix.
+## Verified milestone — advance notice of backpressure
+
+[READY preview](PREVIEW.md) separates memory and receiver uncertainty. A common C++ decision tree runs against four combinations per family and preview setting. Full receiver knowledge helps 18 of 120 families. Preserve the five-clock threshold in family 15 and the seven-clock residual in 101.
+
+Next, merge identical decision subtrees and measure the storage needed for each preview width. Compare the reduced controller with the original tree on every observed path. Exercise unseen observations and define a safe fallback before using it outside the test driver.
 
 ## Next experiment — hardware comparison and capture quality
 

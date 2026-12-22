@@ -39,6 +39,7 @@ import offer_study
 import range_study
 import regret_study
 import refresh_study
+import preview_study
 import recovery
 
 HERE = Path(__file__).resolve().parent
@@ -178,6 +179,7 @@ def outputs():
     yield from range_study.outputs(BINARY)
     yield from regret_study.outputs(BINARY)
     yield from refresh_study.outputs(BINARY)
+    yield from preview_study.outputs(BINARY)
     yield from recovery.outputs(BINARY)
     yield from phase_study.outputs(BINARY,stimulus)
     yield from uncertainty.outputs(stimulus)

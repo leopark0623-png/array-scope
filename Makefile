@@ -3,6 +3,9 @@ CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
 .PHONY: all test demo check clean viewer
 all: build/arrayscope build/late build/probe build/replay
+build/preview: tests/preview.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
 build/late: src/late.cpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/late.cpp -o $@
@@ -48,7 +51,7 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/flight-range
 	./build/reserve-test
 	./build/echo-test
@@ -56,7 +59,7 @@ test: all build/flight-range build/reserve-test build/echo-test build/guard-test
 	./build/wire-test
 	./build/sink-test
 	$(PYTHON) -B -m unittest discover -s tests -v
-demo: all build/waits build/holes
+demo: all build/preview build/waits build/holes
 	$(PYTHON) -B examples/generate.py
 viewer: build/late
 	node tests/inspector.cjs
@@ -112,6 +115,7 @@ viewer: build/late
 	node tests/range.cjs
 	node tests/regret.cjs
 	node tests/refresh.cjs
+	node tests/preview.cjs
 check: test viewer
 	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py
@@ -120,4 +124,4 @@ check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

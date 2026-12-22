@@ -74,6 +74,14 @@ public:
     }
 };
 
+// Optional verification port for the final generation of a tagged dot product.
+// The controller never receives a packet due time or the latency table.
+class IssuePolicy {
+public:
+    virtual ~IssuePolicy() = default;
+    virtual bool wait(int slot, const std::string& ready, bool eligible) = 0;
+};
+
 class Stream {
     struct Restart {};
     Problem p;
@@ -297,6 +305,8 @@ class Stream {
             return true;
         }
     } predictor;
+    IssuePolicy* policy = nullptr;
+    int ready_lead = 0, offer_edge = -1, offer_slot = -1;
     std::vector<int> predicted;
     std::size_t deferred = 0;
     std::vector<int> live_at_commit;
@@ -334,6 +344,8 @@ class Stream {
     }
 
     bool receive_wire(const Reply& reply, bool ready, int now) {
+        offer_edge = now;
+        offer_slot = reply.slot;
         const bool old=receiver.offer(reply,ready,now);
         if (cfg.trace) bus.push_back({now,old ? (ready?"drop":"hold-old") :
                                      (ready?"take":"hold"),reply});
@@ -556,6 +568,17 @@ class Stream {
                 if (predicted.size()>=512) throw std::invalid_argument("prediction exceeds replay limit");
                 predicted.push_back(s.cycles);
                 skip=true;
+            }
+            if (policy && generation==int(cfg.resets.size()) && issue_step<=last) {
+                std::string visible;
+                for (int i=0;i<=ready_lead;++i)
+                    visible += cfg.response_ready[(s.cycles+i)%cfg.response_ready.size()];
+                skip = policy->wait(offer_edge==s.cycles ? offer_slot : -1,visible,eligible);
+                if (skip) {
+                    if (!eligible || predicted.size()>=512)
+                        throw std::invalid_argument("illegal policy wait");
+                    predicted.push_back(s.cycles);
+                }
             }
             const bool grant=eligible && !skip;
             if (cfg.audit_issue && issue_step<=last) {
@@ -1167,6 +1190,15 @@ public:
         }
     }
 
+    void attach(IssuePolicy& controller, int lead) {
+        if (s.cycles || policy || lead<0 || lead>64 || !cfg.wire || !cfg.audit_issue ||
+            !cfg.tags || !cfg.lifetime || cfg.echo || cfg.predict_from>=0 ||
+            !cfg.defer_issue.empty() || cfg.response_ready.empty() || p.m!=1 || p.n!=1)
+            throw std::invalid_argument("incompatible issue policy");
+        policy = &controller;
+        ready_lead = lead;
+    }
+
     const std::vector<Sample>& samples() const { return log; }
     const StreamStats& stats() const { return s; }
 
@@ -1438,7 +1470,7 @@ public:
             }
             o << ']';
         }
-        const auto& holds = cfg.predict_from>=0 ? predicted : cfg.defer_issue;
+        const auto& holds = (policy || cfg.predict_from>=0) ? predicted : cfg.defer_issue;
         if (!holds.empty()) {
             o << R"(,"defer_issue":[)";
             for (std::size_t j=0;j<holds.size();++j)
