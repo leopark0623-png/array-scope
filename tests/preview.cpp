@@ -1,3 +1,4 @@
+#include "../src/issue_window.hpp"
 // Execute a shared decision tree directly on the C++ model's return port.
 #include "../src/policy_port.hpp"
 #include <memory>
@@ -56,19 +57,29 @@ int main(int argc,char** argv) {
         std::unique_ptr<IssuePolicy> policy;
         PolicyROM* rom=nullptr;
         PolicyPort* port=nullptr;
+        IssueWindow* window=nullptr;
+        bool enable=argc==2 && std::string(argv[1])=="--window";
+        bool bypass=argc==2 && std::string(argv[1])=="--bypass";
         bool early=argc==2 && std::string(argv[1])=="--early";
         bool timed=early || (argc==2 && std::string(argv[1])=="--demand");
         bool profile=argc==2 && std::string(argv[1])=="--profile";
         if (argc==1) {
             policy=std::make_unique<Tree>(lead,count);
         } else {
-            check(argc==2 && (timed || profile || std::string(argv[1])=="--rom") && count>=4 && count<=10000);
+            check(argc==2 && (enable || bypass || timed || profile || std::string(argv[1])=="--rom") && count>=4 && count<=10000);
             std::string hex;
             check(bool(std::cin>>hex) && int(hex.size())==2*count &&
                   hex.find_first_not_of("0123456789abcdef")==std::string::npos);
             std::vector<unsigned char> bytes;
             for (int i=0;i<count;++i) bytes.push_back(std::stoi(hex.substr(2*i,2),nullptr,16));
-            if (timed) {
+            if (enable || bypass) {
+                check(count==4 && lead==0);
+                std::uint32_t image=0;
+                for (auto b:bytes) image=(image<<8)|b;
+                auto controller=std::make_unique<IssueWindow>(image,enable);
+                window=controller.get();
+                policy=std::move(controller);
+            } else if (timed) {
                 auto controller=std::make_unique<PolicyPort>(std::move(bytes),lead,early);
                 port=controller.get();
                 policy=std::move(controller);
@@ -102,6 +113,7 @@ int main(int argc,char** argv) {
         stream.attach(*policy,lead);
         auto answer=stream.series(retries);
         stream.report(std::cout);
+        if (window) window->report(std::cout);
         if (port) port->report(std::cout);
         if (profile) {
             std::cout<<R"(,"accesses":[)";

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Five decisions</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5f1;font:16px/1.45 Arial,sans-serif;color:#122f38}
+main{max-width:990px;margin:auto;padding:24px}header,.controls,.line,.legend,.steps{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.line{justify-content:space-between}
+header{border-bottom:1px solid #bbcaca;padding-bottom:12px}header,small,label{font:bold 12px/1.4 monospace;letter-spacing:.07em;text-transform:uppercase}
+a{color:#076766}h1{font-size:clamp(28px,5vw,47px);line-height:1.12;letter-spacing:-.04em;margin:22px 0 10px}h2{font-size:19px;letter-spacing:-.02em;margin:0}
+p{max-width:80ch;margin:8px 0 18px}.controls{margin:20px 0;align-items:flex-end}label{display:grid;gap:5px;flex:1;min-width:145px}
+button,select{color:inherit;font:600 15px Arial,sans-serif;cursor:pointer;border:1px solid #a4b5b8;background:white;border-radius:7px;padding:11px;min-width:0}
+button:focus-visible,select:focus-visible,button:hover{outline:2px solid #cd7317;outline-offset:2px}
+#reset{background:#16444e;color:white}#scores{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;border-radius:12px;overflow:hidden;background:#44636a}
+#scores div{background:#163b45;color:#fff;padding:16px 20px}#scores small{color:#b8e0db;display:block}
+#scores b{font:600 34px monospace;margin-right:10px}#scores em{font:14px Arial,sans-serif;color:#d7e4e7}
+#effect{margin:12px 0 18px;font-weight:bold}.box{border:1px solid #d3dddd;background:white;padding:18px;border-radius:12px;margin:12px 0}
+#word{font:600 14px monospace;color:#006961}.steps{gap:5px;margin:14px 0 10px}.steps button{flex:1;padding:9px 2px;background:#eef3f4;border:0}
+.steps button span{display:block;font:12px monospace;margin-bottom:4px}
+.steps button[aria-pressed=true]{background:#0a6b68;color:white}
+#pins{font:14px/1.55 monospace}#note{background:#e2f0ea;padding:12px;border-radius:6px;margin-top:12px}
+.legend{font-size:13px;margin:10px 0 18px}.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.flight{background:#246a88}.return{background:#df9846}.queue{background:#896bae}
+.chart{display:grid;grid-template-columns:105px 1fr;gap:3px 10px;align-items:center;font:13px monospace;margin:10px 0}
+.bar{display:flex;position:relative;height:21px;background:#f0f3f4;border-radius:3px;overflow:hidden}
+.bar i{display:block}.bar b{position:absolute;top:0;height:100%;width:2px;background:#162e36}
+.scale{display:flex;justify-content:space-between}.scale span{font-size:12px}
+#request{display:flex;gap:4px}#request button{padding:6px 9px;font:600 14px monospace}#request button[aria-pressed=true]{background:#173c45;color:white}
+table{width:100%;border-collapse:collapse;text-align:right;font:14px/1.6 monospace}th,td{padding:5px;border-bottom:1px solid #d5dfe0}th:first-child,td:first-child{text-align:left}
+@supports not (inset:0){.legend span,.controls label,.steps button,#request button{margin:2px}}
+footer,.hint{font-size:14px;color:#465e63;margin:12px 0 0}
+@media(max-width:600px){main{padding:14px 10px}.controls{gap:8px}label{min-width:130px}.box{padding:13px 9px}#scores div{padding:10px 7px}#scores b{font-size:26px}#scores small{font-size:10px;letter-spacing:0}#scores em{display:block;font-size:12px}.steps{gap:3px}.steps button{font-size:12px}.chart{grid-template-columns:75px 1fr;font-size:11px;gap:3px 5px}td,th{font-size:11px;padding:4px 1px}.legend{gap:7px;font-size:12px}#request button{padding:6px 8px}}
+</style>
+</head>
+<body>
+<main>
+<header><span>ArrayScope / Window</span><a href="port.html">Policy port</a></header>
+<h1>Five decisions in one word</h1>
+<p>What happens when the memory schedule shifts by one clock? Switch between the training and shifted inputs. The same 32-bit policy runs on both. The load-only run isolates the cost of fetching that word.</p>
+<div class="controls">
+<label>Family<select id="family"><option>11</option><option>6</option><option>42</option><option>14</option><option>103</option></select></label>
+<label>Flight / READY<select id="world"><option value="0">A / A</option><option value="1">A / B</option><option value="2">B / A</option><option value="3">B / B</option></select></label>
+<label>Latency phase<select id="phase"><option value="0">Training</option><option value="1">Shifted</option></select></label>
+<button id="reset">9-cycle loss</button>
+</div>
+<div id="scores"></div>
+<div id="effect" aria-live="polite"></div>
+<section class="box">
+<div class="line"><h2>Controller decisions</h2><span id="word"></span></div>
+<div id="steps" class="steps"></div>
+<div id="pins"></div>
+<div id="note"></div>
+</section>
+<section class="box">
+<div class="line"><h2>Request timing</h2><div id="request"></div></div>
+<div class="legend"><span><i class="flight"></i>In flight</span><span><i class="return"></i>Waiting for transfer</span><span><i class="queue"></i>Waiting for collection</span></div>
+<div class="chart" id="bars"></div>
+<table><thead><tr><th>Policy</th><th>Issue</th><th>Due</th><th>Take</th><th>Collect</th></tr></thead><tbody id="numbers"></tbody></table>
+<p class="hint">Pick a request by issue order. The black line marks collection. A reply can arrive early and still wait behind an older request. The job ends three clocks after the last collection.</p>
+</section>
+<footer>40 synthetic inputs · Two credits · No future READY bits. The load-only run always loads a zero word. The study also evaluates a separately selected delay-only policy that can bypass the load. <a href="docs/ISSUE_WINDOW.md">Method</a> · <a href="examples/issue_window.csv">All 864 inputs</a></footer>
+</main>
+<script type="application/json" id="records">@DATA@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),data=JSON.parse(el('records').textContent);
+const labels=['Immediate','Load only','Trained'],actions={L:'Load',W:'Wait',I:'Issue',B:'Block',G:'Auto'};
+let d,cycles;
+function request(n){
+ el('request').innerHTML=d.events[0].map((_,i)=>'<button aria-label="Request '+(i+1)+'" data-id="'+i+'" aria-pressed="'+(n===i)+'">'+(i+1)+'</button>').join('');
+ const end=Math.max(...cycles),width=x=>100*x/end+'%';
+ let bars='<span>Clock</span><div class="scale"><span>0</span><span>'+end+'</span></div>',rows='';
+ d.events.forEach((events,i)=>{
+  const times=events[n];
+  bars+='<span>'+labels[i]+'</span><div class="bar"><i style="width:'+width(times[0])+'"></i>';
+  ['flight','return','queue'].forEach((name,j)=>{bars+='<i class="'+name+'" style="width:'+width(times[j+1]-times[j])+'"></i>'});
+  bars+='<b style="left:'+width(times[3])+'"></b></div>';
+  rows+='<tr><td>'+labels[i]+'</td>'+times.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+ });
+ el('bars').innerHTML=bars;
+ el('numbers').innerHTML=rows;
+}
+function step(n){
+ el('steps').innerHTML=d.log.slice(0,6).map((x,i)=>'<button data-id="'+i+'" aria-pressed="'+(n===i)+'"><span>t '+(d.begin+i)+'</span>'+actions[x[4]]+'</button>').join('');
+ const [row,slot,r,ok,event]=d.log[n],bit=6*row+2*(slot+1)+r;
+ el('pins').textContent='t '+(d.begin+n)+' · '+(slot<0?'no offer':'slot '+slot)+' · READY '+r+' · '+(ok?'eligible':'blocked');
+ el('note').textContent=row<0?'The first clock fetches the policy. The response becomes available one clock later.':
+  !ok?'No legal grant. The clock still consumes this row.':
+  'Row '+row+', bit '+bit+' is '+(event==='W'?'set. Defer the request for this clock.':'clear. Issue now.');
+}
+function choose(f,w,p){
+ el('family').value=f;el('world').value=w;el('phase').value=p;
+ d=data[f][4*p+w];
+ cycles=d.events.map(group=>group[group.length-1][3]+3);
+ el('scores').innerHTML=cycles.map((v,i)=>'<div><small>'+labels[i]+'</small><b>'+v+'</b><em>cycles</em></div>').join('');
+ const delta=cycles[2]-cycles[0];
+ el('effect').textContent='Trained vs. immediate · '+(delta===0?'tie':Math.abs(delta)+' cycle'+(Math.abs(delta)===1?'':'s')+(delta<0?' faster':' slower'))+
+  (f===11&&w===1&&p===1?'. The first read alone costs no extra cycles. The wait at clock 5 moves request 2 into a six-clock flight.':'');
+ el('word').textContent='0x'+d.summary.cold_word;
+ step(Math.max(0,d.log.findIndex(x=>x[4]==='W')));
+ request(1);
+}
+for(const id of ['family','world','phase'])el(id).onchange=()=>choose(+el('family').value,+el('world').value,+el('phase').value);
+for(const [id,fn] of [['request',request],['steps',step]])el(id).onclick=e=>{
+ const b=e.target.closest('button');
+ if(b)fn(+b.dataset.id);
+};
+el('reset').onclick=()=>choose(11,1,1);
+el('reset').onclick();
+</script>
+</body></html>

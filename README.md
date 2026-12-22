@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Does a policy survive a change in memory timing?
+
+Open [Five decisions](issue_window.html) locally and select **9-cycle loss**. One 32-bit word controls five clocks of issue decisions. Training with the read delay included saves 99 cycles across 384 matched jobs. Shifting the memory pattern by one sample costs **100 extra cycles** across the same families, relative to immediate issue. Follow request 2 to see why. [Search and timing model](docs/ISSUE_WINDOW.md) · [All 864 cases](examples/issue_window.csv)
+
 ## Can an earlier launch finish later?
 
 Open [Policy port](port.html) locally and select **Show reversal**. A single synchronous 32-bit port makes policy reads compete for time. Prefetch moves the last launch from clock 22 to 21, but its flight grows from one clock to four. The job takes **28 cycles instead of 26**. Across 4,320 paired simulations, prefetch beats demand reads in 1,263 cases and loses in 448. Immediate issue still wins on total cycles. [Reproduce the comparison](docs/PORT.md) · [All settings](examples/port.csv)
@@ -415,6 +419,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Issue window tests](tests/test_issue_window.py) cross-check two search algorithms and the nine-cycle loss. [Viewer checks](tests/issue_window.cjs) replay 192 request comparisons.
 - [Port tests](tests/test_port.py) check live decisions, malformed images and a prefetch reversal. [Timeline checks](tests/port.cjs) exercise both controllers across 24 paired examples.
 - [Directory tests](tests/test_directory.py) cover empty ranges, malformed images and wide keys. [Viewer tests](tests/directory.cjs) check 2,441 decision clocks.
 - [Packed policy tests](tests/test_policy_rom.py) exercise state equivalence, invalid encodings, 512 waits and late fallback. [Budget checks](tests/rom.cjs) cover 6,339 boundaries.

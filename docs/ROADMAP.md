@@ -256,7 +256,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Timed policy reads](PORT.md) model one synchronous word per clock. An independent queue and address reference checks 8,640 timed runs. Keep family 15 at leads 6 and 63, including the live eligibility change and the reversal in last-response order between modes.
 
-Next, account for read stalls when choosing actions. Compare with immediate issue and these fixed policies on training families and held-out latency phases. Bound the state buffer and distinguish normal pruned exits from mismatches caused by delayed observations.
+## Verified milestone — training with a synchronous read
+
+[Five decisions](ISSUE_WINDOW.md) fits five rows in a single word. Preserve family 11, input 1 as a nine-cycle loss after a phase shift. Keep the delay-only comparison, the all-zero enabled word, and the separate exit reasons for the earlier tree. Two searches agree on 240 training problems.
+
+Next, design a deployment rule for uncertain flight phases. Keep the published rotations as development cases. Freeze the rule before a separate test using new latency sequences and backpressure bursts. Track the worst per-job loss and bypass rate alongside total cycles.
 
 ## Next experiment — hardware comparison and capture quality
 
