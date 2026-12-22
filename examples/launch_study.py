@@ -36,10 +36,12 @@ def stimulus(n,flight,mask,cut,guard,bits,rotate,holds=()):
     return raw,flags
 
 
-def capture(binary,n,flight,mask,cut,guard,bits,rotate,holds=(),*,predict=None):
+def capture(binary,n,flight,mask,cut,guard,bits,rotate,holds=(),*,predict=None,sample=None):
     raw,flags = stimulus(n,flight,mask,cut,guard,bits,rotate,holds)
     if predict is not None:
         flags.extend(['--predict-from',str(predict[0]),'--probe-every',str(predict[1])])
+    if sample is not None:
+        flags.extend(['--sample-at',sample])
     run = json.loads(subprocess.check_output([binary,*flags],input=raw,text=True,timeout=15))
     jobs = stores.jobs_from(raw,3 if cut else 2)
     wire.check(run)

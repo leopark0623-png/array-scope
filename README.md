@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can the receiver tell how long a read took?
+
+Open [the latency experiment](offer.html) from the extracted ZIP. Three memory delays leave exactly the same wire history. Move the first launch by one clock and **62 distinguishable histories become 64** in this synthetic test. Then inspect cases 404 and 444. Discarding ambiguous observations fixes one slowdown but costs 29 clocks in the other. The [experiment guide](docs/OFFER.md) explains the tradeoff and the [792 comparisons](examples/offer.csv) include a separate evaluation grid.
+
 ## Can past replies predict the next read?
 
 [Compare the controllers](predict.html) in the extracted ZIP. A scheduler that learns only from completed transfers cuts one synthetic dot product from **147 to 107 clocks**. It also slows a constant-flight job from **36 to 39** when it mistakes receiver stalls for slow memory. Step through case 404 at clock 16 to see why. Across [504 cases](examples/predict.csv), this policy wins 240 and loses 60 against immediate issue. The [experiment guide](docs/PREDICT.md) covers state cost, changing latency, deliberate probes and the offline minimum.
@@ -383,6 +387,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Sampling tests](tests/test_offer.py) decode the controlled delay from wire events and check reset cancellation. [Viewer tests](tests/offer.cjs) verify both schedules and seven replay cases.
 - [Prediction tests](tests/test_prediction.py) change future service patterns and check that earlier decisions stay fixed. [Viewer tests](tests/predict.cjs) check all displayed clocks.
 - [Issue replay tests](tests/test_launch.py) compare a chronological bound and offline search with exhaustive short schedules. [Viewer checks](tests/launch.cjs) verify every selectable clock.
 - [Slot priority tests](tests/test_rotation.py) enumerate six-read schedules and test same-edge refill after cancellation. [Viewer checks](tests/rotation.cjs) compare every bar and bound with the CSV.

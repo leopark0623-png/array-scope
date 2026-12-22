@@ -226,7 +226,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Completion-based prediction](PREDICT.md) improves 240 of 504 synthetic jobs and regresses on 60. Keep immediate issue as the default. Preserve case 404, where a constant flight and blocked acceptance add three clocks, and cases 463 and 480, where probing has opposite effects.
 
-Next, estimate time to first offer separately from time spent waiting for acceptance. Keep training at transfer, account for the extra state per slot and distinguish a held offer from an unseen reply behind another request. Recheck the six constant-flight regressions, phase reversals and held replies interrupted by reset. Use a separate set of patterns to check for overfitting.
+## Verified milestone — hidden queueing and held responses
+
+[Response sampling](OFFER.md) separates first presentation from acceptance. A controlled one-clock deferral distinguishes 64 flight times where the original schedule distinguishes 62. Keep the 128 trials, both grids and the 29-clock regression in case 444. The conservative rule retains 6,439 exact clipped samples but loses useful information. Immediate issue remains the default.
+
+Next, bound the possible flight time from the last idle edge and first offer. Test whether a bounded estimate can recover information in case 444 without reintroducing the constant-flight failures. Keep the due clock outside the controller. Count additional state and replay the original and separate grids before changing defaults.
 
 ## Next experiment — hardware comparison and capture quality
 

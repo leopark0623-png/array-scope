@@ -226,7 +226,12 @@ class Stream {
     // A credit stays allocated until collection, including while a younger
     // response sits behind an older request. A reset invalidates filled slots
     // immediately. Only memory-owned packets still need the shared port.
-    struct Credit { Packet packet; bool filled = false; };
+    // First visible age stays with the credit until acceptance or reset.
+    // -1 means unseen, 0 suppresses a potentially queued observation.
+    struct Credit { Packet packet; bool filled = false; int sample = -1; };
+    struct Training { int clock, issued, sample; };
+    std::vector<Training> training;
+    int previous_take = -2;
     std::vector<Credit> active;
     std::vector<Packet> obsolete;
     std::vector<int> aborted, flushed;
@@ -248,8 +253,8 @@ class Stream {
         int delay[2] = {}, candidates = 0;
         bool force_grant = false;
 
-        void train(int issued, int now) {
-            delay[issued%2] = std::min(7,now-issued);
+        void train(int issued, int age) {
+            if (age>0) delay[issued%2] = age;
         }
 
         bool wait(int now, int interval) {
@@ -306,17 +311,29 @@ class Stream {
         const bool old=receiver.offer(reply,ready,now);
         if (cfg.trace) bus.push_back({now,old ? (ready?"drop":"hold-old") :
                                      (ready?"take":"hold"),reply});
+        const bool busy = previous_take==now-1;
+        if (ready) previous_take=now;  // A stale drop also occupies the port.
         if (old) return true;
         active_offer=now;
-        if (!ready) { ++blocked_returns; return false; }
         for (auto& credit : active) {
             auto& p=credit.packet;
             if (p.tag!=reply.tag || p.slot!=reply.slot) continue;
+            const bool learn = cfg.predict_from>=0 && p.issued>=cfg.predict_from;
+            if (learn && cfg.sample_at!="accept" && credit.sample<0) {
+                const int age = now-p.issued;
+                // Positive flight makes an age of one unambiguous.
+                const bool uncertain = busy && age>1;
+                credit.sample = cfg.sample_at=="clear" && uncertain ? 0 : std::min(7,age);
+            }
+            if (!ready) { ++blocked_returns; return false; }
             if (&credit!=&active.front() && !active.front().filled) ++overtakes;
             for (std::size_t i=0;i<p.data.size();++i)
                 p.data[i].second.value=reply.lanes.at(i).second;
-            if (cfg.predict_from>=0 && p.issued>=cfg.predict_from)
-                predictor.train(p.issued,now);
+            if (learn) {
+                const int age = credit.sample<0 ? std::min(7,now-p.issued) : credit.sample;
+                predictor.train(p.issued,age);
+                if (cfg.sample_at!="accept") training.push_back({now,p.issued,age});
+            }
             credit.filled=true;
             return false;
         }
@@ -1372,6 +1389,14 @@ public:
         }
         if (cfg.predict_from>=0)
             o << R"(,"predict_from":)" << cfg.predict_from << R"(,"probe_every":)" << cfg.probe_every;
+        if (cfg.sample_at!="accept") {
+            o << R"(,"sample_at":")" << cfg.sample_at << R"(","training":[)";
+            for (const auto& e : training) {
+                if (&e!=&training.front()) o << ',';
+                o << '[' << e.clock << ',' << e.issued << ',' << e.sample << ']';
+            }
+            o << ']';
+        }
         const auto& holds = cfg.predict_from>=0 ? predicted : cfg.defer_issue;
         if (!holds.empty()) {
             o << R"(,"defer_issue":[)";

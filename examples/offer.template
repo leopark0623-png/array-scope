@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Hidden latency</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f1f5f7;color:#102e42;font:16px/1.45 system-ui,Arial,sans-serif;margin:0}
+main{max-width:930px;margin:auto;padding:24px 16px}
+header,footer,.line,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{font:600 14px monospace;letter-spacing:.07em}
+a{color:#00675f;text-underline-offset:3px}
+h1{font-size:clamp(28px,5vw,40px);letter-spacing:-.04em;line-height:1.15;margin:22px 0 8px}
+h2{font-size:21px;margin:0}
+section{background:white;padding:20px;margin:16px 0;border-radius:14px;border:1px solid #d3dfe6}
+p{color:#375367;margin:7px 0 14px}
+button,select{font:inherit;background:white;color:inherit;border:1px solid #95aabb;border-radius:7px;cursor:pointer;padding:8px 12px;max-width:100%}
+button{font-weight:600;font-size:14px}
+button:hover,button[aria-pressed="true"]{color:white;background:#16415a}
+button:disabled{opacity:.4}
+small,footer,.legend,label{font-size:14px}
+label{font-weight:600}
+table{border-collapse:separate;border-spacing:4px;text-align:center;table-layout:fixed;width:100%;font-size:14px;margin:8px 0}
+th,td{padding:8px 2px;border-radius:4px}
+td{background:#eef3f6}
+.take,.flight{background:#21639a;color:white}
+.hold,.held{background:#ffd296;color:#542a00}
+.queue{background:#694f97;color:white}
+#score{color:#00675f;font-weight:700}
+#story{margin:8px 0 0}
+select{width:100%;margin:6px 0 10px}
+input{flex:1;min-width:70px;accent-color:#00675f}
+output{font-weight:650;min-width:97px}
+.legend{margin:14px 0 6px}
+.legend span{display:inline-block;margin-right:12px}
+.legend b{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px}
+article{border-top:1px solid #d3dfe6;padding:10px 0}
+article:last-child{padding-bottom:0}
+.track{display:flex;height:13px;margin:6px 0;border-radius:3px;background:#e8eef1;overflow:hidden}
+.track i{display:block}
+.info{font-size:14px}
+.warn{color:#8b4005}
+#config{font-size:14px;margin-top:0}
+@media(max-width:550px){
+main{padding:16px 10px}section{padding:12px}th,td{font-size:12px;padding:7px 1px}
+table{border-spacing:2px}th:first-child{width:48px}.controls input{flex-basis:100%;order:4}
+button{padding:8px}.line{gap:5px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>ARRAYSCOPE / RETURN PORT<a href="predict.html">Prediction viewer</a></header>
+<h1>What can the receiver actually see?</h1>
+<p>Three simulated memories take one, two or three clocks for a read issued at clock 6. All other phases take one clock. Try freeing the return port by delaying the first issue.</p>
+<section>
+<div class="line"><h2>One experiment, three memories</h2><span id="score"></span></div>
+<div class="controls" style="justify-content:flex-start;margin-top:12px">
+<button id="ordinary">Issue at 5 and 6</button>
+<button id="delayed">Wait at 5, issue at 6 and 7</button>
+</div>
+<table aria-label="Receiver events at each clock">
+<thead><tr><th>Flight at 6</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th></tr></thead>
+<tbody id="events"></tbody>
+</table>
+<small>Columns show absolute clocks. Hold means the port presents a reply and the receiver waits. Take means the receiver accepts it. The number identifies the slot.</small>
+<p id="story" aria-live="polite"></p>
+</section>
+<section>
+<h2>Where did the clocks go?</h2>
+<p>Compare the same numbered read across three scheduling policies. Each bar starts at its own issue clock. The simulator reveals flight and queue time after the run.</p>
+<label for="pick">Synthetic case</label>
+<select id="pick">
+<option value="404">#404 · Hidden queue</option>
+<option value="444">#444 · Useful samples lost</option>
+<option value="465">#465 · Phase reversal</option>
+<option value="256">#256 · Slowdown</option>
+<option value="525">#525 · Holdout, constant flight</option>
+<option value="634">#634 · Holdout, missed saving</option>
+<option value="720">#720 · Holdout, mixed flight</option>
+</select>
+<p id="config"></p>
+<div class="controls">
+<output for="term" id="stamp"></output>
+<input id="term" type="range" min="1" aria-label="Term number">
+<button id="prev">Previous</button><button id="next">Next</button>
+</div>
+<div class="legend"><span><b class="flight"></b>Flight</span><span><b class="queue"></b>Queued before offer</span><span><b class="held"></b>Held by receiver</span></div>
+<div id="cards"></div>
+</section>
+<p class="info">Accept learns total delay. Offer stops timing when the reply first appears. Clear also skips ambiguous observations. All three update only at acceptance. Job totals include reload, store and commit.</p>
+<footer><a href="docs/OFFER.md">Method and limits</a><a href="examples/offer.csv">792 cases</a><a href="examples/offer_trials.csv">128 trials</a><a href="README.md">Project guide</a></footer>
+</main>
+<script type="application/json" id="records">OFFER_DATA</script>
+<script>
+const el=id=>document.getElementById(id), [data,trials]=JSON.parse(el('records').textContent);
+const pick=el('pick'),term=el('term');
+function trial(j){
+  const rows=trials[j];
+  el('ordinary').setAttribute('aria-pressed',String(j===0));
+  el('delayed').setAttribute('aria-pressed',String(j===1));
+  el('score').textContent=new Set(rows.map(r=>r[1])).size+' distinct traces / 64 flights';
+  el('events').innerHTML=rows.slice(0,3).map(([latency,,,,,bus])=>{
+    let cells='';
+    for(let t=6;t<=10;t++){
+      const e=bus.find(x=>x[0]===t);
+      cells+=e?'<td class="'+e[1]+'">'+(e[1]==='take'?'Take ':'Hold ')+e[2]+'</td>':'<td>·</td>';
+    }
+    return '<tr><th>'+latency+'</th>'+cells+'</tr>';
+  }).join('');
+  el('story').textContent=j?
+    'The clock-6 read now owns slot 0. Its first appearance at 7, 8 or 9 reveals its flight time. Even the held offer at 7 carries information.':
+    'Slot 0 occupies the port through clock 8. Slot 1 first appears at 9 in all three runs. Even their complete wire traces match.';
+}
+function draw(){
+  const [r,d]=data[pick.value],q=+term.value-1;
+  el('stamp').textContent='Term '+(q+1)+' of '+r[2];
+  el('prev').disabled=q===0;el('next').disabled=q+1===r[2];
+  const modes=['accept','offer','clear'];
+  const scale=Math.max(...modes.map(m=>d[m][0][q][3]-d[m][0][q][0]));
+  el('cards').innerHTML=modes.map((m,j)=>{
+    const [i,due,f,t,c,s,bad]=d[m][0][q];
+    const parts=[due-i,f-due,t-f];
+    const bars=parts.map((n,k)=>'<i class="'+['flight','queue','held'][k]+'" style="width:'+100*n/scale+'%"></i>').join('');
+    const status=s===0?'Skipped':('Sample '+s+(bad?' · overestimate':' · exact'));
+    return '<article><div class="line"><strong>'+['Accept','Offer','Clear'][j]+' · '+r[j+11]+' job clocks</strong><span class="'+(bad?'warn':'')+'">'+status+'</span></div>'+
+      '<div class="track">'+bars+'</div><div class="info">Flight '+parts[0]+' + queue '+parts[1]+' + held '+parts[2]+' = '+(t-i)+' elapsed</div>'+
+      '<small>Issue '+i+' · Due '+due+' · Offer '+f+' · Take '+t+' · Collect '+c+'</small></article>';
+  }).join('');
+}
+function choose(){
+  const r=data[pick.value][0];
+  el('config').textContent='Flight '+r[3]+(r[4]?' reversed at '+r[4]+' every 64 clocks':'')+' · Ready '+r[5]+' · Guard '+r[7]+
+    ' · Immediate '+r[10]+' clocks · Offline minimum '+r[14];
+  term.max=String(r[2]);term.value=String(({404:2,444:1,465:5,256:5})[r[0]]||1);draw();
+}
+el('ordinary').onclick=()=>trial(0);el('delayed').onclick=()=>trial(1);
+el('prev').onclick=()=>{term.value=String(Math.max(1,+term.value-1));draw()};
+el('next').onclick=()=>{term.value=String(Math.min(+term.max,+term.value+1));draw()};
+pick.onchange=choose;term.oninput=draw;pick.value='404';trial(0);choose();
+</script>
+</body>
+</html>

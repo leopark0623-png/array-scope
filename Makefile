@@ -104,6 +104,7 @@ viewer: build/late
 	node tests/rotation.cjs
 	node tests/launch.cjs
 	node tests/predict.cjs
+	node tests/offer.cjs
 check: test viewer
 	$(PYTHON) -B tests/late_fault.py
 	$(PYTHON) -B tests/series_fault.py

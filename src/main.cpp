@@ -45,6 +45,7 @@ Config options(int argc, char** argv) {
         else if (key == "--rotate-slots") c.rotate_slots = number(s,0,1,key);
         else if (key == "--wire") c.wire = number(s,0,1,key);
         else if (key == "--tags") c.tags = number(s,1,4,key);
+        else if (key == "--sample-at") c.sample_at = s;
         else if (key == "--predict-from") c.predict_from = number(s,0,1000000000,key);
         else if (key == "--probe-every") c.probe_every = number(s,0,4,key);
         else if (key == "--defer-issue") {
@@ -185,6 +186,9 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("bursts require --echo and --echo-count");
     if ((c.echo_policy=="reserve" || c.echo_policy=="paced") != bool(seen.count("--reset-budget")))
         throw std::invalid_argument("pair --reset-budget with --echo-policy reserve or paced");
+    if (seen.count("--sample-at") && (c.predict_from<0 ||
+        (c.sample_at!="accept" && c.sample_at!="offer" && c.sample_at!="clear")))
+        throw std::invalid_argument("use --sample-at accept, offer or clear with --predict-from");
     if (seen.count("--probe-every") && (c.predict_from<0 || (c.probe_every!=0 && c.probe_every!=4)))
         throw std::invalid_argument("use probe interval 0 or 4 with --predict-from");
     if (c.predict_from>=0 && (!c.lifetime || !c.audit_issue || !c.defer_issue.empty() || c.echo))

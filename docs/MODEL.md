@@ -2,6 +2,10 @@
 
 [Back to ArrayScope](../README.md)
 
+## Measuring a read under backpressure
+
+With `--predict-from T`, select `--sample-at accept` (default), `offer` or `clear`. The last two latch the first visible age and update only on acceptance. Clear rejects an age above one if the preceding clock completed a transfer, including a stale drop. The two new modes emit `sample_at` and a `training` list in transfer order. Each row is `[accept_clock, issue_clock, age]` for a live transfer issued at or after T. Zero preserves the current estimate and positive ages saturate at seven. A reset invalidates pending observations. Existing acceptance traces retain their format. See [the sampling study](OFFER.md) for assumptions and replay commands.
+
 ## Causal issue prediction
 
 Add `--predict-from 1` to a guarded two-credit wire run with issue audit enabled. The argument is an absolute enable edge from 0 to 1,000,000,000. Earlier issues never train the policy. Reset clears learned state. Set `--probe-every 4` to issue every fourth proposed wait, or use the default 0 for pure feedback. This mode excludes echo injection and manual deferrals. Without prediction or replay, eligible requests still issue immediately.

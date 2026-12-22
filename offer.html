@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Hidden latency</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f1f5f7;color:#102e42;font:16px/1.45 system-ui,Arial,sans-serif;margin:0}
+main{max-width:930px;margin:auto;padding:24px 16px}
+header,footer,.line,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{font:600 14px monospace;letter-spacing:.07em}
+a{color:#00675f;text-underline-offset:3px}
+h1{font-size:clamp(28px,5vw,40px);letter-spacing:-.04em;line-height:1.15;margin:22px 0 8px}
+h2{font-size:21px;margin:0}
+section{background:white;padding:20px;margin:16px 0;border-radius:14px;border:1px solid #d3dfe6}
+p{color:#375367;margin:7px 0 14px}
+button,select{font:inherit;background:white;color:inherit;border:1px solid #95aabb;border-radius:7px;cursor:pointer;padding:8px 12px;max-width:100%}
+button{font-weight:600;font-size:14px}
+button:hover,button[aria-pressed="true"]{color:white;background:#16415a}
+button:disabled{opacity:.4}
+small,footer,.legend,label{font-size:14px}
+label{font-weight:600}
+table{border-collapse:separate;border-spacing:4px;text-align:center;table-layout:fixed;width:100%;font-size:14px;margin:8px 0}
+th,td{padding:8px 2px;border-radius:4px}
+td{background:#eef3f6}
+.take,.flight{background:#21639a;color:white}
+.hold,.held{background:#ffd296;color:#542a00}
+.queue{background:#694f97;color:white}
+#score{color:#00675f;font-weight:700}
+#story{margin:8px 0 0}
+select{width:100%;margin:6px 0 10px}
+input{flex:1;min-width:70px;accent-color:#00675f}
+output{font-weight:650;min-width:97px}
+.legend{margin:14px 0 6px}
+.legend span{display:inline-block;margin-right:12px}
+.legend b{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px}
+article{border-top:1px solid #d3dfe6;padding:10px 0}
+article:last-child{padding-bottom:0}
+.track{display:flex;height:13px;margin:6px 0;border-radius:3px;background:#e8eef1;overflow:hidden}
+.track i{display:block}
+.info{font-size:14px}
+.warn{color:#8b4005}
+#config{font-size:14px;margin-top:0}
+@media(max-width:550px){
+main{padding:16px 10px}section{padding:12px}th,td{font-size:12px;padding:7px 1px}
+table{border-spacing:2px}th:first-child{width:48px}.controls input{flex-basis:100%;order:4}
+button{padding:8px}.line{gap:5px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>ARRAYSCOPE / RETURN PORT<a href="predict.html">Prediction viewer</a></header>
+<h1>What can the receiver actually see?</h1>
+<p>Three simulated memories take one, two or three clocks for a read issued at clock 6. All other phases take one clock. Try freeing the return port by delaying the first issue.</p>
+<section>
+<div class="line"><h2>One experiment, three memories</h2><span id="score"></span></div>
+<div class="controls" style="justify-content:flex-start;margin-top:12px">
+<button id="ordinary">Issue at 5 and 6</button>
+<button id="delayed">Wait at 5, issue at 6 and 7</button>
+</div>
+<table aria-label="Receiver events at each clock">
+<thead><tr><th>Flight at 6</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th></tr></thead>
+<tbody id="events"></tbody>
+</table>
+<small>Columns show absolute clocks. Hold means the port presents a reply and the receiver waits. Take means the receiver accepts it. The number identifies the slot.</small>
+<p id="story" aria-live="polite"></p>
+</section>
+<section>
+<h2>Where did the clocks go?</h2>
+<p>Compare the same numbered read across three scheduling policies. Each bar starts at its own issue clock. The simulator reveals flight and queue time after the run.</p>
+<label for="pick">Synthetic case</label>
+<select id="pick">
+<option value="404">#404 · Hidden queue</option>
+<option value="444">#444 · Useful samples lost</option>
+<option value="465">#465 · Phase reversal</option>
+<option value="256">#256 · Slowdown</option>
+<option value="525">#525 · Holdout, constant flight</option>
+<option value="634">#634 · Holdout, missed saving</option>
+<option value="720">#720 · Holdout, mixed flight</option>
+</select>
+<p id="config"></p>
+<div class="controls">
+<output for="term" id="stamp"></output>
+<input id="term" type="range" min="1" aria-label="Term number">
+<button id="prev">Previous</button><button id="next">Next</button>
+</div>
+<div class="legend"><span><b class="flight"></b>Flight</span><span><b class="queue"></b>Queued before offer</span><span><b class="held"></b>Held by receiver</span></div>
+<div id="cards"></div>
+</section>
+<p class="info">Accept learns total delay. Offer stops timing when the reply first appears. Clear also skips ambiguous observations. All three update only at acceptance. Job totals include reload, store and commit.</p>
+<footer><a href="docs/OFFER.md">Method and limits</a><a href="examples/offer.csv">792 cases</a><a href="examples/offer_trials.csv">128 trials</a><a href="README.md">Project guide</a></footer>
+</main>
+<script type="application/json" id="records">[{"256":[[256,"original",8,"2-6-1",0,"10",0,4,0,0,31,38,38,41,29,0,2,0,2,2,0,2,0,0,2,0,3,1,0,4],{"accept":[[[5,6,6,6,6,1,0],[6,8,8,8,8,2,0],[10,16,16,16,16,6,0],[12,14,14,14,17,2,0],[19,25,25,26,26,7,1],[21,23,23,24,27,3,1],[28,34,34,34,34,6,0],[30,32,32,32,35,2,0]],[[5,0,0,"issue"],[6,0,1,"issue"],[10,2,1,"issue"],[12,2,1,"issue"],[18,6,1,"defer"],[19,1,6,"forced"],[20,6,1,"defer"],[21,1,6,"forced"],[28,6,7,"issue"],[30,6,7,"issue"]]],"offer":[[[5,6,6,6,6,1,0],[6,8,8,8,8,2,0],[10,16,16,16,16,6,0],[12,14,14,14,17,2,0],[19,25,25,26,26,6,0],[21,23,23,24,27,2,0],[28,34,34,34,34,6,0],[30,32,32,32,35,2,0]],[[5,0,0,"issue"],[6,0,1,"issue"],[10,2,1,"issue"],[12,2,1,"issue"],[18,6,1,"defer"],[19,1,6,"forced"],[20,6,1,"defer"],[21,1,6,"forced"],[28,6,6,"issue"],[30,6,6,"issue"]]],"clear":[[[5,6,6,6,6,1,0],[6,8,8,8,8,2,0],[10,16,16,16,16,6,0],[12,14,14,14,17,2,0],[19,25,25,26,26,0,0],[21,23,23,24,27,2,0],[29,30,30,30,30,1,0],[31,37,37,38,38,6,0]],[[5,0,0,"issue"],[6,0,1,"issue"],[10,2,1,"issue"],[12,2,1,"issue"],[18,6,1,"defer"],[19,1,6,"forced"],[20,6,1,"defer"],[21,1,6,"forced"],[28,6,2,"defer"],[29,2,6,"forced"],[30,6,1,"defer"],[31,1,6,"forced"]]]}],"404":[[404,"original",8,"1-1",0,"1100",0,7,0,0,36,39,39,36,36,2,4,0,3,1,2,4,0,1,1,2,2,1,0,0],{"accept":[[[5,6,6,8,8,3,1],[6,7,9,9,9,3,1],[15,16,16,16,16,1,0],[17,18,18,20,20,3,1],[23,24,24,24,24,1,0],[27,28,28,28,28,1,0],[31,32,32,32,32,1,0],[35,36,36,36,36,1,0]],[[5,0,0,"issue"],[6,0,0,"issue"],[15,3,3,"issue"],[16,3,1,"defer"],[17,1,3,"forced"],[23,3,3,"issue"],[27,1,3,"issue"],[31,1,3,"issue"],[35,1,3,"issue"]]],"offer":[[[5,6,6,8,8,1,0],[6,7,9,9,9,3,1],[15,16,16,16,16,1,0],[17,18,18,20,20,1,0],[23,24,24,24,24,1,0],[27,28,28,28,28,1,0],[31,32,32,32,32,1,0],[35,36,36,36,36,1,0]],[[5,0,0,"issue"],[6,0,0,"issue"],[15,1,3,"issue"],[16,3,1,"defer"],[17,1,3,"forced"],[23,1,3,"issue"],[27,1,3,"issue"],[31,1,3,"issue"],[35,1,3,"issue"]]],"clear":[[[5,6,6,8,8,1,0],[6,7,9,9,9,0,0],[15,16,16,16,16,1,0],[16,17,17,17,17,1,0],[23,24,24,24,24,1,0],[24,25,25,25,25,1,0],[31,32,32,32,32,1,0],[32,33,33,33,33,1,0]],[[5,0,0,"issue"],[6,0,0,"issue"],[15,1,0,"issue"],[16,0,1,"issue"],[23,1,1,"issue"],[24,1,1,"issue"],[31,1,1,"issue"],[32,1,1,"issue"]]]}],"444":[[444,"original",32,"1-4",0,"10",0,2,0,1,116,87,87,116,85,0,32,0,32,2,0,32,0,0,2,0,32,16,0,0],{"accept":[[[17,21,21,22,22,5,1],[18,19,19,20,23,2,1],[24,25,25,26,26,2,1],[26,27,27,28,28,2,1],[28,29,29,30,30,2,1],[30,31,31,32,32,2,1],[32,33,33,34,34,2,1],[34,35,35,36,36,2,1],[36,37,37,38,38,2,1],[38,39,39,40,40,2,1],[40,41,41,42,42,2,1],[42,43,43,44,44,2,1],[44,45,45,46,46,2,1],[46,47,47,48,48,2,1],[48,49,49,50,50,2,1],[50,51,51,52,52,2,1],[52,53,53,54,54,2,1],[54,55,55,56,56,2,1],[56,57,57,58,58,2,1],[58,59,59,60,60,2,1],[60,61,61,62,62,2,1],[62,63,63,64,64,2,1],[64,65,65,66,66,2,1],[66,67,67,68,68,2,1],[68,69,69,70,70,2,1],[70,71,71,72,72,2,1],[72,73,73,74,74,2,1],[74,75,75,76,76,2,1],[76,77,77,78,78,2,1],[78,79,79,80,80,2,1],[80,81,81,82,82,2,1],[82,83,83,84,84,2,1]],[[17,0,0,"issue"],[18,0,0,"issue"],[23,5,2,"defer"],[24,2,5,"forced"],[25,5,2,"defer"],[26,2,5,"forced"],[28,2,5,"issue"],[30,2,5,"issue"],[32,2,5,"issue"],[34,2,5,"issue"],[36,2,5,"issue"],[38,2,5,"issue"],[40,2,5,"issue"],[42,2,5,"issue"],[44,2,5,"issue"],[46,2,5,"issue"],[48,2,5,"issue"],[50,2,5,"issue"],[52,2,5,"issue"],[54,2,5,"issue"],[56,2,5,"issue"],[58,2,5,"issue"],[60,2,5,"issue"],[62,2,5,"issue"],[64,2,5,"issue"],[66,2,5,"issue"],[68,2,5,"issue"],[70,2,5,"issue"],[72,2,5,"issue"],[74,2,5,"issue"],[76,2,5,"issue"],[78,2,5,"issue"],[80,2,5,"issue"],[82,2,5,"issue"]]],"offer":[[[17,21,21,22,22,4,0],[18,19,19,20,23,1,0],[24,25,25,26,26,1,0],[26,27,27,28,28,1,0],[28,29,29,30,30,1,0],[30,31,31,32,32,1,0],[32,33,33,34,34,1,0],[34,35,35,36,36,1,0],[36,37,37,38,38,1,0],[38,39,39,40,40,1,0],[40,41,41,42,42,1,0],[42,43,43,44,44,1,0],[44,45,45,46,46,1,0],[46,47,47,48,48,1,0],[48,49,49,50,50,1,0],[50,51,51,52,52,1,0],[52,53,53,54,54,1,0],[54,55,55,56,56,1,0],[56,57,57,58,58,1,0],[58,59,59,60,60,1,0],[60,61,61,62,62,1,0],[62,63,63,64,64,1,0],[64,65,65,66,66,1,0],[66,67,67,68,68,1,0],[68,69,69,70,70,1,0],[70,71,71,72,72,1,0],[72,73,73,74,74,1,0],[74,75,75,76,76,1,0],[76,77,77,78,78,1,0],[78,79,79,80,80,1,0],[80,81,81,82,82,1,0],[82,83,83,84,84,1,0]],[[17,0,0,"issue"],[18,0,0,"issue"],[23,4,1,"defer"],[24,1,4,"forced"],[25,4,1,"defer"],[26,1,4,"forced"],[28,1,4,"issue"],[30,1,4,"issue"],[32,1,4,"issue"],[34,1,4,"issue"],[36,1,4,"issue"],[38,1,4,"issue"],[40,1,4,"issue"],[42,1,4,"issue"],[44,1,4,"issue"],[46,1,4,"issue"],[48,1,4,"issue"],[50,1,4,"issue"],[52,1,4,"issue"],[54,1,4,"issue"],[56,1,4,"issue"],[58,1,4,"issue"],[60,1,4,"issue"],[62,1,4,"issue"],[64,1,4,"issue"],[66,1,4,"issue"],[68,1,4,"issue"],[70,1,4,"issue"],[72,1,4,"issue"],[74,1,4,"issue"],[76,1,4,"issue"],[78,1,4,"issue"],[80,1,4,"issue"],[82,1,4,"issue"]]],"clear":[[[17,21,21,22,22,0,0],[18,19,19,20,23,1,0],[23,27,27,28,28,0,0],[24,25,25,26,29,1,0],[29,33,33,34,34,0,0],[30,31,31,32,35,1,0],[35,39,39,40,40,0,0],[36,37,37,38,41,1,0],[41,45,45,46,46,0,0],[42,43,43,44,47,1,0],[47,51,51,52,52,0,0],[48,49,49,50,53,1,0],[53,57,57,58,58,0,0],[54,55,55,56,59,1,0],[59,63,63,64,64,0,0],[60,61,61,62,65,1,0],[65,69,69,70,70,0,0],[66,67,67,68,71,1,0],[71,75,75,76,76,0,0],[72,73,73,74,77,1,0],[77,81,81,82,82,0,0],[78,79,79,80,83,1,0],[83,87,87,88,88,0,0],[84,85,85,86,89,1,0],[89,93,93,94,94,0,0],[90,91,91,92,95,1,0],[95,99,99,100,100,0,0],[96,97,97,98,101,1,0],[101,105,105,106,106,0,0],[102,103,103,104,107,1,0],[107,111,111,112,112,0,0],[108,109,109,110,113,1,0]],[[17,0,0,"issue"],[18,0,0,"issue"],[23,0,1,"issue"],[24,1,0,"issue"],[29,0,1,"issue"],[30,1,0,"issue"],[35,0,1,"issue"],[36,1,0,"issue"],[41,0,1,"issue"],[42,1,0,"issue"],[47,0,1,"issue"],[48,1,0,"issue"],[53,0,1,"issue"],[54,1,0,"issue"],[59,0,1,"issue"],[60,1,0,"issue"],[65,0,1,"issue"],[66,1,0,"issue"],[71,0,1,"issue"],[72,1,0,"issue"],[77,0,1,"issue"],[78,1,0,"issue"],[83,0,1,"issue"],[84,1,0,"issue"],[89,0,1,"issue"],[90,1,0,"issue"],[95,0,1,"issue"],[96,1,0,"issue"],[101,0,1,"issue"],[102,1,0,"issue"],[107,0,1,"issue"],[108,1,0,"issue"]]]}],"465":[[465,"original",32,"1-4",52,"1100",0,2,0,1,107,115,99,96,88,1,19,0,18,20,8,22,0,4,8,6,21,4,0,10],{"accept":[[[17,21,21,21,21,4,0],[18,19,19,20,22,2,1],[22,23,23,24,24,2,1],[24,25,25,25,25,1,0],[26,27,27,28,28,2,1],[28,29,29,29,29,1,0],[30,31,31,32,32,2,1],[32,33,33,33,33,1,0],[34,35,35,36,36,2,1],[36,37,37,37,37,1,0],[38,39,39,40,40,2,1],[40,41,41,41,41,1,0],[42,43,43,44,44,2,1],[44,45,45,45,45,1,0],[46,47,47,48,48,2,1],[48,49,49,49,49,1,0],[50,51,51,52,52,2,1],[52,56,56,56,56,4,0],[54,58,58,60,60,6,1],[58,62,62,64,64,6,1],[63,64,65,65,65,2,1],[67,71,71,72,72,5,1],[69,73,73,73,73,4,0],[75,79,79,80,80,5,1],[77,81,81,81,81,4,0],[83,87,87,88,88,5,1],[85,89,89,89,89,4,0],[91,95,95,96,96,5,1],[93,97,97,97,97,4,0],[99,103,103,104,104,5,1],[101,105,105,105,105,4,0],[107,111,111,112,112,5,1]],[[17,0,0,"issue"],[18,0,0,"issue"],[22,2,4,"issue"],[23,4,2,"defer"],[24,2,4,"forced"],[26,1,4,"issue"],[27,4,1,"defer"],[28,2,4,"forced"],[30,1,4,"issue"],[31,4,1,"defer"],[32,2,4,"forced"],[34,1,4,"issue"],[35,4,1,"defer"],[36,2,4,"forced"],[38,1,4,"issue"],[39,4,1,"defer"],[40,2,4,"forced"],[42,1,4,"issue"],[43,4,1,"defer"],[44,2,4,"forced"],[46,1,4,"issue"],[47,4,1,"defer"],[48,2,4,"forced"],[50,1,4,"issue"],[51,4,1,"defer"],[52,2,4,"forced"],[54,2,4,"issue"],[58,4,4,"issue"],[62,6,4,"defer"],[63,4,6,"forced"],[66,6,2,"defer"],[67,2,6,"forced"],[68,6,2,"defer"],[69,2,6,"forced"],[74,6,4,"defer"],[75,4,6,"forced"],[76,6,4,"defer"],[77,4,6,"forced"],[82,6,4,"defer"],[83,4,6,"forced"],[84,6,4,"defer"],[85,4,6,"forced"],[90,6,4,"defer"],[91,4,6,"forced"],[92,6,4,"defer"],[93,4,6,"forced"],[98,6,4,"defer"],[99,4,6,"forced"],[100,6,4,"defer"],[101,4,6,"forced"],[106,6,4,"defer"],[107,4,6,"forced"]]],"offer":[[[17,21,21,21,21,4,0],[18,19,19,20,22,1,0],[22,23,23,24,24,1,0],[24,25,25,25,25,1,0],[26,27,27,28,28,1,0],[28,29,29,29,29,1,0],[30,31,31,32,32,1,0],[32,33,33,33,33,1,0],[34,35,35,36,36,1,0],[36,37,37,37,37,1,0],[38,39,39,40,40,1,0],[40,41,41,41,41,1,0],[42,43,43,44,44,1,0],[44,45,45,45,45,1,0],[46,47,47,48,48,1,0],[48,49,49,49,49,1,0],[50,51,51,52,52,1,0],[52,56,56,56,56,4,0],[54,58,58,60,60,4,0],[58,62,62,64,64,4,0],[62,66,66,68,68,4,0],[66,67,69,69,69,3,1],[70,71,71,72,72,1,0],[71,75,75,76,76,4,0],[74,75,77,77,77,3,1],[78,79,79,80,80,1,0],[79,83,83,84,84,4,0],[82,83,85,85,85,3,1],[86,87,87,88,88,1,0],[87,91,91,92,92,4,0],[90,91,93,93,93,3,1],[94,95,95,96,96,1,0]],[[17,0,0,"issue"],[18,0,0,"issue"],[22,1,4,"issue"],[23,4,1,"defer"],[24,1,4,"forced"],[26,1,4,"issue"],[27,4,1,"defer"],[28,1,4,"forced"],[30,1,4,"issue"],[31,4,1,"defer"],[32,1,4,"forced"],[34,1,4,"issue"],[35,4,1,"defer"],[36,1,4,"forced"],[38,1,4,"issue"],[39,4,1,"defer"],[40,1,4,"forced"],[42,1,4,"issue"],[43,4,1,"defer"],[44,1,4,"forced"],[46,1,4,"issue"],[47,4,1,"defer"],[48,1,4,"forced"],[50,1,4,"issue"],[51,4,1,"defer"],[52,1,4,"forced"],[54,1,4,"issue"],[58,4,4,"issue"],[62,4,4,"issue"],[66,4,4,"issue"],[70,3,4,"issue"],[71,4,3,"issue"],[74,1,4,"issue"],[78,3,4,"issue"],[79,4,3,"issue"],[82,1,4,"issue"],[86,3,4,"issue"],[87,4,3,"issue"],[90,1,4,"issue"],[94,3,4,"issue"]]],"clear":[[[17,21,21,21,21,0,0],[18,19,19,20,22,1,0],[22,23,23,24,24,1,0],[23,27,27,28,28,4,0],[26,27,29,29,29,0,0],[30,31,31,32,32,1,0],[32,33,33,33,33,1,0],[34,35,35,36,36,1,0],[36,37,37,37,37,1,0],[38,39,39,40,40,1,0],[40,41,41,41,41,1,0],[42,43,43,44,44,1,0],[44,45,45,45,45,1,0],[46,47,47,48,48,1,0],[48,49,49,49,49,1,0],[50,51,51,52,52,1,0],[52,56,56,56,56,4,0],[54,58,58,60,60,4,0],[58,62,62,64,64,4,0],[62,66,66,68,68,4,0],[66,67,69,69,69,0,0],[70,71,71,72,72,1,0],[71,75,75,76,76,4,0],[74,75,77,77,77,0,0],[78,79,79,80,80,1,0],[80,81,81,81,81,1,0],[82,83,83,84,84,1,0],[84,85,85,85,85,1,0],[86,87,87,88,88,1,0],[88,89,89,89,89,1,0],[90,91,91,92,92,1,0],[92,93,93,93,93,1,0]],[[17,0,0,"issue"],[18,0,0,"issue"],[22,1,0,"issue"],[23,0,1,"issue"],[26,1,0,"issue"],[30,1,4,"issue"],[31,4,1,"defer"],[32,1,4,"forced"],[34,1,4,"issue"],[35,4,1,"defer"],[36,1,4,"forced"],[38,1,4,"issue"],[39,4,1,"defer"],[40,1,4,"forced"],[42,1,4,"issue"],[43,4,1,"defer"],[44,1,4,"forced"],[46,1,4,"issue"],[47,4,1,"defer"],[48,1,4,"forced"],[50,1,4,"issue"],[51,4,1,"defer"],[52,1,4,"forced"],[54,1,4,"issue"],[58,4,4,"issue"],[62,4,4,"issue"],[66,4,4,"issue"],[70,4,4,"issue"],[71,4,4,"issue"],[74,1,4,"issue"],[78,1,4,"issue"],[79,4,1,"defer"],[80,1,4,"forced"],[82,1,4,"issue"],[83,4,1,"defer"],[84,1,4,"forced"],[86,1,4,"issue"],[87,4,1,"defer"],[88,1,4,"forced"],[90,1,4,"issue"],[91,4,1,"defer"],[92,1,4,"forced"]]]}],"525":[[525,"holdout",8,"1",0,"0110",12,3,0,1,36,40,36,36,36,0,4,0,3,4,0,2,0,0,0,0,2,0,0,0],{"accept":[[[17,18,18,18,18,1,0],[18,19,19,21,21,3,1],[21,22,22,22,22,1,0],[25,26,26,26,26,1,0],[27,28,28,29,29,2,1],[29,30,30,30,30,1,0],[33,34,34,34,34,1,0],[35,36,36,37,37,2,1]],[[17,0,0,"issue"],[18,0,1,"issue"],[21,1,3,"issue"],[24,3,1,"defer"],[25,1,3,"forced"],[26,3,1,"defer"],[27,1,3,"forced"],[29,2,3,"issue"],[32,3,1,"defer"],[33,1,3,"forced"],[34,3,1,"defer"],[35,1,3,"forced"]]],"offer":[[[17,18,18,18,18,1,0],[18,19,19,21,21,1,0],[21,22,22,22,22,1,0],[24,25,25,25,25,1,0],[25,26,26,26,26,1,0],[28,29,29,29,29,1,0],[29,30,30,30,30,1,0],[32,33,33,33,33,1,0]],[[17,0,0,"issue"],[18,0,1,"issue"],[21,1,1,"issue"],[24,1,1,"issue"],[25,1,1,"issue"],[28,1,1,"issue"],[29,1,1,"issue"],[32,1,1,"issue"]]],"clear":[[[17,18,18,18,18,1,0],[18,19,19,21,21,1,0],[21,22,22,22,22,1,0],[24,25,25,25,25,1,0],[25,26,26,26,26,1,0],[28,29,29,29,29,1,0],[29,30,30,30,30,1,0],[32,33,33,33,33,1,0]],[[17,0,0,"issue"],[18,0,1,"issue"],[21,1,1,"issue"],[24,1,1,"issue"],[25,1,1,"issue"],[28,1,1,"issue"],[29,1,1,"issue"],[32,1,1,"issue"]]]}],"634":[[634,"holdout",8,"2-5",0,"10001",12,6,1,0,49,43,43,48,43,2,6,0,6,5,2,6,0,2,5,2,8,3,0,2],{"accept":[[[19,24,25,25,25,6,1],[20,22,22,24,26,4,1],[26,28,28,29,29,3,1],[28,30,30,30,30,2,0],[30,32,32,34,34,4,1],[32,34,35,35,35,3,1],[36,38,38,39,39,3,1],[38,40,40,40,40,2,0]],[[19,0,0,"issue"],[20,0,0,"issue"],[25,6,4,"defer"],[26,4,6,"forced"],[27,6,4,"defer"],[28,4,6,"forced"],[30,2,6,"issue"],[31,6,2,"defer"],[32,2,6,"forced"],[35,6,3,"defer"],[36,3,6,"forced"],[37,6,3,"defer"],[38,3,6,"forced"]]],"offer":[[[19,24,25,25,25,6,1],[20,22,22,24,26,2,0],[26,28,28,29,29,2,0],[28,30,30,30,30,2,0],[30,32,32,34,34,2,0],[32,34,35,35,35,3,1],[36,38,38,39,39,2,0],[38,40,40,40,40,2,0]],[[19,0,0,"issue"],[20,0,0,"issue"],[25,6,2,"defer"],[26,2,6,"forced"],[27,6,2,"defer"],[28,2,6,"forced"],[30,2,6,"issue"],[31,6,2,"defer"],[32,2,6,"forced"],[35,6,3,"defer"],[36,3,6,"forced"],[37,6,3,"defer"],[38,3,6,"forced"]]],"clear":[[[19,24,25,25,25,0,0],[20,22,22,24,26,2,0],[25,30,30,30,30,0,0],[26,28,28,29,31,2,0],[31,36,36,39,39,5,0],[32,34,34,34,40,2,0],[40,42,42,44,44,2,0],[42,44,45,45,45,0,0]],[[19,0,0,"issue"],[20,0,0,"issue"],[25,0,2,"issue"],[26,2,0,"issue"],[31,0,2,"issue"],[32,2,0,"issue"],[39,5,2,"defer"],[40,2,5,"forced"],[41,5,2,"defer"],[42,2,5,"forced"]]]}],"720":[[720,"holdout",8,"1-5-3",0,"10001",0,3,0,0,38,42,37,37,37,3,10,0,7,4,3,10,0,2,3,2,9,2,0,1],{"accept":[[[5,8,10,10,10,5,1],[6,7,7,9,11,3,1],[12,13,13,14,14,2,1],[14,17,17,19,19,5,1],[18,19,20,20,20,2,1],[22,27,27,29,29,7,1],[24,25,25,25,30,1,0],[31,36,36,39,39,7,1]],[[5,0,0,"issue"],[6,0,0,"issue"],[12,3,5,"issue"],[13,5,3,"defer"],[14,2,5,"forced"],[17,5,2,"defer"],[18,2,5,"forced"],[22,2,5,"issue"],[23,5,2,"defer"],[24,2,5,"forced"],[30,7,5,"defer"],[31,5,7,"forced"]]],"offer":[[[5,8,10,10,10,5,1],[6,7,7,9,11,1,0],[12,13,13,14,14,1,0],[14,17,17,19,19,3,0],[18,19,20,20,20,2,1],[22,27,27,29,29,5,0],[24,25,25,25,30,1,0],[30,31,31,34,34,1,0]],[[5,0,0,"issue"],[6,0,0,"issue"],[12,1,5,"issue"],[13,5,1,"defer"],[14,1,5,"forced"],[17,5,1,"defer"],[18,1,5,"forced"],[22,2,5,"issue"],[23,5,2,"defer"],[24,2,5,"forced"],[30,5,5,"issue"]]],"clear":[[[5,8,10,10,10,0,0],[6,7,7,9,11,1,0],[12,13,13,14,14,1,0],[13,18,18,19,19,5,0],[17,20,20,20,20,0,0],[22,27,27,29,29,5,0],[24,25,25,25,30,1,0],[30,31,31,34,34,1,0]],[[5,0,0,"issue"],[6,0,0,"issue"],[12,1,0,"issue"],[13,0,1,"issue"],[17,0,1,"issue"],[22,1,5,"issue"],[23,5,1,"defer"],[24,1,5,"forced"],[30,5,5,"issue"]]]}]},[[[1,1,9,9,9,[[6,"hold",0],[7,"hold",0],[8,"take",0],[9,"take",1]]],[2,1,9,9,9,[[6,"hold",0],[7,"hold",0],[8,"take",0],[9,"take",1]]],[3,1,9,9,9,[[6,"hold",0],[7,"hold",0],[8,"take",0],[9,"take",1]]],[4,4,10,12,12,[[6,"hold",0],[7,"hold",0],[8,"take",0],[10,"hold",1]]],[5,5,11,12,12,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[6,6,12,12,12,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[7,7,13,13,13,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[8,8,14,16,16,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[9,9,15,16,16,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[10,10,16,16,16,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[11,11,17,17,17,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[12,12,18,20,20,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[13,13,19,20,20,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[14,14,20,20,20,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[15,15,21,21,21,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[16,16,22,24,24,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[17,17,23,24,24,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[18,18,24,24,24,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[19,19,25,25,25,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[20,20,26,28,28,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[21,21,27,28,28,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[22,22,28,28,28,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[23,23,29,29,29,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[24,24,30,32,32,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[25,25,31,32,32,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[26,26,32,32,32,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[27,27,33,33,33,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[28,28,34,36,36,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[29,29,35,36,36,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[30,30,36,36,36,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[31,31,37,37,37,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[32,32,38,40,40,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[33,33,39,40,40,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[34,34,40,40,40,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[35,35,41,41,41,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[36,36,42,44,44,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[37,37,43,44,44,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[38,38,44,44,44,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[39,39,45,45,45,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[40,40,46,48,48,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[41,41,47,48,48,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[42,42,48,48,48,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[43,43,49,49,49,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[44,44,50,52,52,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[45,45,51,52,52,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[46,46,52,52,52,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[47,47,53,53,53,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[48,48,54,56,56,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[49,49,55,56,56,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[50,50,56,56,56,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[51,51,57,57,57,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[52,52,58,60,60,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[53,53,59,60,60,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[54,54,60,60,60,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[55,55,61,61,61,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[56,56,62,64,64,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[57,57,63,64,64,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[58,58,64,64,64,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[59,59,65,65,65,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[60,60,66,68,68,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[61,61,67,68,68,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[62,62,68,68,68,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[63,63,69,69,69,[[6,"hold",0],[7,"hold",0],[8,"take",0]]],[64,64,70,72,72,[[6,"hold",0],[7,"hold",0],[8,"take",0]]]],[[1,1,7,8,8,[[7,"hold",0],[8,"take",0],[9,"take",1]]],[2,2,8,8,8,[[8,"take",0],[9,"take",1]]],[3,3,9,9,9,[[8,"take",1],[9,"take",0]]],[4,4,10,12,12,[[8,"take",1],[10,"hold",0]]],[5,5,11,12,12,[[8,"take",1]]],[6,6,12,12,12,[[8,"take",1]]],[7,7,13,13,13,[[8,"take",1]]],[8,8,14,16,16,[[8,"take",1]]],[9,9,15,16,16,[[8,"take",1]]],[10,10,16,16,16,[[8,"take",1]]],[11,11,17,17,17,[[8,"take",1]]],[12,12,18,20,20,[[8,"take",1]]],[13,13,19,20,20,[[8,"take",1]]],[14,14,20,20,20,[[8,"take",1]]],[15,15,21,21,21,[[8,"take",1]]],[16,16,22,24,24,[[8,"take",1]]],[17,17,23,24,24,[[8,"take",1]]],[18,18,24,24,24,[[8,"take",1]]],[19,19,25,25,25,[[8,"take",1]]],[20,20,26,28,28,[[8,"take",1]]],[21,21,27,28,28,[[8,"take",1]]],[22,22,28,28,28,[[8,"take",1]]],[23,23,29,29,29,[[8,"take",1]]],[24,24,30,32,32,[[8,"take",1]]],[25,25,31,32,32,[[8,"take",1]]],[26,26,32,32,32,[[8,"take",1]]],[27,27,33,33,33,[[8,"take",1]]],[28,28,34,36,36,[[8,"take",1]]],[29,29,35,36,36,[[8,"take",1]]],[30,30,36,36,36,[[8,"take",1]]],[31,31,37,37,37,[[8,"take",1]]],[32,32,38,40,40,[[8,"take",1]]],[33,33,39,40,40,[[8,"take",1]]],[34,34,40,40,40,[[8,"take",1]]],[35,35,41,41,41,[[8,"take",1]]],[36,36,42,44,44,[[8,"take",1]]],[37,37,43,44,44,[[8,"take",1]]],[38,38,44,44,44,[[8,"take",1]]],[39,39,45,45,45,[[8,"take",1]]],[40,40,46,48,48,[[8,"take",1]]],[41,41,47,48,48,[[8,"take",1]]],[42,42,48,48,48,[[8,"take",1]]],[43,43,49,49,49,[[8,"take",1]]],[44,44,50,52,52,[[8,"take",1]]],[45,45,51,52,52,[[8,"take",1]]],[46,46,52,52,52,[[8,"take",1]]],[47,47,53,53,53,[[8,"take",1]]],[48,48,54,56,56,[[8,"take",1]]],[49,49,55,56,56,[[8,"take",1]]],[50,50,56,56,56,[[8,"take",1]]],[51,51,57,57,57,[[8,"take",1]]],[52,52,58,60,60,[[8,"take",1]]],[53,53,59,60,60,[[8,"take",1]]],[54,54,60,60,60,[[8,"take",1]]],[55,55,61,61,61,[[8,"take",1]]],[56,56,62,64,64,[[8,"take",1]]],[57,57,63,64,64,[[8,"take",1]]],[58,58,64,64,64,[[8,"take",1]]],[59,59,65,65,65,[[8,"take",1]]],[60,60,66,68,68,[[8,"take",1]]],[61,61,67,68,68,[[8,"take",1]]],[62,62,68,68,68,[[8,"take",1]]],[63,63,69,69,69,[[8,"take",1]]],[64,64,70,72,72,[[8,"take",1]]]]]]</script>
+<script>
+const el=id=>document.getElementById(id), [data,trials]=JSON.parse(el('records').textContent);
+const pick=el('pick'),term=el('term');
+function trial(j){
+  const rows=trials[j];
+  el('ordinary').setAttribute('aria-pressed',String(j===0));
+  el('delayed').setAttribute('aria-pressed',String(j===1));
+  el('score').textContent=new Set(rows.map(r=>r[1])).size+' distinct traces / 64 flights';
+  el('events').innerHTML=rows.slice(0,3).map(([latency,,,,,bus])=>{
+    let cells='';
+    for(let t=6;t<=10;t++){
+      const e=bus.find(x=>x[0]===t);
+      cells+=e?'<td class="'+e[1]+'">'+(e[1]==='take'?'Take ':'Hold ')+e[2]+'</td>':'<td>·</td>';
+    }
+    return '<tr><th>'+latency+'</th>'+cells+'</tr>';
+  }).join('');
+  el('story').textContent=j?
+    'The clock-6 read now owns slot 0. Its first appearance at 7, 8 or 9 reveals its flight time. Even the held offer at 7 carries information.':
+    'Slot 0 occupies the port through clock 8. Slot 1 first appears at 9 in all three runs. Even their complete wire traces match.';
+}
+function draw(){
+  const [r,d]=data[pick.value],q=+term.value-1;
+  el('stamp').textContent='Term '+(q+1)+' of '+r[2];
+  el('prev').disabled=q===0;el('next').disabled=q+1===r[2];
+  const modes=['accept','offer','clear'];
+  const scale=Math.max(...modes.map(m=>d[m][0][q][3]-d[m][0][q][0]));
+  el('cards').innerHTML=modes.map((m,j)=>{
+    const [i,due,f,t,c,s,bad]=d[m][0][q];
+    const parts=[due-i,f-due,t-f];
+    const bars=parts.map((n,k)=>'<i class="'+['flight','queue','held'][k]+'" style="width:'+100*n/scale+'%"></i>').join('');
+    const status=s===0?'Skipped':('Sample '+s+(bad?' · overestimate':' · exact'));
+    return '<article><div class="line"><strong>'+['Accept','Offer','Clear'][j]+' · '+r[j+11]+' job clocks</strong><span class="'+(bad?'warn':'')+'">'+status+'</span></div>'+
+      '<div class="track">'+bars+'</div><div class="info">Flight '+parts[0]+' + queue '+parts[1]+' + held '+parts[2]+' = '+(t-i)+' elapsed</div>'+
+      '<small>Issue '+i+' · Due '+due+' · Offer '+f+' · Take '+t+' · Collect '+c+'</small></article>';
+  }).join('');
+}
+function choose(){
+  const r=data[pick.value][0];
+  el('config').textContent='Flight '+r[3]+(r[4]?' reversed at '+r[4]+' every 64 clocks':'')+' · Ready '+r[5]+' · Guard '+r[7]+
+    ' · Immediate '+r[10]+' clocks · Offline minimum '+r[14];
+  term.max=String(r[2]);term.value=String(({404:2,444:1,465:5,256:5})[r[0]]||1);draw();
+}
+el('ordinary').onclick=()=>trial(0);el('delayed').onclick=()=>trial(1);
+el('prev').onclick=()=>{term.value=String(Math.max(1,+term.value-1));draw()};
+el('next').onclick=()=>{term.value=String(Math.min(+term.max,+term.value+1));draw()};
+pick.onchange=choose;term.oninput=draw;pick.value='404';trial(0);choose();
+</script>
+</body>
+</html>

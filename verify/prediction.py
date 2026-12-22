@@ -1,5 +1,6 @@
 """Infer decisions from physical slot events without reading the latency table."""
 from .edges import require
+from .wire import identical
 
 
 def decisions(run):
@@ -10,17 +11,36 @@ def decisions(run):
     require(type(attempts) is list and all(type(a) is list and len(a)==6 and
             type(a[0]) is int for a in attempts),'invalid audit')
     eligible = {a[0] for a in attempts if a[-1] in ('issue','defer')}
+    mode = run.get('sample_at','accept')
+    require(mode in ('offer','clear') or 'sample_at' not in run,'invalid sample mode')
+    seen = {}
+    occupied = set()
     transfers = {}
+    audit = []
     outstanding = {}
     for tick,action,tag,slot,*_ in run['wire']:
         key = tag,slot
         if action=='issue':
             outstanding[key] = tick
-        elif action in ('drop','take'):
-            require(key in outstanding,'unmatched wire transfer')
-            issued = outstanding.pop(key)
+        elif action in ('hold','take','drop'):
+            require(key in outstanding,'unmatched wire response')
+            issued = outstanding[key]
+            first = seen.setdefault(issued,tick)
+            if action=='hold':
+                continue
+            occupied.add(tick)
+            del outstanding[key]
             if action=='take' and issued>=start:
-                transfers[tick] = issued
+                sample = min(7,(tick if mode=='accept' else first)-issued)
+                if mode=='clear' and first-1 in occupied and first-1!=issued:
+                    sample = 0
+                audit.append([tick,issued,sample])
+                if sample:
+                    transfers[tick] = issued,sample
+    if mode!='accept':
+        require(identical(audit,run.get('training')),'wrong training sample')
+    else:
+        require('training' not in run,'unexpected training samples')
 
     samples = [0,0]
     count = 0
@@ -31,8 +51,8 @@ def decisions(run):
             count,forced = 0,False
             continue
         if tick in transfers:
-            issued = transfers[tick]
-            samples[issued&1] = min(tick-issued,7)
+            issued,value = transfers[tick]
+            samples[issued&1] = value
         if tick not in eligible or tick<start:
             continue
         current,other = samples[tick%2],samples[1-tick%2]
