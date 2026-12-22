@@ -252,7 +252,13 @@ class Stream {
     // crosses the wire. Echoes and original packets share one service port.
     Reply replay{};
     int transfers=0, saved_at=-1, offered_at=-1, discarded_at=-1;
-    bool replay_pending() const { return saved_at>=0 && discarded_at<0; }
+    int copy_start=-1, max_wait=0;
+    bool last_copy=false, original_held=false;
+    int service_gap=1;
+    std::vector<std::pair<int,int>> windows;
+    bool replay_pending() const {
+        return saved_at>=0 && int(windows.size())<cfg.echo_count;
+    }
 
     void reserve_wire(Packet& p) {
         std::uint32_t mask=0;
@@ -290,15 +296,25 @@ class Stream {
             return std::make_pair(due(a),a.issued)<std::make_pair(due(b),b.issued);
         });
         const int target=saved_at+cfg.echo_delay;
-        const bool extra=replay_pending() && now>=target &&
-                         (it==memory.end() || target<=due(*it));
-        if (!extra && (it==memory.end() || due(*it)>now)) return;
+        const bool original=it!=memory.end() && due(*it)<=now;
+        // Grant one original after a copy only if the policy permits it.
+        // With R copies left, serving an original costs at most R service
+        // intervals through the next R-1 discards, in the absence of reset.
+        const int remaining=cfg.echo_count-int(windows.size());
+        const bool slack=now-saved_at+remaining*service_gap<=cfg.lifetime;
+        const bool yield_turn=last_copy && (cfg.echo_policy=="alternate" ||
+                                            (cfg.echo_policy=="slack" && slack));
+        // Lock either winner through backpressure, even when slack expires.
+        const bool extra=copy_start>=0 || (!original_held && replay_pending() && now>=target &&
+                         (!original || (!yield_turn && target<=due(*it))));
+        if (!extra && !original) return;
         const auto& mask=cfg.response_ready;
         const bool ready=mask[now%mask.size()]=='1';
         Reply reply{};
         if (extra) {
-            if (offered_at<0) {
-                offered_at=now;
+            if (copy_start<0) {
+                copy_start=now;
+                if (offered_at<0) offered_at=now;
                 // The testbench enforces the environment assumption. The
                 // receiver cannot diagnose a late first offer after reuse.
                 if (now-saved_at>cfg.lifetime)
@@ -312,14 +328,22 @@ class Stream {
         if (cfg.echo && receiver.discard_duplicate(reply,ready,now)) {
             if (!extra) throw std::logic_error("discarded original reply");
             if (cfg.trace) bus.push_back({now,ready?"discard":"hold-copy",reply});
-            if (ready) discarded_at=now;
+            if (ready) {
+                windows.emplace_back(copy_start,now);
+                discarded_at=now;
+                copy_start=-1;
+                last_copy=true;
+            }
             return;
         }
         if (extra) throw std::logic_error("duplicate escaped receiver");
+        original_held=!ready;
         const bool old=receive_wire(reply,ready,now);
         if (cfg.trace && !draining) returns.push_back({now,ready,*it,old});
         if (ready) {
             if (old) (draining ? tail_drops : drops).push_back({it->issued,now});
+            last_copy=false;
+            max_wait=std::max(max_wait,now-due(*it));
             if (cfg.echo && ++transfers==cfg.echo) {
                 replay=reply;
                 saved_at=now;
@@ -1012,7 +1036,16 @@ class Stream {
 public:
     Stream(const Problem& problem, const Config& config, const Plan& plan)
         : p(problem), reset_clock(config.reset_at), retry_delay(config.retry_wait),
-          cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits) {}
+          cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits) {
+        if (config.echo_policy=="slack") {
+            // Two periods include the zero run across the wrap boundary.
+            int zeros=0;
+            for (char bit : config.response_ready+config.response_ready) {
+                zeros=bit=='0' ? zeros+1 : 0;
+                service_gap=std::max(service_gap,zeros+1);
+            }
+        }
+    }
 
     const std::vector<Sample>& samples() const { return log; }
     const StreamStats& stats() const { return s; }
@@ -1272,10 +1305,21 @@ public:
         if (cfg.lifetime)
             o << R"(,"guard":{"lifetime":)" << cfg.lifetime
               << R"(,"bits":)" << cfg.sequence_bits << '}';
-        if (cfg.echo)
+        if (cfg.echo) {
             o << R"(,"echo":{"index":)" << cfg.echo << R"(,"delay":)" << cfg.echo_delay
               << R"(,"saved":)" << saved_at << R"(,"offered":)" << offered_at
-              << R"(,"discarded":)" << discarded_at << '}';
+              << R"(,"discarded":)" << discarded_at;
+            if (cfg.echo_count>1) {
+                o << R"(,"count":)" << cfg.echo_count << R"(,"policy":")" << cfg.echo_policy
+                  << R"(","max_wait":)" << max_wait << R"(,"windows":[)";
+                for (std::size_t i=0;i<windows.size();++i) {
+                    if (i) o << ',';
+                    o << '[' << windows[i].first << ',' << windows[i].second << ']';
+                }
+                o << ']';
+            }
+            o << '}';
+        }
         if (cfg.wire && cfg.trace) {
             o << R"(,"wire":[)";
             for (const auto& e : bus) {

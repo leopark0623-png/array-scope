@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a shorter wait leave runtime unchanged?
+
+[Compare three return-port policies](burst.html) in the extracted ZIP. With nine extra copies of one packet, reserving time for the remaining copies cuts the longest original wait from **9 clocks to 4**. Both jobs take 62 clocks. Strict alternation misses the deadline by one clock. [Follow the decision and reset failure](docs/BURST.md) or [check 720 policy outcomes](examples/burst.csv).
+
 ## What does one extra reply cost?
 
 [Open the shared-port demo](echo.html) after extracting the ZIP. At one transfer every 64 clocks, copying the first reply delays the result by 64 clocks. Copying the last leaves the result on time but keeps memory busy for another 62 clocks. [Replay the slot reuse at edge 19](docs/ECHO.md) or [inspect all 192 simulated runs](examples/echo.csv).
@@ -355,6 +359,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Burst arbitration tests](tests/test_burst.py) check deadlines, held grants, rejection and final drain. The [viewer regression](tests/burst.cjs) checks three policies on every input pair.
 - [Shared-port tests](tests/test_echo.py) check held copies through reset and drain. A [receiver control](tests/echo.cpp) exposes the ready-only failure. The [viewer test](tests/echo.cjs) compares the interactive results with the CSV.
 - [Reply identity](tests/test_wire.py) checks the [finite address](docs/WIRE.md) against the original model. [Guard tests](tests/test_guard.py) and [receiver probes](tests/guard.cpp) check bounded duplicates. The [comparison viewer](tests/guard.cjs) checks all timing rows.
 - [Repeated replacement](tests/test_series.py) checks finite tag reuse, obsolete traffic and memory quiescence. The [fault test](tests/series_fault.py) catches an early issue with an unchanged final matrix. The [viewer checks](tests/series.cjs) cover 1,058 clocks on 12 timelines.

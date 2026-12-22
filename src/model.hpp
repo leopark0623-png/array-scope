@@ -14,7 +14,8 @@ struct Config {
     int credits = 1, tags = 0;
     bool wire = false;
     int lifetime = 0, sequence_bits = 0;
-    int echo = 0, echo_delay = 0;
+    int echo = 0, echo_delay = 0, echo_count = 1;
+    std::string echo_policy = "batch";
     std::vector<int> resets;
     std::string return_path;
     std::vector<int> latency;

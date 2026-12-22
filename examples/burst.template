@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Return port arbitration</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f3eb;color:#12393d;font:16px/1.45 Arial,sans-serif}
+main{width:min(1120px,94%);margin:auto;padding:24px 0 48px}
+header,.legend,.controls,.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{border-bottom:1px solid #a9bdb8;padding-bottom:14px}
+a{color:#075f5c}
+h1{font-size:clamp(29px,4.8vw,54px);line-height:1.04;letter-spacing:-.045em;margin:28px 0 12px}
+p{max-width:80ch;margin:8px 0 20px}
+header b,.key,output,.value,.status{font:700 14px/1.45 ui-monospace,monospace}
+.controls{padding:16px 20px;background:#103a40;color:white;border-radius:14px;margin:20px 0}
+label{display:grid;grid-template-columns:auto 36px;flex:1 1 195px;max-width:330px;font-weight:600}
+output{color:#ffe097;text-align:right;font-size:18px}
+input{grid-column:span 2;width:100%;margin:8px 0;accent-color:#ffd383;cursor:pointer}
+button{cursor:pointer;background:#1d5057;color:white;border:1px solid #8cb3af;border-radius:7px;font:inherit;font-size:14px;padding:9px 12px}
+button[aria-pressed=true]{color:#11393d;background:#ffe097;border-color:#ffe097}
+:focus-visible{outline:3px solid #de753c;outline-offset:3px}
+.legend{justify-content:flex-start;gap:4px;font-size:14px}
+i{display:inline-block;background:#007d70;border-radius:2px}
+.legend span{margin-right:12px}.legend i{width:13px;height:13px;margin-right:5px;vertical-align:-1px}
+.C{background:repeating-linear-gradient(125deg,#ba531c 0 4px,#ffd297 4px 6px)}
+.idle{background:#dce3df}
+article,section{background:white;border:1px solid #ccd8d4;border-radius:13px;padding:16px 20px;margin:12px 0}
+article:last-child{border:2px solid #08786e}
+h2{font-size:21px;letter-spacing:-.03em;margin:0}
+.value{font-size:18px}
+.track i+i{margin-left:2px}.track{display:flex;margin:12px 0;height:26px}
+.track i{flex:1;min-width:0}
+small{font-size:14px;color:#455f5e}
+.late{background:#fff9ef;color:#8c3912}
+.late p,section p{margin:8px 0 0}
+.status{font-size:13px}
+section{background:#e2eee8}
+footer{margin-top:20px;font-size:14px}
+@media(max-width:600px){article,section,.controls{padding:13px}.top{gap:4px}.value{font-size:16px}.track i+i{margin-left:1px}.legend{gap:9px}label{max-width:none}button{font-size:13px;padding:8px}header b{font-size:12px}}
+</style>
+<body><main>
+<header><b>ARRAYSCOPE / RETURN PORT</b><a href="docs/BURST.md">Experiment notes</a></header>
+<h1>Who gets the next transfer?</h1>
+<p>One port serves 32 reads. Copies of the first reply compete with the originals. Each copy must first appear within <b>16 clocks</b> of that reply. Compare three ways to share the port.</p>
+<div class="controls">
+<label for="period">Clocks per opportunity <output id="p"></output><input id="period" type="range" min="1" max="16" value="1"></label>
+<label for="copies">Extra copies <output id="n"></output><input id="copies" type="range" min="2" max="16" value="9"></label>
+<button id="win">Shorter wait</button><button id="limit">At the limit</button><button id="miss">Too late</button>
+</div>
+<div class="legend"><span><i></i>Original</span><span><i class="C"></i>Copy</span><span><i class="idle"></i>Idle</span><span>One block per opportunity, starting at edge 18</span></div>
+<div id="results"></div>
+<section aria-live="polite"><h2 id="headline"></h2><p id="detail"></p></section>
+<footer>Peak wait runs from a read’s due edge to its handshake. Total clocks include commit. Invalid schedules have no runtime. <a href="examples/burst.csv">720 synthetic cases</a> · <a href="echo.html">Single copy</a></footer>
+</main>
+<script type="application/json" id="records">BURST_DATA</script>
+<script>
+const el=id=>document.getElementById(id);
+const rows=JSON.parse(el('records').textContent);
+const labels={batch:'Batch',alternate:'Alternate',slack:'Deadline-aware (slack)'};
+const presets={win:[1,9],limit:[4,4],miss:[16,2]};
+function render(){
+ const p=Number(el('period').value),n=Number(el('copies').value);
+ el('p').textContent=p;el('n').textContent=n;
+ for(const [k,[x,y]] of Object.entries(presets))
+   el(k).setAttribute('aria-pressed',String(p===x&&n===y));
+ const selected=rows.filter(r=>r[0]===p&&r[1]===n);
+ el('results').innerHTML=selected.map(r=>{
+   const [,,policy,status,miss,age,wait,total,read,line]=r;
+   const title='<h2>'+labels[policy]+'</h2>';
+   if(status==='late')return '<article class="late"><div class="top">'+title+
+     '<span class="status">OUTSIDE BOUND</span></div><p>Copy '+miss+' would first appear at age '+age+
+     ', exceeding the limit by '+(age-16)+(age===17?' clock.':' clocks.')+'</p></article>';
+   const blocks=Array.from(line,c=>'<i class="'+(c==='-'?'idle':c)+'"></i>').join('');
+   return '<article><div class="top">'+title+'<div class="value">Peak wait '+wait+' · Total '+total+
+     '</div></div><div class="track" aria-hidden="true">'+blocks+'</div><small>Read '+read+
+     ' reaches the peak first. Last copy offered at age '+age+' of 16.</small></article>';
+ }).join('');
+ const [batch,alt,slack]=selected,valid=slack[3]==='ok';
+ const delta=valid?batch[6]-slack[6]:0;
+ el('headline').textContent=!valid?'The copies cannot fit':delta?'Peak wait falls from '+batch[6]+' to '+slack[6]+' clocks':'Same peak wait as batch';
+ el('detail').textContent=!valid?'Even consecutive copies miss the deadline. Try fewer copies or a shorter interval.':
+  'Batch and slack both finish in '+slack[7]+' clocks. '+(alt[3]==='late'?
+  'Alternating gives too many turns to originals. The slack policy reserves enough opportunities for the remaining copies.':
+  'All three schedules fit. Alternating gives a waiting original one turn after each copy.');
+}
+el('period').oninput=el('copies').oninput=render;
+for(const [key,[p,n]] of Object.entries(presets))el(key).onclick=()=>{
+ el('period').value=p;el('copies').value=n;render();
+};
+render();
+</script></body></html>

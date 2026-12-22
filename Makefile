@@ -93,6 +93,7 @@ viewer: build/late
 	node tests/wire.cjs
 	node tests/guard.cjs
 	node tests/echo.cjs
+	node tests/burst.cjs
 check: test viewer
 	$(PYTHON) -B tests/late_fault.py
 	$(PYTHON) -B tests/series_fault.py

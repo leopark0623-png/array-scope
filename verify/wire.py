@@ -4,16 +4,21 @@ from .edges import require
 
 
 def echo_edges(run):
-    """Insert a copy into a sorted service calendar built from bank grants."""
+    """Merge original deadlines and copies by whole handshakes, skipping resets."""
     if 'echo' not in run:
-        return ()
+        return {}
     cfg = run['echo']
     guard = run.get('guard')
+    basic = {'index','delay','saved','offered','discarded'}
+    burst = basic | {'count','policy','windows','max_wait'}
     require(isinstance(guard,dict) and type(guard.get('lifetime')) is int and
             1<=guard['lifetime']<=64 and isinstance(cfg,dict) and
-            set(cfg)=={'index','delay','saved','offered','discarded'} and
-            all(type(x) is int for x in cfg.values()) and
+            set(cfg) in (basic,burst) and all(type(cfg[k]) is int for k in basic) and
             1<=cfg['delay']<=guard['lifetime'],'invalid echo parameters')
+    count = cfg.get('count',1)
+    if set(cfg)==burst:
+        require(type(count) is int and 2<=count<=16 and
+                cfg['policy'] in ('batch','alternate','slack'),'invalid burst')
     link = run['return_path']
     latency = link['latency']
     mask = run['responses']['mask']
@@ -27,25 +32,53 @@ def echo_edges(run):
             t += 1
         return t
 
-    # A later issue cannot preempt an earlier due time. Equal deadlines
-    # count as one transfer each, with the copy first at its own deadline.
     end = -1
-    for due in queue[:cfg['index']]:
-        end = accepted(max(end+1,due))
+    peak = 0
+    i = 0
+
+    def original():
+        nonlocal end,peak,i
+        end = accepted(max(end+1,queue[i]))
+        peak = max(peak,end-queue[i])
+        i += 1
+
+    while i<cfg['index']:
+        original()
     saved = end
     target = saved+cfg['delay']
-    for due in queue[cfg['index']:]:
-        if due>=target:
-            break
-        end = accepted(max(end+1,due))
-    start = max(end+1,target)
-    while start in cuts:
-        start += 1
-    finish = accepted(start)
-    require(start-saved<=guard['lifetime'] and
-            (saved,start,finish)==(cfg['saved'],cfg['offered'],cfg['discarded']),
+    while i<len(queue) and queue[i]<target:
+        original()
+
+    ready = [j for j,bit in enumerate(mask) if bit=='1']
+    gap = max(b-a for a,b in zip(ready,ready[1:]+[ready[0]+len(mask)]))
+    occupied = {}
+    windows = []
+    for k in range(count):
+        start = max(end+1,target)
+        while start in cuts:
+            start += 1
+        turns = (saved+guard['lifetime']-start)//gap
+        if (k and i<len(queue) and queue[i]<=start and
+                (cfg['policy']=='alternate' or
+                 (cfg['policy']=='slack' and turns>=count-k))):
+            original()
+            start = end+1
+            while start in cuts:
+                start += 1
+        require(start-saved<=guard['lifetime'],'late copy')
+        end = accepted(start)
+        windows.append([start,end])
+        for t in range(start,end+1):
+            if t not in cuts:
+                occupied[t] = 'discard' if t==end else 'hold-copy'
+    require((saved,windows[0][0],end)==(cfg['saved'],cfg['offered'],cfg['discarded']),
             'incorrect echo schedule')
-    return range(start,finish+1)
+    if count>1:
+        while i<len(queue):
+            original()
+        require(identical(windows,cfg['windows']) and identical(peak,cfg['max_wait']),
+                'incorrect burst schedule')
+    return occupied
 
 
 def events(run, unavailable=None):
@@ -54,7 +87,6 @@ def events(run, unavailable=None):
     if not occupied:
         yield from base
         return
-    cuts = set(run['return_path']['resets'])
     saved = None
     clocks = iter(occupied)
     t = next(clocks,None)
@@ -63,14 +95,12 @@ def events(run, unavailable=None):
             saved = event[2:]
         while t is not None and t<=event[0]:
             require(saved is not None,'missing original reply')
-            if t not in cuts:
-                yield [t,'discard' if t==occupied[-1] else 'hold-copy',*saved]
+            yield [t,occupied[t],*saved]
             t = next(clocks,None)
         yield event
     while t is not None:
         require(saved is not None,'missing tail reply')
-        if t not in cuts:
-            yield [t,'discard' if t==occupied[-1] else 'hold-copy',*saved]
+        yield [t,occupied[t],*saved]
         t = next(clocks,None)
 
 

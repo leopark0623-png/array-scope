@@ -2,6 +2,10 @@
 
 [Back to ArrayScope](../README.md)
 
+## Bursts on the return port
+
+For multiple copies of the same reply, add `--echo-count 2..16` and select `--echo-policy batch|alternate|slack` (default batch). [Burst arbitration](BURST.md) defines the per-copy first-offer bound, the held winner and the original wait metric.
+
 ## One extra transfer
 
 On a guarded wire run, pair `--echo N` with `--echo-delay D` to replay one accepted reply on the shared port. [The replay contract](ECHO.md) bounds first presentation and retains the discard decision through backpressure. The default leaves the [original guard](GUARD.md) unchanged.

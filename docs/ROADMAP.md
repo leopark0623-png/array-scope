@@ -196,7 +196,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Shared-port replay](ECHO.md) preserves the legitimate pending request while one copy competes for service. Keep the held copy over slot reuse at edge 19, reset at 20, ready-only failure at 22 and 192-case timing sweep. Preserve the default fail-stop mode.
 
-Next, compare burst arbitration policies under a bounded first-offer contract. Track the oldest waiting original, count refused schedules separately and check progress through reset and drain. Keep the single-copy closed form as a control.
+## Verified milestone — burst arbitration
+
+[Three policies](BURST.md) now distinguish peak original wait from throughput. Preserve the 9-to-4 reduction at 62 clocks, the 614 rejected schedules and the reset at 26 that defeats a reservation. Keep the single-copy control.
+
+Next, bound service interruptions explicitly. Compare a reset-aware reservation with an independent search for feasible grants on short traces. Distinguish an impossible schedule from a poor arbitration choice. Keep held transfers locked and include drain after commit.
 
 ## Next experiment — hardware comparison and capture quality
 
