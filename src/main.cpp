@@ -42,6 +42,7 @@ Config options(int argc, char** argv) {
         else if (key == "--echo-policy" && (s=="batch" || s=="alternate" || s=="slack" || s=="reserve" || s=="paced")) c.echo_policy = s;
         else if (key == "--reset-budget") c.reset_budget = number(s,0,32,key);
         else if (key == "--audit-issue") c.audit_issue = number(s,0,1,key);
+        else if (key == "--rotate-slots") c.rotate_slots = number(s,0,1,key);
         else if (key == "--wire") c.wire = number(s,0,1,key);
         else if (key == "--tags") c.tags = number(s,1,4,key);
         else if (key == "--reset-list") {
@@ -170,6 +171,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("bursts require --echo and --echo-count");
     if ((c.echo_policy=="reserve" || c.echo_policy=="paced") != bool(seen.count("--reset-budget")))
         throw std::invalid_argument("pair --reset-budget with --echo-policy reserve or paced");
+    if (c.rotate_slots && !c.lifetime)
+        throw std::invalid_argument("slot rotation requires a guarded wire");
     if (c.audit_issue && !(c.wire && c.trace && c.inspect))
         throw std::invalid_argument("issue audit requires --wire 1 --trace 1 --inspect 1");
     if (c.wire && !c.tags)

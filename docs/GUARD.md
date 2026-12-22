@@ -30,7 +30,7 @@ PY
 
 In a [two-credit wire run](MODEL.md), add `--lifetime B` (1–64 clocks) and optionally `--sequence-bits b` (0–3, default 0). Omitting both preserves the exactly-once model. The guard covers whole, unchanged copies of **already accepted** replies. The simulator stops on a detected violation. It has no recovery mechanism for dropped or corrupted packets.
 
-1. The lowest eligible slot issues its next sequence modulo 2ᵇ. The full key is (tag, slot, sequence). With zero sequence bits the key stays fixed for that slot.
+1. By default the lowest eligible slot issues its next sequence modulo 2ᵇ. [Rotation](ROTATION.md) changes priority while keeping the same guard. The full key is (tag, slot, sequence). With zero sequence bits the key stays fixed for that slot.
 2. After accepting or discarding a reply on edge t, the receiver sets the earliest reissue edge for that key to t+B. Buffered replies still own their slot until collection or reset. A held offer cannot change sequence or data.
 3. Reset preserves both sequence counters and deadlines. Cancelled requests still drain before their tag can issue again. A cancelled reply starts its window when accepted, even if the original request predates several resets.
 
@@ -69,7 +69,7 @@ The third read initially overtakes the second, which returns at 26. Both slots r
 
 ## Try a duplicate one clock too late
 
-The [receiver test](../tests/guard.cpp) offers a previous reply to an isolated copy of the receiver before service, including idle edges. Across all 64 bounds and four sequence widths it rejects 330,918 in-window probes over 200 edges per configuration. A separate held-offer test resets the receiver before acceptance. These probes leave the original schedule intact.
+The [receiver test](../tests/guard.cpp) offers a previous reply to an isolated copy of the receiver before service, including idle edges. Across both priority policies, all 64 bounds and four sequence widths it rejects 661,836 in-window probes over 200 edges per configuration. A separate held-offer test resets the receiver before acceptance. These probes leave the original schedule intact.
 
 The [substitution experiment](../examples/wire_study.py) instead replaces one scheduled reply in a temporary C++ build. In the four-clock, two-bit example, the reply at 18 is rejected at 19–21 for a sequence mismatch and at 22 because the slot is free. At 23 its address is live again. The substituted result is **−95648**. The independent trace checker detects the first wrong operand at 23. The same age-five alias appears with zero or one sequence bit. The CSV lists only target clocks with a transfer.
 

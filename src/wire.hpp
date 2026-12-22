@@ -39,6 +39,9 @@ class ReplySlots {
         std::uint32_t mask = 0;
     };
     int tags, lifetime, modulus;
+    bool rotate;
+    // Per-tag priority persists across cancellation, like the sequence counters.
+    std::array<int,4> preferred{};
     // History is separate from occupancy. It survives collection and reset.
     std::array<int,8> next{};
     std::array<std::array<std::int64_t,8>,8> reuse{};
@@ -57,7 +60,9 @@ class ReplySlots {
         return table[2*tag+slot];
     }
 public:
-    explicit ReplySlots(int count=0, int bound=0, int bits=0) : tags(count), lifetime(bound) {
+    explicit ReplySlots(int count=0, int bound=0, int bits=0, bool alternate=false)
+        : tags(count), lifetime(bound), rotate(alternate) {
+        if (rotate && !bound) throw std::invalid_argument("rotation requires a lifetime");
         if (bound<0 || bound>64 || bits<0 || bits>3 || (bits && !bound))
             throw std::invalid_argument("invalid duplicate window");
         modulus=1<<bits;
@@ -75,12 +80,14 @@ public:
     }
     int reserve(int tag, std::uint32_t mask, int now=0) {
         if (!mask || draining(tag)) throw std::logic_error("invalid reservation");
-        for (int slot=0;slot<2;++slot) {
+        for (int offset=0;offset<2;++offset) {
+            const int slot=preferred[tag]^offset;
             auto& e=at(tag,slot);
             if (available(tag,slot,now)) {
                 auto& seq=next[2*tag+slot];
                 seq=(seq+1)%modulus;
                 e={Waiting,mask};
+                if (rotate) preferred[tag]=1-slot;
                 return slot;
             }
         }

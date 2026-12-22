@@ -153,6 +153,10 @@ def original_events(run, unavailable, occupied):
     latency = link['latency']
     ready = run['responses']['mask']
     config = run.get('guard')
+    rotate = 'rotate_slots' in run
+    if rotate:
+        require(run['rotate_slots'] is True and config is not None,'bad slot rotation')
+    previous = {}
     if 'guard' in run:
         require(isinstance(config,dict) and set(config)=={'bits','lifetime'} and
                 type(config['bits']) is int and 0<=config['bits']<=3 and
@@ -189,7 +193,9 @@ def original_events(run, unavailable, occupied):
         if row.get('grants') or (config and unavailable is not None):
             tag = epoch % tags
             busy = {a[:2] for a in address.values()}
-            for slot in range(2):
+            # Prefer the tag's least recently issued slot, breaking ties by index.
+            slots = sorted(range(2),key=lambda s: previous.get((tag,s),-1)) if rotate else range(2)
+            for slot in slots:
                 pair = tag,slot
                 if pair in busy:
                     continue
@@ -200,6 +206,7 @@ def original_events(run, unavailable, occupied):
                         continue
                 if row.get('grants'):
                     address[t] = key
+                    previous[pair] = t
                     issues[pair] = issues.get(pair,0)+1
                 break
             else:

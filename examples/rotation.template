@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Slot priority</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf1f5;color:#172f44;font:16px/1.5 system-ui,sans-serif;margin:0}
+main{max-width:940px;margin:auto;padding:32px 20px}
+a{color:#006568;text-underline-offset:3px}
+header,nav,.controls,.key,footer{display:flex;flex-wrap:wrap;align-items:center}
+header{justify-content:space-between;font:600 14px monospace}
+h1,h2{line-height:1.15;letter-spacing:-.035em}
+h1{font-size:clamp(26px,5vw,40px);margin:26px 0 10px}
+h2{font-size:24px;margin:0 0 10px}
+p{margin:0 0 14px;color:#42586d}
+button,select{font:inherit;color:inherit;border:1px solid #94a9bb;border-radius:6px;background:white;cursor:pointer;padding:8px}
+button{margin:0 6px 8px 0;font-weight:600;font-size:14px}
+button:hover,button[aria-pressed=true]{background:#193959;color:white}
+label{flex:1 1 120px;margin:6px 8px 12px 0;font-size:14px;font-weight:600}
+select{width:100%;display:block;margin-top:4px;font-family:monospace}
+section{background:white;border-radius:12px;padding:24px;border:1px solid #dae2eb;margin:6px 0 16px}
+.key,footer{font-size:14px}
+.key span,footer a{margin-right:14px}
+.key b{display:inline-block;width:12px;height:12px;border-radius:2px}
+.fixed{background:#53698a}.turn{background:#007c70}
+.row{display:grid;grid-template-columns:88px 1fr 50px;align-items:center;border-top:1px solid #dae2eb;margin-top:10px;padding-top:10px;font-size:14px}
+.row.active{background:#f1f7fa}
+.row small{display:block}
+.track{height:16px;background:#eaf0f6;margin:5px 0;position:relative}
+.bar{display:block;height:100%}
+.marker{position:absolute;height:100%;width:2px;background:#0b1e33;top:0}
+.number{text-align:right;font:600 15px/21px monospace}
+#note{margin:18px 0 0}
+@media(max-width:510px){main{padding:16px 10px}section{padding:14px}.row{grid-template-columns:65px 1fr 38px}}
+</style>
+</head>
+<body>
+<main>
+<header><b>ARRAYSCOPE / MEMORY</b><a href="issue.html">Read timing</a></header>
+<h1>Which slot should issue next?</h1>
+<p>Compare fixed priority with rotation on a synthetic 32-term dot product. Each extra sequence bit doubles the number of addresses that can be protected against duplicate replies.</p>
+<nav aria-label="Experiments"><button id="win">Four clocks saved</button><button id="loss">Seven clocks lost</button><button id="edge">Capacity limit</button></nav>
+<div class="controls">
+<label>Ready mask<select id="mask"></select></label>
+<label>Flight clocks<select id="flight"></select></label>
+<label>Extra reset<select id="reset"></select></label>
+<label>Guard clocks<select id="guard"></select></label>
+<label>Inspect bits<select id="bits"></select></label>
+</div>
+<section aria-live="polite">
+<h2 id="title"></h2>
+<p id="minimum"></p>
+<div class="key"><span><b class="fixed"></b> Fixed</span><span><b class="turn"></b> Rotate</span><span>┃ Bound for each history</span></div>
+<div id="chart"></div>
+<p id="note"></p>
+</section>
+<p>The repeating mask starts at clock 0. A 1 allows one transfer. Fixed tries slot 0 first. Rotate prefers the other slot after each grant, even across reset. Both use the same two read credits.</p>
+<footer><a href="docs/ROTATION.md">Timing proof and examples</a><a href="examples/rotation.csv">2,640 comparisons</a><a href="README.md">Project guide</a></footer>
+</main>
+<script type="text/plain" id="records">ROTATION_TABLE</script>
+<script>
+const el=id=>document.getElementById(id);
+const rows=el('records').textContent.trim().split('\n').slice(1).map(line=>line.split(',').map(Number));
+const fields=['mask','flight','reset','guard','bits'];
+const presets={win:[11000,2,26,29,2],loss:[11100000,1,25,26,1],edge:[1,1,0,16,3]};
+const groups=new Map();
+for(const r of rows){
+  const key=r.slice(0,4).join();
+  if(!groups.has(key)) groups.set(key,[]);
+  groups.get(key).push(r);
+}
+function draw(){
+  const input=fields.map(k=>Number(el(k).value));
+  const group=groups.get(input.slice(0,4).join());
+  const r=group[input[4]], gain=r[7]-r[8];
+  for(const [id,v] of Object.entries(presets))el(id).setAttribute('aria-pressed',String(v.join()===input.join()));
+  el('title').textContent=r[4]+' bit'+(r[4]===1?'':'s')+' · '+(gain===0?'Both finish in '+r[7]+' clocks':
+    'Rotation takes '+Math.abs(gain)+(gain>0?' fewer':' more')+' clock'+(Math.abs(gain)===1?'':'s'));
+  const min=group.find(x=>x[8]===r[6]);
+  el('minimum').textContent='With unlimited addresses the floor is '+r[6]+' clocks. '+
+    (min?'Rotation reaches it with '+min[4]+' sequence bit'+(min[4]===1?'':'s')+' ('+min[5]+' entries).':
+    'At three bits rotation takes '+group[3][8]+' clocks.');
+  const scale=Math.max(...group.map(x=>Math.max(x[7],x[8])));
+  el('chart').innerHTML=group.map(x=>{
+    const bars=[7,8].map(j=>'<div class="track"><span class="bar '+(j===7?'fixed':'turn')+'" style="width:'+100*x[j]/scale+
+      '%"></span><span class="marker" style="left:calc('+100*x[j+2]/scale+'% - 2px)"></span></div>').join('');
+    return '<div class="row'+(r===x?' active':'')+'"><div><b>'+x[4]+' bit'+(x[4]===1?'':'s')+'</b><small>'+x[5]+
+      ' entries</small></div><div>'+bars+'</div><div class="number">'+x[7]+'<br>'+x[8]+'</div></div>';
+  }).join('');
+  el('note').textContent='Prior reads issued — fixed '+r[11]+', rotate '+r[12]+'. Bounds through commit — fixed '+r[9]+
+    ', rotate '+r[10]+' clocks. '+(r[13]?'Final job timing first differs at term '+r[13]+'. ':'All final read times agree. ')+
+    (r[11]!==r[12]?'The policies inherit different traffic. Each bound assumes its own earlier transfers.':'');
+}
+function choose(id){
+  fields.forEach((key,i)=>{el(key).value=String(presets[id][i])});
+  draw();
+}
+fields.forEach((key,i)=>{
+  el(key).innerHTML=Array.from(new Set(rows.map(r=>r[i])),v=>'<option value="'+v+'">'+(key==='reset'&&!v?'None':v)+'</option>').join('');
+  el(key).onchange=draw;
+});
+for(const id of Object.keys(presets))el(id).onclick=()=>choose(id);
+choose('win');
+</script>
+</body>
+</html>

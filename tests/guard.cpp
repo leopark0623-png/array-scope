@@ -26,7 +26,8 @@ int main() {
     int probes=0;
     for (int bound=1;bound<=64;++bound) {
         for (int bits=0;bits<=3;++bits) {
-            ReplySlots r(1,bound,bits);
+          for (bool rotate : {false,true}) {
+            ReplySlots r(1,bound,bits,rotate);
             std::deque<std::pair<int,Reply>> past;
             Reply current{};
             bool pending=false;
@@ -47,6 +48,7 @@ int main() {
                     current={0,s,{{0,t-100}},r.sequence(0,s)};
                 }
             }
+          }
         }
     }
     // A held reply spans a reset. Its lifetime starts on acceptance.

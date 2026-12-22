@@ -214,7 +214,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Issue timing](ISSUE.md) separates inherited delay, head blocking, flight and response wait for a single-round dot product. Among 104,838 matched reads across four sequence widths, 445 shorter waits end at the same edge and four end later. Five jobs finish earlier through changed reuse timing. Preserve the two-bit reversal and the one-bit reset at 22.
 
-Next, derive an independent lower bound for the final job under finite identity reuse. Vary the guard lifetime and service pattern, account for keys inherited across a reset and find the smallest width that reaches the bound. Separate address capacity from arbitration effects and include a case with backpressure.
+## Verified milestone — slot priority and address capacity
+
+[Rotating priority](ROTATION.md) matches the independent FIFO bound for its own prior traffic in 2,640 cases. It improves 14 runtimes but loses nine when one more read crosses reset. Keep fixed priority as the default. Preserve the 168 to 164 win, the 284 to 291 reversal and the late drain at edge 50.
+
+The [variable flight regression](../tests/test_rotation.py) issues slot 1 at 22 despite a naive issue-order bound of 23. Next, derive a safe bound using chronological transfers and separate in-order collection constraints. Check buffered replies across reset and compare against exhaustive short schedules. Keep the two policies on identical masks and distinguish changes in cancelled traffic from changes in the final job.
 
 ## Next experiment — hardware comparison and capture quality
 

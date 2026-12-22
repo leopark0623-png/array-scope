@@ -1062,7 +1062,7 @@ class Stream {
 public:
     Stream(const Problem& problem, const Config& config, const Plan& plan)
         : p(problem), reset_clock(config.reset_at), retry_delay(config.retry_wait),
-          cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits) {
+          cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots) {
         if (config.echo_policy=="slack") {
             // Two periods include the zero run across the wrap boundary.
             int zeros=0;
@@ -1337,6 +1337,7 @@ public:
             }
             o << ']';
         }
+        if (cfg.rotate_slots) o << R"(,"rotate_slots":true)";
         if (cfg.lifetime)
             o << R"(,"guard":{"lifetime":)" << cfg.lifetime
               << R"(,"bits":)" << cfg.sequence_bits << '}';

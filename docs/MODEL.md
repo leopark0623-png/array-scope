@@ -2,6 +2,10 @@
 
 [Back to ArrayScope](../README.md)
 
+## Slot priority across reset
+
+Use `--rotate-slots 1` with a guarded wire run to prefer the slot opposite the last grant for each tag. The initial choice is slot 0. The priority survives reset, and the other slot can issue immediately when the first choice is ineligible. Enabled runs include `rotate_slots: true` in the JSON. Omitting the flag preserves the original order and format. See [slot selection and the FIFO bound](ROTATION.md).
+
 ## Observing issue decisions
 
 Add `--audit-issue 1` to a tagged two-credit wire capture with `--wire 1 --trace 1 --inspect 1`. It adds an `issue_audit` array. Each row contains `[clock, generation, tile, diagonal, occupied, decision]`. The machine samples the current candidate after collection and before refill. A diagonal can have several bank rounds. Only visits with a pending round produce rows. Reset, planned hold edges outside the issue routine and drain without a candidate produce none.
