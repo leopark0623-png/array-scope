@@ -18,7 +18,7 @@ ARGS = ['--resume','1','--trace','1','--inspect','1','--size','1','--cache','2',
 def build_mutant(folder, gated=False):
     # Save the first byte of a victim A panel. On the next A hit, accidentally
     # select that saved byte while retaining the correct tag and valid bit.
-    for name in ('main.cpp','model.hpp','wire.hpp','sink.hpp','stream.hpp'):
+    for name in ('main.cpp', *sorted(p.name for p in (ROOT/'src').glob('*.hpp'))):
         text = (ROOT/'src'/name).read_text()
         if name=='stream.hpp':
             text = replace_once(text,'    int slots;', '''    int slots;

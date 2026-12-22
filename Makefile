@@ -12,7 +12,7 @@ build/replay: src/replay.cpp src/model.hpp
 build/probe: src/probe.cpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/probe.cpp -o $@
-build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/sink.hpp src/wire.hpp
+build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/main.cpp -o $@
 build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
@@ -21,16 +21,16 @@ build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
 build/envelope: src/envelope.cpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/envelope.cpp -o $@
-build/holes: tests/holes.cpp src/model.hpp src/stream.hpp src/sink.hpp src/wire.hpp
+build/holes: tests/holes.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/holes.cpp -o $@
-build/blind: tests/blind.cpp src/model.hpp src/stream.hpp src/sink.hpp src/wire.hpp
+build/blind: tests/blind.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/blind.cpp -o $@
-build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/sink.hpp src/wire.hpp
+build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/enumerate.cpp -o $@
-build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/sink.hpp src/wire.hpp
+build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/waits.cpp -o $@
 build/wire-test: tests/wire.cpp src/wire.hpp
@@ -45,7 +45,11 @@ build/echo-test: tests/echo.cpp src/wire.hpp
 build/reserve-test: tests/reserve.cpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/reserve.cpp -o $@
-test: all build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+build/flight-range: tests/flight_range.cpp src/flight_range.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
+test: all build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	./build/flight-range
 	./build/reserve-test
 	./build/echo-test
 	./build/guard-test
@@ -105,11 +109,13 @@ viewer: build/late
 	node tests/launch.cjs
 	node tests/predict.cjs
 	node tests/offer.cjs
+	node tests/range.cjs
 check: test viewer
+	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py
 	$(PYTHON) -B tests/series_fault.py
 	$(PYTHON) -B tests/reset_faults.py
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

@@ -22,7 +22,7 @@ def inject():
     # Change the actual accumulator for one edge, then compensate before retirement.
     with TemporaryDirectory(dir=ROOT/'build') as folder:
         tmp = Path(folder)
-        for name in ('main.cpp','model.hpp','wire.hpp','stream.hpp','sink.hpp'):
+        for name in ('main.cpp', *sorted(p.name for p in (ROOT/'src').glob('*.hpp'))):
             text = (ROOT/'src'/name).read_text()
             if name=='model.hpp':
                 text = replace_once(text,'    void clear()', '''    void perturb(int delta) { grid[0].sum += delta; }

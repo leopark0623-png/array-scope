@@ -27,7 +27,7 @@ def seed():
 def inject(folder,where):
     # A bitwise complement stays in signed INT8, including both endpoints.
     folder.mkdir()
-    for name in ('main.cpp','model.hpp','wire.hpp','sink.hpp','stream.hpp'):
+    for name in ('main.cpp', *sorted(p.name for p in (ROOT/'src').glob('*.hpp'))):
         src = (ROOT/'src'/name).read_text()
         if where=='link' and name=='model.hpp':
             marker = '                if (pe.east.q < 0) continue;'

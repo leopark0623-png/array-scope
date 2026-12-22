@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · The choice at clock 23</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f2f5f6;color:#102c3a;font:16px/1.45 system-ui,sans-serif;margin:0}
+main{max-width:900px;margin:auto;padding:22px 12px}
+header,.controls,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,small{font:600 13px/1.4 monospace;letter-spacing:.06em}
+a{color:#09645c}
+h1{font-size:clamp(27px,5vw,40px);line-height:1.1;letter-spacing:-.03em;margin:25px 0 10px}
+h2{font-size:22px;margin:0}
+p{margin:10px 0;color:#344f5e}
+section{background:white;border:1px solid #cfdbdf;border-radius:14px;margin:16px 0;padding:18px}
+button,select{font:600 15px system-ui;background:white;border:1px solid #8eacb8;border-radius:8px;color:#123544;max-width:100%;padding:9px 13px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#113d50;color:white}
+button:disabled{opacity:.45;cursor:default}
+.controls{justify-content:flex-start;margin-top:14px}
+.timeline{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:14px 0}
+.tick{padding:8px 2px;text-align:center;background:#e8eef2;font-size:14px;border-radius:5px}
+.tick b{display:block;font:600 14px monospace;margin-bottom:5px}
+.hold{background:#ffe5ae}.take{background:#c5ebe2}.choose{background:#123d51;color:white}
+table{width:100%;border-collapse:collapse;font-size:15px;text-align:right}
+th,td{padding:7px 3px;border-bottom:1px solid #e4eaed}
+th:first-child{text-align:left}
+.good{color:#095a4d;background:#d2eee7}.loss{color:#833417;background:#ffe6d8}
+#result{margin-top:12px}
+#slide{width:100%;accent-color:#006d66;margin:15px 0}
+.track{height:26px;display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:4px 0 14px}
+.track span{background:#edf2f4;text-align:center;border-radius:4px}
+.track .possible{background:#12675f;color:white}
+.track .actual{box-shadow:inset 0 -5px #ffbd59}
+#explain{background:#eef4f9;border-left:4px solid #216487;padding:11px}
+@media(max-width:570px){.timeline{grid-template-columns:repeat(4,1fr)}section{padding:12px}table,.tick{font-size:13px}.line{gap:6px}button{padding:8px 10px}}
+</style>
+<main>
+<header>ARRAYSCOPE / MEMORY <a href="offer.html">Hidden latency</a></header>
+<h1>Would you wait one clock?</h1>
+<p>Two synthetic dot products look identical to the controller. The younger read returns first. One slot is now free and the other is still guarded.</p>
+<section>
+<small>RECEIVER HISTORY · CLOCKS 17–23</small>
+<div class="timeline">
+<div class="tick"><b>17</b>Issue A</div><div class="tick"><b>18</b>Issue B</div>
+<div class="tick hold"><b>19</b>Hold B</div><div class="tick take"><b>20</b>Take B</div>
+<div class="tick hold"><b>21</b>Hold A</div><div class="tick take"><b>22</b>Take A</div>
+<div class="tick choose"><b>23</b>Decide</div></div>
+<p>A could have taken <strong>3 or 4 clocks</strong> in flight. A tie at 19 would have favored A, and it appeared by 21. B took exactly <strong>1 clock</strong>. If the pattern repeats, even launches are faster.</p>
+<div class="controls"><button id="now" aria-pressed="false">Issue at 23</button><button id="wait" aria-pressed="false">Wait at 23</button></div>
+<div id="result" aria-live="polite">Choose an action to reveal both possible futures.</div>
+</section>
+<section>
+<div class="line"><h2>Inspect a decision</h2>
+<select id="pick" aria-label="Workload">
+<option value="444">444 · Stable phases</option>
+<option value="445">445 · Phase reversal</option>
+<option value="404">404 · Constant flight</option>
+<option value="262">262 · Three phases</option>
+<option value="684">684 · Slow receiver</option>
+<option value="866">866 · Restart</option>
+<option value="924">924 · Seven phases</option>
+</select></div>
+<p id="counts"></p>
+<div class="line"><strong id="edge"></strong><div><button id="prev">Previous</button> <button id="next">Next</button></div></div>
+<input type="range" id="slide" min="0" aria-label="Eligible decision">
+<div id="tracks"></div>
+<p id="explain"></p>
+<small>READING THE BARS</small>
+<p>Teal cells show the latest accepted range for each launch parity. The last cell covers 7 or more clocks. Gold marks the simulated flight for checking after the run. An empty bar has no accepted sample.</p>
+</section>
+<p><a href="examples/range.csv">936 workloads</a> · <a href="docs/RANGE.md">Method and limits</a> · C++ model replay</p>
+</main>
+<script id="records" type="application/json">RANGE_DATA</script>
+<script>
+const [fork,data]=JSON.parse(document.getElementById('records').textContent);
+const el=id=>document.getElementById(id);
+function choose(k){
+ el('now').setAttribute('aria-pressed',String(k===0));
+ el('wait').setAttribute('aria-pressed',String(k===1));
+ let rows='';
+ fork.forEach((pair,i)=>{
+   let best=Math.min(pair[0][0],pair[1][0]);
+   let cells=pair.map(([t],a)=>'<td class="'+(k!==a?'':t===best?'good':'loss')+'">'+t+'</td>').join('');
+   rows+='<tr><th>'+(i?'445 · Flips':'444 · Stable')+'</th>'+cells+'<td>+'+(pair[k][0]-best)+'</td></tr>';
+ });
+ el('result').innerHTML='<strong>Best finish after your choice · clocks</strong><table><thead><tr><th>Case</th><th>Issue</th><th>Wait</th><th>Your loss</th></tr></thead><tbody>'+rows+'</tbody></table><p>Both jobs issued at 17 and 18. A search with perfect knowledge chooses every later launch after your decision. In 445, the memory pattern switched at 20 while both reads were outstanding. Either choice costs two clocks in one future.</p>';
+}
+el('now').onclick=()=>choose(0);
+el('wait').onclick=()=>choose(1);
+const slide=el('slide'),pick=el('pick');
+function draw(){
+ const [row,reads,actions]=data[pick.value], pos=Number(slide.value);
+ const [t,low,high,action]=actions[pos];
+ el('counts').textContent='Total clocks · Immediate '+row[10]+' / Clear '+row[13]+' / Range '+row[15]+' / Offline '+row[14];
+ el('edge').textContent='Clock '+t+' · '+(pos+1)+' of '+actions.length;
+ el('prev').disabled=pos===0;el('next').disabled=pos===actions.length-1;
+ let html='';
+ for(let offset=0;offset<2;offset++){
+   const r=reads.filter(x=>x[2]<=t && x[0]%2===(t+offset)%2).sort((a,b)=>b[2]-a[2])[0];
+   html+='<strong>'+(offset?'Next parity':'Current parity')+'</strong> · '+(r?'issued '+r[0]+', first seen '+r[1]+', taken '+r[2]:'unknown')+'<div class="track">';
+   for(let j=1;j<=7;j++){
+     const on=r && j>=Math.min(7,r[3]) && j<=Math.min(7,r[4]);
+     html+='<span class="'+(on?'possible':'')+(r && j===Math.min(7,r[5])?' actual':'')+'">'+j+(j===7?'+':'')+'</span>';
+   }
+   html+='</div>';
+ }
+ el('tracks').innerHTML=html;
+ el('explain').textContent=action==='forced'?'Issue now. A previous wait guarantees the next eligible grant.':
+   !low || !high?'Issue now. At least one parity is unknown.':
+   (action==='defer'?'Wait one clock. ':'Issue now. ')+'Current minimum '+low+' minus next maximum '+high+' equals '+(low-high)+'. Waiting requires a gap of at least two.';
+}
+pick.onchange=()=>{
+ const a=data[pick.value][2];
+ slide.max=String(a.length-1);
+ slide.value=String(Math.max(0,a.findIndex(e=>e[3]==='defer')));
+ draw();
+};
+slide.oninput=draw;
+el('prev').onclick=()=>{slide.value=String(Math.max(0,Number(slide.value)-1));draw()};
+el('next').onclick=()=>{slide.value=String(Math.min(Number(slide.max),Number(slide.value)+1));draw()};
+pick.value='444';pick.onchange();
+</script>
+</html>

@@ -1,5 +1,6 @@
 #pragma once
 #include "sink.hpp"
+#include "flight_range.hpp"
 #include "wire.hpp"
 #include <ostream>
 #include <numeric>
@@ -229,7 +230,8 @@ class Stream {
     // First visible age stays with the credit until acceptance or reset.
     // -1 means unseen, 0 suppresses a potentially queued observation.
     struct Credit { Packet packet; bool filled = false; int sample = -1; };
-    struct Training { int clock, issued, sample; };
+    FlightRange ranges;
+    struct Training { int clock, issued, sample, high = 0; };
     std::vector<Training> training;
     int previous_take = -2;
     std::vector<Credit> active;
@@ -250,11 +252,14 @@ class Stream {
     std::vector<Attempt> attempts;
     // Only completed live transfers train this issue policy. Zero means cold.
     struct Predictor {
-        int delay[2] = {}, candidates = 0;
+        int delay[2] = {}, upper[2] = {}, candidates = 0;
         bool force_grant = false;
 
-        void train(int issued, int age) {
-            if (age>0) delay[issued%2] = age;
+        void train(int issued, int low, int high) {
+            if (low>0) {
+                delay[issued%2] = std::min(7,low);
+                upper[issued%2] = std::min(7,high);
+            }
         }
 
         bool wait(int now, int interval) {
@@ -262,7 +267,7 @@ class Stream {
                 force_grant = false;
                 return false;
             }
-            int next = delay[1-now%2];
+            int next = upper[1-now%2];
             if (!next || delay[now%2]<=next+1) return false;
             if (interval && ++candidates==interval) {
                 candidates = 0;
@@ -301,6 +306,7 @@ class Stream {
         for (const auto& item : p.data) mask |= std::uint32_t(1)<<item.first;
         p.slot=receiver.reserve(p.tag,mask,s.cycles);
         p.sequence=receiver.sequence(p.tag,p.slot);
+        if (cfg.sample_at=="range") ranges.issue(p.tag,p.slot,s.cycles);
         memory.push_back(p);
         // Keep only the lane destinations and reduction coordinates locally.
         for (auto& item : p.data) item.second.value=0;
@@ -311,6 +317,9 @@ class Stream {
         const bool old=receiver.offer(reply,ready,now);
         if (cfg.trace) bus.push_back({now,old ? (ready?"drop":"hold-old") :
                                      (ready?"take":"hold"),reply});
+        const bool bounded = cfg.sample_at=="range";
+        FlightRange::Bounds bounds{};
+        if (bounded) bounds=ranges.offer(reply.tag,reply.slot,now,ready);
         const bool busy = previous_take==now-1;
         if (ready) previous_take=now;  // A stale drop also occupies the port.
         if (old) return true;
@@ -319,7 +328,7 @@ class Stream {
             auto& p=credit.packet;
             if (p.tag!=reply.tag || p.slot!=reply.slot) continue;
             const bool learn = cfg.predict_from>=0 && p.issued>=cfg.predict_from;
-            if (learn && cfg.sample_at!="accept" && credit.sample<0) {
+            if (learn && !bounded && cfg.sample_at!="accept" && credit.sample<0) {
                 const int age = now-p.issued;
                 // Positive flight makes an age of one unambiguous.
                 const bool uncertain = busy && age>1;
@@ -331,8 +340,13 @@ class Stream {
                 p.data[i].second.value=reply.lanes.at(i).second;
             if (learn) {
                 const int age = credit.sample<0 ? std::min(7,now-p.issued) : credit.sample;
-                predictor.train(p.issued,age);
-                if (cfg.sample_at!="accept") training.push_back({now,p.issued,age});
+                if (bounded) {
+                    predictor.train(p.issued,bounds.low,bounds.high);
+                    training.push_back({now,p.issued,bounds.low,bounds.high});
+                } else {
+                    predictor.train(p.issued,age,age);
+                    if (cfg.sample_at!="accept") training.push_back({now,p.issued,age});
+                }
             }
             credit.filled=true;
             return false;
@@ -368,7 +382,10 @@ class Stream {
         // Lock either winner through backpressure, even when slack expires.
         const bool extra=copy_start>=0 || (!original_held && replay_pending() && now>=target &&
                          (!original || (!yield_turn && target<=due(*it))));
-        if (!extra && !original) return;
+        if (!extra && !original) {
+            if (cfg.sample_at=="range") ranges.idle(now);
+            return;
+        }
         const auto& mask=cfg.response_ready;
         const bool ready=mask[now%mask.size()]=='1';
         Reply reply{};
@@ -1393,7 +1410,9 @@ public:
             o << R"(,"sample_at":")" << cfg.sample_at << R"(","training":[)";
             for (const auto& e : training) {
                 if (&e!=&training.front()) o << ',';
-                o << '[' << e.clock << ',' << e.issued << ',' << e.sample << ']';
+                o << '[' << e.clock << ',' << e.issued << ',' << e.sample;
+                if (e.high) o << ',' << e.high;
+                o << ']';
             }
             o << ']';
         }

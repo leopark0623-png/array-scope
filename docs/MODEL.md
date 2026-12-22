@@ -2,9 +2,13 @@
 
 [Back to ArrayScope](../README.md)
 
+## Interval feedback
+
+Use `--sample-at range` with `--predict-from T` under the same constraints as the scalar modes below. Each training row is `[accept_clock, issue_clock, low, high]` with inclusive raw flight endpoints from 1 to 64. The comparison clips both endpoints to seven. The decision uses the current parity's lower endpoint and the opposite parity's upper endpoint. See [the receiver model and two-future experiment](RANGE.md). Reset clears prediction and preserves the outstanding wire history until cancelled replies drain.
+
 ## Measuring a read under backpressure
 
-With `--predict-from T`, select `--sample-at accept` (default), `offer` or `clear`. The last two latch the first visible age and update only on acceptance. Clear rejects an age above one if the preceding clock completed a transfer, including a stale drop. The two new modes emit `sample_at` and a `training` list in transfer order. Each row is `[accept_clock, issue_clock, age]` for a live transfer issued at or after T. Zero preserves the current estimate and positive ages saturate at seven. A reset invalidates pending observations. Existing acceptance traces retain their format. See [the sampling study](OFFER.md) for assumptions and replay commands.
+With `--predict-from T`, the scalar modes are `--sample-at accept` (default), `offer` or `clear`. The last two latch the first visible age and update only on acceptance. Clear rejects an age above one if the preceding clock completed a transfer, including a stale drop. The two new modes emit `sample_at` and a `training` list in transfer order. Each row is `[accept_clock, issue_clock, age]` for a live transfer issued at or after T. Zero preserves the current estimate and positive ages saturate at seven. A reset invalidates pending observations. Existing acceptance traces retain their format. See [the sampling study](OFFER.md) for assumptions and replay commands.
 
 ## Causal issue prediction
 

@@ -48,8 +48,8 @@ def histories(run,terms,flight,mode):
     return result
 
 
-def study(binary,index):
-    args,label,flip = GRID[index]
+def study(binary,index,grid=GRID):
+    args,label,flip = grid[index]
     n,flight,ready,cut,guard,bits,rotate = args
     job,base,start = capture(binary,*args)
     end,holds,_ = plan(job,base[-1][2])

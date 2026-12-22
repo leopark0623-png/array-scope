@@ -230,7 +230,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Response sampling](OFFER.md) separates first presentation from acceptance. A controlled one-clock deferral distinguishes 64 flight times where the original schedule distinguishes 62. Keep the 128 trials, both grids and the 29-clock regression in case 444. The conservative rule retains 6,439 exact clipped samples but loses useful information. Immediate issue remains the default.
 
-Next, bound the possible flight time from the last idle edge and first offer. Test whether a bounded estimate can recover information in case 444 without reintroducing the constant-flight failures. Keep the due clock outside the controller. Count additional state and replay the original and separate grids before changing defaults.
+## Verified milestone — interval feedback
+
+[Receiver intervals](RANGE.md) cover 9,216 synthetic flights. Range recovers case 444 in 87 clocks while case 445 takes 109. Preserve the identical prefix, both opposite two-clock penalties, the capped rival and the 252 constant-flight schedules.
+
+Next, measure how long a parity estimate remains unrefreshed after a phase change. Compare expiration and deliberate sampling against Range with the same observation budget. Separate the unavoidable first decision from later avoidable delays. Preserve manual replay and test fresh workloads before recommending any policy.
 
 ## Next experiment — hardware comparison and capture quality
 

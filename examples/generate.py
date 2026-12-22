@@ -36,6 +36,7 @@ import rotation_study
 import launch_study
 import predict_study
 import offer_study
+import range_study
 import recovery
 
 HERE = Path(__file__).resolve().parent
@@ -172,6 +173,7 @@ def outputs():
     yield from launch_study.outputs(BINARY)
     yield from predict_study.outputs(BINARY)
     yield from offer_study.outputs(BINARY)
+    yield from range_study.outputs(BINARY)
     yield from recovery.outputs(BINARY)
     yield from phase_study.outputs(BINARY,stimulus)
     yield from uncertainty.outputs(stimulus)
