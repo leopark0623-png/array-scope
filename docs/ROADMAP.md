@@ -218,7 +218,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Rotating priority](ROTATION.md) matches the independent FIFO bound for its own prior traffic in 2,640 cases. It improves 14 runtimes but loses nine when one more read crosses reset. Keep fixed priority as the default. Preserve the 168 to 164 win, the 284 to 291 reversal and the late drain at edge 50.
 
-The [variable flight regression](../tests/test_rotation.py) issues slot 1 at 22 despite a naive issue-order bound of 23. Next, derive a safe bound using chronological transfers and separate in-order collection constraints. Check buffered replies across reset and compare against exhaustive short schedules. Keep the two policies on identical masks and distinguish changes in cancelled traffic from changes in the final job.
+## Verified milestone — variable flight and issue replay
+
+[Chronological transfer bounds and exact replay](LAUNCH.md) cover the [22 versus 23 counterexample](../tests/test_rotation.py). Hold the prefix fixed and allow only deliberate waits after restart. The bound meets the shortest replay in 401 of 432 synthetic cases. Preserve the four-clock gap in case 2, the flushed reply in case 242 and the 114 to 84 clock example in case 432.
+
+Next, compare a causal decision rule against immediate issue and the offline optimum. Learn from completed reads only. Shift the flight phase without warning, count regressions and record the worst slowdown and the storage cost of the predictor. Keep reset history, masks and slot priority fixed within each comparison.
 
 ## Next experiment — hardware comparison and capture quality
 

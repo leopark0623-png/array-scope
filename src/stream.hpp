@@ -243,6 +243,7 @@ class Stream {
         const char* decision;
     };
     std::vector<Attempt> attempts;
+    std::size_t deferred = 0;
     std::vector<int> live_at_commit;
     std::vector<std::pair<int,int>> tail_drops;
 
@@ -463,10 +464,15 @@ class Stream {
             // Only the issue cursor reserves lanes. Panel release follows
             // the slower mesh cursor, so copied bytes cannot alias live reads.
             const bool barrier=cfg.stalls && issue_step>step && issue_step%5==2;
-            const bool grant=issue_step<=last && active.size()<2 && !barrier && may_issue();
+            const bool eligible=issue_step<=last && active.size()<2 && !barrier && may_issue();
+            // The replay may suppress a legal reservation only. Service and
+            // in-order collection on this edge have already happened.
+            const bool skip=eligible && deferred<cfg.defer_issue.size() && cfg.defer_issue[deferred]==s.cycles;
+            if (skip) ++deferred;
+            const bool grant=eligible && !skip;
             if (cfg.audit_issue && issue_step<=last) {
                 // Observe after collection, before the new credit is occupied.
-                const char* reason=grant ? "issue" : active.size()==2 ? "credit" :
+                const char* reason=skip ? "defer" : grant ? "issue" : active.size()==2 ? "credit" :
                     barrier ? "barrier" : receiver.draining(generation%cfg.tags) ? "tag" : "reuse";
                 attempts.push_back({s.cycles,generation,id,issue_step,int(active.size()),reason});
             }
@@ -1097,6 +1103,8 @@ public:
                     service_pair(now,true);
                 if (cfg.echo && saved_at<0)
                     throw std::invalid_argument("echo index exceeds original transfers");
+                if (deferred!=cfg.defer_issue.size())
+                    throw std::invalid_argument("not an eligible issue edge: "+std::to_string(cfg.defer_issue[deferred]));
                 if (receiver.used()) throw std::logic_error("reply slots still occupied");
                 return result;
             } catch (const Restart&) {
@@ -1326,6 +1334,12 @@ public:
                 if (&entry != &stores.front()) o << ',';
                 o << '[' << entry.clock << ',' << entry.address << ',' << entry.value << ']';
             }
+            o << ']';
+        }
+        if (!cfg.defer_issue.empty()) {
+            o << R"(,"defer_issue":[)";
+            for (std::size_t j=0;j<cfg.defer_issue.size();++j)
+                o << (j ? "," : "") << cfg.defer_issue[j];
             o << ']';
         }
         if (cfg.audit_issue) {

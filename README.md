@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a later read finish sooner?
+
+Open [issue replay](launch.html) from the extracted ZIP. Step from clock 23 to 24 to see how a one-clock wait lets a read arrive two clocks earlier. With the same signed inputs and two slots, a 32-term dot product takes **114 clocks with immediate issue and 84 with offline scheduling**. The search knows future delays. In [432 shorter comparisons](examples/launch.csv), 284 improve and 148 tie. See the [timing proof and replay commands](docs/LAUNCH.md) for the limits and the reset example.
+
 ## Which memory slot should issue next?
 
 [Open the slot priority demo](rotation.html) in the extracted ZIP. Rotating priority across reset saves **four clocks** in one case and costs **seven** in another. The extra read issued before reset changes when the next job can reuse an address. Compare two policies against a [timing bound](docs/ROTATION.md) and find the smallest sequence width that keeps up with the port. [Inspect all 2,640 pairs](examples/rotation.csv).
@@ -375,6 +379,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Issue replay tests](tests/test_launch.py) compare a chronological bound and offline search with exhaustive short schedules. [Viewer checks](tests/launch.cjs) verify every selectable clock.
 - [Slot priority tests](tests/test_rotation.py) enumerate six-read schedules and test same-edge refill after cancellation. [Viewer checks](tests/rotation.cjs) compare every bar and bound with the CSV.
 - [Issue tests](tests/test_issue.py) check credit pressure, reset, sequence reuse and corrupted traces. The [timing viewer tests](tests/issue.cjs) check every segment of each preset.
 - [Latency tests](tests/test_pace.py) check cancelled reads, refill, causal prefixes and drain. [Viewer tests](tests/pace.cjs) reproduce every peak interval.

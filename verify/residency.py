@@ -28,6 +28,13 @@ def check(run, jobs, path=None):
     unavailable = blocked_edges(run)
     copies = echo_edges(run)
     audited = 'issue_audit' in run
+    defer = run.get('defer_issue',[])
+    observed_defer = []
+    if 'defer_issue' in run:
+        require(audited and 'guard' in run and type(defer) is list and 1<=len(defer)<=512
+                and all(type(t) is int and 0<=t<len(run['trace']) for t in defer)
+                and defer==sorted(set(defer)), 'invalid issue deferrals')
+    defer_set = set(defer)
     if audited:
         require('wire' in run and isinstance(run['issue_audit'],list),'invalid issue audit')
         attempts = iter(run['issue_audit'])
@@ -114,6 +121,7 @@ def check(run, jobs, path=None):
                 link['unavailable'] = unavailable
             if audited:
                 link['decisions'] = {}
+                link['defer'] = defer_set
             rows_plan = calendar(plan,clock,run['stalls'],channel.get('mode'),channel.get('mask'),link)
             controls = deque((phase,step) for phase,step,_,_ in rows_plan)
             packets = iter(rows_plan)
@@ -125,6 +133,8 @@ def check(run, jobs, path=None):
         # reached by the real workload and discard its cancelled suffix.
         if audited and clock in link['decisions']:
             expected_attempt = [clock,generation,tile,*link['decisions'][clock]]
+            if expected_attempt[-1]=='defer':
+                observed_defer.append(clock)
             require(identical(expected_attempt,next(attempts,None)),f'wrong issue decision at {clock}')
         if banking:
             _,_,grants,returned = next(packets)
@@ -156,6 +166,7 @@ def check(run, jobs, path=None):
                                        expected=want,observed=got))
     if audited:
         require(not list(attempts),'extra issue decision')
+        require(defer==observed_defer,'deferral on ineligible edge')
     require(generation==run['stats']['resets']+int(retained),'missing generation')
     require(next(frames,None) is None and len(run['trace'])==run['stats']['cycles'],
             'extra frame or incomplete trace')

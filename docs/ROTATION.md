@@ -97,3 +97,5 @@ node tests/rotation.cjs
 The capture arguments are mask, flight, extra reset (0 means none), guard, bits and policy. In the drain example reload permits issue at 39 but the final cancelled transfer arrives at 50. The replacement job can issue on that same edge. The [tests](../tests/test_rotation.py) also enumerate all 64 slot assignments for six reads in 108 short fixtures, check corrupted priority traces and reject invalid configurations.
 
 In the CSV, prefix counts are reads issued before the extra reset. The first shift is the first one-based term with a different issue or return time, or zero if none. The example generator checks operand residency, address ownership, stores and the signed result before writing a row.
+
+For variable flight, [issue replay](LAUNCH.md) separates chronological transfers from ordered collection and checks the 22 versus 23 counterexample.

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Issue replay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f5;color:#15314a;font:16px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:30px 20px}
+header,nav,.line,.controls,footer,.legend{display:flex;align-items:center;flex-wrap:wrap}
+header,.line{justify-content:space-between}
+header{font:600 14px monospace;letter-spacing:.05em}
+a{color:#006460;text-underline-offset:3px}
+h1,h2{line-height:1.15;letter-spacing:-.035em}
+h1{font-size:clamp(27px,5vw,42px);margin:24px 0 10px}
+h2{font-size:23px;margin:0 0 8px}
+p{margin:0 0 14px;color:#42586c}
+button,select{font:inherit;color:inherit;background:white;border:1px solid #9caebe;border-radius:6px;padding:8px;cursor:pointer;max-width:100%}
+button{font-size:14px;font-weight:650;margin:0 6px 6px 0}
+button:hover,button[aria-pressed=true]{color:white;background:#193a56}
+button:disabled{opacity:.45;cursor:default}
+label{font-weight:600;font-size:14px}
+select{width:100%;display:block;margin:6px 0 14px;font-family:monospace;font-size:14px}
+section{background:white;border-radius:12px;border:1px solid #d3dfe7;padding:20px;margin:0 0 14px}
+.legend,footer,.info{font-size:14px}
+.legend span,footer a{margin-right:15px}
+.legend b{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px}
+.issue{background:#315a94}.take{background:#008076}.collect{background:#654292}.defer{background:#c74e12}
+.track{height:16px;background:#eef2f6;position:relative;overflow:hidden}
+.track i{position:absolute;top:0;bottom:0;border-right:1px solid white}
+.track em{position:absolute;top:0;bottom:0;border:1px solid #121e29;background:rgba(33,43,60,.14)}
+.lane{display:grid;grid-template-columns:74px 1fr;margin:3px 0;font-size:13px;align-items:center}
+article{border-top:1px solid #dce3ea;margin-top:12px;padding:10px 0 0}
+article p{font-size:14px;margin:8px 0 0;min-height:21px}
+.line{font-weight:650;margin-bottom:5px}
+.controls{margin-top:12px;border-top:1px solid #dce3ea;padding-top:12px}
+input{flex:1;min-width:60px;accent-color:#00796b;margin:0 12px 6px}
+output{font:600 15px monospace;min-width:90px}
+#details{margin-top:10px;margin-bottom:0}
+@media(max-width:530px){main{padding:18px 10px}section{padding:14px}.lane{grid-template-columns:57px 1fr}.track i{border:0}input{order:3;flex-basis:100%;margin:12px 0}.controls{justify-content:space-between}header{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header>ARRAYSCOPE / REPLAY<a href="rotation.html">Slot priority</a></header>
+<h1>Can waiting finish the job sooner?</h1>
+<p>Issue time determines how long a read takes. Compare immediate grants with the fastest verified schedule for the same synthetic dot product and slot policy.</p>
+<nav aria-label="Experiments"><button id="long">32 terms</button><button id="reset">Reset with buffered data</button><button id="gap">Loose bound</button><button id="tie">Constant flight</button></nav>
+<label>Experiment<select id="pick"></select></label>
+<section>
+<h2 id="result"></h2>
+<p id="summary"></p>
+<div class="legend"><span><b class="issue"></b>Issue</span><span><b class="take"></b>Transfer</span><span><b class="collect"></b>Collect</span><span><b class="defer"></b>Defer</span></div>
+<div id="panels"></div>
+<div class="controls">
+<output id="stamp" for="clock"></output><input type="range" aria-label="Inspect absolute clock" id="clock">
+<button id="prev" aria-label="Previous clock">−1</button><button id="next" aria-label="Next clock">+1</button><button id="jump">Next defer</button>
+</div>
+<p class="info" id="details"></p>
+</section>
+<p class="info">Bars share an absolute clock scale from the first issue opportunity after reload through the last commit. Data can transfer early and wait in a slot until earlier terms collect. The offline search knows the entire latency and ready pattern.</p>
+<footer><a href="docs/LAUNCH.md">Proof and replay guide</a><a href="examples/launch.csv">432 comparisons</a><a href="README.md">Project guide</a></footer>
+</main>
+<script type="application/json" id="records">LAUNCH_DATA</script>
+<script>
+const el=id=>document.getElementById(id);
+const data=JSON.parse(el('records').textContent);
+const presets={long:432,reset:242,gap:2,tie:324};
+const pick=el('pick'), clock=el('clock');
+const labels=['Issue','Transfer','Collect'],colors=['issue','take','collect'];
+let holds=[],start,stop;
+pick.innerHTML=data.map(([[flight,mask,cut,guard,bits,rotate]],i)=>
+  '<option value="'+i+'">#'+i+' · '+flight+' · Ready '+mask+' · Reset '+(cut||'off')+' · Guard '+guard+' · '+bits+'b · '+(rotate?'rotate':'fixed')+'</option>').join('');
+function draw(){
+  const [r,a,b]=data[pick.value], t=Number(clock.value), count=stop-start+1;
+  el('stamp').textContent='Clock '+t;
+  el('prev').disabled=t===start;
+  el('next').disabled=t===stop;
+  el('jump').disabled=!holds.length;
+  const style=x=>'left:'+100*(x-start)/count+'%;width:'+100/count+'%';
+  const mark=(x,k)=>'<i class="'+k+'" style="'+style(x)+'"></i>';
+  el('panels').innerHTML=[a,b].map((terms,j)=>{
+    let notes=[],cycles=r[j?10:8];
+    const lanes=labels.map((name,k)=>{
+      let bars=terms.map((row,q)=>{
+        if(row[k]===t)notes.push(name+' term '+(q+1)+' in slot '+row[3]);
+        return mark(row[k],colors[k]);
+      }).join('');
+      if(j&&k===0){
+        bars+=holds.map(x=>mark(x,'defer')).join('');
+        if(holds.includes(t))notes.push('Defer an eligible read');
+      }
+      return '<div class="lane">'+name+'<div class="track">'+bars+'<em style="'+style(t)+'"></em></div></div>';
+    }).join('');
+    if(t>=cycles)notes.push('Finished');
+    else if(t===cycles-1)notes.push('Commit');
+    else if(t===cycles-2)notes.push('Store');
+    return '<article><div class="line"><span>'+(j?'Best replay':'Immediate')+'</span><span>'+cycles+' clocks</span></div>'+lanes+
+      '<p>'+(notes.join(' · ')||'No transfer, collection or issue')+'</p></article>';
+  }).join('');
+}
+function choose(i){
+  pick.value=String(i);
+  const [r,a]=data[i], [flight,mask,cut,guard,bits,rotate,prior,flushed,base,floor,best,skip,visited]=r;
+  holds=skip?skip.split(' ').map(Number):[];
+  start=cut+1+a.length/2;stop=base-1;
+  clock.min=String(start);clock.max=String(stop);clock.value=String(holds[0]||start);
+  for(const [key,v] of Object.entries(presets))el(key).setAttribute('aria-pressed',String(i===v));
+  el('result').textContent=base===best?'Immediate issue is optimal at '+base+' clocks':base+' → '+best+' clocks · '+(base-best)+' saved';
+  el('summary').textContent='Lower bound '+floor+' clocks. '+(floor===best?'The replay reaches it.':'Exact search closes a gap of '+(best-floor)+'.')+
+    ' '+a.length+' terms, '+holds.length+' deliberate deferrals. Before restart — '+prior+' reads, '+flushed+' buffered replies flushed.';
+  el('details').textContent='Flight pattern ['+flight.split('-').join(', ')+'] · Ready '+mask+' · '+(rotate?'Rotating':'Fixed')+' priority · Guard '+guard+
+    ' clocks · '+(2<<bits)+' addresses · '+visited+' states explored. Both patterns start at clock 0.';
+  draw();
+}
+pick.onchange=()=>choose(Number(pick.value));
+clock.oninput=draw;
+for(const [id,delta] of [['prev',-1],['next',1]])el(id).onclick=()=>{clock.value=String(Math.max(start,Math.min(stop,Number(clock.value)+delta)));draw()};
+el('jump').onclick=()=>{if(holds.length){clock.value=String(holds.find(x=>x>Number(clock.value))||holds[0]);draw()}};
+for(const [id,i] of Object.entries(presets))el(id).onclick=()=>choose(i);
+choose(432);
+</script>
+</body>
+</html>

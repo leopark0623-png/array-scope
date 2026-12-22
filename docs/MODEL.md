@@ -2,6 +2,12 @@
 
 [Back to ArrayScope](../README.md)
 
+## Replay deliberate issue deferrals
+
+Use `--defer-issue 16,19,22,25` to reproduce the decisions in [case 242](LAUNCH.md) with its matching stimulus. Supply 1–512 strictly increasing, comma-separated absolute clocks from 0 through 1,000,000,000. This requires a guarded wire run with `--lifetime`, `--wire 1 --trace 1 --inspect 1 --audit-issue 1` and their usual prerequisites.
+
+After service and ordered collection, suppress the eligible reservation at each listed clock. The issue cursor, sequence and slot priority stay unchanged by that decision. The audit records reason `defer`, and the JSON includes the integer array `defer_issue`. Any unused clock, including a forced stall, reset or edge after completion, invalidates the run. Omitting the flag preserves immediate issue and omits the field.
+
 ## Slot priority across reset
 
 Use `--rotate-slots 1` with a guarded wire run to prefer the slot opposite the last grant for each tag. The initial choice is slot 0. The priority survives reset, and the other slot can issue immediately when the first choice is ineligible. Enabled runs include `rotate_slots: true` in the JSON. Omitting the flag preserves the original order and format. See [slot selection and the FIFO bound](ROTATION.md).

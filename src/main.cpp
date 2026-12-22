@@ -45,6 +45,18 @@ Config options(int argc, char** argv) {
         else if (key == "--rotate-slots") c.rotate_slots = number(s,0,1,key);
         else if (key == "--wire") c.wire = number(s,0,1,key);
         else if (key == "--tags") c.tags = number(s,1,4,key);
+        else if (key == "--defer-issue") {
+            std::string_view clocks(s);
+            for (;;) {
+                auto comma = clocks.find(',');
+                int t = number(clocks.substr(0,comma),0,1000000000,key);
+                if (c.defer_issue.size()>=512 || (!c.defer_issue.empty() && t<=c.defer_issue.back()))
+                    throw std::invalid_argument("need at most 512 increasing deferral edges");
+                c.defer_issue.push_back(t);
+                if (comma==std::string_view::npos) break;
+                clocks.remove_prefix(comma+1);
+            }
+        }
         else if (key == "--reset-list") {
             std::string_view clocks(s);
             while (true) {
@@ -171,6 +183,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("bursts require --echo and --echo-count");
     if ((c.echo_policy=="reserve" || c.echo_policy=="paced") != bool(seen.count("--reset-budget")))
         throw std::invalid_argument("pair --reset-budget with --echo-policy reserve or paced");
+    if (!c.defer_issue.empty() && !(c.lifetime && c.audit_issue))
+        throw std::invalid_argument("deferrals require a guarded issue audit");
     if (c.rotate_slots && !c.lifetime)
         throw std::invalid_argument("slot rotation requires a guarded wire");
     if (c.audit_issue && !(c.wire && c.trace && c.inspect))

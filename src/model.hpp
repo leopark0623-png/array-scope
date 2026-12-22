@@ -17,7 +17,7 @@ struct Config {
     int echo = 0, echo_delay = 0, echo_count = 1;
     std::string echo_policy = "batch";
     int reset_budget = 0;
-    std::vector<int> resets;
+    std::vector<int> resets, defer_issue;
     std::string return_path;
     std::vector<int> latency;
     int banks = 0, skew_a = 0, skew_b = 0;

@@ -57,6 +57,8 @@ def calendar(plan, begin, holds, mask, link):
                 alias = any(i in link.get('blocked', ()) for _,i in port)
                 reason = ('credit' if len(order)==2 else 'barrier' if barrier else
                           'tag' if drain or alias else 'reuse' if t in link.get('unavailable', ()) else 'issue')
+                if reason=='issue' and t in link.get('defer',()):
+                    reason = 'defer'
                 if 'decisions' in link:
                     link['decisions'][t] = [future,len(order),reason]
                 if reason=='issue':
