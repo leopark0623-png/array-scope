@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Deployment test</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173342;background:#f2f4f4;font:16px/1.45 Arial,sans-serif}main{max-width:970px;padding:26px;margin:auto}
+header,.row,.tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}header{padding-bottom:12px;border-bottom:1px solid #bdcdd1}
+header,small{font:bold 12px/1.5 monospace;letter-spacing:.08em;text-transform:uppercase}a{color:#0c6563}
+h1{font-size:clamp(29px,5vw,46px);line-height:1.1;letter-spacing:-.045em;margin:22px 0 12px}h2{font-size:20px;letter-spacing:-.02em;margin:0}p{margin:8px 0 14px;max-width:85ch}
+section{padding:20px;background:white;border:1px solid #cedbde;border-radius:14px;margin:16px 0}
+button,select{border:1px solid #b2c4ca;border-radius:6px;background:white;font:600 14px Arial,sans-serif;padding:10px;color:inherit;cursor:pointer;max-width:100%;margin:2px}
+button:focus-visible,select:focus-visible,button:hover{outline:2px solid #bf6428;outline-offset:1px}
+button[aria-pressed=true]{color:#fff;background:#115d62;border-color:#115d62}#factors{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}#factors button{font-size:14px;min-width:0}
+.tools{justify-content:flex-start;margin:8px 0 12px}#readout{background:#153442;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-radius:10px;color:white;padding:14px 22px;margin-top:15px}
+#readout small{color:#c1e8e2;display:block}#readout b{font:600 32px monospace}#readout .loss{color:#ffc47a}
+table{width:100%;border-collapse:collapse;font:14px/1.5 monospace;text-align:right}td,th{padding:7px 4px;border-bottom:1px solid #dae2e4}td:first-child,th:first-child{text-align:left}#scores tr:nth-child(3){background:#def1ec;font-weight:bold}
+.hint,footer{font-size:14px;color:#455f69;margin:12px 0 0}.trace{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+#comment{font-size:15px;padding:12px;background:#fcf1dd;border-radius:8px;margin:10px 0 16px}
+#matrix{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;margin:10px 0}
+#matrix button{padding:8px 0;min-width:0;font:600 14px monospace;margin:1px;border:none}
+#matrix .fast{background:#d9f1eb;color:#095957}#matrix .slow{background:#fae1ce;color:#883716}#matrix .even{background:#eef1f2}
+#matrix button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #142f3e}
+#matrix span{display:block;font-size:11px;font-weight:400;margin-bottom:4px}
+@media(max-width:640px){main{padding:14px 10px}section{padding:12px 9px}.trace{grid-template-columns:1fr}#matrix{grid-template-columns:repeat(8,1fr)}#factors{grid-template-columns:1fr 1fr}td,th{padding:5px 1px;font-size:11px}#readout{padding:10px}#readout small{font-size:10px;letter-spacing:0}#readout b{font-size:23px}.tools button{font-size:12px;padding:8px}header{font-size:11px}#scores td:first-child{max-width:70px;overflow-wrap:break-word}}
+</style>
+</head>
+<body>
+<main>
+<header><span>ArrayScope / Deployment</span><a href="issue_window.html">Five decisions</a></header>
+<h1>When should the controller stay off?</h1>
+<p>A frozen table enables six of 120 families. The selection rule permits at most two extra cycles per case in development and validation. Test what happens when memory delays and receiver stalls overlap.</p>
+<section>
+<div class="row"><h2>Unseen inputs</h2><select id="scenario" aria-label="Stress scenario"><option value="-1">All scenarios</option><option value="0">Early burst</option><option value="1">Late burst</option><option value="2">Rotated flight</option><option value="3">Rotated + late burst</option></select></div>
+<p id="population"></p>
+<table><thead><tr><th>Policy</th><th>Cycles</th><th>Losses</th><th>Worst</th><th>Over 2</th></tr></thead><tbody id="scores"></tbody></table>
+<p class="hint">Losses count jobs slower than immediate issue. Worst gives the largest extra cycle count. Load only replaces enabled words with zeros and keeps the same enable table.</p>
+</section>
+<section>
+<div class="row"><h2>Reconstruct the worst loss</h2><small>Family 44 / Input 3</small></div>
+<p>Keep the deployed zero word enabled. Toggle one or more changes to the original training job. Each delay applies only to requests issued at that clock.</p>
+<div id="factors"></div>
+<div class="tools"><button id="base">Original</button><button id="pair">Smallest +5 case</button><button id="all">Full test case</button></div>
+<div id="readout" aria-live="polite"></div>
+<div id="comment"></div>
+<div class="trace" id="trace"></div>
+<p class="hint">Take is the transfer clock. Collect follows issue order. Completion takes three more cycles after the last collection.</p>
+<h2 style="margin-top:20px">All 16 combinations</h2>
+<div id="matrix"></div>
+<p class="hint">Each cell shows the combination number and the cycle difference from immediate issue on that same input. Select any cell. Only combination 15 belongs to the full test scenario shown here. The other combinations isolate causes after evaluation.</p>
+</section>
+<footer>Synthetic C++ traces · No device measurements · <a href="docs/DEPLOYMENT.md">Methods</a> · <a href="examples/deployment.csv">Selection</a> · <a href="examples/deployment_test.csv">Test rows</a></footer>
+</main>
+<script type="application/json" id="records">@DATA@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),data=JSON.parse(el('records').textContent);
+const labels=['Immediate','Raw','Gated','Load only'],factors=['Rotate flight','t 9 +2 cycles','t 12 +3 cycles','READY low 13–16'];
+const signed=x=>x>0?'+'+x:String(x);
+const delta=c=>c.cycles[1]-c.cycles[0];
+let selected=15;
+function summary(n){
+ const rows=data.rows.filter((r,i)=>n===-1||Math.floor(i/4)%4===n);
+ const active=data.panels.filter(p=>p[8]==='enable').length;
+ el('population').textContent=rows.length.toLocaleString('en-US')+' synthetic jobs · '+active+' enabled families · '+(120-active)+' bypassed';
+ el('scores').innerHTML=labels.map((label,k)=>{
+  const loss=rows.map(r=>r[k]-r[0]);
+  const stats=[rows.reduce((s,r)=>s+r[k],0),loss.filter(x=>x>0).length,Math.max(0,...loss),loss.filter(x=>x>2).length];
+  return '<tr><td>'+label+'</td>'+stats.map(v=>'<td>'+v.toLocaleString('en-US')+'</td>').join('')+'</tr>';
+ }).join('');
+}
+function show(mask){
+ selected=mask;
+ const c=data.cases[mask],diff=delta(c);
+ el('factors').innerHTML=factors.map((f,i)=>'<button data-id="'+i+'" aria-pressed="'+!!(mask&(1<<i))+'">'+f+'</button>').join('');
+ el('readout').innerHTML=['Immediate','Gated','Difference'].map((name,i)=>'<div><small>'+name+'</small><b class="'+(i===2&&diff>0?'loss':'')+'">'+(i===2?signed(diff):c.cycles[i])+'</b></div>').join('');
+ el('comment').textContent=diff===5?'Rotation and the READY burst suffice. Loading the word moves the first issue from clock 7 to 8. It is due at 12, but the receiver takes it at 18.':
+  'First request transfers at clock '+c.events[0][0][2]+' with immediate issue and '+c.events[1][0][2]+' with the gate. '+(diff>2?'This exceeds the two-cycle screening limit.':'This is within the two-cycle screening limit.');
+ el('trace').innerHTML=c.events.map((events,i)=>'<div><small>'+labels[2*i]+'</small><table><thead><tr><th>#</th><th>Issue</th><th>Due</th><th>Take</th><th>Collect</th></tr></thead><tbody>'+
+  events.map((row,j)=>'<tr><td>'+(j+1)+'</td>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>').join('');
+ el('matrix').innerHTML=data.cases.map((v,i)=>'<button data-id="'+i+'" class="'+(delta(v)<0?'fast':delta(v)>0?'slow':'even')+'" aria-pressed="'+(i===mask)+'"><span>'+i+'</span>'+signed(delta(v))+'</button>').join('');
+}
+el('scenario').onchange=()=>summary(+el('scenario').value);
+el('base').onclick=()=>show(0);
+el('pair').onclick=()=>show(9);
+el('all').onclick=()=>show(15);
+for(const id of ['factors','matrix'])el(id).onclick=e=>{
+ const b=e.target.closest('button');
+ if(b)show(id==='matrix'?+b.dataset.id:selected^(1<<+b.dataset.id));
+};
+summary(-1);show(15);
+</script>
+</body></html>

@@ -260,7 +260,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Five decisions](ISSUE_WINDOW.md) fits five rows in a single word. Preserve family 11, input 1 as a nine-cycle loss after a phase shift. Keep the delay-only comparison, the all-zero enabled word, and the separate exit reasons for the earlier tree. Two searches agree on 240 training problems.
 
-Next, design a deployment rule for uncertain flight phases. Keep the published rotations as development cases. Freeze the rule before a separate test using new latency sequences and backpressure bursts. Track the worst per-job loss and bypass rate alongside total cycles.
+## Verified milestone — selective deployment
+
+[Deployment screening](DEPLOYMENT.md) freezes six enabled families before testing. Keep the 16 subsets of family 44 input 3, the equal-weight audit and the load-only comparison. The screening limit of two clocks fails four times. A single startup pause explains most of the aggregate gain.
+
+Next, investigate bounded worst-case behavior for the startup pause. Enumerate a small, explicit set of permitted burst start times and lengths with uncertain flight phase. Compare a worst-case bound with independent C++ witnesses. Keep the deployment test set as development evidence for future changes.
 
 ## Next experiment — hardware comparison and capture quality
 

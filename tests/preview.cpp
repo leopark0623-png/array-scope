@@ -1,3 +1,4 @@
+#include "../src/deployment.hpp"
 #include "../src/issue_window.hpp"
 // Execute a shared decision tree directly on the C++ model's return port.
 #include "../src/policy_port.hpp"
@@ -58,6 +59,7 @@ int main(int argc,char** argv) {
         PolicyROM* rom=nullptr;
         PolicyPort* port=nullptr;
         IssueWindow* window=nullptr;
+        bool deploy=argc==2 && std::string(argv[1])=="--deploy";
         bool enable=argc==2 && std::string(argv[1])=="--window";
         bool bypass=argc==2 && std::string(argv[1])=="--bypass";
         bool early=argc==2 && std::string(argv[1])=="--early";
@@ -66,13 +68,20 @@ int main(int argc,char** argv) {
         if (argc==1) {
             policy=std::make_unique<Tree>(lead,count);
         } else {
-            check(argc==2 && (enable || bypass || timed || profile || std::string(argv[1])=="--rom") && count>=4 && count<=10000);
+            check(argc==2 && (deploy || enable || bypass || timed || profile || std::string(argv[1])=="--rom") && count>=4 && count<=10000);
             std::string hex;
             check(bool(std::cin>>hex) && int(hex.size())==2*count &&
                   hex.find_first_not_of("0123456789abcdef")==std::string::npos);
             std::vector<unsigned char> bytes;
             for (int i=0;i<count;++i) bytes.push_back(std::stoi(hex.substr(2*i,2),nullptr,16));
-            if (enable || bypass) {
+            if (deploy) {
+                int family;
+                check(lead==0 && bool(std::cin>>family));
+                auto entry=Deployment::decode(bytes,family);
+                auto controller=std::make_unique<IssueWindow>(entry.word,entry.enabled);
+                window=controller.get();
+                policy=std::move(controller);
+            } else if (enable || bypass) {
                 check(count==4 && lead==0);
                 std::uint32_t image=0;
                 for (auto b:bytes) image=(image<<8)|b;

@@ -1,0 +1,5 @@
+policy,distinct_inputs,numerator,denominator,varying_cost,any_loss
+immediate,1280,38753,1,0,0
+raw,1280,38778,1,23,62
+gated,1280,193638,5,1,9
+delay,1280,38730,1,0,9
