@@ -206,7 +206,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Shared prefixes](../tests/test_causal.py) bound original service for a scheduler that sees only past and current resets. Reserve 2 reaches the bound on each feasible input, including all 117 gaps to the offline maximum.
 
-Next, check fairness among schedules that preserve deadlines. Measure peak wait through drain, then ask whether changing grant order can reduce it without losing any original service before the final offer. Compare against a search that accounts for cancelled reads and refill after reset.
+## Verified milestone — read latency through drain
+
+[Paced service](PACE.md) lowers 273 of 736 peaks without changing completion time or original service count before the final copy. Track the 168 cases with fewer issued reads separately. Preserve the reset pair at 21 and 24, the equal-traffic comparison at 26 and the offline gap at 27 and 30.
+
+Next, measure latency from when a read becomes eligible to issue. Include time blocked on credits and identity reuse. Match logical reads across policies and separate completed work from discarded work. Determine whether reducing response wait moves the same delay upstream.
 
 ## Next experiment — hardware comparison and capture quality
 

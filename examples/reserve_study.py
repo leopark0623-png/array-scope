@@ -54,13 +54,22 @@ def oracle(period,count,cuts):
 def stimulus(period,count,cuts,policy):
     require(period in (2,3,4) and count in (3,4,5) and policy in POLICIES,
             'choose period 2..4, copies 3..5 and a supported policy')
+    return burst_input(period,count,cuts,policy)
+
+
+def burst_input(period,count,cuts,policy):
     require(len(cuts)<=2 and list(cuts)==sorted(set(cuts)) and
             all(19<=t<=31 for t in cuts),'use up to two increasing reset edges in 19..31')
     mask = ''.join('1' if i==18%period else '0' for i in range(period))
     case = args(13,3,(1,),mask)
     case[case.index('--reset-list')+1] = ','.join(map(str,[0,*cuts]))
     case += ['--echo','1','--echo-delay','1','--echo-count',str(count),'--echo-policy']
-    case += ['reserve','--reset-budget',policy[-1]] if policy.startswith('reserve') else [policy]
+    if policy.startswith('reserve'):
+        case += ['reserve','--reset-budget',policy[-1]]
+    elif policy=='paced':
+        case += ['paced','--reset-budget','2']
+    else:
+        case += [policy]
     # The initial reset replaces generation zero. Distinguish all subsequent
     # jobs numerically so an old result cannot masquerade as the final one.
     raw = ''
@@ -72,7 +81,10 @@ def stimulus(period,count,cuts,policy):
 
 
 def capture(binary,period,count,cuts,policy):
-    raw,case = stimulus(period,count,cuts,policy)
+    return checked_capture(binary,*stimulus(period,count,cuts,policy),cuts)
+
+
+def checked_capture(binary,raw,case,cuts):
     proc = subprocess.run([binary,*case],input=raw,capture_output=True,text=True,timeout=15)
     if proc.returncode:
         require(proc.returncode==2 and not proc.stdout and

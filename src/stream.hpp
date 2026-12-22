@@ -301,8 +301,16 @@ class Stream {
         // policy can spend multiple safe turns after the first copy.
         const int remaining=cfg.echo_count-int(windows.size());
         const bool slack=now-saved_at+remaining*service_gap<=cfg.lifetime;
-        const bool yield_turn=cfg.echo_policy=="reserve"
-            ? original && !windows.empty() && remaining>0 && copy_start<0 &&
+        // On a full-rate port, place the last two safe original grants
+        // near the middle of the copies if both reads are already due.
+        // A reset stops refill, so return to greedy service on interruption.
+        const int spare=saved_at+cfg.lifetime-now-remaining+1-cfg.reset_budget;
+        const bool pace=cfg.echo_policy=="paced" && !resets_seen && spare==2 &&
+                        remaining>cfg.echo_count/2 && cfg.response_ready.find('0')==std::string::npos &&
+                        std::count_if(memory.begin(),memory.end(),
+                                      [&](const Packet& p){ return due(p)<=now; })>=2;
+        const bool yield_turn=(cfg.echo_policy=="reserve" || cfg.echo_policy=="paced")
+            ? !pace && original && !windows.empty() && remaining>0 && copy_start<0 &&
               !original_held && spare_turn(cfg.response_ready,now,saved_at+cfg.lifetime,
                                            remaining,cfg.reset_budget-resets_seen)
             : last_copy && (cfg.echo_policy=="alternate" ||
@@ -406,7 +414,7 @@ class Stream {
 
     void cancel_pair() {
         if (cfg.wire) receiver.cancel();
-        if (cfg.echo_policy=="reserve" && replay_pending() &&
+        if ((cfg.echo_policy=="reserve" || cfg.echo_policy=="paced") && replay_pending() &&
             (copy_start<0 || int(windows.size())+1<cfg.echo_count))
             ++resets_seen;
         if (!active.empty()) cancelled_issue = active.front().packet.issued;
@@ -1316,7 +1324,7 @@ public:
               << R"(,"saved":)" << saved_at << R"(,"offered":)" << offered_at
               << R"(,"discarded":)" << discarded_at;
             if (cfg.echo_count>1) {
-                if (cfg.echo_policy=="reserve")
+                if (cfg.echo_policy=="reserve" || cfg.echo_policy=="paced")
                     o << R"(,"reset_budget":)" << cfg.reset_budget
                       << R"(,"resets_seen":)" << resets_seen;
                 o << R"(,"count":)" << cfg.echo_count << R"(,"policy":")" << cfg.echo_policy

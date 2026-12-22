@@ -2,13 +2,17 @@
 
 [Back to ArrayScope](../README.md)
 
+## Pacing the last two original turns
+
+Use `--echo-policy paced --reset-budget N` with the same burst inputs and counter fields as reserve. On a full-rate port with two spare grants, the arbiter can defer two queued originals to the middle of the copies. A reset during the burst ends pacing. See [read latency](PACE.md) for the exact conditions and the difference between waiting and execution time.
+
 ## Bounded interruptions
 
 Use `--echo-policy reserve --reset-budget N` for a burst with 0 to 32 anticipated reset edges. These options must appear together. The trace adds `echo.reset_budget` and `echo.resets_seen`. The latter counts resets strictly after the saved transfer and before the final first offer. A budget overrun stops optional grants to originals. The lifetime check still applies to every copy. See [reset timing and the independent search](RESERVE.md).
 
 ## Bursts on the return port
 
-For multiple copies of the same reply, add `--echo-count 2..16` and select `--echo-policy batch|alternate|slack|reserve` (default batch). [Burst arbitration](BURST.md) defines the per-copy first-offer bound, the held winner and the original wait metric.
+For multiple copies of the same reply, add `--echo-count 2..16` and select `--echo-policy batch|alternate|slack|reserve|paced` (default batch). [Burst arbitration](BURST.md) defines the per-copy first-offer bound, the held winner and the original wait metric.
 
 ## One extra transfer
 

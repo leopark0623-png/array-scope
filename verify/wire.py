@@ -39,7 +39,7 @@ def echo_edges(run):
             1<=cfg['delay']<=guard['lifetime'],'invalid echo parameters')
     count = cfg.get('count',1)
     if set(cfg)==reserved:
-        require(cfg['policy']=='reserve' and type(count) is int and 2<=count<=16 and
+        require(cfg['policy'] in ('reserve','paced') and type(count) is int and 2<=count<=16 and
                 type(cfg['reset_budget']) is int and 0<=cfg['reset_budget']<=32 and
                 type(cfg['resets_seen']) is int,'invalid reset budget')
     elif set(cfg)==burst:
@@ -86,8 +86,15 @@ def echo_edges(run):
         deadline = saved+guard['lifetime']
         while k and i<len(queue) and queue[i]<=start:
             policy = cfg['policy']
-            if policy=='reserve':
+            if policy in ('reserve','paced'):
                 spent = sum(saved<t<start for t in cuts)
+                # Ask the interruption tree whether two but not three
+                # queued originals can safely precede the remaining copies.
+                if (policy=='paced' and '0' not in mask and not spent and 2*k<count
+                        and i+1<len(queue) and queue[i+1]<=start
+                        and safe_turn(mask,start,deadline,count-k+1,cfg['reset_budget'])
+                        and not safe_turn(mask,start,deadline,count-k+2,cfg['reset_budget'])):
+                    break
                 if not safe_turn(mask,start,deadline,count-k,cfg['reset_budget']-spent):
                     break
             elif policy=='batch' or (policy=='slack' and (deadline-start)//gap<count-k):
@@ -96,7 +103,7 @@ def echo_edges(run):
             start = end+1
             while start in cuts:
                 start += 1
-            if policy!='reserve':
+            if policy not in ('reserve','paced'):
                 break
         require(start-saved<=guard['lifetime'],'late copy')
         end = accepted(start)
