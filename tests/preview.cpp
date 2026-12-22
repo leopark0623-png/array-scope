@@ -1,5 +1,5 @@
 // Execute a shared decision tree directly on the C++ model's return port.
-#include "../src/policy_rom.hpp"
+#include "../src/policy_port.hpp"
 #include <memory>
 #include <iostream>
 #include <map>
@@ -55,20 +55,29 @@ int main(int argc,char** argv) {
               c.lifetime>=1 && c.lifetime<=64 && c.sequence_bits>=0 && c.sequence_bits<=3);
         std::unique_ptr<IssuePolicy> policy;
         PolicyROM* rom=nullptr;
+        PolicyPort* port=nullptr;
+        bool early=argc==2 && std::string(argv[1])=="--early";
+        bool timed=early || (argc==2 && std::string(argv[1])=="--demand");
         bool profile=argc==2 && std::string(argv[1])=="--profile";
         if (argc==1) {
             policy=std::make_unique<Tree>(lead,count);
         } else {
-            check(argc==2 && (profile || std::string(argv[1])=="--rom") && count>=4 && count<=10000);
+            check(argc==2 && (timed || profile || std::string(argv[1])=="--rom") && count>=4 && count<=10000);
             std::string hex;
             check(bool(std::cin>>hex) && int(hex.size())==2*count &&
                   hex.find_first_not_of("0123456789abcdef")==std::string::npos);
             std::vector<unsigned char> bytes;
             for (int i=0;i<count;++i) bytes.push_back(std::stoi(hex.substr(2*i,2),nullptr,16));
-            auto packed=std::make_unique<PolicyROM>(std::move(bytes),lead);
-            rom=packed.get();
-            if (profile) rom->trace_accesses();
-            policy=std::move(packed);
+            if (timed) {
+                auto controller=std::make_unique<PolicyPort>(std::move(bytes),lead,early);
+                port=controller.get();
+                policy=std::move(controller);
+            } else {
+                auto packed=std::make_unique<PolicyROM>(std::move(bytes),lead);
+                rom=packed.get();
+                if (profile) rom->trace_accesses();
+                policy=std::move(packed);
+            }
         }
         check(bool(std::cin>>c.response_ready) && c.response_ready.size()==64 &&
               c.response_ready.find('1')!=std::string::npos &&
@@ -93,6 +102,7 @@ int main(int argc,char** argv) {
         stream.attach(*policy,lead);
         auto answer=stream.series(retries);
         stream.report(std::cout);
+        if (port) port->report(std::cout);
         if (profile) {
             std::cout<<R"(,"accesses":[)";
             bool comma=false;

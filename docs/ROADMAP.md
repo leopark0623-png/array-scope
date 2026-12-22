@@ -254,7 +254,9 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Lookup profiles](DIRECTORY.md) include directory storage and compare every call against a separate word-address calculation. Keep the extra read at clock 3 in family 26, the large full-period scan in 62 and the fallback in 101. Logical accesses do not establish a clock budget.
 
-Next, model a limited read port. Test prefetching the next state's range and handling decisions that arrive before lookup completes. Recompute observations after stalls and check delayed decisions against a separate timing reference. Preserve the zero-latency comparison.
+[Timed policy reads](PORT.md) model one synchronous word per clock. An independent queue and address reference checks 8,640 timed runs. Keep family 15 at leads 6 and 63, including the live eligibility change and the reversal in last-response order between modes.
+
+Next, account for read stalls when choosing actions. Compare with immediate issue and these fixed policies on training families and held-out latency phases. Bound the state buffer and distinguish normal pruned exits from mismatches caused by delayed observations.
 
 ## Next experiment — hardware comparison and capture quality
 

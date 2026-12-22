@@ -42,6 +42,7 @@ import refresh_study
 import preview_study
 import rom_view
 import directory_study
+import port_study
 import directory_view
 import recovery
 
@@ -184,6 +185,7 @@ def outputs():
     yield from refresh_study.outputs(BINARY)
     preview = dict(preview_study.outputs(BINARY))
     yield from preview.items()
+    yield from port_study.outputs(BINARY,preview['../preview.html'])
     for name,table in directory_study.outputs(BINARY,preview['../preview.html']):
         yield name,table
         yield '../directory.html',directory_view.render(BINARY,preview['../preview.html'],table)
