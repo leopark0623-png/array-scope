@@ -75,4 +75,4 @@ Trace fields extend the original JSON. `slot` identifies the offered physical sl
 
 The Python reference uses full generation and diagonal identities, an unbounded issue history and a priority queue. It projects reservations onto slots only for trace comparison and checks every cell against [matrix prefix sums](../verify/edges.py). The offline viewer replays selected captures. The [viewer test](../tests/reorder.cjs) compares all 500 displayed clocks against fresh C++ output.
 
-This is a preloaded single-tile experiment with a synchronous reset. The [multi-tile model](RETURN_PATH.md) still allows one current read per job. The study does not include panel traffic, writeback, RTL equivalence, synthesis or physical measurements.
+This is a preloaded single-tile experiment with a synchronous reset. The [multi-tile model](CREDITS.md) supports one or two current reads per job. The study does not include panel traffic, writeback, RTL equivalence, synthesis or physical measurements.

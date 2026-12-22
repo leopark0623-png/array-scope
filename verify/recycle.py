@@ -66,6 +66,8 @@ def check(run):
         fill = copied = staged = 0
         released = False
         gathered = {}
+        dual = run.get('return_path',{}).get('credits')==2
+        reserved = {}
         flight = None
         for e in events:
             t = e['cycle']
@@ -95,7 +97,13 @@ def check(run):
 
                 # Rebuild the return register from physical reads. A blocked
                 # response must repeat byte-for-byte without a new request.
-                if flight is not None and 'return_path' in run and 'response' not in e:
+                if dual:
+                    if 'collect' in e:
+                        require(e['collect'] in reserved, 'unknown credit')
+                        for lane,value in reserved.pop(e['collect']):
+                            require(lane not in gathered,'duplicate collected lane')
+                            gathered[lane] = [e['step']-lane%d,value]
+                elif flight is not None and 'return_path' in run and 'response' not in e:
                     # The ownership audit checked latency and port selection.
                     require(e['phase']=='stall' and e['step']==flight[1],'advance before return')
                 elif flight is not None:
@@ -127,7 +135,9 @@ def check(run):
                         incoming.append([lane,value])
                     else:
                         gathered[lane] = [e['step']-lane%d,value]
-                if incoming:
+                if incoming and dual:
+                    reserved[t] = incoming
+                elif incoming:
                     require(flight is None and (channel['mode']=='elastic' or 'response' not in e),
                             'response overwrite')
                     flight = (t,e['step']+int(e['phase']=='mac'),incoming)
@@ -219,13 +229,13 @@ def check(run):
             peak = max(peak, current+fill)
             borrowed = max(borrowed, fill-space)
         if interrupted:
-            cancelled = dict(issued=flight[0] if flight else -1,prefix=staged-copied,
+            cancelled = dict(issued=next(iter(reserved),-1) if dual else (flight[0] if flight else -1),prefix=staged-copied,
                              suffix=len(pending[3]) if pending else 0)
             # A demand fragment counts as a load clock only if it executes.
             if pending and not pending[4]:
                 demand -= 1
             continue
-        require(flight is None and not gathered,'unconsumed bank data')
+        require(flight is None and not reserved and not gathered,'unconsumed bank data')
         require(pending is None,'unfinished fragment')
         if engine:
             require(copied == staged, 'incomplete prefix')

@@ -33,6 +33,7 @@ Config options(int argc, char** argv) {
         else if (key == "--split-words") c.split_words = number(s,0,1,key);
         else if (key == "--response" && (s=="serial" || s=="elastic")) c.response = s;
         else if (key == "--return-path" && (s=="drain" || s=="tagged")) c.return_path = s;
+        else if (key == "--credits") c.credits = number(s,1,2,key);
         else if (key == "--latency") {
             std::string_view times(s);
             while (true) {
@@ -147,6 +148,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("each skew must be smaller than the bank count");
     if (c.latency.empty()!=c.return_path.empty() || (!c.latency.empty() && c.response.empty()))
         throw std::invalid_argument("use --return-path with --latency and registered responses");
+    if (seen.count("--credits") && (c.return_path.empty() || c.response!="elastic"))
+        throw std::invalid_argument("read credits require an elastic return path");
     if (!c.response.empty() && !c.banks)
         throw std::invalid_argument("registered responses require banks");
     if (seen.count("--response-ready") && c.response.empty())

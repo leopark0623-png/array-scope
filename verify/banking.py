@@ -43,6 +43,9 @@ def calendar(plan, begin, holds, mode, mask, link=None):
     A row contains the mesh phase, active diagonal, issues and visible response.
     Refill can annotate a previous row without advancing its diagonal again.
     """
+    if link and link.get('credits')==2:
+        from .dual import calendar as dual_calendar
+        return dual_calendar(plan,begin,holds,mask,link)
     rows = []
     for step,groups in enumerate(plan):
         if holds and step%5 == 2:

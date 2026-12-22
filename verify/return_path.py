@@ -4,6 +4,8 @@ from .edges import require
 
 def audit(run, channel):
     link = run.get('return_path')
+    if not isinstance(link,dict) or 'credits' not in link:
+        require(all('collect' not in e for e in run['trace']), 'unexpected collection')
     if link is None:
         require(all('stale' not in e for e in run['trace']), 'stale reply on local link')
         return
@@ -13,6 +15,10 @@ def audit(run, channel):
     require(type(latency) is list and 1 <= len(latency) <= 64 and
             all(type(v) is int and 1 <= v <= 64 for v in latency),'invalid latency')
     mask = channel['mask']
+    if 'credits' in link:
+        from .dual import audit as dual_audit
+        require(link['credits']==2 and channel['mode']=='elastic', 'invalid credit count')
+        return dual_audit(run,link,mask)
     slots = 1 if link['policy']=='drain' else 2
     outstanding = {}
     peak = epoch = 0
@@ -55,6 +61,9 @@ def reservation(link, mask, issued, start, *, origin=0):
         return None
     lat = link['latency']
     times = lat[origin%len(lat):]+lat[:origin%len(lat)]
+    if link.get('credits')==2:
+        old = sorted((i+lat[i%len(lat)]-origin,i-origin) for i in link['aborted']) if start else []
+        return dict(times=times,policy=link['policy'],credits=2,old=old,cursor=start-origin)
     old = dict(times=times,policy=link['policy'],due=-1,release=-1)
     if issued>=0:
         due = issued+lat[issued%len(lat)]

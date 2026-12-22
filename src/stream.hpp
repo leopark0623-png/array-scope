@@ -221,12 +221,120 @@ class Stream {
         }
     }
 
+    // A credit stays allocated until collection, including while a younger
+    // response sits behind an older request. A reset invalidates filled slots
+    // immediately. Only memory-owned packets still need the shared port.
+    struct Credit { Packet packet; bool filled = false; };
+    std::vector<Credit> active;
+    std::vector<Packet> obsolete;
+    std::vector<int> aborted, flushed;
+    std::vector<std::pair<int,int>> drops, collections;
+    int serviced = -1, active_offer = -1, overtakes = 0;
+    int issue_step = 0;
+    unsigned reserved_lanes = 0;
+
+    void service_pair() {
+        if (serviced==s.cycles) return;
+        serviced = s.cycles;
+        const Packet* first = nullptr;
+        int old = -1, current = -1;
+        auto earlier = [&](const Packet& x) {
+            return !first || std::make_pair(due(x),x.issued)<std::make_pair(due(*first),first->issued);
+        };
+        for (int i=0;i<int(obsolete.size());++i)
+            if (earlier(obsolete[i])) { old=i; first=&obsolete[i]; }
+        for (int i=0;i<int(active.size());++i)
+            if (!active[i].filled && earlier(active[i].packet)) {
+                current=i;
+                first=&active[i].packet;
+            }
+        if (!first || due(*first)>s.cycles) return;
+        const auto& mask = cfg.response_ready;
+        const bool ready = mask[s.cycles%mask.size()]=='1';
+        if (cfg.trace) returns.push_back({s.cycles,ready,*first,current<0});
+        if (current>=0) {
+            active_offer = s.cycles;
+            if (!ready) ++blocked_returns;
+            else {
+                active[current].filled = true;
+                if (current>0 && !active.front().filled) ++overtakes;
+            }
+        } else if (ready) {
+            drops.push_back({first->issued,s.cycles});
+            obsolete.erase(obsolete.begin()+old);
+        }
+    }
+
+    void cancel_pair() {
+        if (!active.empty()) cancelled_issue = active.front().packet.issued;
+        for (auto& entry : active) {
+            if (entry.filled) flushed.push_back(entry.packet.issued);
+            else {
+                aborted.push_back(entry.packet.issued);
+                obsolete.push_back(std::move(entry.packet));
+            }
+        }
+        active.clear();
+        reserved_lanes = 0;
+        issue_step = 0;
+    }
+
+    void pair_step(Mesh& mesh, const Panels& inputs, int id, int step, int resident) {
+        const auto& t = tiles[id];
+        const int last = p.k+std::max(t.h,t.w)-2;
+        if (!step) { issue_step=0; reserved_lanes=0; }
+        std::vector<Token> lanes(2*cfg.size);
+        int rounds=0;
+        bool advance=step>last;
+        do {
+            edge();
+            if (!active.empty() && active.front().filled) {
+                const auto& head=active.front().packet;
+                if (head.step!=step) throw std::logic_error("wrong diagonal");
+                for (const auto& item : head.data) lanes[item.first]=item.second;
+                if (cfg.trace) collections.push_back({s.cycles,head.issued});
+                ++rounds;
+                advance=head.last;
+                active.erase(active.begin());
+            }
+            if (advance) mesh.tick_pins(t,step,lanes);
+
+            // Never speculate across an explicit hold or a tile boundary.
+            // Only the issue cursor reserves lanes. Panel release follows
+            // the slower mesh cursor, so copied bytes cannot alias live reads.
+            const bool barrier=cfg.stalls && issue_step>step && issue_step%5==2;
+            if (issue_step<=last && active.size()<2 && !barrier &&
+                (obsolete.empty() || cfg.return_path=="tagged")) {
+                auto packet=issue(t,inputs,issue_step,reserved_lanes);
+                if (!packet.valid()) throw std::logic_error("empty bank round");
+                for (const auto& item : packet.data) reserved_lanes |= 1u<<item.first;
+                if (packet.last) { ++issue_step; reserved_lanes=0; }
+                active.push_back({std::move(packet),false});
+                ++packets;
+                peak_packets=std::max(peak_packets,int(active.size()+obsolete.size()));
+                overlaps+=int(active_offer==s.cycles);
+            }
+            lookahead(id);
+            observe(mesh,t,id,resident,advance);
+            read(staged,advance ? "mac" : "stall",id,step);
+            if (cfg.recycle) account(resident,staged.size());
+        } while (!advance);
+        max_rounds=std::max(max_rounds,std::max(1,rounds));
+    }
+
     Packet issue(const Tile& t, const Panels& inputs, int step, const std::vector<Token>& lanes) {
+        unsigned mask=0;
+        for (int lane=0;lane<int(lanes.size());++lane)
+            if (lanes[lane].q>=0) mask |= 1u<<lane;
+        return issue(t,inputs,step,mask);
+    }
+
+    Packet issue(const Tile& t, const Panels& inputs, int step, unsigned mask) {
         Packet packet{s.cycles,step,true,{}};
         for (int lane=0; lane<2*cfg.size; ++lane) {
             int side = lane/cfg.size, index = lane%cfg.size;
             int q = step-index;
-            if (index >= (side ? t.w : t.h) || q<0 || q>=p.k || lanes[lane].q>=0)
+            if (index >= (side ? t.w : t.h) || q<0 || q>=p.k || (mask & (1u<<lane)))
                 continue;
             int off = side ? q*t.w+index : index*p.k+q;
             int bank = claim(side,off);
@@ -482,7 +590,8 @@ class Stream {
     void edge() {
         if (cfg.banks) busy[0] = busy[1] = 0;
         if (s.cycles != reset_clock) {
-            serve_stale();
+            if (cfg.credits==2) service_pair();
+            else serve_stale();
             return;
         }
         if (!cfg.retry_table.empty()) {
@@ -502,6 +611,7 @@ class Stream {
         // Reset wins over a returning packet, a split write and a prefix move.
         // The stack unwind also drops partial lanes, the mesh and resident slots.
         cancelled_issue = pending.issued;
+        if (cfg.credits==2) cancel_pair();
         if (!cfg.return_path.empty()) stale = std::move(pending);
         cancelled_suffix = int(tail.bytes.size());
         cancelled_prefix = int(prefix.size()) - cursor;
@@ -742,7 +852,8 @@ class Stream {
                     if (cfg.recycle) account(resident,staged.size());
                 }
                 if (cfg.banks) {
-                    bank_step(mesh,inputs,id,step,resident);
+                    if (cfg.credits==2) pair_step(mesh,inputs,id,step,resident);
+                    else bank_step(mesh,inputs,id,step,resident);
                     continue;
                 }
                 edge();
@@ -752,7 +863,7 @@ class Stream {
                 read(staged,"mac",id,step);
                 if (cfg.recycle) account(resident,staged.size());
             }
-            if (pending.valid()) throw std::logic_error("unconsumed bank response");
+            if (pending.valid() || !active.empty()) throw std::logic_error("unconsumed bank response");
             mesh.retire(t,sums,p.k);
             if (cfg.copy_width && id+1<int(tiles.size())) {
                 auto& victim = tiles[id+1].a_hit ? inputs.b : inputs.a;
@@ -851,9 +962,27 @@ public:
                 if (j) o << ',';
                 o << cfg.latency[j];
             }
-            o << R"(],"drop":)" << dropped_at << R"(,"outstanding":)" << stale.issued
-              << R"(,"peak":)" << peak_packets << R"(,"payload_bytes":)"
-              << (cfg.return_path=="tagged" ? 4 : 2)*std::min(cfg.size,cfg.banks) << '}';
+            if (cfg.credits==2) {
+                auto ids=[&](const std::vector<int>& list) {
+                    o << '[';
+                    for (std::size_t i=0;i<list.size();++i) o << (i?",":"") << list[i];
+                    o << ']';
+                };
+                o << R"(],"credits":2,"aborted":)";
+                ids(aborted);
+                o << R"(,"flushed":)";
+                ids(flushed);
+                o << R"(,"drops":[)";
+                for (std::size_t i=0;i<drops.size();++i)
+                    o << (i?",":"") << '[' << drops[i].first << ',' << drops[i].second << ']';
+                std::vector<int> live;
+                for (const auto& x : obsolete) live.push_back(x.issued);
+                o << R"(],"outstanding":)";
+                ids(live);
+                o << R"(,"overtakes":)" << overtakes;
+            } else o << R"(],"drop":)" << dropped_at << R"(,"outstanding":)" << stale.issued;
+            o << R"(,"peak":)" << peak_packets << R"(,"payload_bytes":)"
+              << cfg.credits*(cfg.return_path=="tagged" ? 4 : 2)*std::min(cfg.size,cfg.banks) << '}';
         }
         if (!cfg.response.empty() && s.resets)
             o << R"(,"cancelled":{"issued":)" << cancelled_issue
@@ -977,7 +1106,7 @@ public:
         if (cfg.inspect) inspection(o);
         o << R"(,"trace":[)";
         const char* digits = "0123456789abcdef";
-        std::size_t move=0, grant=0, fragment=0, response=0;
+        std::size_t move=0, grant=0, fragment=0, response=0, collect=0;
         int tick=0;
         for (const auto& f : log) {
             if (tick) o << ',';
@@ -997,6 +1126,8 @@ public:
                 for (int byte : x.bytes) o << digits[(byte&255)>>4] << digits[byte&15];
                 o << "\"}";
             }
+            if (collect<collections.size() && collections[collect].first==tick-1)
+                o << R"(,"collect":)" << collections[collect++].second;
             if (response<returns.size() && returns[response].clock==tick-1) {
                 const auto& r = returns[response++];
                 o << (r.obsolete ? R"(,"stale":{"issued":)" : R"(,"response":{"issued":)")

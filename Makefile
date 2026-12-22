@@ -76,6 +76,7 @@ viewer: build/late
 	node tests/late.cjs
 	node tests/return_path.cjs
 	node tests/reorder.cjs
+	node tests/credits.cjs
 check: test viewer
 	$(PYTHON) -B tests/late_fault.py
 	node tests/waits.cjs --compiled

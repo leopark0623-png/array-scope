@@ -6,6 +6,8 @@
 
 [Bounded reordering](REORDER.md) extends the preloaded probe with independent mesh backpressure, per-diagonal delays and up to four reads per tag.
 
+[Two read credits](CREDITS.md) allow overlapping bank rounds within a tile and in-order collection after out-of-order returns.
+
 [Shared returns](RETURN_PATH.md) adds a variable-latency bank port to the multi-tile stream. One obsolete packet can survive a restart.
 
 [Late replies](LATE.md) describes the separate `build/late` probe, including tag ownership, reset priority and post-retirement drain time.
@@ -138,4 +140,4 @@ The flat row-major cell array contains [q, a, b, sum after this product] for eac
 
 [Reset and replacement](BANK_RESET.md) invalidate the local packet, lane latches, split suffix, uncopied prefix and provisional output before any handshake. In this mode a replacement uses the same dimensions. The optional `cancelled` object reports the packet issue clock and invalidated prefix and suffix lengths.
 
-[Response timing](RESPONSES.md) specifies the optional `--response serial|elastic` return register and `--response-ready` mask. A trace row can simultaneously retire the current packet in `response` and issue another in `grants`. No row may issue while a response is blocked. The `responses` summary separates local backpressure from external bus stalls and lists the additional payload capacity in bytes.
+[Response timing](RESPONSES.md) specifies the optional `--response serial|elastic` return register and `--response-ready` mask. A trace row can simultaneously retire the current packet in `response` and issue another in `grants`. With one credit, a blocked current response prevents issue. With [two credits](CREDITS.md), an unused slot can accept a new request while the return port is blocked. The `responses` summary separates local backpressure from external bus stalls and lists the additional payload capacity in bytes.

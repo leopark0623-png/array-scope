@@ -52,4 +52,4 @@ The [calendar](../verify/banking.py) schedules bank rounds against available ser
 
 For a slot-reuse witness, set delay 64 at phase 5 of a 16-clock period and 1 elsewhere. Reset at 175. The packet issued at 165 returns at 229, during replacement tile 1 with 36 provisional output bytes. Removing, duplicating or corrupting the stale record triggers a failure at 229.
 
-This software model supports one reset, same-shape replacement and one live read per generation. The [single-tile experiment](LATE.md) covers repeated resets and finite tag reuse separately. Shared-port RTL equivalence, synthesis and hardware measurements remain open.
+This baseline supports one reset, same-shape replacement and one live read per generation. The [two-credit extension](CREDITS.md) adds a second live read and in-order collection. The [single-tile experiment](LATE.md) covers repeated resets and finite tag reuse separately. Shared-port RTL equivalence, synthesis and hardware measurements remain open.

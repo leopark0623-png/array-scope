@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Spending twelve bytes</title>
+<style>
+nav>*{margin:2px 4px}nav{gap:0!important}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5ee;color:#122f35;font:16px/1.5 system-ui,"DejaVu Sans",sans-serif}
+main{width:min(1050px,94%);margin:32px auto}
+header,nav,.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid #a5b7b5;padding:0 0 12px}
+header b,.eyebrow{font:700 13px monospace;letter-spacing:.08em;text-transform:uppercase}
+a{color:inherit}
+h1{font-size:clamp(29px,5vw,48px);margin:16px 0 6px;letter-spacing:-.04em;line-height:1.13}
+p{margin:6px 0 12px}
+h2{font-size:21px;margin:0}
+section{border:1px solid #c2cfca;border-radius:14px;background:#fff;padding:20px;margin:16px 0}
+.plot{display:grid;grid-template-columns:2fr 1fr;gap:22px}
+figure{margin:0;min-width:0}
+svg{display:block;width:100%;font:14px monospace}
+input{width:100%;accent-color:#14665a;margin:10px 0}
+button{font:inherit;cursor:pointer;border:1px solid #93aaa6;color:inherit;background:#fff;padding:6px 12px;border-radius:7px}
+button:hover{background:#e1f1ea}
+button[aria-pressed=true]{color:white;background:#14363c}
+.green{color:#006851}.rust{color:#a63b16}
+b,output{font-variant-numeric:tabular-nums}
+.modes,.grid{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0}
+.modes button{text-align:left;padding:10px}
+.modes b,.grid b{display:block;font-size:20px;line-height:1.4}
+small{font-size:14px}
+.grid>div{background:#edf3f1;border-radius:8px;padding:10px;font-size:14px}
+#story{background:#15383f;color:white;padding:12px 16px;border-radius:8px}
+aside{align-self:center}
+.bar{border-bottom:2px solid currentColor;margin:8px 0;padding-bottom:5px}
+#scope{font:15px monospace}
+#state{padding:8px 0;overflow-wrap:anywhere}
+@media(max-width:740px){.plot{grid-template-columns:1fr;gap:6px}.modes,.grid{grid-template-columns:1fr 1fr}section{padding:12px}nav{gap:7px}main{margin:15px auto}svg{font-size:19px}.grid b{font-size:15px}.modes b{font-size:15px}.modes button{font-size:14px}}
+</style>
+<body>
+<main>
+<header><b>ArrayScope / Bank reads</b><nav><a href="docs/CREDITS.md">Model</a><a href="examples/credits.csv" download>CSV</a><a href="index.html">Inspector</a></nav></header>
+<h1>How would you spend 12 bytes?</h1>
+<p>Reserve two reads for one job, or let a new job start while one old reply is still in flight. Both designs have room for two six-byte packets. The reset clock can change which one wins.</p>
+<section class="plot">
+<figure>
+<div class="row"><h2>Clocks to publish</h2><small>64 resets · lower wins</small></div>
+<svg viewBox="0 0 620 230" role="img" aria-label="Job length versus reset clock. Green shows two drain credits. Orange shows one tagged credit.">
+<g stroke="#cee0d9"><path d="M50 14H602M50 78H602M50 142H602M50 206H602"/></g>
+<g fill="#456167"><text x="6" y="20">800</text><text x="6" y="84">600</text><text x="6" y="148">400</text><text x="6" y="212">200</text></g>
+<g stroke-linejoin="round" stroke-width="3" fill="none"><polyline id="one" stroke="#b04217"/><polyline id="two" stroke="#00745e"/></g>
+<line id="cursor" y1="8" y2="224" stroke="#193639" stroke-dasharray="4 3"/>
+<circle id="dot1" r="6" fill="#b04217"/><circle id="dot2" r="6" fill="#00745e"/>
+</svg>
+<label class="row" for="sweep"><small>15</small><b id="selected">Reset 15</b><small>78</small></label>
+<input id="sweep" type="range" min="15" max="78" value="15">
+</figure>
+<aside>
+<div class="eyebrow">12 B each · payload only</div>
+<div class="row bar green"><b>Drain × 2</b><b id="drain"></b></div>
+<div class="row bar rust"><b>Tagged × 1</b><b id="tagged"></b></div>
+<p id="delta" aria-live="polite"></p>
+<small>Drain × 2 wins 49 cases. Tagged × 1 wins 15. Each point uses the same two signed matrix pairs. The lines connect discrete samples.</small>
+</aside>
+</section>
+<section>
+<div class="row"><h2>Replay a reset</h2><nav><button id="early">Clock 15</button><button id="later">Clock 20</button></nav></div>
+<p id="story"></p>
+<small>Choose a design below. The replay has two recorded resets, independent of the chart slider.</small>
+<div class="modes">
+<button id="m0">Drain × 1<b id="v0"></b><small>6 B</small></button>
+<button id="m1">Tagged × 1<b id="v1"></b><small>12 B</small></button>
+<button id="m2">Drain × 2<b id="v2"></b><small>12 B</small></button>
+<button id="m3">Tagged × 2<b id="v3"></b><small>24 B</small></button>
+</div>
+<div class="row"><b id="scope"></b><nav><button id="prev" aria-label="Previous clock">-1</button><button id="next" aria-label="Next clock">+1</button><button id="issue">First retry read</button><button id="old">Old reply</button><button id="last">Commit</button></nav></div>
+<input type="range" id="clock" min="0" aria-label="Replay clock">
+<div class="grid">
+<div>New issue<b id="grant"></b></div><div>Return port<b id="reply"></b></div>
+<div>Collected<b id="take"></b></div><div>Mesh / bus<b id="phase"></b></div>
+</div>
+<div id="state"></div>
+<small>Packet IDs are issue clocks. A filled credit waits for older data. An old packet can use the port but cannot feed the array. State is shown after the edge.</small>
+</section>
+<footer><small>C++17 cycle model · synthetic 4 × 3 by 3 × 5 jobs · four tiles · one reset · total clocks include discarded work. Storage excludes tags, control and the rest of the array.</small></footer>
+</main>
+<script type="application/json" id="captures">{"delays":[1,1,1,1,1,1,1,1,1,1,1,1,1,64,63,1],"budgets":[6,12,12,24],"sweep":[[489,633,360,438],[489,633,360,438],[489,321,360,315],[489,321,360,315],[489,321,360,315],[489,198,360,198],[489,198,360,198],[489,198,360,198],[489,198,360,198],[489,198,360,198],[489,198,360,198],[489,519,360,198],[489,519,360,198],[489,519,360,198],[489,714,360,324],[489,714,360,324],[489,714,360,324],[489,714,360,456],[489,714,360,456],[489,714,360,456],[489,279,360,216],[489,279,360,216],[489,279,360,216],[489,279,360,216],[489,279,360,216],[489,279,360,216],[489,474,360,279],[489,474,360,279],[489,474,360,279],[489,474,360,279],[489,474,360,279],[489,474,360,279],[489,795,360,405],[489,795,360,405],[489,795,360,405],[489,477,360,165],[489,477,360,165],[489,477,360,165],[489,477,360,165],[489,477,360,165],[489,477,360,165],[489,555,360,360],[489,555,360,360],[489,555,360,360],[489,555,360,360],[489,555,360,360],[489,555,360,360],[489,555,360,360],[489,555,360,360],[489,555,360,360],[555,555,360,360],[555,555,360,360],[555,555,360,360],[555,555,360,360],[555,555,360,360],[555,555,360,360],[633,633,309,309],[633,633,309,309],[633,633,309,309],[633,633,375,375],[633,633,375,375],[633,633,375,375],[633,633,438,438],[633,633,438,438]],"cases":{"15":[{"phases":"LLLFLLFLLLFLFSSRLLLFLFLLLFLFSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMSSSMMMMMWWWWWWWWWWWWWWWWWWWWWWWSSMMSSSMMMMWWWWWWWWWWWWWWWSMMMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMWWWWWWLFLFSSSMMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMWWWWWWWKKK","events":{"13":[2,null,0,0,null,0,0],"77":[0,13,0,1,null,0,0],"78":[2,13,1,1,null,0,0],"141":[0,78,0,0,null,0,0],"142":[0,78,0,0,null,0,0],"143":[4,78,1,0,78,0,0],"144":[4,143,1,0,143,0,1],"145":[2,144,1,0,144,0,2],"146":[0,145,0,0,null,0,2],"147":[0,145,0,0,null,0,2],"148":[4,145,1,0,145,0,2],"149":[2,148,1,0,148,0,3],"150":[0,149,1,0,149,0,4],"176":[2,null,0,0,null,1,0],"177":[0,176,0,0,null,1,0],"178":[4,176,1,0,176,1,0],"179":[4,178,1,0,178,1,1],"180":[1,179,1,0,179,1,2],"181":[0,180,0,0,null,1,2],"182":[0,180,0,0,null,1,2],"183":[3,180,1,0,180,1,2],"184":[1,183,1,0,183,1,3],"185":[0,184,1,0,184,1,4],"202":[2,null,0,0,null,2,0],"203":[3,202,1,0,202,2,0],"204":[3,203,1,0,203,2,1],"205":[1,204,1,0,204,2,2],"269":[0,205,1,0,205,2,3],"280":[2,null,0,0,null,3,0],"281":[0,280,0,0,null,3,0],"282":[0,280,0,0,null,3,0],"283":[3,280,1,0,280,3,0],"284":[3,283,1,0,283,3,1],"285":[1,284,1,0,284,3,2],"349":[2,285,1,0,285,3,2],"413":[1,349,1,0,349,3,3],"477":[0,413,0,0,null,3,4],"478":[0,413,1,0,413,3,4]}},{"phases":"LLLFLLFLLLFLFSSRLLLFLFLLLFLFSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMMMMWWWWWWWWWWWWWWWWWWWWWWWWSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMSSMMWWWWWWWWWWWWWWWWSSMMMSSMWWWWWWLFLFSMSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMWWWWWWWWK","events":{"13":[2,null,0,0,null,0,0],"28":[2,null,0,0,null,0,0],"29":[4,28,1,0,28,0,0],"77":[0,13,0,1,null,0,1],"78":[0,13,1,1,null,0,1],"93":[4,29,1,0,29,0,1],"157":[0,93,0,0,null,0,2],"158":[2,93,1,0,93,0,2],"221":[0,158,0,0,null,0,2],"222":[0,158,0,0,null,0,2],"223":[4,158,1,0,158,0,2],"224":[2,223,1,0,223,0,3],"225":[0,224,1,0,224,0,4],"252":[2,null,0,0,null,1,0],"253":[4,252,1,0,252,1,0],"317":[0,253,0,0,null,1,1],"318":[4,253,1,0,253,1,1],"381":[0,318,0,0,null,1,2],"382":[0,318,0,0,null,1,2],"383":[1,318,1,0,318,1,2],"384":[3,383,1,0,383,1,2],"385":[1,384,1,0,384,1,3],"386":[0,385,0,0,null,1,4],"387":[0,385,0,0,null,1,4],"388":[0,385,1,0,385,1,4],"406":[2,null,0,0,null,2,0],"407":[0,406,0,0,null,2,0],"408":[3,406,1,0,406,2,0],"409":[3,408,1,0,408,2,1],"410":[1,409,1,0,409,2,2],"411":[0,410,0,0,null,2,3],"412":[0,410,0,0,null,2,3],"413":[0,410,1,0,410,2,3],"424":[2,null,0,0,null,3,0],"425":[3,424,1,0,424,3,0],"426":[0,425,0,0,null,3,1],"427":[0,425,0,0,null,3,1],"428":[3,425,1,0,425,3,1],"429":[1,428,1,0,428,3,2],"493":[2,429,1,0,429,3,2],"557":[0,493,0,0,null,3,3],"558":[1,493,1,0,493,3,3],"621":[0,558,0,0,null,3,4],"622":[0,558,0,0,null,3,4],"623":[0,558,1,0,558,3,4]}},{"phases":"LLLFLLFLLLFLFSSRLLLFLFLLLFLFSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSMSMSSMMMMWWWWWWWWWWWWWWWWWWWWWWWWSSMMSSSMMMMWWWWWWWWWWWWWWWSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMWWWWWLFLFSSSMMSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMWWWWWWWKK","events":{"13":[2,null,0,0,null,0,0],"14":[4,null,0,0,null,0,0],"77":[0,13,0,1,null,0,0],"78":[0,13,1,1,null,0,0],"79":[2,14,1,1,null,0,0],"80":[4,79,1,0,79,0,0],"81":[4,80,0,0,null,0,1],"82":[0,80,0,0,null,0,1],"83":[2,80,1,0,80,0,1],"84":[4,81,1,0,81,0,2],"85":[2,83,1,0,83,0,2],"86":[0,84,0,0,null,0,3],"87":[0,84,0,0,null,0,3],"88":[0,84,1,0,84,0,3],"89":[0,85,1,0,85,0,4],"116":[2,null,0,0,null,1,0],"117":[4,116,0,0,null,1,0],"118":[4,116,1,0,116,1,0],"119":[1,117,1,0,117,1,1],"120":[3,118,1,0,118,1,2],"121":[0,119,0,0,null,1,2],"122":[0,119,0,0,null,1,2],"123":[1,119,1,0,119,1,2],"124":[0,120,1,0,120,1,3],"125":[0,123,1,0,123,1,4],"142":[2,null,0,0,null,2,0],"143":[3,null,0,0,null,2,0],"144":[0,143,1,0,null,2,0],"205":[3,142,1,0,142,2,0],"206":[1,null,0,0,143,2,1],"269":[0,205,1,0,205,2,2],"270":[0,206,1,0,206,2,3],"280":[2,null,0,0,null,3,0],"281":[3,280,0,0,null,3,0],"282":[0,280,0,0,null,3,0],"283":[3,280,1,0,280,3,0],"284":[1,281,1,0,281,3,1],"285":[2,283,1,0,283,3,2],"286":[0,284,0,0,null,3,2],"287":[0,284,0,0,null,3,2],"288":[1,284,1,0,284,3,2],"289":[0,288,1,0,null,3,3],"349":[0,285,1,0,285,3,3],"350":[0,null,0,0,288,3,4]}},{"phases":"LLLFLLFLLLFLFSSRLLLFLFLLLFLFSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMMWWWWWWWWWWWWWWWWWWWWWWWWSSSMMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMMWWWWWWWWWWWWWWWWSMMMSSMWWWWWLFLFSMMSSSMMSSMWWWWWWWKK","events":{"13":[2,null,0,0,null,0,0],"14":[4,null,0,0,null,0,0],"28":[2,null,0,0,null,0,0],"29":[4,28,1,0,28,0,0],"30":[4,null,0,0,null,0,1],"77":[0,13,0,1,null,0,1],"78":[0,13,1,1,null,0,1],"79":[0,14,1,1,null,0,1],"93":[2,29,1,0,29,0,1],"94":[4,30,1,0,30,0,2],"157":[0,93,0,0,null,0,2],"158":[2,93,1,0,93,0,2],"159":[0,94,1,0,94,0,3],"221":[0,158,0,0,null,0,4],"222":[0,158,0,0,null,0,4],"223":[0,158,1,0,158,0,4],"250":[2,null,0,0,null,1,0],"251":[4,250,0,0,null,1,0],"252":[0,250,0,0,null,1,0],"253":[4,250,1,0,250,1,0],"254":[1,251,1,0,251,1,1],"317":[0,253,0,0,null,1,2],"318":[3,253,1,0,253,1,2],"319":[1,254,1,0,254,1,2],"320":[0,319,1,0,null,1,3],"381":[0,318,0,0,null,1,3],"382":[0,318,0,0,null,1,3],"383":[0,318,1,0,318,1,3],"384":[0,null,0,0,319,1,4],"402":[2,null,0,0,null,2,0],"403":[3,402,1,0,402,2,0],"404":[3,403,1,0,403,2,1],"405":[1,404,1,0,404,2,2],"406":[0,405,0,0,null,2,3],"407":[0,405,0,0,null,2,3],"408":[0,405,1,0,405,2,3],"418":[2,null,0,0,null,3,0],"419":[3,418,1,0,418,3,0],"420":[3,419,1,0,419,3,1],"421":[1,420,0,0,null,3,2],"422":[0,420,0,0,null,3,2],"423":[2,420,1,0,420,3,2],"424":[1,421,1,0,421,3,2],"425":[0,423,1,0,423,3,3],"426":[0,424,0,0,null,3,4],"427":[0,424,0,0,null,3,4],"428":[0,424,1,0,424,3,4]}}],"20":[{"phases":"LLLFLLFLLLFLFSSSSSSSRLLLFLLFLLLFLFSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMSSSMMMMMWWWWWWWWWWWWWWWWWWWWWWWSSMMSSSMMMMWWWWWWWWWWWWWWWSMMMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMWWWWWWLFLFSSSMMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMWWWWWWWKKK","events":{"13":[2,null,0,0,null,0,0],"77":[0,13,0,1,null,0,0],"78":[2,13,1,1,null,0,0],"141":[0,78,0,0,null,0,0],"142":[0,78,0,0,null,0,0],"143":[4,78,1,0,78,0,0],"144":[4,143,1,0,143,0,1],"145":[2,144,1,0,144,0,2],"146":[0,145,0,0,null,0,2],"147":[0,145,0,0,null,0,2],"148":[4,145,1,0,145,0,2],"149":[2,148,1,0,148,0,3],"150":[0,149,1,0,149,0,4],"176":[2,null,0,0,null,1,0],"177":[0,176,0,0,null,1,0],"178":[4,176,1,0,176,1,0],"179":[4,178,1,0,178,1,1],"180":[1,179,1,0,179,1,2],"181":[0,180,0,0,null,1,2],"182":[0,180,0,0,null,1,2],"183":[3,180,1,0,180,1,2],"184":[1,183,1,0,183,1,3],"185":[0,184,1,0,184,1,4],"202":[2,null,0,0,null,2,0],"203":[3,202,1,0,202,2,0],"204":[3,203,1,0,203,2,1],"205":[1,204,1,0,204,2,2],"269":[0,205,1,0,205,2,3],"280":[2,null,0,0,null,3,0],"281":[0,280,0,0,null,3,0],"282":[0,280,0,0,null,3,0],"283":[3,280,1,0,280,3,0],"284":[3,283,1,0,283,3,1],"285":[1,284,1,0,284,3,2],"349":[2,285,1,0,285,3,2],"413":[1,349,1,0,349,3,3],"477":[0,413,0,0,null,3,4],"478":[0,413,1,0,413,3,4]}},{"phases":"LLLFLLFLLLFLFSSSSSSSRLLLFLLFLLLFLFSMSSMSMSSMMMMWWWWWWWWWWWWWWWWWWWWWWWSSSMMSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMMWWWWWWWWWWWWWWWWSMMMSSMWWWWWLFLFSMMSSSMMSSMWWWWWWWKK","events":{"13":[2,null,0,0,null,0,0],"34":[2,null,0,0,null,0,0],"35":[4,34,1,0,34,0,0],"36":[0,35,0,0,null,0,1],"37":[0,35,0,0,null,0,1],"38":[4,35,1,0,35,0,1],"39":[2,38,1,0,38,0,2],"40":[4,39,1,0,39,0,2],"41":[0,40,0,0,null,0,3],"42":[0,40,0,0,null,0,3],"43":[2,40,1,0,40,0,3],"44":[0,43,1,0,43,0,4],"70":[2,null,0,0,null,1,0],"71":[0,70,0,0,null,1,0],"72":[0,70,0,0,null,1,0],"73":[4,70,1,0,70,1,0],"74":[4,73,1,0,73,1,1],"75":[1,74,1,0,74,1,2],"76":[0,75,0,0,null,1,2],"77":[0,75,0,0,null,1,2],"78":[3,75,1,0,75,1,2],"79":[0,13,1,1,null,1,3],"141":[0,78,0,0,null,1,3],"142":[0,78,0,0,null,1,3],"143":[1,78,1,0,78,1,3],"144":[0,143,1,0,143,1,4],"162":[2,null,0,0,null,2,0],"163":[3,162,1,0,162,2,0],"164":[3,163,1,0,163,2,1],"165":[1,164,1,0,164,2,2],"166":[0,165,0,0,null,2,3],"167":[0,165,0,0,null,2,3],"168":[0,165,1,0,165,2,3],"178":[2,null,0,0,null,3,0],"179":[3,178,1,0,178,3,0],"180":[3,179,1,0,179,3,1],"181":[0,180,0,0,null,3,2],"182":[0,180,0,0,null,3,2],"183":[1,180,1,0,180,3,2],"184":[2,183,1,0,183,3,2],"185":[1,184,1,0,184,3,3],"186":[0,185,0,0,null,3,4],"187":[0,185,0,0,null,3,4],"188":[0,185,1,0,185,3,4]}},{"phases":"LLLFLLFLLLFLFSSSSSSSRLLLFLLFLLLFLFSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMSSMSMSSMMMMWWWWWWWWWWWWWWWWWWWWWWWWSSMMSSSMMMMWWWWWWWWWWWWWWWSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMWWWWWLFLFSSSMMSSSMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMWWWWWWWKK","events":{"13":[2,null,0,0,null,0,0],"14":[4,null,0,0,null,0,0],"77":[0,13,0,1,null,0,0],"78":[0,13,1,1,null,0,0],"79":[2,14,1,1,null,0,0],"80":[4,79,1,0,79,0,0],"81":[4,80,0,0,null,0,1],"82":[0,80,0,0,null,0,1],"83":[2,80,1,0,80,0,1],"84":[4,81,1,0,81,0,2],"85":[2,83,1,0,83,0,2],"86":[0,84,0,0,null,0,3],"87":[0,84,0,0,null,0,3],"88":[0,84,1,0,84,0,3],"89":[0,85,1,0,85,0,4],"116":[2,null,0,0,null,1,0],"117":[4,116,0,0,null,1,0],"118":[4,116,1,0,116,1,0],"119":[1,117,1,0,117,1,1],"120":[3,118,1,0,118,1,2],"121":[0,119,0,0,null,1,2],"122":[0,119,0,0,null,1,2],"123":[1,119,1,0,119,1,2],"124":[0,120,1,0,120,1,3],"125":[0,123,1,0,123,1,4],"142":[2,null,0,0,null,2,0],"143":[3,null,0,0,null,2,0],"144":[0,143,1,0,null,2,0],"205":[3,142,1,0,142,2,0],"206":[1,null,0,0,143,2,1],"269":[0,205,1,0,205,2,2],"270":[0,206,1,0,206,2,3],"280":[2,null,0,0,null,3,0],"281":[3,280,0,0,null,3,0],"282":[0,280,0,0,null,3,0],"283":[3,280,1,0,280,3,0],"284":[1,281,1,0,281,3,1],"285":[2,283,1,0,283,3,2],"286":[0,284,0,0,null,3,2],"287":[0,284,0,0,null,3,2],"288":[1,284,1,0,284,3,2],"289":[0,288,1,0,null,3,3],"349":[0,285,1,0,285,3,3],"350":[0,null,0,0,288,3,4]}},{"phases":"LLLFLLFLLLFLFSSSSSSSRLLLFLLFLLLFLFSMSSMSMSSMMMMWWWWWWWWWWWWWWWWWWWWWWWSSSMMSSSMMSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSMMWWWWWWWWWWWWWWWSSSMMMSSMWWWWWLFLFSMMSSSMMSSMWWWWWWWKK","events":{"13":[2,null,0,0,null,0,0],"14":[4,null,0,0,null,0,0],"34":[2,null,0,0,null,0,0],"35":[4,34,1,0,34,0,0],"36":[4,35,0,0,null,0,1],"37":[0,35,0,0,null,0,1],"38":[2,35,1,0,35,0,1],"39":[4,36,1,0,36,0,2],"40":[2,38,1,0,38,0,2],"41":[0,39,0,0,null,0,3],"42":[0,39,0,0,null,0,3],"43":[0,39,1,0,39,0,3],"44":[0,40,1,0,40,0,4],"70":[2,null,0,0,null,1,0],"71":[4,70,0,0,null,1,0],"72":[0,70,0,0,null,1,0],"73":[4,70,1,0,70,1,0],"74":[1,71,1,0,71,1,1],"75":[3,73,1,0,73,1,2],"76":[0,74,0,0,null,1,2],"77":[0,74,0,0,null,1,2],"78":[1,74,1,0,74,1,2],"79":[0,75,1,0,75,1,3],"80":[0,13,1,1,null,1,4],"81":[0,14,0,1,null,1,4],"82":[0,14,0,1,null,1,4],"83":[0,14,1,1,null,1,4],"141":[0,78,0,0,null,1,4],"142":[0,78,0,0,null,1,4],"143":[0,78,1,0,78,1,4],"160":[2,null,0,0,null,2,0],"161":[3,160,0,0,null,2,0],"162":[0,160,0,0,null,2,0],"163":[3,160,1,0,160,2,0],"164":[1,161,1,0,161,2,1],"165":[0,163,1,0,163,2,2],"166":[0,164,0,0,null,2,3],"167":[0,164,0,0,null,2,3],"168":[0,164,1,0,164,2,3],"178":[2,null,0,0,null,3,0],"179":[3,178,1,0,178,3,0],"180":[3,179,1,0,179,3,1],"181":[1,180,0,0,null,3,2],"182":[0,180,0,0,null,3,2],"183":[2,180,1,0,180,3,2],"184":[1,181,1,0,181,3,2],"185":[0,183,1,0,183,3,3],"186":[0,184,0,0,null,3,4],"187":[0,184,0,0,null,3,4],"188":[0,184,1,0,184,3,4]}}]},"result":[[-6829,1041,-500,2259,-1889],[-19879,-7738,-6647,-233,-11],[-4120,5123,-11063,-2576,-1826],[10338,7805,-15471,-8372,654]]}</script>
+<script>
+const el=id=>document.getElementById(id);
+const data=JSON.parse(el('captures').textContent);
+const put=(id,value)=>el(id).textContent=value;
+const press=(id,yes)=>el(id).setAttribute('aria-pressed',String(yes));
+const x=i=>50+i*552/63, y=v=>14+(800-v)*.32;
+for(const [j,id] of [[1,'one'],[2,'two']])
+ el(id).setAttribute('points',data.sweep.map((r,i)=>x(i)+','+y(r[j])).join(' '));
+function select(t){
+ const i=t-15, [,a,b]=data.sweep[i];
+ el('sweep').value=t;
+ put('selected','Reset '+t);
+ put('tagged',a);put('drain',b);
+ put('delta',(a>b?'Drain × 2':'Tagged × 1')+' finishes '+Math.abs(a-b)+' clocks sooner.');
+ for(const k of ['x1','x2'])el('cursor').setAttribute(k,x(i));
+ for(const j of [1,2]){
+  el('dot'+j).setAttribute('cx',x(i));
+  el('dot'+j).setAttribute('cy',y(data.sweep[i][j]));
+ }
+}
+const phases={M:'Advance',S:'Stall',R:'Reset',K:'Commit',L:'Load',F:'Fragment',C:'Copy',W:'Store',D:'Drain'};
+let cut=15,mode=2,tick=0,run;
+function draw(t){
+ const end=run.phases.length-1;
+ tick=Math.max(0,Math.min(t,end));
+ el('clock').value=tick;
+ const [n,id,accept,stale,collect,tile,step]=run.events[tick]||[];
+ put('scope','Clock '+tick+' / '+end);
+ put('grant',n?'#'+tick+' · '+n+' B':'—');
+ put('reply',id==null?'—':(accept?(stale?'Drop ':'Take '):'Hold ')+'#'+id);
+ put('take',collect==null?'—':'#'+collect);
+ put('phase',phases[run.phases[tick]]);
+ const slots=new Map();
+ for(const k of Object.keys(run.events)){
+  if(+k>tick)break;
+  const [size,offered,ready,old,used]=run.events[k];
+  if(ready){if(old)slots.delete(offered);else slots.set(offered,'filled')}
+  if(used!=null)slots.delete(used);
+  if(size)slots.set(+k,'due '+(+k+data.delays[k%16]));
+ }
+ const active=Array.from(slots,([i,s])=>'#'+i+' '+(i<cut&&tick>=cut?'old ':'')+s).join('  ·  ');
+ put('state',tick===end?'Published 80 bytes. First output = '+data.result[0][0]:
+ (tile>=0?'Tile '+tile+' · step '+step+' / ':'')+(active||'No reserved packets'));
+}
+function replay(c,m,t){
+ cut=c;mode=m;run=data.cases[c][m];
+ press('early',c===15);press('later',c===20);
+ put('story',c===15?'Tagged × 1 issues at 28, then hits a 64-clock delay at 29. Drain × 2 waits until 79 and wins by 273 clocks.':
+ 'Tagged × 1 starts at 34 and avoids both slow phases on the first tile. It wins by 162 clocks.');
+ for(let i=0;i<4;i++){
+  press('m'+i,i===m);
+  put('v'+i,data.cases[c][i].phases.length+' clocks');
+ }
+ el('clock').max=run.phases.length-1;
+ draw(t);
+}
+el('sweep').oninput=e=>select(+e.target.value);
+for(let i=0;i<4;i++)el('m'+i).onclick=()=>replay(cut,i,tick);
+el('early').onclick=()=>{select(15);replay(15,1,29)};
+el('later').onclick=()=>{select(20);replay(20,1,34)};
+el('clock').oninput=e=>draw(+e.target.value);
+el('prev').onclick=()=>draw(tick-1);
+el('next').onclick=()=>draw(tick+1);
+el('last').onclick=()=>draw(run.phases.length-1);
+el('issue').onclick=()=>draw(+Object.keys(run.events).find(i=>+i>cut&&run.events[i][0]));
+el('old').onclick=()=>draw(+Object.keys(run.events).find(i=>run.events[i][3]));
+el('early').onclick();
+</script>
+</body>
+</html>

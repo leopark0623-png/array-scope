@@ -174,7 +174,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — bounded out-of-order returns
 
-[The preloaded mesh](REORDER.md) now accepts up to four reads per tag, independent consumer stalls and repeated resets. Preserve the 28 slower four-slot cases and the partial guard failure at clock 3. Next, carry two credits into the multi-tile bank model. Check bank conflicts on speculative reads, separation of issued and consumed panel lifetimes, and reset after an overtaking response. Keep depth one as the compatibility reference.
+[The preloaded mesh](REORDER.md) now accepts up to four reads per tag, independent consumer stalls and repeated resets. Preserve the 28 slower four-slot cases and the partial guard failure at clock 3. Depth one remains the compatibility reference.
+
+## Verified milestone — overlapping multi-tile reads
+
+[Two bank credits](CREDITS.md) separate issue from collection and panel release. Preserve the equal-payload reversal at reset clocks 15 and 20, the flushed younger reply at 19 with delays 1,36,2 and the two obsolete reads still live at commit. Next, test repeated replacement with finite generation tags and bounded obsolete storage. Include a held old offer at wraparound and a measured final drain interval in simulated clocks.
 
 ## Next experiment — hardware comparison and capture quality
 
