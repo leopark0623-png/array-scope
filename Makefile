@@ -117,6 +117,7 @@ viewer: build/late
 	node tests/refresh.cjs
 	node tests/preview.cjs
 	node tests/rom.cjs
+	node tests/directory.cjs
 check: test viewer
 	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py

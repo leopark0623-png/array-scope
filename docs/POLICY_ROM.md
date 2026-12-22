@@ -44,6 +44,8 @@ Across [1,080 separate policy images per encoding](../examples/policy_rom.csv) f
 
 Pruning alone reduced the total by 47.5% and saved bytes in every row. Merging alone reduced the state total from 44,414 to 40,864 but saved bytes in only one case. The pruned DAG still beats the pruned tree in ten settings. Try family 67 at lead 7 for a 148 versus 168 byte example. The sum weights larger tables more heavily, especially the full-period ones.
 
+The [state directory experiment](DIRECTORY.md) adds a fifth layout and measures lookup traffic with the same pruned decisions. Its format 3 stores cumulative ends in place of parent fields.
+
 ## A fallback can still finish late
 
 The [experiment](../examples/rom_study.py) changes one bit of receiver 1 with memory A. It flips the bit at first decision + k + 2, or first decision + 2 for whole-period preview. The modified table repeats every 64 clocks. Different preview settings can therefore face different perturbations. Each comparison uses immediate issue on that same perturbed input.

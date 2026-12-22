@@ -55,10 +55,11 @@ int main(int argc,char** argv) {
               c.lifetime>=1 && c.lifetime<=64 && c.sequence_bits>=0 && c.sequence_bits<=3);
         std::unique_ptr<IssuePolicy> policy;
         PolicyROM* rom=nullptr;
+        bool profile=argc==2 && std::string(argv[1])=="--profile";
         if (argc==1) {
             policy=std::make_unique<Tree>(lead,count);
         } else {
-            check(argc==2 && std::string(argv[1])=="--rom" && count>=4 && count<=10000);
+            check(argc==2 && (profile || std::string(argv[1])=="--rom") && count>=4 && count<=10000);
             std::string hex;
             check(bool(std::cin>>hex) && int(hex.size())==2*count &&
                   hex.find_first_not_of("0123456789abcdef")==std::string::npos);
@@ -66,6 +67,7 @@ int main(int argc,char** argv) {
             for (int i=0;i<count;++i) bytes.push_back(std::stoi(hex.substr(2*i,2),nullptr,16));
             auto packed=std::make_unique<PolicyROM>(std::move(bytes),lead);
             rom=packed.get();
+            if (profile) rom->trace_accesses();
             policy=std::move(packed);
         }
         check(bool(std::cin>>c.response_ready) && c.response_ready.size()==64 &&
@@ -91,6 +93,16 @@ int main(int argc,char** argv) {
         stream.attach(*policy,lead);
         auto answer=stream.series(retries);
         stream.report(std::cout);
+        if (profile) {
+            std::cout<<R"(,"accesses":[)";
+            bool comma=false;
+            for (const auto& a:rom->accesses()) {
+                if (comma) std::cout<<',';
+                std::cout<<'['<<a.rows<<','<<a.offsets<<','<<a.words<<']';
+                comma=true;
+            }
+            std::cout<<']';
+        }
         if (rom) std::cout<<R"(,"fallback":)"<<rom->fallback_offset();
         std::cout<<R"(,"c":[[)"<<answer.at(0).at(0)<<"]]}\n";
     } catch (const std::exception& error) {

@@ -250,7 +250,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Four policy layouts](POLICY_ROM.md) preserve issue decisions across 4,320 scheduled and 1,080 perturbed runs per layout. The pruned tree uses 47.5% fewer serialized bytes in aggregate than the original tree. Keep family 67 at lead 7 as a case where a pruned DAG wins, and family 101 at lead 5 as a late fallback regression.
 
-Next, account for lookup cost. Compare the current row scan with state-indexed access, including directory bytes and worst-case comparisons per decision. Check missed observations and short jobs before assuming a lookup fits one clock.
+## Verified milestone — state-indexed table reads
+
+[Lookup profiles](DIRECTORY.md) include directory storage and compare every call against a separate word-address calculation. Keep the extra read at clock 3 in family 26, the large full-period scan in 62 and the fallback in 101. Logical accesses do not establish a clock budget.
+
+Next, model a limited read port. Test prefetching the next state's range and handling decisions that arrive before lookup completes. Recompute observations after stalls and check delayed decisions against a separate timing reference. Preserve the zero-latency comparison.
 
 ## Next experiment — hardware comparison and capture quality
 

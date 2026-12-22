@@ -41,6 +41,8 @@ import regret_study
 import refresh_study
 import preview_study
 import rom_view
+import directory_study
+import directory_view
 import recovery
 
 HERE = Path(__file__).resolve().parent
@@ -182,6 +184,9 @@ def outputs():
     yield from refresh_study.outputs(BINARY)
     preview = dict(preview_study.outputs(BINARY))
     yield from preview.items()
+    for name,table in directory_study.outputs(BINARY,preview['../preview.html']):
+        yield name,table
+        yield '../directory.html',directory_view.render(BINARY,preview['../preview.html'],table)
     yield '../rom.html',rom_view.render(preview['preview.csv'],preview['policy_rom.csv'])
     yield from recovery.outputs(BINARY)
     yield from phase_study.outputs(BINARY,stimulus)

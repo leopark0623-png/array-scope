@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision reads · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf2f5;color:#122e42;margin:0;font:16px/1.5 system-ui,Arial,sans-serif}
+main{width:min(960px,100%);margin:auto;padding:28px 20px}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,small,label{font:700 13px monospace;letter-spacing:.03em}
+a{color:#006758}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.1;letter-spacing:-.04em;margin:25px 0 12px}
+h2{font-size:20px;margin:0}
+p{margin:8px 0;color:#425769}
+nav{justify-content:start;margin:20px 0 12px}
+button,select{background:white;color:inherit;cursor:pointer;padding:9px 12px;border:1px solid #93aaba;border-radius:7px;font:inherit}
+button:hover{background:#12374c;color:white}
+section{padding:22px;border:1px solid #cbd9e0;border-radius:14px;background:white;margin-bottom:14px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+input{display:block;accent-color:#047865;width:100%;margin:12px 0}
+#choice{padding:10px 14px;background:#e4f6f2;color:#075e53;margin-top:8px;border-left:4px solid #14796e}
+#gap{background:#fff0d9;color:#863b0c;padding:6px 10px;border-radius:8px;font-weight:bold}
+#chart{display:flex;gap:3px;align-items:flex-end;height:162px;margin:18px 0 4px;border-bottom:1px solid #a1adba}
+#chart button{display:flex;align-items:flex-end;justify-content:center;gap:1px;flex:1;height:100%;padding:0 2px;border:0;background:#f2f5f7;min-width:0;border-radius:4px 4px 0 0}
+#chart button[aria-pressed=true]{outline:2px solid #10374b;background:#dfebee}
+#chart button:hover{background:#d4e1e9}
+i{width:45%;display:block;background:#99522b}
+i+i{background:#067566}
+b{color:#99522b}
+b+b{color:#067566}
+table{border-collapse:collapse;width:100%;margin-top:10px}
+th,td{padding:8px 4px;border-bottom:1px solid #dfe6eb;text-align:right}
+td:first-child,th:first-child{text-align:left}
+code{overflow-wrap:anywhere}
+@media(max-width:580px){main{padding:14px 10px}section{padding:12px}button,select,table{font-size:14px}.controls{grid-template-columns:1fr;gap:4px}#chart{gap:2px}#chart button{padding:0}nav{gap:5px}}
+</style>
+<body><main>
+<header>ARRAYSCOPE / TABLE READS <a href="rom.html">Storage budget</a></header>
+<h1>When does a shortcut cost more?</h1>
+<p>Both controllers make the same decision. One reads rows from the start. The other looks up the current state's range first. Compare aligned 32-bit words touched on each decision clock.</p>
+<nav aria-label="Replay presets">
+<button id="small">26 · Short table</button><button id="wide">62 · Wide key</button><button id="mid">15 · Five ahead</button><button id="change">101 · Miss</button>
+</nav>
+<section>
+<div class="line"><h2 id="family"></h2><select aria-label="Memory and receiver" id="world"><option value="0">A · RX 1</option><option value="1">A · RX 2</option><option value="2">B · RX 1</option><option value="3">B · RX 2</option><option value="4">A · RX 1 with bit flip</option></select></div>
+<div class="controls">
+<label><span id="advance"></span><input type="range" id="lead" min="0" max="8" step="1"></label>
+<label><span id="clock"></span><input type="range" id="time" min="0" step="1"></label>
+</div>
+<div class="line"><span><b>Scan</b> / <b>Indexed</b></span><small id="scale"></small></div>
+<div id="chart"></div>
+<div class="line"><small id="start"></small><small id="end"></small></div>
+<div id="choice" aria-live="polite"></div>
+<p id="note"></p>
+</section>
+<section><h2>Four original runs combined</h2>
+<table><thead><tr><th>Measure</th><th>Scan</th><th>Indexed</th></tr></thead><tbody id="totals"></tbody></table>
+<p id="cost"></p>
+<p>Each decision starts cold. Fields in the same word share a read. Counts include the directory and exclude the header. They do not measure processor time.</p>
+<code id="cmd"></code>
+</section>
+<p>Software model · <a href="docs/DIRECTORY.md">Method and limits</a> · <a href="examples/directory.csv">1,080 comparisons</a></p>
+</main>
+<script id="records" type="application/json">DIRECTORY_DATA</script>
+<script>
+const el=id=>document.getElementById(id),data=JSON.parse(el('records').textContent);
+const lead=el('lead'),time=el('time'),world=el('world');
+let id;
+function draw(){
+ const [r,traces]=data[id][+lead.value],t=traces[+world.value],n=t.scan.length;
+ time.max=String(n-1);
+ const j=Math.min(+time.value,n-1),a=t.scan[j],b=t.indexed[j];
+ time.value=String(j);
+ el('family').textContent='Family '+id+' · '+r[2]+' transitions';
+ el('advance').textContent='READY · '+(r[1]===63?'Full period':r[1]+' ahead');
+ el('clock').textContent='Decision clock '+(j+t.begin);
+ const peak=Math.max(1,...t.scan.concat(t.indexed).map(x=>x[2]));
+ el('scale').textContent='Scale 0–'+peak+' words';
+ el('start').textContent='Clock '+t.begin;
+ el('end').textContent='Clock '+(t.begin+n-1);
+ el('chart').innerHTML=t.scan.map((x,i)=>{
+   const y=t.indexed[i];
+   return '<button aria-label="Clock '+(t.begin+i)+', scan '+x[2]+', indexed '+y[2]+'" aria-pressed="'+(i===j)+'" data-clock="'+i+'"><i style="height:'+100*x[2]/peak+'%"></i><i style="height:'+100*y[2]/peak+'%"></i></button>';
+ }).join('');
+ const qty=(x,unit)=>x+' '+unit+(x===1?'':'s');
+ el('choice').textContent='Clock '+(t.begin+j)+' · Scan '+qty(a[2],'word')+' from '+qty(a[0],'row')+' · Indexed '+qty(b[2],'word')+' from '+qty(b[1],'offset')+' and '+qty(b[0],'row');
+ el('note').textContent=t.miss<0?'Every lookup matched.':'Default issue starts at clock '+(t.begin+t.miss)+'. Missing or pruned branches end table lookups for this job.';
+ el('totals').innerHTML=[['Table bytes',3,4],['Rows compared',7,8],['Words touched',10,11],['Peak words per decision',14,15]].map(([name,x,y])=>'<tr><td>'+name+'</td><td>'+r[x]+'</td><td>'+r[y]+'</td></tr>').join('');
+ el('cost').textContent='The directory uses '+r[5]+' bits. Indexing reads more words on '+r[16]+' of '+r[6]+' decision clocks.';
+ el('cmd').textContent='python3 -B examples/directory_study.py --capture '+id;
+}
+function choose(f,k,w){id=f;lead.value=String(k);world.value=String(w);time.value='0';draw()}
+el('chart').onclick=e=>{
+ const button=e.target.closest('button');
+ if(button){time.value=button.dataset.clock;draw()}
+};
+el('small').onclick=()=>choose(26,0,0);
+el('wide').onclick=()=>choose(62,8,0);
+el('mid').onclick=()=>choose(15,5,0);
+el('change').onclick=()=>choose(101,5,4);
+world.onchange=lead.oninput=time.oninput=draw;
+el('small').onclick();
+</script></body></html>

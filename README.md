@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## When does a shortcut cost more?
+
+Open [Table reads](directory.html) locally and step through an issue decision. Across 4,320 simulated jobs, a state directory cuts modeled 32-bit word touches from **417,998 to 88,660**. In family 26 a five-bit row straddles a word boundary and indexing costs more. [Inspect the addressing model](docs/DIRECTORY.md) or compare [1,080 policy settings](examples/directory.csv). The counts measure lookup traffic only.
+
 ## Do fewer controller states save bytes?
 
 Open [the policy budget explorer](rom.html) from the extracted ZIP and change the limit from 28 to 29 bytes. For family 15 with five future READY bits, sharing suffixes cuts 22 states to 18 but expands the table from **44 to 54 bytes**. Pruning paths that never wait takes only **29 bytes**. [See the bit layout and fallback counterexample](docs/POLICY_ROM.md) or compare [all 1,080 settings](examples/policy_rom.csv). The sizes describe serialized software tables.
@@ -407,6 +411,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Directory tests](tests/test_directory.py) cover empty ranges, malformed images and wide keys. [Viewer tests](tests/directory.cjs) check 2,441 decision clocks.
 - [Packed policy tests](tests/test_policy_rom.py) exercise state equivalence, invalid encodings, 512 waits and late fallback. [Budget checks](tests/rom.cjs) cover 6,339 boundaries.
 - [Preview tests](tests/test_preview.py) check 540 optima by complete launch calendars, hidden information, invalid policies and replay limits. [Viewer tests](tests/preview.cjs) check 1,080 selections.
 - [Refresh tests](tests/test_refresh.py) check budget limits, reset, causality and altered traces. [Viewer tests](tests/refresh.cjs) check 1,765 budget selections.

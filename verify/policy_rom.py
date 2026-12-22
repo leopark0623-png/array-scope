@@ -5,10 +5,11 @@ MODES = ('tree','merged','trim','pruned')
 ACTIONS = 'BIW'
 
 
-def compile_rom(edges,lead,mode='trim'):
+def compile_rom(edges,lead,mode='trim',*,indexed=False):
     """Use implicit tree children or explicit backward links in a DAG."""
     require(type(lead) is int and 0<=lead<=63 and mode in MODES,'bad ROM format')
     require(1<=len(edges)<=512,'bad certificate length')
+    require(type(indexed) is bool and (not indexed or mode=='pruned'),'index needs pruned tree')
     tree = [{} for _ in range(len(edges)+1)]
     raw = []
     for child,line in enumerate(edges,1):
@@ -59,11 +60,32 @@ def compile_rom(edges,lead,mode='trim'):
         require(labels[0]==states-1,'invalid root')
 
     width = (states-1).bit_length()
-    header = (0xA<<28)|(MODES.index(mode)<<26)|(lead<<20)|(states<<10)|len(raw)
+    if indexed:
+        # A breadth-first numbering keeps siblings consecutive. Their
+        # destinations are still the (one-based) positions of their rows.
+        groups = [[] for _ in range(states)]
+        for parent,slot,bits,action,child in raw:
+            groups[parent].append((slot,bits,action,child))
+        order = [0]
+        rows = []
+        ends = []
+        for src,node in enumerate(order):
+            for slot,bits,action,child in groups[node]:
+                rows.append((src,slot,bits,action,len(order)))
+                order.append(child)
+            ends.append(len(rows))
+        require(len(order)==states,'disconnected policy')
+        raw = rows
+    kind = 3 if indexed else MODES.index(mode)
+    header = (0xA<<28)|(kind<<26)|(lead<<20)|(states<<10)|len(raw)
     fields = [format(header,'032b')]
+    if indexed:
+        # The last two state ends always equal the row count.
+        fields.extend(format(end,f'0{width}b') for end in ends[:-2])
     for parent,slot,bits,action,child in raw:
-        fields.append(f'{parent:0{width}b}{slot+1:02b}{bits}{ACTIONS.index(action):02b}')
-        if mode!='tree':
+        prefix = '' if indexed else format(parent,f'0{width}b')
+        fields.append(f'{prefix}{slot+1:02b}{bits}{ACTIONS.index(action):02b}')
+        if not indexed and mode!='tree':
             fields.append(format(child,f'0{width}b'))
     s = ''.join(fields)
     blob = int(s+'0'*(-len(s)%8),2).to_bytes((len(s)+7)//8,'big')
