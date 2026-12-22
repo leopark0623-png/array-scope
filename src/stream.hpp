@@ -238,6 +238,11 @@ class Stream {
     struct Cancellation { int issued, prefix, suffix; };
     std::vector<Cancellation> cancellations;
     int tag_wait = 0;
+    struct Attempt {
+        int clock, generation, tile, diagonal, used;
+        const char* decision;
+    };
+    std::vector<Attempt> attempts;
     std::vector<int> live_at_commit;
     std::vector<std::pair<int,int>> tail_drops;
 
@@ -458,7 +463,14 @@ class Stream {
             // Only the issue cursor reserves lanes. Panel release follows
             // the slower mesh cursor, so copied bytes cannot alias live reads.
             const bool barrier=cfg.stalls && issue_step>step && issue_step%5==2;
-            if (issue_step<=last && active.size()<2 && !barrier && may_issue()) {
+            const bool grant=issue_step<=last && active.size()<2 && !barrier && may_issue();
+            if (cfg.audit_issue && issue_step<=last) {
+                // Observe after collection, before the new credit is occupied.
+                const char* reason=grant ? "issue" : active.size()==2 ? "credit" :
+                    barrier ? "barrier" : receiver.draining(generation%cfg.tags) ? "tag" : "reuse";
+                attempts.push_back({s.cycles,generation,id,issue_step,int(active.size()),reason});
+            }
+            if (grant) {
                 auto packet=issue(t,inputs,issue_step,reserved_lanes);
                 if (cfg.tags) packet.tag=generation%cfg.tags;
                 if (!packet.valid()) throw std::logic_error("empty bank round");
@@ -1313,6 +1325,15 @@ public:
             for (const auto& entry : stores) {
                 if (&entry != &stores.front()) o << ',';
                 o << '[' << entry.clock << ',' << entry.address << ',' << entry.value << ']';
+            }
+            o << ']';
+        }
+        if (cfg.audit_issue) {
+            o << R"(,"issue_audit":[)";
+            for (const auto& a : attempts) {
+                if (&a!=&attempts.front()) o << ',';
+                o << '[' << a.clock << ',' << a.generation << ',' << a.tile << ','
+                  << a.diagonal << ',' << a.used << R"(,")" << a.decision << R"("])";
             }
             o << ']';
         }

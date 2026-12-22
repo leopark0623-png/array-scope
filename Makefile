@@ -100,6 +100,7 @@ viewer: build/late
 	node tests/burst.cjs
 	node tests/reserve.cjs
 	node tests/pace.cjs
+	node tests/issue.cjs
 check: test viewer
 	$(PYTHON) -B tests/late_fault.py
 	$(PYTHON) -B tests/series_fault.py

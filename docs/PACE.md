@@ -17,6 +17,8 @@ Reserve issues a read on edge 20 that becomes due on the first reset. It still o
 
 To hold the total number of issued reads fixed, select nine copies and just one reset at **26**. Both policies now discard the slowest read at 31. It is due at 21 for Reserve and at 25 for Paced. Peak wait falls from **10 to 6 clocks**, and both runs take 78 clocks. The later due time matters because this metric excludes time before issue.
 
+[Match the same logical read](ISSUE.md) to include time before issue. The four clocks saved here are spent waiting for a free credit. In the two-bit example a response can even wait less and finish later.
+
 ## How pacing works
 
 The [C++ policy](../src/stream.hpp) retains the [existing deadline check](../src/wire.hpp), including the rule that a held packet keeps its grant. With a full-rate mask, the number of spare transfers is the inclusive time left through the deadline minus remaining copies and the reset budget. When exactly two spare transfers remain and at least two originals are due, first send enough copies to reach half the burst, rounded up. Each copy consumes one edge and reduces the outstanding copy count by one, keeping the spare count constant. The next two original turns can then split a long run of copies.

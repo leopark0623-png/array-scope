@@ -2,6 +2,12 @@
 
 [Back to ArrayScope](../README.md)
 
+## Observing issue decisions
+
+Add `--audit-issue 1` to a tagged two-credit wire capture with `--wire 1 --trace 1 --inspect 1`. It adds an `issue_audit` array. Each row contains `[clock, generation, tile, diagonal, occupied, decision]`. The machine samples the current candidate after collection and before refill. A diagonal can have several bank rounds. Only visits with a pending round produce rows. Reset, planned hold edges outside the issue routine and drain without a candidate produce none.
+
+The first applicable reason wins. `credit` means both slots are occupied, including buffered reads. `barrier` prevents speculation across a planned hold. `tag` means the generation tag still has cancelled traffic. `reuse` means no eligible sequence is available. Otherwise `issue` grants the candidate. The [Python calendar](../verify/dual.py) predicts these rows from the bank schedule, retirement order and wire restrictions. The [residency check](../verify/residency.py) compares only the portion actually reached before reset. See [matched read timing](ISSUE.md) for the source reference used in the single-round example.
+
 ## Pacing the last two original turns
 
 Use `--echo-policy paced --reset-budget N` with the same burst inputs and counter fields as reserve. On a full-rate port with two spare grants, the arbiter can defer two queued originals to the middle of the copies. A reset during the burst ends pacing. See [read latency](PACE.md) for the exact conditions and the difference between waiting and execution time.

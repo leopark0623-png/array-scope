@@ -210,7 +210,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Paced service](PACE.md) lowers 273 of 736 peaks without changing completion time or original service count before the final copy. Track the 168 cases with fewer issued reads separately. Preserve the reset pair at 21 and 24, the equal-traffic comparison at 26 and the offline gap at 27 and 30.
 
-Next, measure latency from when a read becomes eligible to issue. Include time blocked on credits and identity reuse. Match logical reads across policies and separate completed work from discarded work. Determine whether reducing response wait moves the same delay upstream.
+## Verified milestone — matching reads across issue and return
+
+[Issue timing](ISSUE.md) separates inherited delay, head blocking, flight and response wait for a single-round dot product. Among 104,838 matched reads across four sequence widths, 445 shorter waits end at the same edge and four end later. Five jobs finish earlier through changed reuse timing. Preserve the two-bit reversal and the one-bit reset at 22.
+
+Next, derive an independent lower bound for the final job under finite identity reuse. Vary the guard lifetime and service pattern, account for keys inherited across a reset and find the smallest width that reaches the bound. Separate address capacity from arbitration effects and include a case with backpressure.
 
 ## Next experiment — hardware comparison and capture quality
 

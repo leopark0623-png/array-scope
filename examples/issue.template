@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Read timing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff3f6;color:#182c41;font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:4vh 20px}
+nav,footer,.line,.key,.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+nav,.line{justify-content:space-between}
+nav b{font:700 13px monospace;letter-spacing:1.5px}
+a{color:#075c69;text-underline-offset:3px}
+h1{font-size:clamp(27px,4vw,42px);letter-spacing:-.04em;line-height:1.13;margin:26px 0 12px}
+h2{font-size:22px;line-height:1.25;margin:0 0 8px}
+p{margin:0 0 16px;color:#41556a}
+label{flex:1 1 290px;min-width:0;font-weight:600}
+select{display:block;width:100%;margin-top:5px;border:1px solid #8c9db0;border-radius:6px;padding:10px;background:white;font:inherit;color:inherit}
+section{background:white;padding:clamp(14px,3vw,30px);border-radius:12px;margin:20px 0;border:1px solid #dae1e9}
+.key,.note,footer{font-size:14px}
+.key span,footer a{margin-right:9px}
+.controls label{padding-right:5px}
+.key span:before{display:inline-block;content:"";width:11px;height:11px;border-radius:2px;background:var(--fill);margin-right:5px}
+.a{--fill:#657a95}.b{--fill:#b05313}.c{--fill:#654ab2}.d{--fill:#00796b}
+article{border-top:1px solid #dae1e9;margin-top:16px;padding-top:16px}
+.line strong{font-size:19px}
+.track{margin:10px 0;height:24px;display:flex;background:#e8eef3;border-radius:4px;overflow:hidden}
+.track span{background:var(--fill)}
+code{font:600 14px/1.6 monospace;color:#274461}
+article p{margin:6px 0 0;font-size:15px}
+@media(max-width:440px){main{padding:18px 12px}.line{gap:3px}.key{gap:6px 12px}}
+</style>
+</head>
+<body>
+<main>
+<nav><b>ARRAYSCOPE / 02</b><a href="pace.html">Response arbitration</a></nav>
+<h1>Where did the wait go?</h1>
+<p>Track one read from its earliest source slot through issue and return. Both policies run the same synthetic 32-term dot product with nine duplicate responses.</p>
+<div class="controls">
+<label>Experiment<select id="scenario"></select></label>
+<label>Logical read<select id="read"></select></label>
+</div>
+<section aria-live="polite">
+<h2 id="finding"></h2>
+<p id="summary"></p>
+<div class="key"><span class="a">Inherited</span><span class="b">At head</span><span class="c">In flight</span><span class="d">Response wait</span></div>
+<div id="chart"></div>
+</section>
+<p class="note">Bars start at the same ideal source edge. Earlier requests can delay the head of the queue. Once there, a read needs a free credit and an eligible sequence number. Reset can cancel an issued read or prevent its issue altogether.</p>
+<footer><a href="docs/ISSUE.md">Method and limits</a><a href="examples/issue.csv">736 cases (CSV)</a><a href="examples/issue-width.csv">Sequence widths (CSV)</a><a href="README.md">Project guide</a></footer>
+</main>
+<script type="application/json" id="records">ISSUE_DATA</script>
+<script>
+const cases=JSON.parse(document.getElementById('records').textContent);
+const el=id=>document.getElementById(id);
+const option=(label,i)=>'<option value="'+i+'">'+label+'</option>';
+const names=['Reserve','Paced'];
+el('scenario').innerHTML=cases.map(({cuts,bits},i)=>
+  option((cuts.length?'Reset '+cuts.join(', '):'No extra reset')+' · '+bits+' seq bits',i)).join('');
+function draw(){
+  const data=cases[el('scenario').value];
+  const [g,q,a,b]=data.pairs[el('read').value];
+  const start=(a||b)[0], span=Math.max(a?a[5]:0,b?b[5]:0)-start;
+  const change=(delta)=>delta===0?'unchanged':(delta>0?'+'+delta:delta)+' clk';
+  el('finding').textContent=a&&b?
+    'Response wait '+change(b[4]-a[4])+' · End edge '+change(b[5]-a[5]):
+    'Only '+(a?'Reserve':'Paced')+' issued this read';
+  el('summary').textContent='Generation '+g+' · '+(g>data.cuts.length?'final job':'superseded job')+
+    '. Full run in clocks — Reserve '+data.cycles[0]+', Paced '+data.cycles[1]+'.';
+  el('chart').innerHTML=[a,b].map((r,i)=>{
+    const name='<strong>'+names[i]+'</strong>';
+    if(!r)return '<article>'+name+'<p>Not issued before reset. No latency sample.</p></article>';
+    const [s,h,f,l,w,t,action,reasons]=r;
+    const bar=r.slice(1,5).map((v,j)=>'<span class="'+'abcd'[j]+'" style="width:'+100*v/span+'%"></span>').join('');
+    const why=['credit','sequence','tag'].map((cause,j)=>{
+      const n=reasons.split('CST'[j]).length-1;
+      return n?n+' '+cause:'';
+    }).filter(Boolean).join(', ');
+    return '<article><div class="line">'+name+'<b>'+(t-s)+' clocks to '+(action==='drop'?'discard':'accept')+'</b></div>'+
+      '<div class="track" aria-hidden="true">'+bar+'</div>'+
+      '<code>Source '+s+' · Head '+(s+h)+' · Issue '+(s+h+f)+' · Due '+(t-w)+' · End '+t+'</code>'+
+      '<p>Inherited '+h+' · At head '+f+(why?' ('+why+')':'')+' · In flight '+l+' · Response wait '+w+'</p></article>';
+  }).join('');
+}
+function selectCase(){
+  const {focus,generation,pairs}=cases[el('scenario').value];
+  el('read').innerHTML=pairs.map(([g,q],i)=>option('G'+g+' · Term '+(q+1)+' / 32',i)).join('');
+  el('read').value=String(pairs.findIndex(([g,q])=>g===generation&&q===focus));
+  draw();
+}
+el('scenario').onchange=selectCase;
+el('read').onchange=draw;
+el('scenario').value='0';
+selectCase();
+</script>
+</body>
+</html>

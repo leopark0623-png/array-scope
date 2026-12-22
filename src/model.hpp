@@ -12,7 +12,7 @@ struct Config {
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     std::string response, response_ready = "1";
     int credits = 1, tags = 0;
-    bool wire = false;
+    bool wire = false, audit_issue = false;
     int lifetime = 0, sequence_bits = 0;
     int echo = 0, echo_delay = 0, echo_count = 1;
     std::string echo_policy = "batch";

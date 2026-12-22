@@ -50,12 +50,16 @@ def calendar(plan, begin, holds, mask, link):
                 buffered.remove(sent)
                 del live[sent]
             issue = []
-            if todo and len(order) < 2:
+            if todo:
                 future, group, last = todo[0]
                 barrier = holds and future > step and future % 5 == 2
                 drain = link['policy'] == 'drain' and port and not order
                 alias = any(i in link.get('blocked', ()) for _,i in port)
-                if not barrier and not drain and not alias and t not in link.get('unavailable', ()):
+                reason = ('credit' if len(order)==2 else 'barrier' if barrier else
+                          'tag' if drain or alias else 'reuse' if t in link.get('unavailable', ()) else 'issue')
+                if 'decisions' in link:
+                    link['decisions'][t] = [future,len(order),reason]
+                if reason=='issue':
                     todo.popleft()
                     issue = group
                     live[t] = [[g[0], g[3]] for g in group]

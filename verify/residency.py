@@ -2,7 +2,7 @@
 from collections import deque
 from .banking import rounds, calendar, response_config
 from .return_path import reservation
-from .wire import blocked_edges, echo_edges
+from .wire import blocked_edges, echo_edges, identical
 from .edges import expected, FIELDS, require
 
 
@@ -27,6 +27,10 @@ def check(run, jobs, path=None):
     link = reservation(run.get('return_path'),channel.get('mask'),-1,0)
     unavailable = blocked_edges(run)
     copies = echo_edges(run)
+    audited = 'issue_audit' in run
+    if audited:
+        require('wire' in run and isinstance(run['issue_audit'],list),'invalid issue audit')
+        attempts = iter(run['issue_audit'])
     issued = blocked = overlap = 0
     frames = iter(run['inspection'])
     mismatches = []
@@ -108,6 +112,8 @@ def check(run, jobs, path=None):
                 link['echo_edges'] = copies
             if unavailable:
                 link['unavailable'] = unavailable
+            if audited:
+                link['decisions'] = {}
             rows_plan = calendar(plan,clock,run['stalls'],channel.get('mode'),channel.get('mask'),link)
             controls = deque((phase,step) for phase,step,_,_ in rows_plan)
             packets = iter(rows_plan)
@@ -115,6 +121,11 @@ def check(run, jobs, path=None):
             refs = expected(dict(size=d,epochs=[epoch]))
             next(refs)  # Implicit tile clear takes no port clock.
         require(controls and controls.popleft()==(event['phase'],event['step']),'bad mesh control')
+        # The planned tile can extend past reset. Compare only visits
+        # reached by the real workload and discard its cancelled suffix.
+        if audited and clock in link['decisions']:
+            expected_attempt = [clock,generation,tile,*link['decisions'][clock]]
+            require(identical(expected_attempt,next(attempts,None)),f'wrong issue decision at {clock}')
         if banking:
             _,_,grants,returned = next(packets)
             require(event.get('grants',[]) == grants, 'incorrect bank grant')
@@ -143,6 +154,8 @@ def check(run, jobs, path=None):
                 mismatches.append(dict(cycle=clock,tile=tile,row=pos//d,col=pos%d,
                                        fields=[f for f,x,y in zip(FIELDS,want,got) if x!=y],
                                        expected=want,observed=got))
+    if audited:
+        require(not list(attempts),'extra issue decision')
     require(generation==run['stats']['resets']+int(retained),'missing generation')
     require(next(frames,None) is None and len(run['trace'])==run['stats']['cycles'],
             'extra frame or incomplete trace')

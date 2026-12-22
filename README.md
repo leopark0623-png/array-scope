@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Does a shorter response wait deliver data earlier?
+
+[Compare the same read across two policies](issue.html) after extracting the ZIP. A two-bit sequence counter gives a counterexample. Response wait falls from **one clock to zero**, yet the read finishes **two clocks later** because its address cannot be reused immediately. Across 104,838 matched reads in the synthetic sweep, 449 spend less time waiting for a response. None of those 449 finish earlier. [Follow three reads](docs/ISSUE.md) · [Compare sequence widths](examples/issue-width.csv) · [Inspect the three-bit cases](examples/issue.csv).
+
 ## Which read waits the longest?
 
 [Open the latency demo](pace.html) in the extracted ZIP. With nine copies and resets at 21 and 24, one cancelled read waits until after the last copy. Pacing the grants cuts peak wait from **11 to 3 clocks**. Both runs take 76 clocks. Across 736 synthetic inputs, 273 peaks fall and 463 tie. [Separate avoided reads from shorter waits](docs/PACE.md) or [inspect the CSV](examples/pace.csv).
@@ -367,6 +371,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Issue tests](tests/test_issue.py) check credit pressure, reset, sequence reuse and corrupted traces. The [timing viewer tests](tests/issue.cjs) check every segment of each preset.
 - [Latency tests](tests/test_pace.py) check cancelled reads, refill, causal prefixes and drain. [Viewer tests](tests/pace.cjs) reproduce every peak interval.
 - [Reset reservation tests](tests/test_reserve.py) check held transfers, causal decisions and final drain. [Enumerate interruptions](tests/reserve.cpp) and [check the viewer](tests/reserve.cjs) against all 828 inputs.
 - [Burst arbitration tests](tests/test_burst.py) check deadlines, held grants, rejection and final drain. The [viewer regression](tests/burst.cjs) checks three policies on every input pair.
