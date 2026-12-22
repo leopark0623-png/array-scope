@@ -1,0 +1,7 @@
+mode,continuity,pairs,improved,tied,slower,best,worst,net_delta
+R,stable,12288,1184,11104,0,-6,0,-2720
+R,unannounced,61440,1184,57344,2912,-6,7,2984
+R,invalidated,61440,0,61440,0,0,0,0
+V,stable,12288,2368,9920,0,-6,0,-5440
+V,unannounced,61440,2368,53248,5824,-6,7,5968
+V,invalidated,61440,0,61440,0,0,0,0

@@ -268,7 +268,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Startup bounds](PAUSE.md) compare both schedules on identical receiver words. The 24-clock experiment finds a 17-cycle loss despite equal separate maxima. A guaranteed 4,1 flight prefix is enough to isolate two phases where the pause never loses in this model.
 
-Next, test whether a decision using only past observable transfers can capture any of those gains when the flight prefix is unknown. Include ambiguous histories, a phase change after reset and a bypass control. Keep the previous deployment test panel as development evidence. Do not assume future latency pins.
+## Verified milestone — observable history
+
+[Learning from stalled reads](HISTORY.md) compares transfer and VALID observations across reset jobs. The gate defaults to immediate issue. Two VALID samples recover all eligible histories in the six-phase model under guaranteed continuity. Extending the set to 27 phases defeats every early rule tested.
+
+Next, use later issue and return observations to distinguish 414 from 444 and 242. First find which complete immediate traces remain indistinguishable. Bound the value of any additional observation before introducing a probing delay, and include the cost of every training job. Keep the previous deployment panel for development only.
 
 ## Next experiment — hardware comparison and capture quality
 
