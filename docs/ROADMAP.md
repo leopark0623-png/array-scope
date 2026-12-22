@@ -178,7 +178,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — overlapping multi-tile reads
 
-[Two bank credits](CREDITS.md) separate issue from collection and panel release. Preserve the equal-payload reversal at reset clocks 15 and 20, the flushed younger reply at 19 with delays 1,36,2 and the two obsolete reads still live at commit. Next, test repeated replacement with finite generation tags and bounded obsolete storage. Include a held old offer at wraparound and a measured final drain interval in simulated clocks.
+[Two bank credits](CREDITS.md) separate issue from collection and panel release. Preserve the equal-payload reversal at reset clocks 15 and 20, the flushed younger reply at 19 with delays 1,36,2 and the two obsolete reads still live at commit. The single-reset command remains available.
+
+## Verified milestone — finite tags across repeated replacement
+
+[Repeated resets](SERIES.md) now support up to 32 replacements and four memory tags. Preserve the early issue at 14 that passes numerical comparison, the 48-clock post-commit tail and the eight-slot saturation case. Next, separate logical issue identity from the physical tag and slot on the response wire. Check delayed duplicates, misrouted slots and reset during a held offer. Compare the first failing edge against the full-identity reference before extending the datapath.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -62,8 +62,18 @@ def reservation(link, mask, issued, start, *, origin=0):
     lat = link['latency']
     times = lat[origin%len(lat):]+lat[:origin%len(lat)]
     if link.get('credits')==2:
-        old = sorted((i+lat[i%len(lat)]-origin,i-origin) for i in link['aborted']) if start else []
-        return dict(times=times,policy=link['policy'],credits=2,old=old,cursor=start-origin)
+        ids = link['aborted'] if start else []
+        blocked = set()
+        if 'tags' in link and start:
+            # The ownership audit has checked every abort and discard.
+            retired = {i for i,t in link['drops'] if t < start}
+            ids = [i for i in ids if i < start and i not in retired]
+            cuts = link['resets']
+            epoch = sum(t < start for t in cuts)
+            blocked = {i-origin for i in ids if (epoch-sum(t < i for t in cuts)) % link['tags']==0}
+        old = sorted((i+lat[i%len(lat)]-origin,i-origin) for i in ids)
+        return dict(times=times,policy=link['policy'],credits=2,old=old,cursor=start-origin,
+                    blocked=blocked)
     old = dict(times=times,policy=link['policy'],due=-1,release=-1)
     if issued>=0:
         due = issued+lat[issued%len(lat)]

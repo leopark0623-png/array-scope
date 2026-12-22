@@ -10,10 +10,10 @@ def need(ok, message):
         raise ValueError(message)
 
 
-def jobs_from(text):
+def jobs_from(text, count=2):
     values = iter(map(int,text.split()))
     jobs = []
-    for _ in range(2):
+    for _ in range(count):
         m,k,n = [next(values,None) for _ in range(3)]
         need(all(x is not None and 1<=x<=128 for x in (m,k,n)), 'bad dimensions')
         def matrix(h,w):
@@ -46,7 +46,8 @@ def reference(job,size,order):
 
 def audit(run,jobs):
     """Reject malformed traffic. Report first bad stored and published bytes separately."""
-    need('stores' in run and 'transaction' in run and len(jobs)==2,'need audited replacement')
+    cuts = run.get('return_path',{}).get('resets',[run['reset_at']])
+    need('stores' in run and 'transaction' in run and len(jobs)==len(cuts)+1,'need audited replacement')
     tx = run['transaction']
     size,width,order = run['size'],run['bandwidth'],run['order']
     need(1<=size<=16 and 1<=width<=65536 and order in ('row','col','snake'),'bad config')
@@ -62,18 +63,18 @@ def audit(run,jobs):
     for t,e in enumerate(log):
         need(e['cycle']==t and e['generation']==gen,'wrong clock or generation')
         panel = e['panel']
-        reset = t==run['reset_at']
+        reset = t in cuts
         need((e['phase']=='reset')==reset,'reset timing')
         if reset:
             need(panel=='-' and not e['valid'] and not e['ready'] and not e['data']
                  and e['pending']==0 and e['visible']==-1,'reset priority')
-            lost = count
+            lost += count
             prior = writes
             writes = {}
             held = None
-            gen = 1
+            gen += 1
             tile = off = count = 0
-            result,raw,route = reference(jobs[1],size,order)
+            result,raw,route = reference(jobs[gen],size,order)
             continue
         if held is not None:
             need((panel,e['target'],e['offset'],e['data'])==held,'withdrawn output')
@@ -140,7 +141,9 @@ if __name__=='__main__':
     parser.add_argument('jobs',type=Path)
     parser.add_argument('capture',type=Path)
     args = parser.parse_args()
-    report = audit(json.loads(args.capture.read_text()),jobs_from(args.jobs.read_text()))
+    capture = json.loads(args.capture.read_text())
+    count = 1+len(capture.get('return_path',{}).get('resets',[0]))
+    report = audit(capture,jobs_from(args.jobs.read_text(),count))
     print(json.dumps(report,indent=2))
     if report['first_store'] or report['visible_errors'] or report['snapshot_drift']:
         raise SystemExit(1)

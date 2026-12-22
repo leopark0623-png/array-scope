@@ -191,6 +191,7 @@ class Stream {
         int issued = -1, step = -1;
         bool last = true;
         std::vector<std::pair<int,Token>> data;
+        int tag = 0;
         bool valid() const { return !data.empty(); }
     };
     Packet pending, stale;
@@ -233,9 +234,27 @@ class Stream {
     int issue_step = 0;
     unsigned reserved_lanes = 0;
 
-    void service_pair() {
-        if (serviced==s.cycles) return;
-        serviced = s.cycles;
+    struct Cancellation { int issued, prefix, suffix; };
+    std::vector<Cancellation> cancellations;
+    int tag_wait = 0;
+    std::vector<int> live_at_commit;
+    std::vector<std::pair<int,int>> tail_drops;
+
+    // Each tag owns exactly two packet slots. Loading a replacement can
+    // overlap the old reads, but issue waits for every alias to disappear.
+    bool may_issue() {
+        if (!cfg.tags) return obsolete.empty() || cfg.return_path=="tagged";
+        for (const auto& packet : obsolete)
+            if (packet.tag==generation%cfg.tags) {
+                ++tag_wait;
+                return false;
+            }
+        return true;
+    }
+
+    void service_pair(int now, bool draining=false) {
+        if (serviced==now) return;
+        serviced = now;
         const Packet* first = nullptr;
         int old = -1, current = -1;
         auto earlier = [&](const Packet& x) {
@@ -248,19 +267,19 @@ class Stream {
                 current=i;
                 first=&active[i].packet;
             }
-        if (!first || due(*first)>s.cycles) return;
+        if (!first || due(*first)>now) return;
         const auto& mask = cfg.response_ready;
-        const bool ready = mask[s.cycles%mask.size()]=='1';
-        if (cfg.trace) returns.push_back({s.cycles,ready,*first,current<0});
+        const bool ready = mask[now%mask.size()]=='1';
+        if (cfg.trace && !draining) returns.push_back({now,ready,*first,current<0});
         if (current>=0) {
-            active_offer = s.cycles;
+            active_offer = now;
             if (!ready) ++blocked_returns;
             else {
                 active[current].filled = true;
                 if (current>0 && !active.front().filled) ++overtakes;
             }
         } else if (ready) {
-            drops.push_back({first->issued,s.cycles});
+            (draining ? tail_drops : drops).push_back({first->issued,now});
             obsolete.erase(obsolete.begin()+old);
         }
     }
@@ -303,13 +322,15 @@ class Stream {
             // Only the issue cursor reserves lanes. Panel release follows
             // the slower mesh cursor, so copied bytes cannot alias live reads.
             const bool barrier=cfg.stalls && issue_step>step && issue_step%5==2;
-            if (issue_step<=last && active.size()<2 && !barrier &&
-                (obsolete.empty() || cfg.return_path=="tagged")) {
+            if (issue_step<=last && active.size()<2 && !barrier && may_issue()) {
                 auto packet=issue(t,inputs,issue_step,reserved_lanes);
+                if (cfg.tags) packet.tag=generation%cfg.tags;
                 if (!packet.valid()) throw std::logic_error("empty bank round");
                 for (const auto& item : packet.data) reserved_lanes |= 1u<<item.first;
                 if (packet.last) { ++issue_step; reserved_lanes=0; }
                 active.push_back({std::move(packet),false});
+                if (cfg.tags && active.size()+obsolete.size()>std::size_t(2*cfg.tags))
+                    throw std::logic_error("tag capacity exceeded");
                 ++packets;
                 peak_packets=std::max(peak_packets,int(active.size()+obsolete.size()));
                 overlaps+=int(active_offer==s.cycles);
@@ -590,7 +611,7 @@ class Stream {
     void edge() {
         if (cfg.banks) busy[0] = busy[1] = 0;
         if (s.cycles != reset_clock) {
-            if (cfg.credits==2) service_pair();
+            if (cfg.credits==2) service_pair(s.cycles);
             else serve_stale();
             return;
         }
@@ -615,6 +636,7 @@ class Stream {
         if (!cfg.return_path.empty()) stale = std::move(pending);
         cancelled_suffix = int(tail.bytes.size());
         cancelled_prefix = int(prefix.size()) - cursor;
+        if (cfg.tags) cancellations.push_back({cancelled_issue,cancelled_prefix,cancelled_suffix});
         pending = Packet{};
         tail = Beat{};
         prefix.clear();
@@ -898,6 +920,29 @@ public:
 
     const Matrix& initial() const { return previous; }
 
+    Matrix series(const std::vector<Problem>& retries) {
+        if (!cfg.tags || retries.size()!=cfg.resets.size())
+            throw std::invalid_argument("need one replacement per reset");
+        for (const auto& job : retries)
+            if (p.m!=job.m || p.k!=job.k || p.n!=job.n)
+                throw std::invalid_argument("all replacement dimensions must match");
+        for (;;) {
+            try {
+                Matrix result=attempt();
+                if (generation!=int(retries.size()))
+                    throw std::invalid_argument("reset scheduled after publication");
+                // Finish only the asynchronous memory port. Keep the trace,
+                // sink and published cycle count frozen at commit.
+                for (const auto& packet : obsolete) live_at_commit.push_back(packet.issued);
+                for (int now=s.cycles;!obsolete.empty();++now) service_pair(now,true);
+                return result;
+            } catch (const Restart&) {
+                select_job(retries.at(generation-1));
+                reset_clock=generation<int(retries.size()) ? cfg.resets[generation] : -1;
+            }
+        }
+    }
+
     Matrix run(const Problem* replacement, const Problem* update = nullptr) {
         if (cfg.retain != (update != nullptr) || (update && !replacement))
             throw std::logic_error("missing or unexpected update");
@@ -978,13 +1023,30 @@ public:
                 std::vector<int> live;
                 for (const auto& x : obsolete) live.push_back(x.issued);
                 o << R"(],"outstanding":)";
-                ids(live);
+                ids(cfg.tags ? live_at_commit : live);
+                if (cfg.tags) {
+                    o << R"(,"tags":)" << cfg.tags << R"(,"tag_wait":)" << tag_wait
+                      << R"(,"tail_drops":[)";
+                    for (std::size_t i=0;i<tail_drops.size();++i)
+                        o << (i?",":"") << '[' << tail_drops[i].first << ',' << tail_drops[i].second << ']';
+                    o << R"(],"quiet_cycle":)" << (tail_drops.empty()?s.cycles-1:tail_drops.back().second);
+                    o << R"(,"resets":)";
+                    ids(cfg.resets);
+                }
                 o << R"(,"overtakes":)" << overtakes;
             } else o << R"(],"drop":)" << dropped_at << R"(,"outstanding":)" << stale.issued;
             o << R"(,"peak":)" << peak_packets << R"(,"payload_bytes":)"
-              << cfg.credits*(cfg.return_path=="tagged" ? 4 : 2)*std::min(cfg.size,cfg.banks) << '}';
+              << cfg.credits*(cfg.tags ? 2*cfg.tags : (cfg.return_path=="tagged" ? 4 : 2))*std::min(cfg.size,cfg.banks) << '}';
         }
-        if (!cfg.response.empty() && s.resets)
+        if (cfg.tags) {
+            o << R"(,"cancellations":[)";
+            for (const auto& x : cancellations) {
+                if (&x!=&cancellations.front()) o << ',';
+                o << R"({"issued":)" << x.issued << R"(,"prefix":)" << x.prefix
+                  << R"(,"suffix":)" << x.suffix << '}';
+            }
+            o << ']';
+        } else if (!cfg.response.empty() && s.resets)
             o << R"(,"cancelled":{"issued":)" << cancelled_issue
               << R"(,"suffix":)" << cancelled_suffix
               << R"(,"prefix":)" << cancelled_prefix << '}';
@@ -1030,7 +1092,7 @@ public:
             o << R"(,"read_ready":")" << cfg.read_ready
               << R"(","write_ready":")" << cfg.write_ready << '"';
         }
-        o << R"(,"reset_at":)" << reset_clock
+        o << R"(,"reset_at":)" << (cfg.tags ? cfg.reset_at : reset_clock)
           << R"(,"size":)" << cfg.size << R"(,"cache":)" << cfg.cache
           << R"(,"stalls":)" << cfg.stalls << R"(,"order":")" << cfg.order
           << R"(","m":)" << p.m << R"(,"k":)" << p.k << R"(,"n":)" << p.n

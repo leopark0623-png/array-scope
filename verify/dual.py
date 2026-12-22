@@ -52,7 +52,8 @@ def calendar(plan, begin, holds, mask, link):
                 future, group, last = todo[0]
                 barrier = holds and future > step and future % 5 == 2
                 drain = link['policy'] == 'drain' and port and not order
-                if not barrier and not drain:
+                alias = any(i in link.get('blocked', ()) for _,i in port)
+                if not barrier and not drain and not alias:
                     todo.popleft()
                     issue = group
                     live[t] = [[g[0], g[3]] for g in group]
@@ -72,14 +73,26 @@ def audit(run, link, mask):
     pending = deque()
     filled = set()
     aborted, flushed, drops = [], [], []
-    peak = overtakes = 0
+    peak = overtakes = epoch = waited = 0
+    tags = link.get('tags')
+    cuts = link.get('resets', [])
+    owners = {}
+    if 'tags' in link:
+        require(type(tags) is int and 1 <= tags <= 4 and link['policy']=='tagged' and
+                isinstance(cuts,list) and 1 <= len(cuts) <= 32 and
+                all(type(i) is int and 0 <= i < len(run['trace']) for i in cuts) and
+                cuts == sorted(set(cuts)) and cuts[0] == run['reset_at'] and
+                cuts == [i for i,e in enumerate(run['trace']) if e['phase']=='reset'] and
+                len(run.get('cancellations',[])) == len(cuts), 'invalid reset sequence')
     for t, row in enumerate(run['trace']):
         expected = {}
         if row['phase'] == 'reset':
-            require(t == run['reset_at'] and not row.get('grants'), 'invalid reset')
-            require(run['cancelled']['issued'] == next(iter(pending), -1), 'wrong cancellation')
-            aborted = list(memory)
-            flushed = [i for i in pending if i in filled]
+            require((tags or t == run['reset_at']) and not row.get('grants'), 'invalid reset')
+            cancelled = run['cancellations'][epoch] if tags else run['cancelled']
+            require(cancelled['issued'] == next(iter(pending), -1), 'wrong cancellation')
+            aborted.extend(i for i in pending if i in memory)
+            flushed.extend(i for i in pending if i in filled)
+            epoch += 1
             pending.clear()
             filled.clear()
         elif memory:
@@ -101,7 +114,12 @@ def audit(run, link, mask):
             filled.remove(expected['collect'])
         require({k:row[k] for k in ('response','stale','collect') if k in row} == expected,
                 f'wrong return or collection at clock {t}')
+        if tags and any(owners[i] != epoch and owners[i] % tags == epoch % tags for i in memory):
+            require(not row.get('grants'), 'reused live tag')
+            # Before the first issue only. No forced hold at diagonal zero.
+            waited += row['phase']=='stall' and row['step']==0
         if row.get('grants'):
+            owners[t] = epoch
             require(len(pending) < 2 and (link['policy'] == 'tagged' or
                     all(i in pending for i in memory)), 'unavailable read credit')
             pending.append(t)
@@ -109,7 +127,19 @@ def audit(run, link, mask):
             peak = max(peak, len(memory)+len(filled))
     require(not pending, 'uncollected reads')
     slots = 2 if link['policy'] == 'drain' else 4
-    require(link == dict(credits=2, policy=link['policy'], latency=latency, aborted=aborted,
+    extra = {}
+    if tags:
+        slots = 2*tags
+        require(peak <= slots, 'packet capacity exceeded')
+        tail = []
+        t = len(run['trace'])-1
+        for due, sent in sorted((i+latency[i % len(latency)],i) for i in memory):
+            t = max(t+1,due)
+            while mask[t % len(mask)] != '1':
+                t += 1
+            tail.append([sent,t])
+        extra = dict(tags=tags, resets=cuts, tag_wait=waited, tail_drops=tail, quiet_cycle=t)
+    require(link == dict(**extra, credits=2, policy=link['policy'], latency=latency, aborted=aborted,
                          flushed=flushed, drops=drops, outstanding=list(memory), peak=peak,
                          overtakes=overtakes, payload_bytes=slots*2*min(run['size'],run['banking']['count'])),
             'incorrect dual-credit totals')

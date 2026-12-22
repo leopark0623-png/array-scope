@@ -45,10 +45,12 @@ def check(run, jobs, path=None):
                     'unexpected bank grants')
         if handoff(run,event) or event['phase']=='reset':
             if event['phase']=='reset':
-                require(generation==int(retained),'unexpected reset generation')
+                series = 'tags' in run.get('return_path',{})
+                require(generation==int(retained) or (series and generation+1<len(jobs)),
+                        'unexpected reset generation')
                 if link:
-                    link = reservation(run['return_path'],channel['mask'],
-                                       run['cancelled']['issued'],clock+1)
+                    cancelled = run['cancellations'][generation] if series else run['cancelled']
+                    link = reservation(run['return_path'],channel['mask'],cancelled['issued'],clock+1)
             else:
                 require(active is not None and prior==rows*cols-1 and not controls,
                         'incomplete retained result')

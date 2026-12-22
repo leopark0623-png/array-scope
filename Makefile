@@ -77,8 +77,10 @@ viewer: build/late
 	node tests/return_path.cjs
 	node tests/reorder.cjs
 	node tests/credits.cjs
+	node tests/series.cjs
 check: test viewer
 	$(PYTHON) -B tests/late_fault.py
+	$(PYTHON) -B tests/series_fault.py
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:

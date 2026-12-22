@@ -6,6 +6,8 @@
 
 [Bounded reordering](REORDER.md) extends the preloaded probe with independent mesh backpressure, per-diagonal delays and up to four reads per tag.
 
+[Repeated replacement](SERIES.md) bounds outstanding packets by tag count and tracks late discards beyond publication.
+
 [Two read credits](CREDITS.md) allow overlapping bank rounds within a tile and in-order collection after out-of-order returns.
 
 [Shared returns](RETURN_PATH.md) adds a variable-latency bank port to the multi-tile stream. One obsolete packet can survive a restart.
@@ -40,7 +42,7 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--copy-order` | defer | first, defer or idle. Requires a copy width. The three orders coincide without early release |
 | `--read-ready`, `--write-ready` | 1 | Repeating binary masks of 1–64 digits with at least one 1, only in resume mode |
 | `--delays` | 0 | 1 reads per-beat waits after the matrix data. Requires resume mode without masks, reset or replacement. See [bounded service](WAITS.md). |
-| `--replace` | 0 | 1 reads a second problem for reset recovery. Requires resume mode, a fixed order and either a reset clock or a retained update byte trigger |
+| `--replace` | 0 | 1 reads a replacement problem for each requested reset. Requires resume mode, a fixed order and either a reset clock or a retained update byte trigger |
 | `--inspect` | 0 | 1 samples PE registers on MAC and hold clocks. Requires resume and trace. Limit of 200,000 PE samples |
 | `--tap` | 0 | 1 adds [west and north tokens](TAP.md#observation-contract) in a separate boundary array. Requires inspection |
 | `--audit-output` | 0 | 1 records each accepted output byte after storage. Requires replacement and trace. See [bank audit](BANK.md). |
@@ -60,6 +62,8 @@ The [CLI](../src/main.cpp) consumes whitespace-separated decimal integers from s
 | `--retry-caps` | omitted | [Prefetch limits](PRESSURE.md) require a retry table and at least two retry tiles. Supply a comma-separated byte limit for each transition in execution order, for example `2,3,2,3,1`. Supply one shared row or separate all address rows with slashes. Every value must fit the corresponding stage, including unused rows. Zero disables prefetch at that transition. Limits apply to new whole beats only. Output includes the selected `retry_caps` array when enabled |
 | `--repeat-after` | omitted | [Two windows](WINDOWS.md) require 1–6 read bits and a retry table. The second window starts at absolute clock P between the word width and 64 inclusive. Both windows must finish before reset. The observation adds `repeat_after`, `first` and `second`. Its `history` is their bitwise OR. No period or demand check is assumed |
 | `--retry-table` | omitted | Comma-separated slots:stage:wait entries. Requires an update split and event reset. Excludes explicit retry wait and later splits |
+| `--reset-list` | omitted | 1–32 increasing absolute reset clocks separated by commas. Requires replacement, two tagged credits and `--tags`. Excludes `--reset-at` |
+| `--tags` | omitted | 1–4 distinct reusable memory tags for [repeated replacement](SERIES.md) |
 | `--reset-at` | omitted | Single synchronous reset at absolute clock 0–1,000,000,000, only in resume mode |
 
 A fixed schedule visits rows first, columns first, or alternates left-to-right and right-to-left on successive tile rows. A custom path can describe any full permutation. For each origin (i,j), the tile height h and width w are clipped at the output edges. All tiles use the full K dimension.

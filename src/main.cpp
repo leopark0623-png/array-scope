@@ -34,6 +34,19 @@ Config options(int argc, char** argv) {
         else if (key == "--response" && (s=="serial" || s=="elastic")) c.response = s;
         else if (key == "--return-path" && (s=="drain" || s=="tagged")) c.return_path = s;
         else if (key == "--credits") c.credits = number(s,1,2,key);
+        else if (key == "--tags") c.tags = number(s,1,4,key);
+        else if (key == "--reset-list") {
+            std::string_view clocks(s);
+            while (true) {
+                auto comma = clocks.find(',');
+                int t = number(clocks.substr(0,comma),0,1000000000,key);
+                if (c.resets.size()>=32 || (!c.resets.empty() && t<=c.resets.back()))
+                    throw std::invalid_argument("need at most 32 strictly increasing reset clocks");
+                c.resets.push_back(t);
+                if (comma==std::string_view::npos) break;
+                clocks.remove_prefix(comma+1);
+            }
+        }
         else if (key == "--latency") {
             std::string_view times(s);
             while (true) {
@@ -139,6 +152,12 @@ Config options(int argc, char** argv) {
             }
         }
         else throw std::invalid_argument("invalid option or order: "+key);
+    }
+    if (c.tags || !c.resets.empty()) {
+        if (!c.tags || c.resets.empty() || c.reset_at>=0 || !c.replace ||
+            c.credits!=2 || c.return_path!="tagged")
+            throw std::invalid_argument("pair --reset-list and --tags with two tagged credits and replacement");
+        c.reset_at = c.resets.front();
     }
     if (seen.count("--order") && seen.count("--path"))
         throw std::invalid_argument("choose either --order or --path");
@@ -259,14 +278,15 @@ void frame(int cycle, const char* phase, int tile, int step, const Mesh* mesh, i
     cout << "]}";
 }
 
-void run(const Config& cfg, const Problem& p, const Problem* replacement, const Problem* update) {
+void run(const Config& cfg, const Problem& p, const Problem* replacement, const Problem* update,
+         const std::vector<Problem>& retries) {
     if (cfg.resume) {
         Config base = cfg;
         base.stage = 0;
         base.trace = false;
         Plan route = schedule(p,base);
         Stream stream(p,cfg,route);
-        Matrix out = stream.run(replacement,update);
+        Matrix out = cfg.tags ? stream.series(retries) : stream.run(replacement,update);
         stream.report(cout);
         if (cfg.retain) {
             cout << R"(,"initial":)";
@@ -321,7 +341,10 @@ int main(int argc, char** argv) {
         auto cfg = options(argc,argv);
         Problem first = read_problem(), update{}, second{};
         if (cfg.retain) update = read_problem();
-        if (cfg.replace) second = read_problem();
+        std::vector<Problem> retries;
+        if (cfg.tags) {
+            for (std::size_t i=0;i<cfg.resets.size();++i) retries.push_back(read_problem());
+        } else if (cfg.replace) second = read_problem();
         if (cfg.scripted) {
             auto base = cfg;
             base.stage = 0;
@@ -339,7 +362,7 @@ int main(int argc, char** argv) {
         }
         std::string extra;
         if (std::cin >> extra) throw std::invalid_argument("unexpected trailing input");
-        run(cfg, first, cfg.replace ? &second : nullptr, cfg.retain ? &update : nullptr);
+        run(cfg, first, cfg.replace && !cfg.tags ? &second : nullptr, cfg.retain ? &update : nullptr, retries);
         return 0;
     } catch (const std::invalid_argument& e) {
         std::cerr << "Input error: " << e.what() << '\n';

@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can the right answer hide a reset bug?
+
+[Step through clock 14](series.html) in the extracted ZIP. After two resets, an old packet still owns tag 0. A [faulty build](docs/SERIES.md) reuses it early and still computes the correct matrix. The ownership check catches the error. Compare the output commit with the last memory reply across [252 configurations](examples/series.csv).
+
 ## How should a four-tile multiply spend 12 bytes on replies?
 
 [Compare two equal-capacity designs](credits.html) after extracting the ZIP. Spending both slots on reads within one job wins 49 of 64 reset timings. Reserving one for an old reply wins the other 15. [Replay the reversal](docs/CREDITS.md) or check the [four-policy sweep](examples/credits.csv). The comparison counts packet payload only.
@@ -339,6 +343,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Repeated replacement](tests/test_series.py) checks finite tag reuse, obsolete traffic and memory quiescence. The [fault test](tests/series_fault.py) catches an early issue with an unchanged final matrix. The [viewer checks](tests/series.cjs) cover 1,058 clocks on 12 timelines.
 - [Two-credit tests](tests/test_credits.py) check physical reads, in-order collection and replacement at 160 reset positions per policy plus 96 seeded cases. The [viewer checks](tests/credits.cjs) compare eight captures with 3,165 simulated clocks.
 - [Deadline checks](tests/test_robust.py) compare every one of the 57,600 demo combinations with C++ and with the browser table. [Viewer tests](tests/uncertainty.cjs) check all four buffer sizes at 30 deadlines and 20 offsets.
 - [Phase checks](tests/test_phase.py) compare the resumable scheduler with 43,920 compiled C++ permutations and 48 randomized CLI replays. The [four-run viewer](tests/phase.cjs) covers all 54 offsets.

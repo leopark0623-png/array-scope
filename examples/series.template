@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · After commit</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f4;color:#162e43;font:16px/1.45 system-ui,"DejaVu Sans",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(960px,94%);margin:26px auto}
+nav,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+nav{border-bottom:1px solid #aabbc6;padding:0 0 10px}
+a{color:#13527b;margin-right:10px}
+h1{font-size:clamp(28px,5vw,43px);line-height:1.14;letter-spacing:-.04em;margin:18px 0 8px}
+h2{font-size:20px;margin:0}
+p{margin:8px 0}
+section{background:white;padding:20px;border-radius:12px;border:1px solid #c9d6dd;margin:14px 0}
+button{border-radius:6px;background:white;color:inherit;border:1px solid #9eb4bd;font:inherit;padding:6px 10px;margin:3px 1px;cursor:pointer}
+button:hover{background:#eaf0f6}
+button[aria-pressed=true]{background:#142e44;color:white}
+input{width:100%;accent-color:#1955b0;margin:12px 0}
+small{font-size:14px}
+.label{font:700 13px monospace;text-transform:uppercase;letter-spacing:.09em}
+.line{display:grid;grid-template-columns:145px 1fr 116px;align-items:center;margin:8px 0}
+.bar{display:flex;height:20px;background:#eaf0f3;border-radius:4px;overflow:hidden}
+.bar i,.blue{background:#235ca9}
+.bar span,.amber{background:repeating-linear-gradient(120deg,#f2b755,#f2b755 5px,#ffcf7f 5px,#ffcf7f 8px)}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:4px}
+.legend{margin-right:10px}
+.cost{text-align:right}
+#explain{border-left:4px solid #d48b23;background:#fff5e4;padding:10px;margin:12px 0 0}
+#edge{background:#142e44;color:white;padding:12px;border-radius:8px;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid>div{background:#edf3f7;border-radius:7px;padding:10px}
+.grid b{display:block;font-size:18px}
+#slots{padding:10px 0;font:15px/1.6 monospace;overflow-wrap:anywhere}
+#note{color:#365364}
+@media(max-width:640px){section{padding:12px}.line{grid-template-columns:1fr auto}.bar{grid-column:1/3;grid-row:2;margin-top:4px}.grid{grid-template-columns:1fr}.grid b{float:right;font-size:16px}button{padding:5px 8px}nav div{margin-top:6px}main{margin:14px auto}}
+</style>
+<body><main>
+<nav><b class="label">ArrayScope / Reset recovery</b><div><a href="docs/SERIES.md">Experiment</a><a href="examples/series.csv" download>CSV</a><a href="credits.html">Read credits</a></div></nav>
+<h1>When is memory quiet again?</h1>
+<p>Two resets cancel two jobs. The third publishes a signed matrix while old replies may still be in flight. Each tag reserves space for two packets, four payload bytes in this example.</p>
+<section>
+<div class="row"><h2>Compare tag counts</h2><label for="delay" id="label"></label></div>
+<input type="range" id="delay" min="2" max="64" value="9">
+<div class="row"><small><span class="legend"><i class="blue"></i>Through commit</span><span class="legend"><i class="amber"></i>Late replies</span></small><small>Commit / quiet edge</small></div>
+<div class="line"><b>1 tag · 4 B</b><div class="bar"><i id="c1"></i><span id="q1"></span></div><b class="cost" id="v1"></b></div>
+<div class="line"><b>2 tags · 8 B</b><div class="bar"><i id="c2"></i><span id="q2"></span></div><b class="cost" id="v2"></b></div>
+<div class="line"><b>3 tags · 12 B</b><div class="bar"><i id="c3"></i><span id="q3"></span></div><b class="cost" id="v3"></b></div>
+<div class="line"><b>4 tags · 16 B</b><div class="bar"><i id="c4"></i><span id="q4"></span></div><b class="cost" id="v4"></b></div>
+<p id="explain"></p>
+<small>Each bar starts at clock 0. The longest bar sets the scale for this delay. Delay D applies at phase 2 and D − 1 at phase 3 of a repeating 64-clock schedule.</small>
+</section>
+<section>
+<div class="row"><h2>Replay selected delays</h2><div><button id="d9">D = 9</button><button id="d32">D = 32</button><button id="d64">D = 64</button></div></div>
+<div class="row"><div><button id="t1">1 tag</button><button id="t2">2 tags</button><button id="t3">3 tags</button><button id="t4">4 tags</button></div><b id="case"></b></div>
+<div class="row" id="edge"><strong id="time"></strong><span id="phase"></span></div>
+<input id="tick" type="range" min="0" aria-label="Replay clock">
+<div class="row"><div><button id="prev">-1</button><button id="next">+1</button></div><div><button id="wrap">Reset 2</button><button id="commit">Commit</button><button id="quiet">Quiet</button></div></div>
+<div class="grid">
+<div>Read issue<b id="issue"></b></div>
+<div>Return port<b id="port"></b></div>
+<div>Collected<b id="take"></b></div>
+</div>
+<div id="slots"></div>
+<p id="note"></p>
+<small>Packet IDs are issue clocks. T is the physical tag. The replay shows state after the edge. After commit only accepted discards are recorded.</small>
+</section>
+<footer><small>Offline C++ simulation · synthetic INT8 inputs · two output tiles · absolute reset clocks 4 and 9. Storage excludes metadata and control logic.</small></footer>
+</main>
+<script type="application/json" id="captures">SERIES_DATA</script>
+<script>
+const el=k=>document.getElementById(k);
+const put=(k,v)=>el(k).textContent=v;
+const press=(k,v)=>el(k).setAttribute('aria-pressed',String(v));
+const data=JSON.parse(el('captures').textContent);
+const preset=[9,32,64];
+const names={L:'Load',S:'Mesh stall',M:'Mesh advance',W:'Store',K:'Commit',R:'Reset'};
+let delay=9,tags=2,clock=14;
+function plot(d){
+ const group=data.sweep[d-2],end=Math.max(...group.map(r=>r[1]))+1;
+ put('label','Delay D = '+d+' clocks');
+ el('delay').value=d;
+ group.forEach(([c,q],i)=>{
+  put('v'+(i+1),c+' / '+q);
+  el('c'+(i+1)).style.width=(100*(c+1)/end)+'%';
+  el('q'+(i+1)).style.width=(100*(q-c)/end)+'%';
+ });
+ const [c,q,w]=group[1];
+ put('explain','With two tags, reuse blocks issue for '+w+' clocks across both restarts. '+
+  (q===c?'The port is quiet at commit.':'The port becomes quiet '+(q-c)+' clocks after commit.'));
+}
+function draw(t){
+ const run=data.cases[delay][tags-1], [end,quiet]=data.sweep[delay-2][tags-1];
+ clock=Math.min(quiet,Math.max(0,t));
+ el('tick').max=quiet;el('tick').value=clock;
+ put('time','Clock '+clock+' / '+quiet);
+ put('case','Replay D = '+delay+' · '+tags+(tags===1?' tag':' tags'));
+ const slots=new Map();
+ for(let i=0;i<=clock;i++){
+  if(i===4||i===9)for(const [k,v] of slots)if(v.filled)slots.delete(k);
+  const e=run.events[i];
+  if(!e)continue;
+  const [g,id,ready,old,take]=e;
+  if(ready){if(old)slots.delete(id);else slots.get(id).filled=true}
+  if(take!=null)slots.delete(take);
+  if(g!=null)slots.set(i,{g,filled:false});
+ }
+ for(const [i,at] of run.tail)if(at<=clock)slots.delete(i);
+ const drop=run.tail.find(r=>r[1]===clock);
+ const [g,id,ready,old,take]=run.events[clock]||[];
+ const gen=+(clock>=4)+(clock>=9);
+ put('phase',clock>end?'After commit':names[run.phases[clock]]);
+ put('issue',g==null?'—':'#'+clock+' · T'+g%tags);
+ put('port',drop?'Drop #'+drop[0]:clock>end?'No discard':id==null?'—':(ready?(old?'Drop ':'Accept '):'Hold ')+'#'+id);
+ put('take',take==null?'—':'#'+take);
+ const desc=Array.from(slots,([k,v])=>'#'+k+' T'+v.g%tags+' '+(v.g<gen?'obsolete':v.filled?'buffered':'pending'));
+ put('slots',desc.join(' / ')||'No occupied slots');
+ const alias=Array.from(slots.values()).some(v=>v.g<gen&&v.g%tags===gen%tags);
+ put('note',clock>=end?'Output [−32512, −510] is visible. '+(clock===quiet?'The port is quiet.':'Old replies still need service.'):
+  alias?'Generation '+gen+' needs tag '+gen%tags+'. New reads must wait for the last obsolete packet with this tag.':
+  'Generation '+gen+' can use tag '+gen%tags+' without aliasing any old reply.');
+}
+function replay(d,n,t){
+ delay=d; tags=n;
+ for(const k of preset)press('d'+k,k===d);
+ for(let k=1;k<=4;k++)press('t'+k,k===n);
+ draw(t);
+}
+el('delay').oninput=e=>plot(+e.target.value);
+for(const d of preset)el('d'+d).onclick=()=>{plot(d);replay(d,tags,14)};
+for(let k=1;k<=4;k++)el('t'+k).onclick=()=>replay(delay,k,clock);
+el('tick').oninput=e=>draw(+e.target.value);
+el('prev').onclick=()=>draw(clock-1);
+el('next').onclick=()=>draw(clock+1);
+el('wrap').onclick=()=>draw(9);
+el('commit').onclick=()=>draw(data.sweep[delay-2][tags-1][0]);
+el('quiet').onclick=()=>draw(data.sweep[delay-2][tags-1][1]);
+plot(9);replay(9,2,14);
+</script>
+</body></html>
