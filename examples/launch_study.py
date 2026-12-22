@@ -36,8 +36,10 @@ def stimulus(n,flight,mask,cut,guard,bits,rotate,holds=()):
     return raw,flags
 
 
-def capture(binary,n,flight,mask,cut,guard,bits,rotate,holds=()):
+def capture(binary,n,flight,mask,cut,guard,bits,rotate,holds=(),*,predict=None):
     raw,flags = stimulus(n,flight,mask,cut,guard,bits,rotate,holds)
+    if predict is not None:
+        flags.extend(['--predict-from',str(predict[0]),'--probe-every',str(predict[1])])
     run = json.loads(subprocess.check_output([binary,*flags],input=raw,text=True,timeout=15))
     jobs = stores.jobs_from(raw,3 if cut else 2)
     wire.check(run)
@@ -47,7 +49,7 @@ def capture(binary,n,flight,mask,cut,guard,bits,rotate,holds=()):
     require(not any(audit[k] for k in ('first_store','visible_errors','snapshot_drift')),
             'store mismatch')
     expected = sum(x*y for x,y in zip(A[:n],B[:n]))+(len(jobs)-1)*B[0]
-    require(run['c']==[[expected]] and run.get('defer_issue',[])==list(holds),'bad result or replay')
+    require(run['c']==[[expected]] and (predict is not None or run.get('defer_issue',[])==list(holds)),'bad result or replay')
     # Track each reservation until transfer. A flushed, buffered reply has
     # already transferred and keeps its deadline even though it never collects.
     slots,ends,collects = {},{},{}

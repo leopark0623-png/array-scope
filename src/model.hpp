@@ -16,6 +16,7 @@ struct Config {
     int lifetime = 0, sequence_bits = 0;
     int echo = 0, echo_delay = 0, echo_count = 1;
     std::string echo_policy = "batch";
+    int predict_from = -1, probe_every = 0;
     int reset_budget = 0;
     std::vector<int> resets, defer_issue;
     std::string return_path;

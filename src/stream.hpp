@@ -243,6 +243,31 @@ class Stream {
         const char* decision;
     };
     std::vector<Attempt> attempts;
+    // Only completed live transfers train this issue policy. Zero means cold.
+    struct Predictor {
+        int delay[2] = {}, candidates = 0;
+        bool force_grant = false;
+
+        void train(int issued, int now) {
+            delay[issued%2] = std::min(7,now-issued);
+        }
+
+        bool wait(int now, int interval) {
+            if (force_grant) {
+                force_grant = false;
+                return false;
+            }
+            int next = delay[1-now%2];
+            if (!next || delay[now%2]<=next+1) return false;
+            if (interval && ++candidates==interval) {
+                candidates = 0;
+                return false;
+            }
+            force_grant = true;
+            return true;
+        }
+    } predictor;
+    std::vector<int> predicted;
     std::size_t deferred = 0;
     std::vector<int> live_at_commit;
     std::vector<std::pair<int,int>> tail_drops;
@@ -290,6 +315,8 @@ class Stream {
             if (&credit!=&active.front() && !active.front().filled) ++overtakes;
             for (std::size_t i=0;i<p.data.size();++i)
                 p.data[i].second.value=reply.lanes.at(i).second;
+            if (cfg.predict_from>=0 && p.issued>=cfg.predict_from)
+                predictor.train(p.issued,now);
             credit.filled=true;
             return false;
         }
@@ -419,6 +446,7 @@ class Stream {
     }
 
     void cancel_pair() {
+        predictor = Predictor{};
         if (cfg.wire) receiver.cancel();
         if ((cfg.echo_policy=="reserve" || cfg.echo_policy=="paced") && replay_pending() &&
             (copy_start<0 || int(windows.size())+1<cfg.echo_count))
@@ -467,8 +495,14 @@ class Stream {
             const bool eligible=issue_step<=last && active.size()<2 && !barrier && may_issue();
             // The replay may suppress a legal reservation only. Service and
             // in-order collection on this edge have already happened.
-            const bool skip=eligible && deferred<cfg.defer_issue.size() && cfg.defer_issue[deferred]==s.cycles;
+            bool skip=eligible && deferred<cfg.defer_issue.size() && cfg.defer_issue[deferred]==s.cycles;
             if (skip) ++deferred;
+            if (eligible && cfg.predict_from>=0 && s.cycles>=cfg.predict_from &&
+                predictor.wait(s.cycles,cfg.probe_every)) {
+                if (predicted.size()>=512) throw std::invalid_argument("prediction exceeds replay limit");
+                predicted.push_back(s.cycles);
+                skip=true;
+            }
             const bool grant=eligible && !skip;
             if (cfg.audit_issue && issue_step<=last) {
                 // Observe after collection, before the new credit is occupied.
@@ -1336,10 +1370,13 @@ public:
             }
             o << ']';
         }
-        if (!cfg.defer_issue.empty()) {
+        if (cfg.predict_from>=0)
+            o << R"(,"predict_from":)" << cfg.predict_from << R"(,"probe_every":)" << cfg.probe_every;
+        const auto& holds = cfg.predict_from>=0 ? predicted : cfg.defer_issue;
+        if (!holds.empty()) {
             o << R"(,"defer_issue":[)";
-            for (std::size_t j=0;j<cfg.defer_issue.size();++j)
-                o << (j ? "," : "") << cfg.defer_issue[j];
+            for (std::size_t j=0;j<holds.size();++j)
+                o << (j ? "," : "") << holds[j];
             o << ']';
         }
         if (cfg.audit_issue) {

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Learning when to wait</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f6;color:#142e43;font:16px/1.46 system-ui,Arial,sans-serif}
+main{max-width:940px;margin:auto;padding:22px 16px}
+header,footer,.controls,.row,.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header{font:600 14px monospace;letter-spacing:.05em}
+a{color:#046460;text-underline-offset:3px}
+h1{font-size:clamp(26px,5vw,38px);letter-spacing:-.04em;line-height:1.12;margin:20px 0 8px}
+h2{font-size:18px;margin:0}
+p{margin:6px 0 12px}
+p,footer{color:#40596f;font-size:15px}
+section,article{background:white;border:1px solid #cedae3;border-radius:12px;padding:16px}
+section{margin:14px 0}
+label{font-size:14px;font-weight:650}
+select,button{font:inherit;background:white;color:inherit;border:1px solid #92a8ba;border-radius:6px;padding:8px;cursor:pointer}
+select{width:100%;margin:4px 0 0}
+button{font-size:14px;font-weight:650}
+button:hover{background:#16344b;color:white}
+button:disabled{opacity:.45}
+.metric{display:grid;grid-template-columns:92px 1fr 42px;align-items:center;gap:10px;margin:7px 0;font-size:14px}
+.metric b{text-align:right}
+.rail{background:#edf2f6;height:13px;border-radius:3px}
+.rail div{height:100%;border-radius:3px}
+.rail span{display:block;height:100%;border-radius:3px}
+.immediate{background:#586e82}.feedback{background:#006f67}.probe{background:#355ab1}.offline{background:#82559a}
+#cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+article{border-top:4px solid #006f67}
+article+article{border-color:#355ab1}
+.track{position:relative;background:#e8eff6;height:20px;margin:10px 0}
+.track i,.track b{position:absolute;top:0;bottom:0;border-right:1px solid white;background:#255580}
+.track .defer{background:#c45511}
+.track .sample{background:#008472}
+.track b{background:transparent;outline:2px solid #102332;z-index:1}
+strong,output,.metric{font-variant-numeric:tabular-nums}
+output{min-width:82px;font-weight:bold}
+input{accent-color:#006f67;flex:1;min-width:90px}
+.action{font-weight:bold;font-size:17px}
+#note{font-size:16px;margin:10px 0 0}
+#config,footer,small{font-size:14px}
+footer{margin-top:18px}
+@media(max-width:640px){#cards{grid-template-columns:1fr}main{padding:14px 12px}section,article{padding:12px}.metric{grid-template-columns:80px 1fr 34px}input{width:100%;flex-basis:100%}}
+</style>
+</head>
+<body>
+<main>
+<header>ARRAYSCOPE / MEMORY<a href="launch.html">Offline replay</a></header>
+<h1>Can past replies predict the next read?</h1>
+<p>Two controllers learn from completed transfers. Feedback waits when the other clock parity looks faster. Probe issues anyway on every fourth proposed wait. Only the offline search knows future delays.</p>
+<label for="pick">Synthetic dot product</label>
+<select id="pick">
+<option value="492">#492 · Largest saving</option>
+<option value="262">#262 · Worst relative loss</option>
+<option value="404">#404 · Constant flight, late acceptance</option>
+<option value="463">#463 · Probing helps</option>
+<option value="480">#480 · Probing hurts</option>
+<option value="448">#448 · Phase reversal</option>
+<option value="242">#242 · Reset and reload</option>
+<option value="432">#432 · Match the offline minimum</option>
+</select>
+<section>
+<div class="head"><h2>Job length in clocks</h2><strong id="delta"></strong></div>
+<div id="bars"></div>
+<p id="note"></p>
+<p id="config"></p>
+</section>
+<div class="controls">
+<output id="stamp" for="clock"></output>
+<input id="clock" type="range" aria-label="Absolute clock">
+<button id="prev" aria-label="Previous clock">-1</button>
+<button id="next" aria-label="Next clock">+1</button>
+<button id="jump">Next wait or probe</button>
+</div>
+<p>Blue marks an issue, orange a wait and green a probe. A blank clock has no eligible request. Each estimate is the last observed delay for an even or odd launch, capped at seven clocks.</p>
+<div id="cards"></div>
+<footer><a href="docs/PREDICT.md">Method and limits</a><a href="examples/predict.csv">All 504 cases</a><a href="README.md">Project guide</a></footer>
+</main>
+<script type="application/json" id="records">PREDICTION_DATA</script>
+<script>
+const el=id=>document.getElementById(id), data=JSON.parse(el('records').textContent);
+const pick=el('pick'), clock=el('clock');
+const names=['Immediate','Feedback','Probe','Offline'];
+const actions={issue:'Issue',forced:'Issue after waiting',probe:'Probe now',defer:'Wait one clock'};
+const notes={
+  492:'The two flight times alternate. Waiting for an odd clock can save several cycles even when the receiver stalls.',
+  262:'A three-clock pattern fools the two-entry predictor. Term 7 slips from clock 21 to 22 and transfers at 28 instead of 24.',
+  404:'Flight always takes one clock. At 16, earlier backpressure makes even launches look slow. Waiting pushes the transfer from 17 to 20.',
+  463:'A probe at 35 changes the issue sequence before the pattern reverses at 44. Follow the two controllers after the change.',
+  480:'The probe at 30 sends a read into the slow phase. One probe changes the schedule for the remaining terms.',
+  448:'The faster parity changes at 32. Both policies fall behind immediate issue.',
+  242:'A reset at 10 discards buffered data. Both controllers start with empty delay estimates after reload.',
+  432:'Once both estimates are known, Feedback waits on odd clocks and reaches the offline minimum.'
+};
+let begin,end,events;
+function draw(){
+  const [r,tracks,logs]=data[pick.value],t=+clock.value;
+  el('stamp').textContent='Clock '+t;
+  el('prev').disabled=t===begin;
+  el('next').disabled=t===end;
+  const style=x=>'left:'+100*(x-begin)/(end-begin+1)+'%;width:'+100/(end-begin+1)+'%';
+  el('cards').innerHTML=logs.map((log,j)=>{
+    const entry=log.find(e=>e[0]===t);
+    const bars=log.map(([x,,,a])=>'<i class="'+(a==='probe'?'sample':a)+'" style="'+style(x)+'"></i>').join('');
+    let action=t>=r[10+j]?'Finished':'No eligible read',detail='';
+    if(entry){
+      const [,now,later,a]=entry;
+      action=actions[a];
+      detail='This parity '+(now||'unknown')+' · Other '+(later||'unknown');
+    }
+    const terms=tracks[j+1];
+    const q=terms.findIndex(e=>e[0]===t);
+    const k=terms.findIndex(e=>e[1]===t);
+    const line=k<0?'No transfer':'Term '+(k+1)+' transferred after '+(t-terms[k][0])+(t-terms[k][0]===1?' clock':' clocks');
+    return '<article><div class="row"><h2>'+names[j+1]+'</h2><span>'+r[10+j]+' clocks</span></div>'+
+      '<div class="track">'+bars+'<b style="'+style(t)+'"></b></div>'+
+      '<div class="action">'+action+(q<0?'':' · term '+(q+1))+'</div><small>'+detail+'</small><p>'+line+'</p></article>';
+  }).join('');
+}
+function choose(){
+  const [r,tracks,logs]=data[pick.value];
+  begin=r[5]+1+r[1]/2;
+  const max=Math.max(...r.slice(9,13));
+  end=max-1;
+  events=Array.from(new Set(logs.flat().filter(e=>['defer','probe'].includes(e[3])).map(e=>e[0]))).sort((a,b)=>a-b);
+  clock.min=String(begin);clock.max=String(end);
+  clock.value=String(({262:21,404:16,463:35,480:30,448:32,242:16})[r[0]]||events[0]||begin);
+  el('jump').disabled=!events.length;
+  el('bars').innerHTML=names.map((name,j)=>'<div class="metric">'+name+
+      '<div class="rail"><span class="'+name.toLowerCase()+'" style="width:'+100*r[j+9]/max+'%"></span></div><b>'+r[j+9]+'</b></div>').join('');
+  let d=r[9]-r[10];
+  el('delta').textContent='Feedback '+(d>0?'saves '+d:d<0?'costs '+(-d):'ties')+(d?' clocks':'');
+  el('note').textContent=notes[r[0]];
+  el('config').textContent=r[1]+' terms · Flight '+r[2]+(r[3]?' reversed at '+r[3]+' every 64 clocks':'')+
+    ' · Ready '+r[4]+' · Guard '+r[6]+' · '+(2<<r[7])+' keys · '+(r[8]?'Rotating':'Fixed')+' slots';
+  draw();
+}
+pick.onchange=choose;clock.oninput=draw;
+el('prev').onclick=()=>{clock.value=String(Math.max(begin,+clock.value-1));draw()};
+el('next').onclick=()=>{clock.value=String(Math.min(end,+clock.value+1));draw()};
+el('jump').onclick=()=>{clock.value=String(events.find(x=>x>+clock.value)||events[0]);draw()};
+pick.value='492';choose();
+</script>
+</body>
+</html>

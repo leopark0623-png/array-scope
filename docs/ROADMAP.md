@@ -222,7 +222,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Chronological transfer bounds and exact replay](LAUNCH.md) cover the [22 versus 23 counterexample](../tests/test_rotation.py). Hold the prefix fixed and allow only deliberate waits after restart. The bound meets the shortest replay in 401 of 432 synthetic cases. Preserve the four-clock gap in case 2, the flushed reply in case 242 and the 114 to 84 clock example in case 432.
 
-Next, compare a causal decision rule against immediate issue and the offline optimum. Learn from completed reads only. Shift the flight phase without warning, count regressions and record the worst slowdown and the storage cost of the predictor. Keep reset history, masks and slot priority fixed within each comparison.
+## Verified milestone — feedback under backpressure
+
+[Completion-based prediction](PREDICT.md) improves 240 of 504 synthetic jobs and regresses on 60. Keep immediate issue as the default. Preserve case 404, where a constant flight and blocked acceptance add three clocks, and cases 463 and 480, where probing has opposite effects.
+
+Next, estimate time to first offer separately from time spent waiting for acceptance. Keep training at transfer, account for the extra state per slot and distinguish a held offer from an unseen reply behind another request. Recheck the six constant-flight regressions, phase reversals and held replies interrupted by reset. Use a separate set of patterns to check for overfitting.
 
 ## Next experiment — hardware comparison and capture quality
 

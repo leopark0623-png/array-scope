@@ -2,6 +2,12 @@
 
 [Back to ArrayScope](../README.md)
 
+## Causal issue prediction
+
+Add `--predict-from 1` to a guarded two-credit wire run with issue audit enabled. The argument is an absolute enable edge from 0 to 1,000,000,000. Earlier issues never train the policy. Reset clears learned state. Set `--probe-every 4` to issue every fourth proposed wait, or use the default 0 for pure feedback. This mode excludes echo injection and manual deferrals. Without prediction or replay, eligible requests still issue immediately.
+
+JSON includes `predict_from` and `probe_every`. If waits occur, `defer_issue` records their absolute clocks for manual replay. The 513th wait rejects the run to keep the list replayable. See the [decision rule and experiments](PREDICT.md).
+
 ## Replay deliberate issue deferrals
 
 Use `--defer-issue 16,19,22,25` to reproduce the decisions in [case 242](LAUNCH.md) with its matching stimulus. Supply 1–512 strictly increasing, comma-separated absolute clocks from 0 through 1,000,000,000. This requires a guarded wire run with `--lifetime`, `--wire 1 --trace 1 --inspect 1 --audit-issue 1` and their usual prerequisites.
