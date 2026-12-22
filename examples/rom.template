@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Policy storage · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf2f5;color:#122e42;margin:0;font:16px/1.5 system-ui,Arial,sans-serif}
+main{width:min(960px,100%);margin:auto;padding:28px 20px}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,small,label{font:700 13px monospace;letter-spacing:.03em}
+a{color:#006758}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.1;letter-spacing:-.04em;margin:25px 0 12px}
+h2{font-size:20px;margin:0}
+p{margin:8px 0;color:#425769}
+nav{justify-content:start;margin:20px 0 12px}
+button,select{background:white;color:inherit;cursor:pointer;padding:9px 12px;border:1px solid #93aaba;border-radius:7px;font:inherit}
+button:hover{background:#12374c;color:white}
+section{padding:22px;border:1px solid #cbd9e0;border-radius:14px;background:white;margin-bottom:14px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+input{display:block;accent-color:#047865;width:100%;margin:12px 0}
+#choice{padding:10px 14px;background:#e4f6f2;color:#075e53;margin-top:8px;border-left:4px solid #14796e}
+#gap{background:#fff0d9;color:#863b0c;padding:6px 10px;border-radius:8px;font-weight:bold}
+.row{margin:14px 0;display:grid;grid-template-columns:145px 1fr 70px;align-items:center;gap:12px}
+.row strong{text-align:right}
+.track{background:#edf2f5;height:20px;border-radius:4px;position:relative}
+.bar{height:100%;border-radius:4px;background:#118275}
+.over .bar{background:#ac522a}
+.mark{position:absolute;height:28px;top:-4px;border-right:2px dashed #163448}
+.row small{display:block;font-size:12px;color:#546a7a}
+code{overflow-wrap:anywhere}
+@media(max-width:600px){main{padding:16px 10px}section{padding:14px}.controls{grid-template-columns:1fr;gap:4px}.row{grid-template-columns:1fr auto;gap:6px}.track{grid-row:2;grid-column:1/3}.row small{display:inline;margin-left:8px}nav{gap:5px}button,select{font-size:14px}}
+</style>
+<body><main>
+<header>ARRAYSCOPE / ISSUE CONTROL <a href="preview.html">READY timing</a></header>
+<h1>Do fewer states save bytes?</h1>
+<p>Try 28 and 29 bytes with family 15. A branch can share its destination with another branch, but storing the address costs bits. Removing paths that never wait has a different effect.</p>
+<nav><button id="limit">15 · Budget</button><button id="cost">63 · Pointer cost</button><button id="miss">101 · Late fallback</button><select id="pick" aria-label="Workload family"></select></nav>
+<section>
+<div class="controls">
+<label><span id="advance"></span><input id="lead" type="range" min="0" max="8" step="1" value="5"></label>
+<label><span id="bytes"></span><input id="budget" type="range" min="0" step="1" value="29"></label>
+</div>
+<div class="line"><h2>Serialized controller sizes</h2><strong id="gap"></strong></div>
+<div id="plot"></div>
+<p>Green fits the budget. Rust exceeds it. A dashed line marks the limit within the chart. All four formats make the same issue decisions here.</p>
+<div id="choice" aria-live="polite"></div>
+<p>Best fit considers all nine preview settings in this family. Ties favor less preview, then fewer bytes. The selected preview stays fixed for inspection.</p>
+</section>
+<section>
+<h2>Change one READY bit</h2>
+<p id="flip"></p><strong id="compare"></strong>
+<p>On a missing observation the controller stops requesting waits. The port still enforces its credit and reuse rules. Earlier waits can affect the outcome. The first miss refers to the original tree.</p>
+<code id="cmd"></code>
+</section>
+<p>Simulated clocks and encoded bytes · <a href="docs/POLICY_ROM.md">Format and limits</a> · <a href="examples/policy_rom.csv">Data</a></p>
+</main>
+<script id="records" type="application/json">ROM_DATA</script>
+<script>
+const el=id=>document.getElementById(id),rows=JSON.parse(el('records').textContent);
+const pick=el('pick'),budget=el('budget'),lead=el('lead');
+const names=['Tree','Merged','Pruned DAG','Pruned tree'];
+const label=k=>k===63?'full schedule':k+' ahead';
+function draw(){
+ const id=+pick.value,cap=+budget.value,family=rows.slice(id*9,id*9+9),r=family[+lead.value];
+ el('advance').textContent='READY · '+label(r[1]);
+ el('bytes').textContent='Budget · '+cap+' B';
+ el('gap').textContent='Worst gap +'+r[18]+' clocks';
+ const peak=Math.max(r[4],r[7],r[10],r[13]);
+ const marker=cap<=peak?'<i class="mark" style="left:'+100*cap/peak+'%"></i>':'';
+ el('plot').innerHTML=names.map((name,j)=>{
+   const i=2+3*j,n=r[i+2];
+   return '<div class="row '+(n>cap?'over':'fits')+'"><div>'+name+'<small>'+r[i]+' states · '+r[i+1]+' edges</small></div><div class="track">'+marker+'<div class="bar" style="width:'+100*n/peak+'%"></div></div><strong>'+n+' B</strong></div>';
+ }).join('');
+ const options=[];
+ for(const row of family)names.forEach((name,j)=>{
+   const n=row[4+j*3];
+   if(n<=cap)options.push({gap:row[18],k:row[1],n,name});
+ });
+ const best=options.sort((a,b)=>a.gap-b.gap||a.k-b.k||a.n-b.n)[0];
+ el('choice').textContent=best?'Best fit · '+best.name+' · '+best.n+' B · '+label(best.k)+' · worst gap +'+best.gap+' clocks':'No tested encoding fits this budget.';
+ el('flip').textContent='Memory A, RX 1. Flip clock '+r[14]+'. First miss at clock '+r[15]+'.';
+ el('compare').textContent='With fallback '+r[16]+' clocks · Immediate issue '+r[17]+' clocks';
+ el('cmd').textContent='python3 -B examples/preview_study.py --capture '+id;
+}
+function choose(id,k,cap){
+ pick.value=String(id);lead.value=String(k);budget.value=String(cap);draw();
+}
+pick.innerHTML=rows.filter(r=>r[1]===0).map(r=>'<option value="'+r[0]+'">Family '+r[0]+'</option>').join('');
+budget.max=Math.max(...rows.map(r=>Math.max(r[4],r[7],r[10],r[13])));
+el('limit').onclick=()=>choose(15,5,29);
+el('cost').onclick=()=>choose(63,4,170);
+el('miss').onclick=()=>choose(101,5,40);
+pick.onchange=budget.oninput=lead.oninput=draw;
+el('limit').onclick();
+</script></body></html>

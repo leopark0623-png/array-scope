@@ -3,7 +3,7 @@ CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
 .PHONY: all test demo check clean viewer
 all: build/arrayscope build/late build/probe build/replay
-build/preview: tests/preview.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/preview: tests/preview.cpp src/policy_rom.hpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 build/late: src/late.cpp src/model.hpp
@@ -116,6 +116,7 @@ viewer: build/late
 	node tests/regret.cjs
 	node tests/refresh.cjs
 	node tests/preview.cjs
+	node tests/rom.cjs
 check: test viewer
 	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py

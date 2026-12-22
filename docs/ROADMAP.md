@@ -246,7 +246,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [READY preview](PREVIEW.md) separates memory and receiver uncertainty. A common C++ decision tree runs against four combinations per family and preview setting. Full receiver knowledge helps 18 of 120 families. Preserve the five-clock threshold in family 15 and the seven-clock residual in 101.
 
-Next, merge identical decision subtrees and measure the storage needed for each preview width. Compare the reduced controller with the original tree on every observed path. Exercise unseen observations and define a safe fallback before using it outside the test driver.
+## Verified milestone — packed issue controllers
+
+[Four policy layouts](POLICY_ROM.md) preserve issue decisions across 4,320 scheduled and 1,080 perturbed runs per layout. The pruned tree uses 47.5% fewer serialized bytes in aggregate than the original tree. Keep family 67 at lead 7 as a case where a pruned DAG wins, and family 101 at lead 5 as a late fallback regression.
+
+Next, account for lookup cost. Compare the current row scan with state-indexed access, including directory bytes and worst-case comparisons per decision. Check missed observations and short jobs before assuming a lookup fits one clock.
 
 ## Next experiment — hardware comparison and capture quality
 

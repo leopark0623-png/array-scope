@@ -1,5 +1,6 @@
 // Execute a shared decision tree directly on the C++ model's return port.
-#include "../src/stream.hpp"
+#include "../src/policy_rom.hpp"
+#include <memory>
 #include <iostream>
 #include <map>
 #include <tuple>
@@ -45,14 +46,28 @@ static Problem job(int n,int generation) {
     return p;
 }
 
-int main() {
+int main(int argc,char** argv) {
     try {
         Config c;
         int n,cut,lead,count;
         check(bool(std::cin>>n>>cut>>c.lifetime>>c.sequence_bits>>c.rotate_slots>>lead>>count));
         check((n==4 || n==8) && (!cut || cut==2+n/2) &&
               c.lifetime>=1 && c.lifetime<=64 && c.sequence_bits>=0 && c.sequence_bits<=3);
-        Tree policy(lead,count);
+        std::unique_ptr<IssuePolicy> policy;
+        PolicyROM* rom=nullptr;
+        if (argc==1) {
+            policy=std::make_unique<Tree>(lead,count);
+        } else {
+            check(argc==2 && std::string(argv[1])=="--rom" && count>=4 && count<=10000);
+            std::string hex;
+            check(bool(std::cin>>hex) && int(hex.size())==2*count &&
+                  hex.find_first_not_of("0123456789abcdef")==std::string::npos);
+            std::vector<unsigned char> bytes;
+            for (int i=0;i<count;++i) bytes.push_back(std::stoi(hex.substr(2*i,2),nullptr,16));
+            auto packed=std::make_unique<PolicyROM>(std::move(bytes),lead);
+            rom=packed.get();
+            policy=std::move(packed);
+        }
         check(bool(std::cin>>c.response_ready) && c.response_ready.size()==64 &&
               c.response_ready.find('1')!=std::string::npos &&
               c.response_ready.find_first_not_of("01")==std::string::npos);
@@ -73,9 +88,10 @@ int main() {
         base.trace=false;
         auto route=schedule(first,base);
         Stream stream(first,c,route);
-        stream.attach(policy,lead);
+        stream.attach(*policy,lead);
         auto answer=stream.series(retries);
         stream.report(std::cout);
+        if (rom) std::cout<<R"(,"fallback":)"<<rom->fallback_offset();
         std::cout<<R"(,"c":[[)"<<answer.at(0).at(0)<<"]]}\n";
     } catch (const std::exception& error) {
         std::cerr<<error.what()<<'\n';

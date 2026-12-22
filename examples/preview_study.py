@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0,str(ROOT))
 from examples.launch_study import capture
+from examples.rom_study import FIELDS, measure
 from verify.edges import require
 from verify.launch import Job, plan
 from verify.preview import greedy, solve
@@ -78,7 +79,7 @@ def execute(binary,job,cut,lead,edges):
     return json.loads(subprocess.check_output([binary],input=raw,text=True,timeout=15))
 
 
-def study(binary,index):
+def study(binary,index,rom_rows=None):
     jobs = worlds(index)
     (n,cut,g,b,r),pair,masks = GRID[index]
     summary = [index,n,cut,g,b,int(r),*('-'.join(map(str,f)) for f in pair),*masks]
@@ -106,6 +107,8 @@ def study(binary,index):
         for job,expected in zip(jobs,runs):
             observed = execute(binary.with_name('preview'),job,cut,lead,edges)
             require(observed==expected,'closed-loop divergence')
+        if rom_rows is not None:
+            rom_rows.append(measure(binary,index,jobs,cut,lead,edges,runs))
         size = len(edges)
         cycles = [run['stats']['cycles'] for run in runs]
         gaps = [x-y for x,y in zip(cycles,best)]
@@ -122,11 +125,15 @@ def outputs(binary):
     writer = csv.writer(buf,lineterminator='\n')
     writer.writerow(HEADER)
     data = []
+    rom_rows = [FIELDS]
     for index in range(len(GRID)):
-        row,detail = study(binary,index)
+        row,detail = study(binary,index,rom_rows)
         writer.writerow(row)
         data.append([row,detail])
     yield 'preview.csv',buf.getvalue()
+    packed = io.StringIO()
+    csv.writer(packed,lineterminator='\n').writerows(rom_rows)
+    yield 'policy_rom.csv',packed.getvalue()
     yield '../preview.html',(HERE/'preview.template').read_text().replace(
         'PREVIEW_DATA',json.dumps(data,separators=(',',':')))
 
@@ -141,7 +148,9 @@ if __name__=='__main__':
     if opts.capture is not None:
         if not 0<=opts.capture<len(GRID):
             parser.error('unknown family')
-        row,detail = study(exe,opts.capture)
+        rows = []
+        row,detail = study(exe,opts.capture,rows)
+        detail['rom'] = [dict(zip(FIELDS,x)) for x in rows]
         print(json.dumps(dict(summary=dict(zip(HEADER,row)),**detail)))
     else:
         for name,text in outputs(exe):
