@@ -36,10 +36,12 @@ def stimulus(n,flight,mask,cut,guard,bits,rotate,holds=()):
     return raw,flags
 
 
-def capture(binary,n,flight,mask,cut,guard,bits,rotate,holds=(),*,predict=None,sample=None):
+def capture(binary,n,flight,mask,cut,guard,bits,rotate,holds=(),*,predict=None,sample=None,max_age=None):
     raw,flags = stimulus(n,flight,mask,cut,guard,bits,rotate,holds)
     if predict is not None:
         flags.extend(['--predict-from',str(predict[0]),'--probe-every',str(predict[1])])
+    if max_age is not None:
+        flags.extend(['--max-age',str(max_age)])
     if sample is not None:
         flags.extend(['--sample-at',sample])
     run = json.loads(subprocess.check_output([binary,*flags],input=raw,text=True,timeout=15))

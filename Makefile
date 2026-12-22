@@ -110,6 +110,7 @@ viewer: build/late
 	node tests/predict.cjs
 	node tests/offer.cjs
 	node tests/range.cjs
+	node tests/regret.cjs
 check: test viewer
 	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py

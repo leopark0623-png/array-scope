@@ -253,20 +253,25 @@ class Stream {
     // Only completed live transfers train this issue policy. Zero means cold.
     struct Predictor {
         int delay[2] = {}, upper[2] = {}, candidates = 0;
+        int launch[2] = {};
         bool force_grant = false;
 
         void train(int issued, int low, int high) {
             if (low>0) {
+                launch[issued%2] = issued;
                 delay[issued%2] = std::min(7,low);
                 upper[issued%2] = std::min(7,high);
             }
         }
 
-        bool wait(int now, int interval) {
+        bool wait(int now, int interval, int max_age) {
             if (force_grant) {
                 force_grant = false;
                 return false;
             }
+            // A long hold can age a sample out before it even transfers.
+            if (max_age && now-std::min(launch[0],launch[1])>max_age)
+                return false;
             int next = upper[1-now%2];
             if (!next || delay[now%2]<=next+1) return false;
             if (interval && ++candidates==interval) {
@@ -532,7 +537,7 @@ class Stream {
             bool skip=eligible && deferred<cfg.defer_issue.size() && cfg.defer_issue[deferred]==s.cycles;
             if (skip) ++deferred;
             if (eligible && cfg.predict_from>=0 && s.cycles>=cfg.predict_from &&
-                predictor.wait(s.cycles,cfg.probe_every)) {
+                predictor.wait(s.cycles,cfg.probe_every,cfg.max_age)) {
                 if (predicted.size()>=512) throw std::invalid_argument("prediction exceeds replay limit");
                 predicted.push_back(s.cycles);
                 skip=true;
@@ -1406,6 +1411,7 @@ public:
         }
         if (cfg.predict_from>=0)
             o << R"(,"predict_from":)" << cfg.predict_from << R"(,"probe_every":)" << cfg.probe_every;
+        if (cfg.max_age) o << R"(,"max_age":)" << cfg.max_age;
         if (cfg.sample_at!="accept") {
             o << R"(,"sample_at":")" << cfg.sample_at << R"(","training":[)";
             for (const auto& e : training) {

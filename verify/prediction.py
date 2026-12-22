@@ -55,6 +55,10 @@ def decisions(run):
     eligible = {a[0] for a in attempts if a[-1] in ('issue','defer')}
     mode = run.get('sample_at','accept')
     require(mode in ('offer','clear','range') or 'sample_at' not in run,'invalid sample mode')
+    limit = run.get('max_age')
+    require('max_age' not in run or (mode=='range' and type(limit) is int
+            and 1<=limit<=64),'invalid age limit')
+    expiry = [0,0]
     bounds = flight_bounds(run) if mode=='range' else {}
     seen = {}
     occupied = set()
@@ -100,9 +104,15 @@ def decisions(run):
             continue
         if tick in transfers:
             issued,value = transfers[tick]
+            if limit:
+                expiry[issued&1] = issued+limit
             samples[issued&1] = value
         if tick not in eligible or tick<start:
             continue
+        if limit:
+            for parity in range(2):
+                if tick>expiry[parity]:
+                    samples[parity] = (0,0)
         current,other = samples[tick%2][0],samples[1-tick%2][1]
         action = 'issue'
         if forced:

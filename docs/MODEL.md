@@ -2,6 +2,10 @@
 
 [Back to ArrayScope](../README.md)
 
+## Optional age limit
+
+Add `--max-age N` to `--predict-from T --sample-at range` for N from 1 through 64. The trace gains `max_age`. Each parity uses the last accepted live sample. Its age is the decision clock minus its launch clock, including any hold. Age N is valid. A missing or older sample on either side causes immediate issue without advancing the probe counter. A deferred grant still has priority at the next eligible edge. Reset clears both samples, pending grant and probe count. Omitting the flag retains estimates until replacement or reset. See [decision costs and expiry](REGRET.md).
+
 ## Interval feedback
 
 Use `--sample-at range` with `--predict-from T` under the same constraints as the scalar modes below. Each training row is `[accept_clock, issue_clock, low, high]` with inclusive raw flight endpoints from 1 to 64. The comparison clips both endpoints to seven. The decision uses the current parity's lower endpoint and the opposite parity's upper endpoint. See [the receiver model and two-future experiment](RANGE.md). Reset clears prediction and preserves the outstanding wire history until cancelled replies drain.

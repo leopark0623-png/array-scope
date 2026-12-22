@@ -234,7 +234,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Receiver intervals](RANGE.md) cover 9,216 synthetic flights. Range recovers case 444 in 87 clocks while case 445 takes 109. Preserve the identical prefix, both opposite two-clock penalties, the capped rival and the 252 constant-flight schedules.
 
-Next, measure how long a parity estimate remains unrefreshed after a phase change. Compare expiration and deliberate sampling against Range with the same observation budget. Separate the unavoidable first decision from later avoidable delays. Preserve manual replay and test fresh workloads before recommending any policy.
+## Verified milestone — costs of individual decisions
+
+[Prefix search](REGRET.md) accounts for all 2,885 clocks above the offline minimum across the original 936 jobs. Age eight and every-fourth probing both raise total clocks on 48 additional jobs. Keep both optional. Preserve the two complete C++ schedules for each positive cost and the independent short calendars.
+
+Next, test whether a change in the sampled parity can trigger a targeted read of the neglected parity. Check repeated changes and long stable intervals on a fresh grid. Count unnecessary probes and recovery delays against the existing controllers, with no access to the flight table. Retain cases 445, 470 and 492 as regressions.
 
 ## Next experiment — hardware comparison and capture quality
 

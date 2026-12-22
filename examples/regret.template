@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Where did the clocks go?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f6;color:#102d42;font:16px/1.45 system-ui,Arial,sans-serif}
+main{max-width:920px;padding:24px 14px;margin:auto}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,small{font:600 13px monospace;letter-spacing:.06em}
+h1{font-size:clamp(27px,5vw,40px);letter-spacing:-.035em;margin:20px 0 4px;line-height:1.2}
+p{color:#385668;margin:10px 0 16px}a{color:#096760}
+section{background:white;border:1px solid #ccdbe0;border-radius:14px;margin:14px 0;padding:20px}
+button,select{background:white;color:#103144;max-width:100%;font:600 15px system-ui;border:1px solid #88a3b4;border-radius:7px;padding:9px;cursor:pointer}
+button:hover,button[aria-pressed=true]{color:white;background:#143951}
+nav{justify-content:flex-start}
+#totals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0}
+#totals div{border-radius:8px;background:#edf3f6;padding:10px;font-size:14px}
+#totals b{display:block;font-size:22px}
+#totals .cost{background:#ffeed8;color:#7b3e0c}
+#bars{display:flex;height:88px;gap:2px;margin:14px 0 4px;align-items:flex-end}
+#bars i{flex:1;background:#d6e3e7;border-radius:3px 3px 0 0}
+#bars .loss{background:#ce6215}
+#bars .selected{outline:2px solid #0b384c;outline-offset:0;background:#00796c}
+input{accent-color:#00796c;width:100%;margin:6px 0 14px}
+#step{font-weight:700;font-size:20px}
+#delta{background:#e2f5ef;border-radius:7px;color:#045750;font-weight:bold;padding:8px 12px}
+#rule{border-left:4px solid #357592;padding:9px;background:#f0f6f9}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.compare div{background:#f1f5f6;padding:12px;border-radius:8px;overflow-wrap:anywhere}
+.compare b{display:block}
+code{display:block;font:14px/1.5 monospace;overflow-wrap:anywhere}
+@media(max-width:590px){.compare{grid-template-columns:1fr}section{padding:12px}button,select{font-size:13px;padding:8px}#totals div{padding:7px;font-size:12px}#totals b{font-size:19px}nav{gap:5px}}
+</style>
+<body><main>
+<header>ARRAYSCOPE / SCHEDULING <a href="range.html">Clock 23 experiment</a></header>
+<h1>Where did the clocks go?</h1>
+<p>Freeze the controller’s decisions one at a time. After each choice, a search finds the earliest finish still possible with perfect knowledge of future replies.</p>
+<section>
+<div class="line">
+<select id="pick" aria-label="Synthetic workload">
+<option value="445">445 · Phase reversal</option><option value="470">470 · Expiration helps</option>
+<option value="492">492 · Expiration hurts</option><option value="496">496 · Probe helps</option>
+<option value="456">456 · No initial gap</option><option value="262">262 · Forced grant</option>
+<option value="924">924 · Seven phases</option><option value="936">936 · New grid</option>
+</select>
+<nav><button id="range">Range</button><button id="expire">Expire at age &gt; 8</button><button id="probe">Probe every 4th</button></nav></div>
+<div id="totals"></div>
+<div class="line"><strong>Cost by decision</strong><small id="scale"></small></div>
+<div id="bars" aria-hidden="true"></div>
+<input type="range" id="slide" min="0" aria-label="Decision index">
+<div class="line"><span id="position"></span><button id="next">Next loss</button></div>
+<p>Each column is one eligible decision. Orange marks added clocks. Teal marks your selection. Spacing follows decisions, so a long stall takes no extra width.</p>
+</section>
+<section aria-live="polite">
+<div class="line"><span id="step"></span><span id="delta"></span></div>
+<p id="samples"></p><p id="rule"></p>
+<div class="compare" id="compare"></div>
+<p>Each list gives absolute wait clocks for a complete schedule. The left search can choose the current action. The right search must follow it. Both can optimize later actions freely.</p>
+<code id="cmd"></code>
+</section>
+<p><a href="docs/REGRET.md">Reproduce the search</a> · <a href="examples/regret.csv">984 synthetic workloads</a> · Software simulation</p>
+</main>
+<script type="application/json" id="records">REGRET_DATA</script>
+<script>
+const el=id=>document.getElementById(id);
+const data=JSON.parse(el('records').textContent);
+const pick=el('pick'),slide=el('slide'),modes=['range','expire','probe'];
+const labels={issue:'Issue',forced:'Forced issue',probe:'Probe',defer:'Wait'};
+let mode='range';
+function draw(){
+ const [row,sets]=data[pick.value],events=sets[mode],pos=Number(slide.value);
+ const [t,action,lo,hi,a,b,x,y,left,right]=events[pos];
+ const end=row[10+8*modes.indexOf(mode)],gap=end-row[9];
+ el('totals').innerHTML='<div>Offline best<b>'+row[9]+'</b></div><div>Controller<b>'+end+'</b></div><div class="cost">Gap<b>+'+gap+'</b></div>';
+ const peak=Math.max(...events.map(s=>s[7]-s[6]));
+ el('scale').textContent='Peak +'+peak+' clocks';
+ el('bars').innerHTML=events.map((s,i)=>'<i class="'+(i===pos?'selected':s[7]>s[6]?'loss':'')+'" style="height:'+(6+78*(s[7]-s[6])/Math.max(peak,1))+'px"></i>').join('');
+ el('position').textContent='Decision '+(pos+1)+' / '+events.length;
+ el('next').disabled=!gap;
+ el('step').textContent='Clock '+t+' · '+labels[action];
+ el('delta').textContent='+'+(y-x)+' clocks';
+ const age=n=>n<0?'unknown':n+' clocks'+(mode==='expire' && n>8?' (expired)':'');
+ el('samples').textContent='Sample age from issue · Current parity '+age(a)+' / opposite parity '+age(b);
+ el('rule').textContent=action==='forced'?'A previous wait requires the next eligible grant.':
+   action==='probe'?'The fourth proposed wait triggers a probe of the slower phase.':
+   !lo || !hi?'At least one estimate is missing or expired. The controller issues immediately.':
+   'Current lower bound '+lo+' minus opposite upper bound '+hi+' = '+(lo-hi)+'. A gap of two or more triggers a wait.';
+ el('compare').innerHTML=[left,right].map((w,i)=>'<div><b>'+(i?'After':'Before')+' · '+(i?y:x)+' clocks</b>Waits '+(w.join(', ')||'none')+'</div>').join('');
+ el('cmd').textContent=y>x?'python3 -B examples/regret_study.py --witness '+pick.value+' '+mode+' '+t:'This choice preserves an optimal continuation for the current prefix.';
+}
+function select(key){
+ mode=key;
+ for(const id of modes)el(id).setAttribute('aria-pressed',String(mode===id));
+ const events=data[pick.value][1][mode];
+ slide.max=String(events.length-1);
+ slide.value=String(Math.max(0,events.findIndex(s=>s[7]>s[6])));
+ draw();
+}
+el('next').onclick=()=>{
+ const events=data[pick.value][1][mode];
+ for(let k=1;k<=events.length;k++){
+   const n=(Number(slide.value)+k)%events.length;
+   if(events[n][7]>events[n][6]){slide.value=String(n);draw();break}
+ }
+};
+for(const id of modes)el(id).onclick=()=>select(id);
+pick.onchange=()=>select(mode);
+slide.oninput=draw;
+pick.value='445';select('range');
+</script>
+</body></html>
