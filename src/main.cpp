@@ -47,6 +47,7 @@ Config options(int argc, char** argv) {
         else if (key == "--tags") c.tags = number(s,1,4,key);
         else if (key == "--sample-at") c.sample_at = s;
         else if (key == "--predict-from") c.predict_from = number(s,0,1000000000,key);
+        else if (key == "--refresh-budget") c.refresh_budget = number(s,1,512,key);
         else if (key == "--max-age") c.max_age = number(s,1,64,key);
         else if (key == "--probe-every") c.probe_every = number(s,0,4,key);
         else if (key == "--defer-issue") {
@@ -190,6 +191,8 @@ Config options(int argc, char** argv) {
     if (seen.count("--sample-at") && (c.predict_from<0 ||
         (c.sample_at!="accept" && c.sample_at!="offer" && c.sample_at!="clear" && c.sample_at!="range")))
         throw std::invalid_argument("use --sample-at accept, offer, clear or range with --predict-from");
+    if (c.refresh_budget && (c.sample_at!="range" || c.max_age || c.probe_every))
+        throw std::invalid_argument("--refresh-budget requires range without expiry or periodic probes");
     if (c.max_age && c.sample_at!="range")
         throw std::invalid_argument("--max-age requires range sampling");
     if (seen.count("--probe-every") && (c.predict_from<0 || (c.probe_every!=0 && c.probe_every!=4)))

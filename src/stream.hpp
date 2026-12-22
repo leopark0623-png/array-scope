@@ -254,17 +254,29 @@ class Stream {
     struct Predictor {
         int delay[2] = {}, upper[2] = {}, candidates = 0;
         int launch[2] = {};
+        int pending_phase = -1, extra_waits = 0;
         bool force_grant = false;
 
-        void train(int issued, int low, int high) {
+        void train(int issued, int low, int high, bool refresh = false) {
             if (low>0) {
+                if (refresh) {
+                    const int p = issued%2;
+                    // Keep a detected rise across same-phase replies until
+                    // the next opportunity. A reply on the other phase cancels it.
+                    if (pending_phase!=p) pending_phase = -1;
+                    if (upper[p] && upper[1-p] && issued>launch[p] && issued>launch[1-p]
+                        && std::min(7,low)>=upper[p]+2)
+                        pending_phase = p;
+                }
                 launch[issued%2] = issued;
                 delay[issued%2] = std::min(7,low);
                 upper[issued%2] = std::min(7,high);
             }
         }
 
-        bool wait(int now, int interval, int max_age) {
+        bool wait(int now, int interval, int max_age, int budget) {
+            const bool explore = pending_phase==now%2;
+            pending_phase = -1;
             if (force_grant) {
                 force_grant = false;
                 return false;
@@ -273,7 +285,10 @@ class Stream {
             if (max_age && now-std::min(launch[0],launch[1])>max_age)
                 return false;
             int next = upper[1-now%2];
-            if (!next || delay[now%2]<=next+1) return false;
+            if (!next || delay[now%2]<=next+1) {
+                if (!explore || extra_waits>=budget) return false;
+                ++extra_waits;
+            }
             if (interval && ++candidates==interval) {
                 candidates = 0;
                 return false;
@@ -346,7 +361,7 @@ class Stream {
             if (learn) {
                 const int age = credit.sample<0 ? std::min(7,now-p.issued) : credit.sample;
                 if (bounded) {
-                    predictor.train(p.issued,bounds.low,bounds.high);
+                    predictor.train(p.issued,bounds.low,bounds.high,cfg.refresh_budget>0);
                     training.push_back({now,p.issued,bounds.low,bounds.high});
                 } else {
                     predictor.train(p.issued,age,age);
@@ -537,7 +552,7 @@ class Stream {
             bool skip=eligible && deferred<cfg.defer_issue.size() && cfg.defer_issue[deferred]==s.cycles;
             if (skip) ++deferred;
             if (eligible && cfg.predict_from>=0 && s.cycles>=cfg.predict_from &&
-                predictor.wait(s.cycles,cfg.probe_every,cfg.max_age)) {
+                predictor.wait(s.cycles,cfg.probe_every,cfg.max_age,cfg.refresh_budget)) {
                 if (predicted.size()>=512) throw std::invalid_argument("prediction exceeds replay limit");
                 predicted.push_back(s.cycles);
                 skip=true;
@@ -1411,6 +1426,7 @@ public:
         }
         if (cfg.predict_from>=0)
             o << R"(,"predict_from":)" << cfg.predict_from << R"(,"probe_every":)" << cfg.probe_every;
+        if (cfg.refresh_budget) o << R"(,"refresh_budget":)" << cfg.refresh_budget;
         if (cfg.max_age) o << R"(,"max_age":)" << cfg.max_age;
         if (cfg.sample_at!="accept") {
             o << R"(,"sample_at":")" << cfg.sample_at << R"(","training":[)";

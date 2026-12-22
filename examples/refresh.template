@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Phase refresh</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f0f4f5;color:#102e40;font:16px/1.5 system-ui,sans-serif}
+main{max-width:940px;margin:auto;padding:26px 16px}
+header,nav,.line{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+header,small{font:bold 13px monospace;letter-spacing:.06em}
+h1{font-size:clamp(29px,5vw,42px);letter-spacing:-.04em;line-height:1.08;margin:28px 0 12px}
+h2{font-size:20px;margin:0}
+p{margin:10px 0;color:#355465}
+a{color:#08665d}
+nav{justify-content:flex-start;margin-top:22px}
+button,select,input{font:inherit;max-width:100%}
+select,button{padding:8px 11px;border:1px solid #90a8b4;background:white;color:inherit;border-radius:6px;cursor:pointer}
+button:hover,button[aria-pressed=true]{color:white;background:#103449}
+section{background:#fff;border:1px solid #d2dfe5;border-radius:14px;margin:14px 0;padding:22px}
+#metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}
+#metrics div{padding:12px;background:#eff4f7;border-radius:8px;font-size:14px}
+#metrics b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.gain{color:#00685c}.loss{color:#a34008}
+input{width:100%;accent-color:#00756a;margin:12px 0}
+.row{display:grid;grid-template-columns:6em 1fr 5em;align-items:center;gap:12px;padding:8px;font-size:15px;font-variant-numeric:tabular-nums;border:2px solid transparent}
+.chosen{border-color:#1f465b;border-radius:7px}
+.track{height:13px;background:#eaf0f2;border-radius:3px}
+.track i{display:block;height:100%;background:#627d8a;border-radius:3px}
+.gain i{background:#047c6c}.loss i{background:#ca5917}
+.row b{text-align:right}
+#reading{border-left:4px solid #24766f;padding:10px;background:#f0f7f6}
+code{overflow-wrap:anywhere}
+@media(max-width:580px){section{padding:12px}nav{gap:6px}button,select{font-size:14px}#metrics div{font-size:12px;padding:7px}#metrics b{font-size:21px}.row{font-size:13px;gap:5px;padding:5px;grid-template-columns:5em 1fr 4.6em}}
+</style>
+<body><main>
+<header>ARRAYSCOPE / MEMORY <a href="regret.html">Offline optimum study</a></header>
+<h1>When is a fresh sample worth a wait?</h1>
+<p>A controller issuing only on even clocks can miss a faster odd clock. After a jump in observed delay, it can wait once to try the other phase. Change the budget to see what each extra wait buys.</p>
+<nav aria-label="Examples">
+<button id="win">445 · Recovery</button><button id="harm">988 · Repeated flips</button><button id="stable">984 · Stable</button>
+<select aria-label="Synthetic workload" id="pick"></select>
+</nav>
+<section>
+<div class="line"><h2 id="name"></h2><small id="group"></small></div>
+<p id="params"></p>
+<div id="metrics" aria-live="polite"></div>
+<div class="line"><label for="slider" id="budget"></label><small>LOWER IS BETTER</small></div>
+<input type="range" id="slider" min="0" step="1">
+<div id="bars"></div>
+<p>Each bar starts at zero and shows total clocks. The signed change compares adjacent budgets. The outline marks your selection.</p>
+<p id="reading" aria-live="polite"></p>
+</section>
+<section>
+<h2>First opportunity to refresh</h2>
+<p id="observe"></p>
+<p>Compare Range with the full budget. Only reads launched after the decision count. A quicker observation can still leave the whole job slower.</p>
+<code id="cmd"></code>
+</section>
+<p>Simulated signed dot products · <a href="docs/REFRESH.md">Method</a> · <a href="examples/refresh.csv">All workloads</a> · <a href="examples/interventions.csv">Wait costs</a></p>
+</main>
+<script type="application/json" id="records">REFRESH_DATA</script>
+<script>
+const el=id=>document.getElementById(id);
+const [rows,changes]=JSON.parse(el('records').textContent);
+const pick=el('pick'),slider=el('slider');
+const sets=rows.map(()=>[]);
+for(const [id,k,t,x,y,d] of changes)sets[id].push([t,y,d]);
+const sign=d=>(d>0?'+':'')+d;
+const style=d=>d<0?'gain':d>0?'loss':'';
+const buttons={win:445,harm:988,stable:984};
+function draw(){
+ const id=Number(pick.value),k=Number(slider.value);
+ const base=+rows[id][9],points=[[null,base,0],...sets[id]];
+ const [edge,end,d]=points[k],peak=Math.max(...points.map(p=>p[1]));
+ el('metrics').innerHTML='<div>Range<b>'+base+'</b></div><div>Selected<b>'+end+'</b></div><div>Net clocks<b class="'+style(end-base)+'">'+sign(end-base)+'</b></div>';
+ el('budget').textContent='Extra waits allowed · '+k+' of '+(points.length-1);
+ el('bars').innerHTML=points.map(([t,y,delta],i)=>
+   '<div class="row '+style(delta)+(i===k?' chosen':'')+'"><span>'+(i?'Clock '+t:'Range')+'</span><div class="track"><i style="width:'+100*y/peak+'%"></i></div><b>'+y+(i?' ('+sign(delta)+')':'')+'</b></div>').join('');
+ el('reading').textContent=k?'At clock '+edge+', budget '+k+' waits where budget '+(k-1)+' issues. The schedules agree until then. This changes completion by '+sign(d)+' clocks.':
+    points.length===1?'No extra wait was triggered. Both schedules match.':'Range uses the latest accepted intervals. It has no extra waits for exploration.';
+}
+function choose(id){
+ pick.value=String(id);
+ const row=rows[id],n=sets[id].length;
+ for(const key of Object.keys(buttons))el(key).setAttribute('aria-pressed',String(buttons[key]===id));
+ el('name').textContent='Case '+id+' · '+row[1]+' terms';
+ el('group').textContent=id<984?'ORIGINAL':id<1176?'PHASE SWEEP':'BUDGET VALIDATION';
+ el('params').textContent='Flight '+row[2]+' · Flips '+(row[3]==='0'?'none':row[3])+' · Ready '+row[4]+' · Guard '+row[6]+' · Sequence bits '+row[7]+' · '+(row[8]==='1'?'Rotating':'Fixed')+' slots';
+ const time=x=>x==='-1'?'no reply before completion':x+' clocks';
+ el('observe').textContent=n?'Delay from clock '+row[13]+' to an accepted opposite-phase read — Range '+time(row[14])+', Refresh '+time(row[15])+'.':'No opportunity was taken on this workload.';
+ el('cmd').textContent='python3 -B examples/refresh_study.py --capture '+id;
+ slider.max=String(Math.max(n,1));slider.value=String(n);slider.disabled=!n;
+ draw();
+}
+pick.innerHTML=rows.map(r=>'<option value="'+r[0]+'">Case '+r[0]+' · '+sign(r[10]-r[9])+'</option>').join('');
+for(const key of Object.keys(buttons))el(key).onclick=()=>choose(buttons[key]);
+pick.onchange=()=>choose(Number(pick.value));
+slider.oninput=draw;
+choose(445);
+</script></body></html>

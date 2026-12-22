@@ -2,6 +2,10 @@
 
 [Back to ArrayScope](../README.md)
 
+## Targeted phase refresh
+
+Use `--refresh-budget N` with `--sample-at range --predict-from T` for N from 1 to 512. Omit the flag for baseline Range. A nonzero periodic probe interval or an age limit is incompatible. The trace adds `refresh_budget`. Extra waits share `defer_issue` with ordinary waits and count toward the existing 512-entry replay limit across resets. Only additional waits spend the per-generation budget. The [refresh study](REFRESH.md) specifies the observation rule, priority and reset behavior.
+
 ## Optional age limit
 
 Add `--max-age N` to `--predict-from T --sample-at range` for N from 1 through 64. The trace gains `max_age`. Each parity uses the last accepted live sample. Its age is the decision clock minus its launch clock, including any hold. Age N is valid. A missing or older sample on either side causes immediate issue without advancing the probe counter. A deferred grant still has priority at the next eligible edge. Reset clears both samples, pending grant and probe count. Omitting the flag retains estimates until replacement or reset. See [decision costs and expiry](REGRET.md).

@@ -238,7 +238,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Prefix search](REGRET.md) accounts for all 2,885 clocks above the offline minimum across the original 936 jobs. Age eight and every-fourth probing both raise total clocks on 48 additional jobs. Keep both optional. Preserve the two complete C++ schedules for each positive cost and the independent short calendars.
 
-Next, test whether a change in the sampled parity can trigger a targeted read of the neglected parity. Check repeated changes and long stable intervals on a fresh grid. Count unnecessary probes and recovery delays against the existing controllers, with no access to the flight table. Retain cases 445, 470 and 492 as regressions.
+## Verified milestone — targeted phase refresh
+
+[Budgeted refresh](REFRESH.md) obtains a new odd sample at 32 in case 445 and reduces completion to 95 clocks. Keep the repeated-flip regression in 988 and the 469 adjacent budget comparisons. More observations can hurt completion. Immediate issue remains the default.
+
+Next, distinguish service changes from periodic receiver stalls. Hold the observed prefix fixed and vary future service independently of readiness. Measure how many losses persist with perfect knowledge of ready signals alone. Keep the 512-entry replay limit and resets in the test matrix.
 
 ## Next experiment — hardware comparison and capture quality
 

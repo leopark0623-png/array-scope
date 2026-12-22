@@ -17,6 +17,7 @@ struct Config {
     int echo = 0, echo_delay = 0, echo_count = 1;
     std::string echo_policy = "batch";
     std::string sample_at = "accept";
+    int refresh_budget = 0;
     int predict_from = -1, probe_every = 0, max_age = 0;
     int reset_budget = 0;
     std::vector<int> resets, defer_issue;

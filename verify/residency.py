@@ -34,10 +34,10 @@ def check(run, jobs, path=None):
         require(audited and 'guard' in run and type(defer) is list and 1<=len(defer)<=512
                 and all(type(t) is int and 0<=t<len(run['trace']) for t in defer)
                 and defer==sorted(set(defer)), 'invalid issue deferrals')
-    if any(k in run for k in ('predict_from','probe_every','max_age','sample_at','training')):
+    if any(k in run for k in ('predict_from','probe_every','refresh_budget','max_age','sample_at','training')):
         from .prediction import decisions
         require(audited and 'guard' in run and 'echo' not in run,'bad prediction mode')
-        predicted = [t for t,_,_,action in decisions(run) if action=='defer']
+        predicted = [t for t,_,_,action in decisions(run) if action in ('defer','refresh')]
         require(predicted==defer,'prediction differs from observations')
     defer_set = set(defer)
     if audited:

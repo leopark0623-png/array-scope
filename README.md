@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Is another memory sample worth a wait?
+
+Open [the refresh explorer](refresh.html) from the extracted ZIP and adjust the wait budget. Sampling the other launch phase cuts case 445 from **109 to 95 clocks**. With repeated phase changes, case 988 slows from **103 to 118**. The [experiment guide](docs/REFRESH.md) explains why faster feedback can hurt completion across [1,296 synthetic jobs](examples/refresh.csv). Replay [469 individual waits](examples/interventions.csv) with the C++ model.
+
 ## Where did the 24 extra clocks go?
 
 Open [the decision explorer](regret.html) in the extracted ZIP. In case 445 the first wait costs just **two clocks**. Select **Next loss** to find another two at clock 25 and twenty more across ten later launches. Each step shows two complete schedules that you can replay. Try expiring old estimates in cases 470 and 492. One job saves 10 clocks and the other loses 40. See [how to reproduce the search](docs/REGRET.md) and [984 synthetic comparisons](examples/regret.csv).
@@ -395,6 +399,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Refresh tests](tests/test_refresh.py) check budget limits, reset, causality and altered traces. [Viewer tests](tests/refresh.cjs) check 1,765 budget selections.
 - [Prefix tests](tests/test_regret.py) compare both optimal continuations with independent grant calendars. [Decision viewer tests](tests/regret.cjs) check the displayed costs and wait lists.
 - [Flight interval tests](tests/flight_range.cpp) enumerate 20,480 delay pairs. [Controller tests](tests/test_range.py) check resets and causality. [Viewer checks](tests/range.cjs) cover both choices and all seven replays.
 - [Sampling tests](tests/test_offer.py) decode the controlled delay from wire events and check reset cancellation. [Viewer tests](tests/offer.cjs) verify both schedules and seven replay cases.

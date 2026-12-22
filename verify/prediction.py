@@ -58,6 +58,11 @@ def decisions(run):
     limit = run.get('max_age')
     require('max_age' not in run or (mode=='range' and type(limit) is int
             and 1<=limit<=64),'invalid age limit')
+    refresh = run.get('refresh_budget',0)
+    remaining = refresh
+    require('refresh_budget' not in run or (type(refresh) is int
+            and 1<=refresh<=512 and mode=='range'
+            and not period and not limit),'invalid refresh configuration')
     expiry = [0,0]
     bounds = flight_bounds(run) if mode=='range' else {}
     seen = {}
@@ -97,15 +102,25 @@ def decisions(run):
     samples = [(0,0),(0,0)]
     count = 0
     forced = False
+    recent = []
+    last = [-1,-1]
     for tick,event in enumerate(run['trace']):
         if event['phase']=='reset':
             samples = [(0,0),(0,0)]
+            remaining = refresh
+            recent.clear()
+            last = [-1,-1]
             count,forced = 0,False
             continue
         if tick in transfers:
             issued,value = transfers[tick]
             if limit:
                 expiry[issued&1] = issued+limit
+            if refresh:
+                p = issued%2
+                rise = min(last)>=0 and issued>max(last) and value[0]-samples[p][1]>=2
+                recent.append((p,rise))
+                last[p] = issued
             samples[issued&1] = value
         if tick not in eligible or tick<start:
             continue
@@ -114,6 +129,14 @@ def decisions(run):
                 if tick>expiry[parity]:
                     samples[parity] = (0,0)
         current,other = samples[tick%2][0],samples[1-tick%2][1]
+        # Only the final consecutive group of replies since the last
+        # opportunity can still request the opposite phase.
+        explore = False
+        for phase,rise in reversed(recent):
+            if phase!=tick%2:
+                break
+            explore |= rise
+        recent.clear()
         action = 'issue'
         if forced:
             forced = False
@@ -125,4 +148,8 @@ def decisions(run):
             else:
                 forced = True
                 action = 'defer'
+        elif explore and remaining:
+            remaining -= 1
+            forced = True
+            action = 'refresh'
         yield tick,current,other,action
