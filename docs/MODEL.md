@@ -2,6 +2,10 @@
 
 [Back to ArrayScope](../README.md)
 
+## One extra transfer
+
+On a guarded wire run, pair `--echo N` with `--echo-delay D` to replay one accepted reply on the shared port. [The replay contract](ECHO.md) bounds first presentation and retains the discard decision through backpressure. The default leaves the [original guard](GUARD.md) unchanged.
+
 ## Duplicate lifetime
 
 With `--wire 1`, use `--lifetime 1..64` and optional `--sequence-bits 0..3` to delay reuse of each reply address. A guarded event inserts the sequence before the lanes. [Timing, reset behavior and the age-five counterexample](GUARD.md) define the scope of this check.

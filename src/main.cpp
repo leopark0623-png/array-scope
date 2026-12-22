@@ -36,6 +36,8 @@ Config options(int argc, char** argv) {
         else if (key == "--credits") c.credits = number(s,1,2,key);
         else if (key == "--lifetime") c.lifetime = number(s,1,64,key);
         else if (key == "--sequence-bits") c.sequence_bits = number(s,0,3,key);
+        else if (key == "--echo") c.echo = number(s,1,1000000000,key);
+        else if (key == "--echo-delay") c.echo_delay = number(s,1,64,key);
         else if (key == "--wire") c.wire = number(s,0,1,key);
         else if (key == "--tags") c.tags = number(s,1,4,key);
         else if (key == "--reset-list") {
@@ -158,6 +160,8 @@ Config options(int argc, char** argv) {
     }
     if ((c.lifetime && !c.wire) || (seen.count("--sequence-bits") && !c.lifetime))
         throw std::invalid_argument("sequence bits require --lifetime and lifetime requires --wire 1");
+    if (bool(c.echo)!=bool(c.echo_delay) || c.echo_delay>c.lifetime)
+        throw std::invalid_argument("pair --echo and --echo-delay within --lifetime");
     if (c.wire && !c.tags)
         throw std::invalid_argument("wire replies require --tags and --reset-list");
     if (c.tags || !c.resets.empty()) {

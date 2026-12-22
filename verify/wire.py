@@ -3,7 +3,78 @@ from itertools import zip_longest
 from .edges import require
 
 
+def echo_edges(run):
+    """Insert a copy into a sorted service calendar built from bank grants."""
+    if 'echo' not in run:
+        return ()
+    cfg = run['echo']
+    guard = run.get('guard')
+    require(isinstance(guard,dict) and type(guard.get('lifetime')) is int and
+            1<=guard['lifetime']<=64 and isinstance(cfg,dict) and
+            set(cfg)=={'index','delay','saved','offered','discarded'} and
+            all(type(x) is int for x in cfg.values()) and
+            1<=cfg['delay']<=guard['lifetime'],'invalid echo parameters')
+    link = run['return_path']
+    latency = link['latency']
+    mask = run['responses']['mask']
+    cuts = set(link['resets'])
+    queue = sorted(i+latency[i%len(latency)] for i,row in enumerate(run['trace'])
+                   if row.get('grants'))
+    require(1<=cfg['index']<=len(queue),'invalid echo index')
+
+    def accepted(t):
+        while t in cuts or mask[t%len(mask)]=='0':
+            t += 1
+        return t
+
+    # A later issue cannot preempt an earlier due time. Equal deadlines
+    # count as one transfer each, with the copy first at its own deadline.
+    end = -1
+    for due in queue[:cfg['index']]:
+        end = accepted(max(end+1,due))
+    saved = end
+    target = saved+cfg['delay']
+    for due in queue[cfg['index']:]:
+        if due>=target:
+            break
+        end = accepted(max(end+1,due))
+    start = max(end+1,target)
+    while start in cuts:
+        start += 1
+    finish = accepted(start)
+    require(start-saved<=guard['lifetime'] and
+            (saved,start,finish)==(cfg['saved'],cfg['offered'],cfg['discarded']),
+            'incorrect echo schedule')
+    return range(start,finish+1)
+
+
 def events(run, unavailable=None):
+    occupied = echo_edges(run)
+    base = original_events(run,unavailable,occupied)
+    if not occupied:
+        yield from base
+        return
+    cuts = set(run['return_path']['resets'])
+    saved = None
+    clocks = iter(occupied)
+    t = next(clocks,None)
+    for event in base:
+        if event[0]==run['echo']['saved'] and event[1] in ('take','drop'):
+            saved = event[2:]
+        while t is not None and t<=event[0]:
+            require(saved is not None,'missing original reply')
+            if t not in cuts:
+                yield [t,'discard' if t==occupied[-1] else 'hold-copy',*saved]
+            t = next(clocks,None)
+        yield event
+    while t is not None:
+        require(saved is not None,'missing tail reply')
+        if t not in cuts:
+            yield [t,'discard' if t==occupied[-1] else 'hold-copy',*saved]
+        t = next(clocks,None)
+
+
+def original_events(run, unavailable, occupied):
     link = run['return_path']
     tags = link['tags']
     latency = link['latency']
@@ -72,8 +143,9 @@ def events(run, unavailable=None):
     for due,i in sorted((i+latency[i%len(latency)],i) for i in address):
         t = max(t,due)
         lanes = [[x[0],x[3]] for x in run['trace'][i]['grants']]
-        while ready[t%len(ready)]=='0':
-            yield [t,'hold-old',*address[i],lanes]
+        while t in occupied or ready[t%len(ready)]=='0':
+            if t not in occupied:
+                yield [t,'hold-old',*address[i],lanes]
             t += 1
         yield [t,'drop',*address[i],lanes]
         t += 1

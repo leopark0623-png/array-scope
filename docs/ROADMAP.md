@@ -190,7 +190,13 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — bounded duplicate lifetime
 
-[Address reuse](GUARD.md) now compares waiting and sequence bits across 360 guarded configurations. Preserve the 149-to-116 clock reversal, the 97-to-52 fixed-latency comparison and the age-five failure. Next, inject extra traffic on the shared port, retain the legitimate pending transfer and measure contention through reset and final drain. Distinguish a bound on arrival from a bound on acceptance under backpressure. Keep the current fail-stop receiver as a control.
+[Address reuse](GUARD.md) now compares waiting and sequence bits across 360 guarded configurations. Preserve the 149-to-116 clock reversal, the 97-to-52 fixed-latency comparison and the age-five failure.
+
+## Verified milestone — one extra transfer on the shared port
+
+[Shared-port replay](ECHO.md) preserves the legitimate pending request while one copy competes for service. Keep the held copy over slot reuse at edge 19, reset at 20, ready-only failure at 22 and 192-case timing sweep. Preserve the default fail-stop mode.
+
+Next, compare burst arbitration policies under a bounded first-offer contract. Track the oldest waiting original, count refused schedules separately and check progress through reset and drain. Keep the single-copy closed form as a control.
 
 ## Next experiment — hardware comparison and capture quality
 

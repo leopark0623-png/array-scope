@@ -18,6 +18,8 @@ def calendar(plan, begin, holds, mask, link):
     rows = []
 
     def service(t):
+        if t in link.get('echo_edges', ()):
+            return None
         if not port or port[0][0] > t:
             return None
         sent = port[0][1]
@@ -84,6 +86,8 @@ def audit(run, link, mask):
                 cuts == sorted(set(cuts)) and cuts[0] == run['reset_at'] and
                 cuts == [i for i,e in enumerate(run['trace']) if e['phase']=='reset'] and
                 len(run.get('cancellations',[])) == len(cuts), 'invalid reset sequence')
+    from .wire import echo_edges
+    occupied = echo_edges(run)
     for t, row in enumerate(run['trace']):
         expected = {}
         if row['phase'] == 'reset':
@@ -95,7 +99,7 @@ def audit(run, link, mask):
             epoch += 1
             pending.clear()
             filled.clear()
-        elif memory:
+        elif memory and t not in occupied:
             due, sent = min((i+latency[i % len(latency)], i) for i in memory)
             if due <= t:
                 ready = mask[t % len(mask)] == '1'
@@ -135,15 +139,16 @@ def audit(run, link, mask):
         t = len(run['trace'])-1
         for due, sent in sorted((i+latency[i % len(latency)],i) for i in memory):
             t = max(t+1,due)
-            while mask[t % len(mask)] != '1':
+            while t in occupied or mask[t % len(mask)] != '1':
                 t += 1
             tail.append([sent,t])
-        extra = dict(tags=tags, resets=cuts, tag_wait=waited, tail_drops=tail, quiet_cycle=t)
+        extra = dict(tags=tags, resets=cuts, tag_wait=waited, tail_drops=tail,
+                     quiet_cycle=max(t,max(occupied,default=-1)))
     require(link == dict(**extra, credits=2, policy=link['policy'], latency=latency, aborted=aborted,
                          flushed=flushed, drops=drops, outstanding=list(memory), peak=peak,
                          overtakes=overtakes, payload_bytes=slots*2*min(run['size'],run['banking']['count'])),
             'incorrect dual-credit totals')
-    if 'wire' in run or 'guard' in run:
+    if 'wire' in run or 'guard' in run or 'echo' in run:
         from .wire import check
         require(tags,'wire mode needs finite tags')
         check(run)

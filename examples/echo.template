@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · One extra reply</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f3eb;color:#17383b;font:16px/1.48 "DejaVu Sans",sans-serif}
+main{max-width:990px;width:94%;margin:18px auto}
+header,footer,.controls,.between{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}
+header,footer{border-bottom:1px solid #abc0b9;padding:12px 0;font-size:14px}
+a{color:#006254}
+h1{font-size:clamp(32px,5vw,55px);letter-spacing:-.055em;line-height:1.08;margin:24px 0 10px}
+h2{font-size:20px;letter-spacing:-.03em;margin:0 0 10px}
+p{margin:6px 0 16px;max-width:78ch}
+article{background:white;border-radius:16px;padding:clamp(13px,2vw,24px);border:1px solid #d0dad5;margin:12px 0}
+strong,small,code,output{font:bold 14px/1.45 monospace}
+button{background:#edf5ef;border:1px solid #9cb7b0;color:#113f41;font:bold 14px monospace;cursor:pointer;padding:8px 11px;border-radius:6px;margin:3px}
+button[aria-pressed=true]{background:#144448;color:white}
+input{accent-color:#09786c;width:100%;cursor:pointer}
+output{font-size:21px;color:#006459}
+.slider{flex:1;min-width:225px;margin-right:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid article{margin:0;background:#103a40;color:white}
+.grid article+article{background:#194a50}
+.number{font-size:32px;font-weight:bold;letter-spacing:-.04em;color:#ffdf9f}
+.grid p{font-size:15px;margin-bottom:0}
+.slots{display:grid;grid-template-columns:repeat(33,1fr);gap:2px;margin:6px 0 16px}
+.slots i{height:23px;background:#168476;border-radius:2px}
+.slots .copy{background:repeating-linear-gradient(135deg,#c6561d,#c6561d 4px,#ffcf87 4px,#ffcf87 7px)}
+.slots .idle{background:#e9efeb}
+.note{font-size:14px;color:#465e60}
+.tag{display:inline-block;border-left:10px solid #168476;padding-left:6px;margin-right:12px}
+.orange{border-color:#c6561d}
+footer{border-top:1px solid #abc0b9;border-bottom:0}
+@media(max-width:680px){.grid{grid-template-columns:1fr}.slider{margin:0 0 10px}.controls{display:block}.slots{gap:1px}.between{font-size:13px}.number{font-size:27px}small,code{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>ARRAYSCOPE / SHARED PORT</strong><a href="docs/ECHO.md">How it works</a></header>
+<h1>What does one extra reply cost?</h1>
+<p>One port serves 32 reads for a signed dot product. A duplicate consumes a transfer even when the receiver discards it. Change the interval between service opportunities to see who waits.</p>
+<article>
+<div class="controls"><div class="slider">
+<label for="period">Clocks per opportunity &nbsp;<output id="value" for="period"></output></label>
+<input type="range" id="period" min="1" max="64" step="1" value="4">
+</div><div><button id="full">1</button><button id="four">4</button><button id="sixteen">16</button><button id="max">64</button></div></div>
+</article>
+<div class="grid" aria-live="polite">
+<article><small>COPY THE FIRST REPLY</small><div class="number" id="penalty"></div><p id="early"></p></article>
+<article><small>COPY THE LAST REPLY</small><div class="number" id="tail"></div><p id="late"></p></article>
+</div>
+<article>
+<h2>Who gets each service opportunity?</h2>
+<p class="note"><span class="tag">Original</span><span class="tag orange">Discarded copy</span>Each block is one available transfer. The first is at edge 18.</p>
+<div id="lines"></div>
+<div class="note">Counts include the commit clock. Quiet is the last occupied edge or commit, whichever comes later. Edge numbering starts at zero.</div>
+</article>
+<article>
+<h2>Why the receiver decides before ready</h2>
+<p id="hold"></p>
+<p class="note">In the four-clock example, the slot is assigned again at 19. A receiver that first checks at 22 accepts the old reply. Remembering the decision from 19 protects the new read.</p>
+</article>
+<footer><span>192 synthetic C++ runs · every result = -77568</span><a href="examples/echo.csv">Timing CSV</a><a href="guard.html">Slot reuse study</a></footer>
+</main>
+<script type="application/json" id="records">ECHO_ROWS</script>
+<script>
+const el=id=>document.getElementById(id);
+const rows=JSON.parse(el('records').textContent);
+const presets={full:1,four:4,sixteen:16,max:64};
+function show(){
+ const p=Number(el('period').value);
+ const group=rows.filter(r=>r[0]===p);
+ const [base,early,late]=group;
+ el('value').textContent=p;
+ for(const key of Object.keys(presets))el(key).setAttribute('aria-pressed',String(presets[key]===p));
+ el('penalty').textContent='+'+early[6]+' to commit';
+ el('tail').textContent='+'+late[8]+' after commit';
+ el('early').textContent='The copy takes edge '+early[3]+'. The second read moves to edge '+(18+2*p)+'. The job takes '+early[5]+' clocks.';
+ el('late').textContent='The job still takes '+base[5]+' clocks. The copy clears at edge '+late[3]+(late[8]? ', after the output is visible.':', by the time the output is visible.');
+ el('lines').innerHTML=group.map((r,i)=>{
+  const name=['No copy','First copied','Last copied'][i];
+  const bars=Array.from({length:33},(_,j)=>'<i class="'+(i===0&&j===32?'idle':i!==0&&j===r[1]?'copy':'')+'"></i>').join('');
+  return '<div class="between"><strong>'+name+'</strong><code>'+r[5]+' clocks / quiet '+r[7]+'</code></div><div class="slots" aria-hidden="true">'+bars+'</div>';
+ }).join('');
+ el('hold').textContent='The original transfers at 18. Its copy arrives at '+early[2]+', within the one-clock limit. '+(p===1?'The port accepts it immediately.':'It stays blocked for '+early[4]+' clocks and is discarded at '+early[3]+'.');
+}
+for(const key of Object.keys(presets))el(key).onclick=()=>{el('period').value=String(presets[key]);show()};
+el('period').oninput=show;
+show();
+</script>
+</body>
+</html>

@@ -31,7 +31,7 @@ class ReplySlots {
         return e.state==Free && now>=reuse[key][next[key]];
     }
     std::array<Entry,8> table{};
-    bool held = false;
+    bool held = false, rejecting = false;
     Reply prior{};
 
     Entry& at(int tag, int slot) {
@@ -75,6 +75,25 @@ public:
             else if (e.state==Buffered) e={};
         }
         // Memory still owns a held packet. It must reoffer it after reset.
+    }
+    // Classify an intact copy on FIRST presentation, before any same-edge
+    // reservation. Do not consult memory identity or extend the deadline.
+    bool discard_duplicate(const Reply& r, bool ready, int now) {
+        if (rejecting) {
+            if (prior.tag!=r.tag || prior.slot!=r.slot ||
+                prior.sequence!=r.sequence || prior.lanes!=r.lanes)
+                throw std::logic_error("changed held duplicate");
+        } else {
+            if (held) return false; // Original offer is locked until service.
+            at(r.tag,r.slot);
+            if (r.sequence<0 || r.sequence>=modulus)
+                throw std::logic_error("invalid reply sequence");
+            const auto deadline=reuse[2*r.tag+r.slot][r.sequence];
+            if (!deadline || now>deadline) return false;
+            if (!ready) prior=r;
+        }
+        rejecting=!ready;
+        return true;
     }
     bool offer(const Reply& r, bool ready, int now=0) {
         if (held && (prior.tag!=r.tag || prior.slot!=r.slot ||

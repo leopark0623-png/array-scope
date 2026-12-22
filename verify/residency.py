@@ -103,6 +103,9 @@ def check(run, jobs, path=None):
             conflicts = iter(pos+1<len(groups) for groups in plan
                              for pos,group in enumerate(groups) if group)
             longest = max(longest,max(map(len,plan)))
+            if 'echo' in run:
+                e = run['echo']  # Already checked by response_config.
+                link['echo_edges'] = range(e['offered'],e['discarded']+1)
             if unavailable:
                 link['unavailable'] = unavailable
             rows_plan = calendar(plan,clock,run['stalls'],channel.get('mode'),channel.get('mask'),link)

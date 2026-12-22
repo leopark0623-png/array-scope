@@ -248,6 +248,12 @@ class Stream {
     struct BusEvent { int clock; const char* kind; Reply reply; };
     std::vector<BusEvent> bus;
 
+    // The memory-side injector saves one transferred packet. No echo bit
+    // crosses the wire. Echoes and original packets share one service port.
+    Reply replay{};
+    int transfers=0, saved_at=-1, offered_at=-1, discarded_at=-1;
+    bool replay_pending() const { return saved_at>=0 && discarded_at<0; }
+
     void reserve_wire(Packet& p) {
         std::uint32_t mask=0;
         for (const auto& item : p.data) mask |= std::uint32_t(1)<<item.first;
@@ -283,15 +289,41 @@ class Stream {
         auto it=std::min_element(memory.begin(),memory.end(),[&](const Packet& a,const Packet& b){
             return std::make_pair(due(a),a.issued)<std::make_pair(due(b),b.issued);
         });
-        if (it==memory.end() || due(*it)>now) return;
+        const int target=saved_at+cfg.echo_delay;
+        const bool extra=replay_pending() && now>=target &&
+                         (it==memory.end() || target<=due(*it));
+        if (!extra && (it==memory.end() || due(*it)>now)) return;
         const auto& mask=cfg.response_ready;
         const bool ready=mask[now%mask.size()]=='1';
-        Reply reply{it->tag,it->slot,{},it->sequence};
-        for (const auto& item : it->data) reply.lanes.push_back({item.first,item.second.value});
+        Reply reply{};
+        if (extra) {
+            if (offered_at<0) {
+                offered_at=now;
+                // The testbench enforces the environment assumption. The
+                // receiver cannot diagnose a late first offer after reuse.
+                if (now-saved_at>cfg.lifetime)
+                    throw std::invalid_argument("echo first offer exceeds lifetime");
+            }
+            reply=replay;
+        } else {
+            reply={it->tag,it->slot,{},it->sequence};
+            for (const auto& item : it->data) reply.lanes.push_back({item.first,item.second.value});
+        }
+        if (cfg.echo && receiver.discard_duplicate(reply,ready,now)) {
+            if (!extra) throw std::logic_error("discarded original reply");
+            if (cfg.trace) bus.push_back({now,ready?"discard":"hold-copy",reply});
+            if (ready) discarded_at=now;
+            return;
+        }
+        if (extra) throw std::logic_error("duplicate escaped receiver");
         const bool old=receive_wire(reply,ready,now);
         if (cfg.trace && !draining) returns.push_back({now,ready,*it,old});
         if (ready) {
             if (old) (draining ? tail_drops : drops).push_back({it->issued,now});
+            if (cfg.echo && ++transfers==cfg.echo) {
+                replay=reply;
+                saved_at=now;
+            }
             memory.erase(it);
         }
     }
@@ -1002,7 +1034,10 @@ public:
                 // sink and published cycle count frozen at commit.
                 const auto& remaining=cfg.wire ? memory : obsolete;
                 for (const auto& packet : remaining) live_at_commit.push_back(packet.issued);
-                for (int now=s.cycles;!remaining.empty();++now) service_pair(now,true);
+                for (int now=s.cycles;!remaining.empty() || replay_pending();++now)
+                    service_pair(now,true);
+                if (cfg.echo && saved_at<0)
+                    throw std::invalid_argument("echo index exceeds original transfers");
                 if (receiver.used()) throw std::logic_error("reply slots still occupied");
                 return result;
             } catch (const Restart&) {
@@ -1098,7 +1133,7 @@ public:
                       << R"(,"tail_drops":[)";
                     for (std::size_t i=0;i<tail_drops.size();++i)
                         o << (i?",":"") << '[' << tail_drops[i].first << ',' << tail_drops[i].second << ']';
-                    o << R"(],"quiet_cycle":)" << (tail_drops.empty()?s.cycles-1:tail_drops.back().second);
+                    o << R"(],"quiet_cycle":)" << std::max(discarded_at,tail_drops.empty()?s.cycles-1:tail_drops.back().second);
                     o << R"(,"resets":)";
                     ids(cfg.resets);
                 }
@@ -1237,6 +1272,10 @@ public:
         if (cfg.lifetime)
             o << R"(,"guard":{"lifetime":)" << cfg.lifetime
               << R"(,"bits":)" << cfg.sequence_bits << '}';
+        if (cfg.echo)
+            o << R"(,"echo":{"index":)" << cfg.echo << R"(,"delay":)" << cfg.echo_delay
+              << R"(,"saved":)" << saved_at << R"(,"offered":)" << offered_at
+              << R"(,"discarded":)" << discarded_at << '}';
         if (cfg.wire && cfg.trace) {
             o << R"(,"wire":[)";
             for (const auto& e : bus) {
