@@ -12,6 +12,7 @@ struct Config {
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     std::string response, response_ready = "1";
     int credits = 1, tags = 0;
+    bool wire = false;
     std::vector<int> resets;
     std::string return_path;
     std::vector<int> latency;

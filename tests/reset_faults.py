@@ -17,8 +17,8 @@ FAULTS = [
     ('response',18,'pending = Packet{};\n        tail = Beat{};', 'tail = Beat{};'),
     ('suffix',3,'tail = Beat{};\n        prefix.clear();','prefix.clear();'),
     ('prefix',18,'prefix.clear();\n        cursor = freed = 0;', 'cursor = freed = 0;'),
-    ('publication',113,'if (s.cycles != reset_clock) return;',
-     "if (s.cycles != reset_clock || port.panel=='K') return;"),
+    ('publication',113,'if (s.cycles != reset_clock) {',
+     "if (s.cycles != reset_clock || port.panel=='K') {"),
 ]
 
 

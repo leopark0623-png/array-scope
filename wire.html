@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Reply substitution lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ec;color:#112f36;font:16px/1.48 system-ui,"DejaVu Sans",sans-serif}
+main{width:94%;max-width:1050px;margin:3vh auto}header,footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;border-bottom:1px solid #b8c7c5;padding:12px 0}
+a{color:#10625b}small,strong,button,.tag,th{font:bold 13px/1.4 monospace}small{letter-spacing:.09em}
+h1{font-size:clamp(32px,5vw,56px);letter-spacing:-.055em;line-height:1.04;margin:28px 0 14px}p{margin:8px 0 16px;max-width:72ch}
+section{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+article{background:white;border:1px solid #cad4cf;border-radius:15px;padding:clamp(12px,2.2vw,24px);min-width:0}
+h2{font-size:22px;margin:0 0 8px;letter-spacing:-.035em}
+table{table-layout:fixed;width:100%;border-spacing:3px;margin-bottom:14px}
+td,th{padding:0;height:35px}td{background:#f4f7f6;border-radius:5px}th{color:#426266}
+button{border:0;cursor:pointer;color:#163d42;background:#e4ecea;border-radius:5px;min-height:36px;padding:5px 10px}
+button[aria-pressed=true],button:hover,button:focus-visible{outline:2px solid #163d42;outline-offset:1px}
+td button{width:100%;height:100%;padding:0;font-size:16px}
+.corrupted{background:#ffd1bf;color:#8b2605}.masked{background:#ffe8a5;color:#6b4600}.rejected{background:#c4efe4;color:#10594f}
+.key{display:flex;flex-wrap:wrap;margin:0 0 12px}.tag{padding:5px 7px;display:inline-block;border-radius:4px;margin:3px}
+#detail{background:#12343d;color:#f3fbff}#detail small{color:#9fd2cc}#route{margin:12px 0;font-size:26px}
+.line{display:flex;justify-content:space-between;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #38555e}
+code{font-size:16px;font-weight:bold}#output{font:700 22px/1.45 monospace;color:#fff}
+#why{color:#d0e5e7}footer{border-bottom:0;border-top:1px solid #b8c7c5;margin-top:20px;font-size:14px}
+@media(max-width:800px){section{grid-template-columns:1fr}h1{font-size:33px}}
+@media(max-width:420px){td,th{height:32px}td button{min-height:32px}th{font-size:12px}article{padding:12px}code{font-size:14px}}
+</style>
+</head>
+<body>
+<main>
+<header><small>ARRAYSCOPE / RETURN BUS</small><a href="examples/wire.csv">CSV · 28 trials</a></header>
+<h1>What if a reply comes back twice?</h1>
+<p>Two resets. Eight transfers. Replace one memory reply with a copy of an earlier one. The receiver sees only the tag, slot and signed lanes. Can it tell?</p>
+<section>
+<article>
+<h2>Pick a pair of clocks</h2>
+<p>Rows select the saved reply. Columns select the transfer it replaces. Each cell is a separate simulation.</p>
+<table aria-label="Saved clock by replacement clock"><thead id="head"></thead><tbody id="grid"></tbody></table>
+<div class="key"><span class="tag rejected">× 18 rejected</span><span class="tag corrupted">! 9 wrong results</span><span class="tag masked">= 1 equal result</span></div>
+<button id="prev">← Prev</button> <button id="next">Next →</button> <button id="equal">Find equal result</button>
+</article>
+<article id="detail" aria-live="polite">
+<small id="trial"></small>
+<h2 id="route"></h2>
+<span id="status" class="tag"></span>
+<div class="line">Expected <code id="want"></code></div>
+<div class="line">Received <code id="got"></code></div>
+<p id="why"></p>
+<small>REFERENCE MATRIX</small>
+<div><code id="ref"></code></div>
+<br><small>OBSERVED MATRIX</small>
+<div id="output"></div>
+<p id="edge"></p>
+</article>
+</section>
+<footer><span>Synthetic C++ traces · 2 tags × 2 slots · one substituted transfer per trial</span>
+<a href="docs/WIRE.md">Contract and limits</a></footer>
+</main>
+<script type="application/json" id="data">{"transfers":[[14,"drop",0,0,[[0,2],[1,4]]],[15,"drop",0,1,[[0,3],[1,5]]],[16,"take",0,0,[[0,-128],[1,127]]],[17,"take",0,0,[[0,127],[1,-128]]],[21,"take",0,0,[[0,-128],[1,2]]],[22,"take",0,0,[[0,127],[1,-2]]],[71,"drop",1,0,[[0,6],[1,8]]],[72,"drop",1,1,[[0,-7],[1,9]]]],"cases":[{"saved":14,"target":15,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":14,"target":16,"verdict":"corrupted","store":18,"c0":-16248,"c1":-510},{"saved":15,"target":16,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":14,"target":17,"verdict":"corrupted","store":18,"c0":-16248,"c1":-510},{"saved":15,"target":17,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":16,"target":17,"verdict":"masked","store":null,"c0":-32512,"c1":-510},{"saved":14,"target":21,"verdict":"corrupted","store":23,"c0":-32512,"c1":-246},{"saved":15,"target":21,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":16,"target":21,"verdict":"corrupted","store":23,"c0":-32512,"c1":-16510},{"saved":17,"target":21,"verdict":"corrupted","store":23,"c0":-32512,"c1":-16510},{"saved":14,"target":22,"verdict":"corrupted","store":23,"c0":-32512,"c1":-248},{"saved":15,"target":22,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":16,"target":22,"verdict":"corrupted","store":23,"c0":-32512,"c1":-16512},{"saved":17,"target":22,"verdict":"corrupted","store":23,"c0":-32512,"c1":-16512},{"saved":21,"target":22,"verdict":"corrupted","store":23,"c0":-32512,"c1":-512},{"saved":14,"target":71,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":15,"target":71,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":16,"target":71,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":17,"target":71,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":21,"target":71,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":22,"target":71,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":14,"target":72,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":15,"target":72,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":16,"target":72,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":17,"target":72,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":21,"target":72,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":22,"target":72,"verdict":"rejected","store":null,"c0":null,"c1":null},{"saved":71,"target":72,"verdict":"rejected","store":null,"c0":null,"c1":null}],"correct":[-32512,-510]}</script>
+<script>
+const el=id=>document.getElementById(id);
+const {cases,transfers,correct}=JSON.parse(el('data').textContent);
+const clocks=transfers.map(e=>e[0]);
+const symbol={rejected:'×',corrupted:'!',masked:'='};
+const names={rejected:'Rejected · free slot',corrupted:'Accepted · incorrect matrix',masked:'Accepted · equal products'};
+const buttons=[];
+let current=1;
+el('head').innerHTML='<tr><th>↘</th>'+clocks.slice(1).map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr>';
+for(const a of clocks.slice(0,-1)){
+ const tr=document.createElement('tr');
+ tr.innerHTML='<th scope="row">'+a+'</th>';
+ for(const b of clocks.slice(1)){
+  const td=document.createElement('td');
+  const i=cases.findIndex(x=>x.saved===a&&x.target===b);
+  if(i>=0){
+   const btn=document.createElement('button'),v=cases[i].verdict;
+   btn.className=v;
+   btn.textContent=symbol[v];
+   btn.setAttribute('aria-label','Save '+a+', replace '+b+', '+names[v]);
+   btn.onclick=()=>show(i);
+   buttons[i]=btn;
+   td.appendChild(btn);
+  }
+  tr.appendChild(td);
+ }
+ el('grid').appendChild(tr);
+}
+function describe(e){return 'T'+e[2]+' S'+e[3]+' · '+e[4].map(pair=>pair[1]).join(' × ')}
+function show(i){
+ current=(i+cases.length)%cases.length;
+ const c=cases[current],v=c.verdict;
+ const a=transfers.find(e=>e[0]===c.saved),b=transfers.find(e=>e[0]===c.target);
+ buttons.forEach((btn,n)=>btn.setAttribute('aria-pressed',String(n===current)));
+ el('trial').textContent='TRIAL '+(current+1)+' / '+cases.length;
+ el('route').textContent='Clock '+c.saved+' to '+c.target;
+ el('status').className='tag '+v;
+ el('status').textContent=names[v];
+ el('want').textContent=describe(b);
+ el('got').textContent=describe(a);
+ el('ref').textContent=JSON.stringify(correct);
+ el('output').textContent=c.c0===null?'Run stopped':JSON.stringify([c.c0,c.c1]);
+ el('why').textContent=v==='rejected'?'The saved address is free when the reply arrives. The receiver stops before consuming any lanes.':
+  v==='masked'?'The operands trade places. Both products equal -16,256. The accumulator and output bytes agree even though the inputs differ.':
+  'The saved address is live again and the lane mask fits. The receiver accumulates '+a[4][0][1]*a[4][1][1]+' in place of '+b[4][0][1]*b[4][1][1]+'.';
+ el('edge').textContent=v==='rejected'?(c.target>24?'The reference already committed at 24. The trial stops during drain.':'The trial stops before commit.') :
+  'Wire and PE inputs differ at '+c.target+'. '+(c.store?'First wrong store at '+c.store+'.':'Every store matches.')+' Commit at 24.';
+}
+el('prev').onclick=()=>show(current-1);
+el('next').onclick=()=>show(current+1);
+el('equal').onclick=()=>show(cases.findIndex(c=>c.verdict==='masked'));
+show(current);
+</script>
+</body>
+</html>

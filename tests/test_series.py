@@ -71,9 +71,14 @@ class SeriesTests(unittest.TestCase):
         flags += (f' {CAPTURE} --audit-output 1 --size {d} --stalls {holds} --skew-a {skew} '
                   f'--read-ready {read} --write-ready {write} --commit-ready {commit} '
                   f'--response-ready {mask} --tags {tags} --latency {csv(lat)} --reset-list {csv(cuts)}')
-        proc = invoke(''.join(encode(*job) for job in jobs),*flags.split())
+        raw = ''.join(encode(*job) for job in jobs)
+        proc = invoke(raw,*flags.split())
         self.assertEqual(proc.returncode,0,proc.stderr)
-        run = json.loads(proc.stdout)
+        actual = invoke(raw,*flags.split(),'--wire','1')
+        self.assertEqual(actual.returncode,0,actual.stderr)
+        run = json.loads(actual.stdout)
+        self.assertIn('wire',run)
+        self.assertEqual({k:v for k,v in run.items() if k!='wire'},json.loads(proc.stdout))
         link = run['return_path']
         self.assertEqual((link['tags'],link['resets'],link['latency']),(tags,list(cuts),lat))
         out,trace = predict(jobs,cuts,tags,lat,mask,d,holds,read,write,commit,stage,width,skew)

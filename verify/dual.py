@@ -143,3 +143,7 @@ def audit(run, link, mask):
                          flushed=flushed, drops=drops, outstanding=list(memory), peak=peak,
                          overtakes=overtakes, payload_bytes=slots*2*min(run['size'],run['banking']['count'])),
             'incorrect dual-credit totals')
+    if 'wire' in run:
+        from .wire import check
+        require(tags,'wire mode needs finite tags')
+        check(run)

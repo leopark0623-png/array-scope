@@ -1,5 +1,6 @@
 #pragma once
 #include "sink.hpp"
+#include "wire.hpp"
 #include <ostream>
 #include <numeric>
 
@@ -191,7 +192,7 @@ class Stream {
         int issued = -1, step = -1;
         bool last = true;
         std::vector<std::pair<int,Token>> data;
-        int tag = 0;
+        int tag = 0, slot = -1;
         bool valid() const { return !data.empty(); }
     };
     Packet pending, stale;
@@ -242,7 +243,64 @@ class Stream {
 
     // Each tag owns exactly two packet slots. Loading a replacement can
     // overlap the old reads, but issue waits for every alias to disappear.
+    ReplySlots receiver;
+    std::vector<Packet> memory;
+    struct BusEvent { int clock; const char* kind; Reply reply; };
+    std::vector<BusEvent> bus;
+
+    void reserve_wire(Packet& p) {
+        std::uint32_t mask=0;
+        for (const auto& item : p.data) mask |= std::uint32_t(1)<<item.first;
+        p.slot=receiver.reserve(p.tag,mask);
+        memory.push_back(p);
+        // Keep only the lane destinations and reduction coordinates locally.
+        for (auto& item : p.data) item.second.value=0;
+        if (cfg.trace) bus.push_back({s.cycles,"issue",{p.tag,p.slot,{}}});
+    }
+
+    bool receive_wire(const Reply& reply, bool ready, int now) {
+        const bool old=receiver.offer(reply,ready);
+        if (cfg.trace) bus.push_back({now,old ? (ready?"drop":"hold-old") :
+                                     (ready?"take":"hold"),reply});
+        if (old) return true;
+        active_offer=now;
+        if (!ready) { ++blocked_returns; return false; }
+        for (auto& credit : active) {
+            auto& p=credit.packet;
+            if (p.tag!=reply.tag || p.slot!=reply.slot) continue;
+            if (&credit!=&active.front() && !active.front().filled) ++overtakes;
+            for (std::size_t i=0;i<p.data.size();++i)
+                p.data[i].second.value=reply.lanes.at(i).second;
+            credit.filled=true;
+            return false;
+        }
+        throw std::logic_error("missing reply destination");
+    }
+
+    void service_wire(int now, bool draining) {
+        // The memory side owns absolute IDs for arbitration and debug only.
+        auto it=std::min_element(memory.begin(),memory.end(),[&](const Packet& a,const Packet& b){
+            return std::make_pair(due(a),a.issued)<std::make_pair(due(b),b.issued);
+        });
+        if (it==memory.end() || due(*it)>now) return;
+        const auto& mask=cfg.response_ready;
+        const bool ready=mask[now%mask.size()]=='1';
+        Reply reply{it->tag,it->slot,{}};
+        for (const auto& item : it->data) reply.lanes.push_back({item.first,item.second.value});
+        const bool old=receive_wire(reply,ready,now);
+        if (cfg.trace && !draining) returns.push_back({now,ready,*it,old});
+        if (ready) {
+            if (old) (draining ? tail_drops : drops).push_back({it->issued,now});
+            memory.erase(it);
+        }
+    }
+
     bool may_issue() {
+        if (cfg.wire) {
+            if (!receiver.draining(generation%cfg.tags)) return true;
+            ++tag_wait;
+            return false;
+        }
         if (!cfg.tags) return obsolete.empty() || cfg.return_path=="tagged";
         for (const auto& packet : obsolete)
             if (packet.tag==generation%cfg.tags) {
@@ -255,6 +313,7 @@ class Stream {
     void service_pair(int now, bool draining=false) {
         if (serviced==now) return;
         serviced = now;
+        if (cfg.wire) return service_wire(now,draining);
         const Packet* first = nullptr;
         int old = -1, current = -1;
         auto earlier = [&](const Packet& x) {
@@ -285,12 +344,13 @@ class Stream {
     }
 
     void cancel_pair() {
+        if (cfg.wire) receiver.cancel();
         if (!active.empty()) cancelled_issue = active.front().packet.issued;
         for (auto& entry : active) {
             if (entry.filled) flushed.push_back(entry.packet.issued);
             else {
                 aborted.push_back(entry.packet.issued);
-                obsolete.push_back(std::move(entry.packet));
+                if (!cfg.wire) obsolete.push_back(std::move(entry.packet));
             }
         }
         active.clear();
@@ -311,6 +371,10 @@ class Stream {
                 const auto& head=active.front().packet;
                 if (head.step!=step) throw std::logic_error("wrong diagonal");
                 for (const auto& item : head.data) lanes[item.first]=item.second;
+                if (cfg.wire) {
+                    receiver.collect(head.tag,head.slot);
+                    if (cfg.trace) bus.push_back({s.cycles,"collect",{head.tag,head.slot,{}}});
+                }
                 if (cfg.trace) collections.push_back({s.cycles,head.issued});
                 ++rounds;
                 advance=head.last;
@@ -328,11 +392,12 @@ class Stream {
                 if (!packet.valid()) throw std::logic_error("empty bank round");
                 for (const auto& item : packet.data) reserved_lanes |= 1u<<item.first;
                 if (packet.last) { ++issue_step; reserved_lanes=0; }
+                if (cfg.wire) reserve_wire(packet);
                 active.push_back({std::move(packet),false});
                 if (cfg.tags && active.size()+obsolete.size()>std::size_t(2*cfg.tags))
                     throw std::logic_error("tag capacity exceeded");
                 ++packets;
-                peak_packets=std::max(peak_packets,int(active.size()+obsolete.size()));
+                peak_packets=std::max(peak_packets,cfg.wire ? receiver.used() : int(active.size()+obsolete.size()));
                 overlaps+=int(active_offer==s.cycles);
             }
             lookahead(id);
@@ -913,7 +978,7 @@ class Stream {
 public:
     Stream(const Problem& problem, const Config& config, const Plan& plan)
         : p(problem), reset_clock(config.reset_at), retry_delay(config.retry_wait),
-          cfg(config), tiles(plan.tiles) {}
+          cfg(config), tiles(plan.tiles), receiver(config.tags) {}
 
     const std::vector<Sample>& samples() const { return log; }
     const StreamStats& stats() const { return s; }
@@ -933,8 +998,10 @@ public:
                     throw std::invalid_argument("reset scheduled after publication");
                 // Finish only the asynchronous memory port. Keep the trace,
                 // sink and published cycle count frozen at commit.
-                for (const auto& packet : obsolete) live_at_commit.push_back(packet.issued);
-                for (int now=s.cycles;!obsolete.empty();++now) service_pair(now,true);
+                const auto& remaining=cfg.wire ? memory : obsolete;
+                for (const auto& packet : remaining) live_at_commit.push_back(packet.issued);
+                for (int now=s.cycles;!remaining.empty();++now) service_pair(now,true);
+                if (receiver.used()) throw std::logic_error("reply slots still occupied");
                 return result;
             } catch (const Restart&) {
                 select_job(retries.at(generation-1));
@@ -1162,6 +1229,22 @@ public:
             for (const auto& entry : stores) {
                 if (&entry != &stores.front()) o << ',';
                 o << '[' << entry.clock << ',' << entry.address << ',' << entry.value << ']';
+            }
+            o << ']';
+        }
+        if (cfg.wire && cfg.trace) {
+            o << R"(,"wire":[)";
+            for (const auto& e : bus) {
+                if (&e!=&bus.front()) o << ',';
+                o << '[' << e.clock << ",\"" << e.kind << "\"," << e.reply.tag
+                  << ',' << e.reply.slot << ",[";
+                bool comma=false;
+                for (auto [lane,value] : e.reply.lanes) {
+                    if (comma) o << ',';
+                    o << '[' << lane << ',' << value << ']';
+                    comma=true;
+                }
+                o << "]]";
             }
             o << ']';
         }

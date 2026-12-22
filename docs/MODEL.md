@@ -2,6 +2,10 @@
 
 [Back to ArrayScope](../README.md)
 
+## Finite reply addresses
+
+Add `--wire 1` to a repeated replacement run with `--tags`, `--reset-list` and two tagged credits. The receiver routes signed bytes by tag and slot. With `--trace 1`, the [event log](WIRE.md) includes held and discarded responses through the final drain. The default `--wire 0` retains the original reference path.
+
 ## Memory outside the reset domain
 
 [Bounded reordering](REORDER.md) extends the preloaded probe with independent mesh backpressure, per-diagonal delays and up to four reads per tag.

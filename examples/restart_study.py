@@ -24,7 +24,7 @@ def seed():
 
 
 def inject(folder):
-    for name in ('main.cpp','model.hpp','sink.hpp','stream.hpp'):
+    for name in ('main.cpp','model.hpp','wire.hpp','sink.hpp','stream.hpp'):
         src = (ROOT/'src'/name).read_text()
         if name=='stream.hpp':
             src = replace_once(src,'    Panels staged;', '''    Panels staged;

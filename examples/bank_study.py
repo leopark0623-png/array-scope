@@ -14,7 +14,7 @@ from verify.stores import audit, jobs_from, need
 
 
 def inject(folder):
-    for name in ('main.cpp','model.hpp','stream.hpp','sink.hpp'):
+    for name in ('main.cpp','model.hpp','wire.hpp','stream.hpp','sink.hpp'):
         src = (ROOT/'src'/name).read_text()
         if name=='sink.hpp':
             src = replace_once(src,'    Bank published, pending;', '''    Bank published, pending;

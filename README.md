@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a stale reply pass a slot check?
+
+[Try all 28 substitutions](wire.html) in the extracted ZIP. The receiver rejects 18 and accepts 10. Nine change the result. In the tenth, swapping the signed operands leaves the product unchanged. [Reproduce the experiment](docs/WIRE.md) or [inspect the CSV](examples/wire.csv).
+
 ## Can the right answer hide a reset bug?
 
 [Step through clock 14](series.html) in the extracted ZIP. After two resets, an old packet still owns tag 0. A [faulty build](docs/SERIES.md) reuses it early and still computes the correct matrix. The ownership check catches the error. Compare the output commit with the last memory reply across [252 configurations](examples/series.csv).

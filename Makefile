@@ -12,7 +12,7 @@ build/replay: src/replay.cpp src/model.hpp
 build/probe: src/probe.cpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/probe.cpp -o $@
-build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/sink.hpp
+build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/main.cpp -o $@
 build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
@@ -21,19 +21,23 @@ build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
 build/envelope: src/envelope.cpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/envelope.cpp -o $@
-build/holes: tests/holes.cpp src/model.hpp src/stream.hpp src/sink.hpp
+build/holes: tests/holes.cpp src/model.hpp src/stream.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/holes.cpp -o $@
-build/blind: tests/blind.cpp src/model.hpp src/stream.hpp src/sink.hpp
+build/blind: tests/blind.cpp src/model.hpp src/stream.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/blind.cpp -o $@
-build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/sink.hpp
+build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/enumerate.cpp -o $@
-build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/sink.hpp
+build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/waits.cpp -o $@
-test: all build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+build/wire-test: tests/wire.cpp src/wire.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) tests/wire.cpp -o $@
+test: all build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	./build/wire-test
 	./build/sink-test
 	$(PYTHON) -B -m unittest discover -s tests -v
 demo: all build/waits build/holes
@@ -78,10 +82,12 @@ viewer: build/late
 	node tests/reorder.cjs
 	node tests/credits.cjs
 	node tests/series.cjs
+	node tests/wire.cjs
 check: test viewer
 	$(PYTHON) -B tests/late_fault.py
 	$(PYTHON) -B tests/series_fault.py
+	$(PYTHON) -B tests/reset_faults.py
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

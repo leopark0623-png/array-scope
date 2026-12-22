@@ -25,6 +25,7 @@ import return_study
 import reorder_study
 import credit_study
 import series_study
+import wire_study
 import recovery
 
 HERE = Path(__file__).resolve().parent
@@ -150,6 +151,7 @@ def outputs():
     yield from reorder_study.outputs(HERE.parent/'build/late')
     yield from credit_study.outputs(BINARY)
     yield from series_study.outputs(BINARY)
+    yield from wire_study.outputs(BINARY)
     yield from recovery.outputs(BINARY)
     yield from phase_study.outputs(BINARY,stimulus)
     yield from uncertainty.outputs(stimulus)

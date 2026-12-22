@@ -182,7 +182,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — finite tags across repeated replacement
 
-[Repeated resets](SERIES.md) now support up to 32 replacements and four memory tags. Preserve the early issue at 14 that passes numerical comparison, the 48-clock post-commit tail and the eight-slot saturation case. Next, separate logical issue identity from the physical tag and slot on the response wire. Check delayed duplicates, misrouted slots and reset during a held offer. Compare the first failing edge against the full-identity reference before extending the datapath.
+[Repeated resets](SERIES.md) now support up to 32 replacements and four memory tags. Preserve the early issue at 14 that passes numerical comparison, the 48-clock post-commit tail and the eight-slot saturation case.
+
+## Verified milestone — finite reply addresses
+
+[Wire-level replay](WIRE.md) separates the tag and slot from the memory scheduler's absolute issue clock. Preserve equality with the reference in 252 configurations and the substitution at 17 that only the input traces expose. Next, model a bounded duplicate lifetime and compare slot quarantine with extra sequence bits under the same workload. Include a case one clock beyond the assumed bound. Keep the exactly-once interface as the baseline.
 
 ## Next experiment — hardware comparison and capture quality
 

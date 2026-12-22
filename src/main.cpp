@@ -34,6 +34,7 @@ Config options(int argc, char** argv) {
         else if (key == "--response" && (s=="serial" || s=="elastic")) c.response = s;
         else if (key == "--return-path" && (s=="drain" || s=="tagged")) c.return_path = s;
         else if (key == "--credits") c.credits = number(s,1,2,key);
+        else if (key == "--wire") c.wire = number(s,0,1,key);
         else if (key == "--tags") c.tags = number(s,1,4,key);
         else if (key == "--reset-list") {
             std::string_view clocks(s);
@@ -153,6 +154,8 @@ Config options(int argc, char** argv) {
         }
         else throw std::invalid_argument("invalid option or order: "+key);
     }
+    if (c.wire && !c.tags)
+        throw std::invalid_argument("wire replies require --tags and --reset-list");
     if (c.tags || !c.resets.empty()) {
         if (!c.tags || c.resets.empty() || c.reset_at>=0 || !c.replace ||
             c.credits!=2 || c.return_path!="tagged")

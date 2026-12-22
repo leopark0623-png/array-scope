@@ -18,7 +18,7 @@ from verify.edges import require
 
 def inject(folder):
     # Only this temporary executable has fault controls.
-    for name in ('main.cpp','model.hpp','stream.hpp','sink.hpp'):
+    for name in ('main.cpp','model.hpp','wire.hpp','stream.hpp','sink.hpp'):
         src = (ROOT/'src'/name).read_text()
         if name=='model.hpp':
             src = replace_once(src,'namespace arrayscope {','''#include <cstdlib>
