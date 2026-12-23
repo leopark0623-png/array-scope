@@ -1199,6 +1199,15 @@ public:
         ready_lead = lead;
     }
 
+    // Read-only projection for offline observers, including post-issue replies.
+    // Hide payloads, due clocks, generations and internal memory state.
+    template<class Visitor>
+    void visit_wire(Visitor visit) const {
+        if (!cfg.trace || !cfg.wire) throw std::logic_error("wire trace required");
+        for (const auto& event : bus)
+            visit(event.clock, event.kind, event.reply.slot);
+    }
+
     const std::vector<Sample>& samples() const { return log; }
     const StreamStats& stats() const { return s; }
 

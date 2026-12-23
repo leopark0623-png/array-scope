@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · After the last request</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f7;color:#122d42;font:16px/1.45 Arial,"DejaVu Sans",sans-serif}
+main{max-width:1100px;margin:auto;padding:24px}
+header,section{border:1px solid #d3dfe6;border-radius:16px;padding:22px;margin-bottom:14px;background:white}
+header{background:#102f44;color:white;border:0}
+h1,h2,p{margin:0 0 8px}h1{font-size:36px;line-height:1.18;letter-spacing:-1px}
+h2{font-size:21px}header p{color:#d5e7f1}p:last-child{margin:0}
+small{display:block;font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:.09em;color:#46617a;margin-bottom:5px}
+header small{color:#71e0c8}
+button,select{font:600 14px Arial,sans-serif;background:white;border:1px solid #afc4d1;border-radius:7px;color:#194664;cursor:pointer;padding:9px 11px;margin:4px 4px 4px 0}
+button:hover,button:focus,select:focus{outline:2px solid #dc8c23;outline-offset:1px}
+select{margin-left:6px}
+.grid,.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cards{grid-template-columns:repeat(3,1fr);gap:12px}
+.cards>div{padding:15px;background:#eef4f7;border-radius:10px}
+strong{font-size:25px;display:block;font-weight:bold;letter-spacing:-.04em}
+.gain{color:#00705e}.loss{color:#ac3d13}
+.note,footer{font-size:14px;color:#48627a}
+.bits{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin-top:6px}
+.bits button{padding:4px 0;font-size:14px;margin:0;color:#006b5c;background:#d9f4ef;border:0}
+.bits span{display:block;font-size:11px;font-weight:normal}
+.bits button.off{background:#fee0cb;color:#933d11}
+input{accent-color:#007c6b;vertical-align:middle}
+#trust{width:18px;height:18px}
+#clock{width:100%;margin:6px 0 12px}
+#trace{display:grid;font-size:13px;gap:2px;margin:10px 0 12px;text-align:center}
+#trace b{text-align:left;font-size:13px}
+#trace span{padding:4px 0;border-radius:4px;background:#f2f6f9}
+#trace .event{background:#ccefe9;color:#005a4e;font-weight:bold}
+#trace .held{background:#ffdfc7;color:#8f3207}
+#trace .focus{background:#183f5b;color:white}
+#trace .late{border-bottom:3px solid #117c71}
+#chips{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-top:6px}
+#chips span{background:#eef2f5;color:#697c8c;text-align:center;font:14px monospace;padding:7px 0;border-radius:5px;text-decoration:line-through}
+#chips .good,#chips .bad{font-weight:bold;text-decoration:none}
+#chips .good{background:#bfece1;color:#00594d}#chips .bad{background:#ffddbc;color:#843006}
+#message{border-left:4px solid #00836b;background:#eef8f6;padding:10px;margin:12px 0}
+#message.warn{border-color:#c55218;background:#fff3e9}
+code{font:13px monospace;word-break:break-all}
+#cursor{margin-top:12px;display:block}
+#traceBox{overflow-x:auto;padding:1px}
+@media(max-width:760px){main{padding:10px}section,header{padding:14px}.grid,.cards{grid-template-columns:1fr;gap:10px}h1{font-size:26px}h2{font-size:19px}#chips{grid-template-columns:repeat(6,1fr)}.bits{grid-template-columns:repeat(8,1fr)}select{margin-left:0}button{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<small>ArrayScope &nbsp; / &nbsp; Read scheduling</small>
+<h1>What do the last two replies reveal?</h1>
+<p>Train on one dot product. Decide whether to wait one clock on the next. The controller sees the bus events, while the simulator knows the actual latency pattern.</p>
+<button id="resolve">Resolve 414</button>
+<button id="ambiguous">Unresolved 212</button>
+<button id="switch">Hidden change</button>
+<button id="reset">Clear history</button>
+</header>
+<section>
+<div class="grid">
+<div><small>01 &nbsp; Train with immediate issue</small>
+<label>Flight sequence <select id="prior"></select></label>
+<div class="bits" id="training"></div></div>
+<div><small>02 &nbsp; Run a second job</small>
+<label>Flight sequence <select id="next"></select></label>
+<div class="bits" id="target"></div></div>
+</div>
+<p class="note">Toggle a READY bit for clocks 8–31. Orange stalls the receiver. The three flight times repeat from clock 7.</p>
+<label><input id="trust" type="checkbox"> Reuse the observation under a stable-phase guarantee</label>
+</section>
+<section>
+<small>03 &nbsp; Inspect the training bus</small>
+<h2 id="split"></h2>
+<p class="note">0 and 1 are slot IDs. Orange means a held reply. Underlined clocks follow the final issue.</p>
+<div id="traceBox"><div id="trace"></div></div>
+<button id="last">Stop at last issue</button><button id="end">Include all replies</button>
+<label id="cursor" for="clock"></label><input type="range" id="clock" min="7" value="7">
+<div id="chips"></div>
+<p class="note">Green candidates pass the 24-bit no-loss check. Orange candidates can lose time. Crossed-out phases disagree with the bus so far.</p>
+</section>
+<section>
+<small>04 &nbsp; Total cycles for both jobs</small>
+<div class="cards" aria-live="polite">
+<div><small>Immediate</small><strong id="base"></strong><div id="breakdown"></div></div>
+<div><small>Stop at last issue</small><strong id="early"></strong><div id="rule1"></div></div>
+<div><small>Include all replies</small><strong id="full"></strong><div id="rule2"></div></div>
+</div>
+<p id="message"></p>
+<p class="note">The slider inspects evidence. The two totals always use their stated cutoffs. They include the training job and assume zero observation overhead.</p>
+</section>
+<footer>Four-term synthetic INT8 dot product · Two read credits · Four-clock reuse guard · 27 periodic latency patterns. A change of phase requires invalidation. These are simulated cycles.</footer>
+</main>
+<script type="application/json" id="records">@DATA@</script>
+<script>
+'use strict';
+const data=JSON.parse(document.getElementById('records').textContent);
+const el=id=>document.getElementById(id);
+const phases=data.phases;
+const high='1'.repeat(24);
+const words={training:high,target:high};
+function simulate(phase,mask,pause){
+ const queue=[],free=[9,0],events=[];
+ let issued=0,last=0;
+ for(let t=7;t<64;t++){
+  const ready=mask[t-8]!=='0';
+  const pending=queue.filter(x=>!x.done&&x.due<=t).sort((a,b)=>a.due-b.due||a.at-b.at);
+  const reply=pending.length?pending[0]:null;
+  if(reply&&ready){reply.done=true;free[reply.slot]=t+4}
+  if(queue.length&&queue[0].done)queue.shift();
+  let slot=-1;
+  if(issued<4&&!(pause&&t===7)){
+   for(const s of [0,1]){
+    if(t<free[s]||queue.some(x=>x.slot===s))continue;
+    slot=s;queue.push({slot:s,at:t,due:t+Number(phase[(t-7)%3]),done:false});
+    issued++;last=t;break;
+   }
+  }
+  events.push([slot,reply?reply.slot:-1,ready]);
+  if(issued===4&&!queue.length)return {events,last,cycles:t+3};
+ }
+ throw Error('read past table');
+}
+function inspect(p,mask){
+ const train=simulate(p,mask,false);
+ const alternative=phases.map(q=>simulate(q,mask,false));
+ let possible=phases.slice();
+ const states=train.events.map(([issue,offer],i)=>{
+  possible=possible.filter(q=>{
+   const e=alternative[phases.indexOf(q)].events[i];
+   return e&&e[0]===issue&&e[1]===offer;
+  });
+  return possible;
+ });
+ return {train,states};
+}
+function permitted(set){return set.length>0&&set.every(p=>data.safe.includes(p))}
+function renderBits(key){
+ el(key).innerHTML=Array.from(words[key],(b,i)=>'<button class="'+(b==='0'?'off':'')+'" data-i="'+i+'" aria-label="Clock '+(8+i)+' READY '+b+'"><span>'+(8+i)+'</span>'+b+'</button>').join('');
+}
+let evidence;
+function cursor(){
+ const {train,states}=evidence,i=Number(el('clock').value)-7;
+ const options=states[i],trace=el('trace');
+ const labels=['Clock','Issue','Offer'];
+ const width=train.events.length;
+ trace.style.gridTemplateColumns='55px repeat('+width+',minmax(24px,1fr))';
+ trace.style.minWidth=(55+26*width)+'px';
+ trace.innerHTML=labels.map((label,j)=>'<b>'+label+'</b>'+train.events.map((e,k)=>{
+  const n=j===0?k+7:e[j-1];
+  const style=j===0&&k===i?'focus':n<0||j===0?'':j===2&&!e[2]?'held':'event';
+  return '<span class="'+style+(k+7>train.last?' late':'')+'">'+(n<0?'·':n)+'</span>';
+ }).join('')).join('');
+ el('cursor').textContent='Clock '+(i+7)+' · '+options.length+' compatible pattern'+(options.length===1?'':'s');
+ el('chips').innerHTML=phases.map(p=>'<span class="'+(options.includes(p)?data.safe.includes(p)?'good':'bad':'')+'">'+p+'</span>').join('');
+}
+function refresh(){
+ const p=el('prior').value,q=el('next').value,trust=el('trust').checked;
+ evidence=inspect(p,words.training);
+ const {train,states}=evidence;
+ const a=states[train.last-7],b=states[states.length-1];
+ el('split').textContent=a.length+' candidates at clock '+train.last+' · '+b.length+' after all replies';
+ el('clock').max=String(states.length+6);
+ el('clock').value=el('clock').max;
+ cursor();
+ const base=simulate(q,words.target,false).cycles,delayed=simulate(q,words.target,true).cycles;
+ el('base').textContent=String(base+train.cycles);
+ el('breakdown').textContent=train.cycles+' + '+base+' cycles';
+ for(const [id,rule,set] of [['early','rule1',a],['full','rule2',b]]){
+  const wait=trust&&permitted(set);
+  const d=wait?delayed-base:0;
+  el(id).textContent=(base+train.cycles+d)+' ('+(d>0?'+':'')+d+')';
+  el(id).className=d>0?'loss':d<0?'gain':'';
+  el(rule).textContent=wait?'Pause one clock':'Issue immediately';
+ }
+ const warn=trust&&p!==q;
+ el('message').className=warn?'warn':'';
+ el('message').textContent=warn?'The sequence changed. Reusing this history can produce a slowdown.':!trust?'History cleared. Both controllers bypass.':permitted(b)?'Every remaining candidate permits a pause.':'At least one compatible phase could lose time. The controller bypasses.';
+}
+function preset(p,q,trust,mask=high){
+ el('prior').value=p;el('next').value=q;el('trust').checked=trust;
+ words.training=high;words.target=mask;
+ renderBits('training');renderBits('target');refresh();
+}
+for(const id of ['training','target']){
+ el(id).onclick=e=>{
+  const btn=e.target.closest('button');if(!btn)return;
+  const i=Number(btn.dataset.i),w=words[id];
+  words[id]=w.slice(0,i)+(w[i]==='0'?'1':'0')+w.slice(i+1);
+  renderBits(id);refresh();
+ };
+}
+for(const id of ['prior','next']){
+ el(id).innerHTML=phases.map(p=>'<option>'+p+'</option>').join('');
+ el(id).onchange=refresh;
+}
+el('trust').onchange=refresh;el('clock').oninput=cursor;
+el('last').onclick=()=>{el('clock').value=String(evidence.train.last);cursor()};
+el('end').onclick=()=>{el('clock').value=el('clock').max;cursor()};
+el('resolve').onclick=()=>preset('414','414',true);
+el('ambiguous').onclick=()=>preset('212','212',true);
+el('switch').onclick=()=>preset('414','241',true,data.stress);
+el('reset').onclick=()=>preset('414','241',false,data.stress);
+el('resolve').onclick();
+</script>
+</body>
+</html>

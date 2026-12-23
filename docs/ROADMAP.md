@@ -272,7 +272,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Learning from stalled reads](HISTORY.md) compares transfer and VALID observations across reset jobs. The gate defaults to immediate issue. Two VALID samples recover all eligible histories in the six-phase model under guaranteed continuity. Extending the set to 27 phases defeats every early rule tested.
 
-Next, use later issue and return observations to distinguish 414 from 444 and 242. First find which complete immediate traces remain indistinguishable. Bound the value of any additional observation before introducing a probing delay, and include the cost of every training job. Keep the previous deployment panel for development only.
+## Verified milestone — learning through the final reply
+
+[Read the last replies](FILTER.md) extends the experiment to 27 patterns. Observing the complete greedy job separates 414 from 444 on an always-ready bus. Patterns 212 and 242 can still look identical. Across the full weighted pair space the savings average less than one tenth of a clock per pair.
+
+Next, measure how much evidence accumulates across several useful jobs before paying for a probe. Intersect only compatible greedy observations, invalidate on a phase change and compare the cost against a controller that knows the phase. Keep the previous deployment panel for development only.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## How much is a late reply worth?
+
+Open [Read the last replies](filter.html) locally and step past the final request. Three possible latency patterns collapse to one. Across 110,592 simulated pairs with stable timing, observing the remaining replies increased the number of faster pairs from **652 to 3,224** with no slowdowns. A separate weighted analysis over all 24-bit receiver words finds only **0.19%** total savings including training. [Method and break-even cost](docs/FILTER.md) · [Counts by pattern](examples/filter_cost.csv)
+
 ## Can a previous job tell us when to wait?
 
 Open [Learning from stalled reads](history.html) locally. Toggle READY to hide a reply, then try **Stale history** and **Invalidate**. With the same memory phase across two jobs, two VALID samples improved **2,368 of 12,288** second jobs. Monitoring transfers plus READY improved 1,184. Both rules can lose time if the phase changes silently. [Design and limitations](docs/HISTORY.md) · [Paired results](examples/history.csv)
@@ -431,6 +435,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Filter tests](tests/test_phase_filter.py) compare the [C++ observer](src/phase_filter.hpp) to independent queue partitions, check invalidation across every phase change and enumerate short word pairs. [Viewer tests](tests/filter.cjs) replay all 203 class transitions.
 - [History tests](tests/test_history.py) check the [C++ gate](src/history_gate.hpp), ambiguous observations, lost continuity and phase aliases. [Viewer checks](tests/history.cjs) reproduce the six matched trial summaries.
 - [Pause tests](tests/test_pause.py) compare paired states with direct [C++ stream enumeration](tests/pause.cpp). [Viewer checks](tests/pause.cjs) replay the bound controls and tables.
 - [Deployment tests](tests/test_deployment.py) cover malformed tables, split overlap, repeated jobs and joint failures. [Viewer checks](tests/deployment.cjs) audit the summaries and all 16 combinations.
