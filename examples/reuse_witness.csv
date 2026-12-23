@@ -1,0 +1,3 @@
+panel,worst_delta,input,reserve,greedy,greedy10,slower_than_greedy
+dev,1,2 16 11000 7 16 pool double 20 1 11 1 greedy 6 2 extra 9,39,38,39,1
+transfer,0,2 5 000001 3 11 pool single 20 1 11 1 greedy 15 2 extra 9,62,62,62,0

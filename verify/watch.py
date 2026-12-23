@@ -24,13 +24,20 @@ class Case:
     resets: int = 0
     earliest: bool = False
     sharing: str = ""
+    extra: int = 0
+    caps: tuple = ()
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
                                                 self.lifetime, self.bits, self.echo_delay,
                                                 self.second_delay, self.stalls, self.resets))
                 and type(self.earliest) is bool and (not self.earliest or self.stalls>=0)
-                and self.sharing in ('','fill','greedy') and (not self.sharing or self.earliest)
+                and type(self.extra) is int and 0<=self.extra<=15
+                and (not self.extra or (self.bits==1 and self.stalls>=0 and not self.caps))
+                and type(self.caps) is tuple and (not self.caps or
+                     (len(self.caps)==2 and self.stalls>=0 and
+                      all(type(n) is int and 0<=n<=4 for n in self.caps)))
+                and self.sharing in ('','fill','greedy','credit') and (not self.sharing or self.earliest)
                 and -1 <= self.stalls <= 64 and 0 <= self.resets <= 64
                 and (self.resets==0 if self.stalls<0 else self.second_delay>0)
                 and 0 <= self.second_delay <= self.lifetime
@@ -55,6 +62,10 @@ class Case:
         if self.stalls>=0:
             policy = self.sharing or ('early' if self.earliest else 'bound')
             suffix += f' {policy} {self.stalls} {self.resets}'
+        if self.extra:
+            suffix += f' extra {self.extra}'
+        if self.caps:
+            suffix += f' cap {self.caps[0]} {self.caps[1]}'
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
 
 
@@ -79,7 +90,7 @@ def predict(case):
     sources = []
     pair = {}
     shared = None
-    modulus = 1 << case.bits
+    codes = [(1 << case.bits) + bool(case.extra & (1<<a)) for a in range(2*case.tags)]
     fifo = []     # (issue time, physical address), in program order
     bound = None
     special = {3:3, 4:3}
@@ -110,7 +121,15 @@ def predict(case):
         borrow = False
         turn = min(pair) if pair and min(pair)<=t else None
         if shared and pair:
-            choice = shared.choose(t,any(p[0]<=t for p in pending.values()))
+            due = any(p[0]<=t for p in pending.values())
+            if due and case.sharing=='credit':
+                winner = min(pending,key=lambda i:(pending[i][0],i))
+                occupied = {a for _,a in fifo} | {a for _,a,_ in pending.values()}
+                spare = any(a not in occupied and
+                            t-released.get((a,uses[a]%codes[a]),-case.lifetime)>=case.lifetime
+                            for a in range(len(codes)))
+                due = spare and (winner,pending[winner][1]) in fifo
+            choice = shared.choose(t,due)
             shared.observe(choice,ready)
             borrow = choice=='original'
             turn = None if borrow else choice
@@ -167,7 +186,8 @@ def predict(case):
             if issued == 4 and not fifo:
                 commit = t+3  # final MAC, store and publication
 
-        request = t >= start+2 and issued < 4
+        cap = case.caps[gen] if gen<len(case.caps) else 4
+        request = t >= start+2 and issued < cap
         if request and len(fifo) == 2 and case.lifetime:
             yield 'wait credit'
         if request and len(fifo) < 2:
@@ -183,7 +203,7 @@ def predict(case):
                         (owner is None or a//2 == owner)}
             physical = free
             free = {a for a in physical if
-                    t - released.get((a,uses[a] % modulus),-case.lifetime) >= case.lifetime}
+                    t - released.get((a,uses[a] % codes[a]),-case.lifetime) >= case.lifetime}
             if not free and case.lifetime:
                 yield 'wait reuse' if physical else 'wait address'
             if free:
@@ -192,7 +212,7 @@ def predict(case):
                 if case.policy == 'whole':
                     bound = tag
                 due = special[t]+case.delay if t in special else t+1
-                serial[t] = uses[addr] % modulus
+                serial[t] = uses[addr] % codes[addr]
                 uses[addr] += 1
                 pending[t] = due, addr, operands(gen,issued)
                 fifo.append((t,addr))

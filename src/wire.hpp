@@ -63,7 +63,7 @@ inline int guaranteed_orders(int gap,int lifetime,int lag_a,int lag_b,int stalls
     return orders;
 }
 
-enum class Sharing { reserve, fill, greedy };
+enum class Sharing { reserve, fill, greedy, credit };
 
 struct PairReplay {
     Sharing sharing=Sharing::reserve;
@@ -180,6 +180,10 @@ class ReplySlots {
         std::uint32_t mask = 0;
     };
     int tags, lifetime, modulus;
+    unsigned extensions;
+    int codes(int tag,int slot) const {
+        return modulus+int((extensions>>(2*tag+slot))&1u);
+    }
     bool rotate;
     // Per-tag priority persists across cancellation, like the sequence counters.
     std::array<int,4> preferred{};
@@ -201,8 +205,11 @@ class ReplySlots {
         return table[2*tag+slot];
     }
 public:
-    explicit ReplySlots(int count=0, int bound=0, int bits=0, bool alternate=false)
-        : tags(count), lifetime(bound), rotate(alternate) {
+    explicit ReplySlots(int count=0, int bound=0, int bits=0, bool alternate=false,
+                        unsigned extra=0)
+        : tags(count), lifetime(bound), extensions(extra), rotate(alternate) {
+        if (extra && (extra>15 || bits!=1 || count!=2 || !bound || alternate))
+            throw std::invalid_argument("invalid sequence extension");
         if (rotate && !bound) throw std::invalid_argument("rotation requires a lifetime");
         if (bound<0 || bound>64 || bits<0 || bits>3 || (bits && !bound))
             throw std::invalid_argument("invalid duplicate window");
@@ -220,7 +227,8 @@ public:
     }
     int sequence(int tag, int slot) {
         at(tag,slot);
-        return (next[2*tag+slot]+modulus-1)%modulus;
+        const int size=codes(tag,slot);
+        return (next[2*tag+slot]+size-1)%size;
     }
     // Sharing relaxes only the tag-wide barrier. The selected slot must
     // still be free and outside its own sequence quarantine.
@@ -231,7 +239,7 @@ public:
             auto& e=at(tag,slot);
             if (available(tag,slot,now)) {
                 auto& seq=next[2*tag+slot];
-                seq=(seq+1)%modulus;
+                seq=(seq+1)%codes(tag,slot);
                 e={Waiting,mask};
                 if (rotate) preferred[tag]=1-slot;
                 return slot;
@@ -256,7 +264,7 @@ public:
         } else {
             if (held) return false; // Original offer is locked until service.
             at(r.tag,r.slot);
-            if (r.sequence<0 || r.sequence>=modulus)
+            if (r.sequence<0 || r.sequence>=codes(r.tag,r.slot))
                 throw std::logic_error("invalid reply sequence");
             const auto deadline=reuse[2*r.tag+r.slot][r.sequence];
             if (!deadline || now>deadline) return false;

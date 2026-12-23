@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 490" role="img">
+<title>Greedy scheduling with 8, 10 and 16 legal reply identifiers</title>
+<rect width="1000" height="490" fill="#eff4f6"/>
+<text x="28" y="40" font-family="DejaVu Sans,sans-serif" font-size="26" fill="#132f46" text-anchor="start">Which jobs still finish late when the ID space grows?</text>
+<text x="28" y="72" font-family="DejaVu Sans,sans-serif" font-size="17" fill="#132f46" text-anchor="start">Each bar counts jobs slower than Reserve. Lower is better. Both bars use the same jobs.</text>
+<rect x="28" y="94" width="14" height="14" fill="#146d70"/>
+<text x="52" y="107" font-family="DejaVu Sans,sans-serif" font-size="16" fill="#132f46" text-anchor="start">Fixed 8-ID baseline</text>
+<rect x="300" y="94" width="14" height="14" fill="#b25424"/>
+<text x="324" y="107" font-family="DejaVu Sans,sans-serif" font-size="16" fill="#132f46" text-anchor="start">Baseline with the same ID layout</text>
+<rect x="25" y="132" width="460" height="287" rx="12" fill="white"/>
+<text x="40" y="165" font-family="DejaVu Sans,sans-serif" font-size="19" fill="#132f46" text-anchor="start">Development  /  7,028 jobs</text>
+<text x="40" y="199" font-family="DejaVu Sans,sans-serif" font-size="14" fill="#132f46" text-anchor="start">IDs</text>
+<text x="91" y="199" font-family="DejaVu Sans,sans-serif" font-size="14" fill="#132f46" text-anchor="start">Slower jobs   ·   scale 0–12%</text>
+<text x="467" y="199" font-family="DejaVu Sans,sans-serif" font-size="14" fill="#132f46" text-anchor="end">Clocks/job</text>
+<text x="40" y="241" font-family="DejaVu Sans,sans-serif" font-size="20" fill="#132f46" text-anchor="start">8</text>
+<text x="467" y="241" font-family="DejaVu Sans,sans-serif" font-size="19" fill="#132f46" text-anchor="end">32.71</text>
+<rect x="91" y="217" width="214.84" height="14" fill="#146d70"/>
+<text x="312.8406374501992" y="230" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#146d70" text-anchor="start">719</text>
+<rect x="91" y="239" width="214.84" height="14" fill="#b25424"/>
+<text x="312.8406374501992" y="252" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#b25424" text-anchor="start">719</text>
+<text x="40" y="309" font-family="DejaVu Sans,sans-serif" font-size="20" fill="#132f46" text-anchor="start">10</text>
+<text x="467" y="309" font-family="DejaVu Sans,sans-serif" font-size="19" fill="#132f46" text-anchor="end">31.09</text>
+<rect x="91" y="285" width="26.89" height="14" fill="#146d70"/>
+<text x="124.89243027888446" y="298" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#146d70" text-anchor="start">90</text>
+<rect x="91" y="307" width="67.83" height="14" fill="#b25424"/>
+<text x="165.82868525896413" y="320" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#b25424" text-anchor="start">227</text>
+<text x="40" y="377" font-family="DejaVu Sans,sans-serif" font-size="20" fill="#132f46" text-anchor="start">16</text>
+<text x="467" y="377" font-family="DejaVu Sans,sans-serif" font-size="19" fill="#132f46" text-anchor="end">29.70</text>
+<rect x="91" y="353" width="6.87" height="14" fill="#146d70"/>
+<text x="104.87250996015936" y="366" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#146d70" text-anchor="start">23</text>
+<rect x="91" y="375" width="29.28" height="14" fill="#b25424"/>
+<text x="127.28286852589642" y="388" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#b25424" text-anchor="start">98</text>
+<rect x="515" y="132" width="460" height="287" rx="12" fill="white"/>
+<text x="530" y="165" font-family="DejaVu Sans,sans-serif" font-size="19" fill="#132f46" text-anchor="start">New masks and delays  /  3,046 jobs</text>
+<text x="530" y="199" font-family="DejaVu Sans,sans-serif" font-size="14" fill="#132f46" text-anchor="start">IDs</text>
+<text x="581" y="199" font-family="DejaVu Sans,sans-serif" font-size="14" fill="#132f46" text-anchor="start">Slower jobs   ·   scale 0–12%</text>
+<text x="957" y="199" font-family="DejaVu Sans,sans-serif" font-size="14" fill="#132f46" text-anchor="end">Clocks/job</text>
+<text x="530" y="241" font-family="DejaVu Sans,sans-serif" font-size="20" fill="#132f46" text-anchor="start">8</text>
+<text x="957" y="241" font-family="DejaVu Sans,sans-serif" font-size="19" fill="#132f46" text-anchor="end">31.55</text>
+<rect x="581" y="217" width="196.49" height="14" fill="#146d70"/>
+<text x="784.4871963230466" y="230" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#146d70" text-anchor="start">285</text>
+<rect x="581" y="239" width="196.49" height="14" fill="#b25424"/>
+<text x="784.4871963230466" y="252" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#b25424" text-anchor="start">285</text>
+<text x="530" y="309" font-family="DejaVu Sans,sans-serif" font-size="20" fill="#132f46" text-anchor="start">10</text>
+<text x="957" y="309" font-family="DejaVu Sans,sans-serif" font-size="19" fill="#132f46" text-anchor="end">30.19</text>
+<rect x="581" y="285" width="11.72" height="14" fill="#146d70"/>
+<text x="599.72028890348" y="298" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#146d70" text-anchor="start">17</text>
+<rect x="581" y="307" width="42.74" height="14" fill="#b25424"/>
+<text x="630.7445830597505" y="320" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#b25424" text-anchor="start">62</text>
+<text x="530" y="377" font-family="DejaVu Sans,sans-serif" font-size="20" fill="#132f46" text-anchor="start">16</text>
+<text x="957" y="377" font-family="DejaVu Sans,sans-serif" font-size="19" fill="#132f46" text-anchor="end">29.24</text>
+<rect x="581" y="353" width="10.34" height="14" fill="#146d70"/>
+<text x="598.3414313854236" y="366" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#146d70" text-anchor="start">15</text>
+<rect x="581" y="375" width="28.96" height="14" fill="#b25424"/>
+<text x="616.9560078791858" y="388" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#b25424" text-anchor="start">42</text>
+<text x="28" y="451" font-family="DejaVu Sans,sans-serif" font-size="16" fill="#132f46" text-anchor="start">The 10-ID design adds a third sequence value at addresses 0 and 3. It still needs a wider return field.</text>
+<text x="28" y="477" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#40586c" text-anchor="start">Synthetic INT8 simulation   /   Publication clock averages exclude drain time.</text>
+</svg>

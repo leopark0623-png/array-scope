@@ -59,6 +59,7 @@ int main() {
             std::istringstream in(line);
             bool earliest=false;
             Sharing sharing=Sharing::reserve;
+            int extra=0,cap_a=-1,cap_b=-1;
             int delay,second,lag_a=0,lag_b=0,stalls=-1,resets=0;
             require(bool(in>>c.tags>>delay>>c.response_ready>>c.reset_at>>second));
             in>>std::ws;
@@ -85,11 +86,22 @@ int main() {
             if (!in.eof()) {
                 std::string mode;
                 require(bool(in>>mode>>stalls>>resets) && (mode=="bound" || mode=="early" ||
-                        mode=="fill" || mode=="greedy") &&
+                        mode=="fill" || mode=="greedy" || mode=="credit") &&
                         stalls>=0 && stalls<=64 && resets>=0 && resets<=64);
                 earliest=mode!="bound";
                 if (mode=="fill") sharing=Sharing::fill;
                 if (mode=="greedy") sharing=Sharing::greedy;
+                if (mode=="credit") sharing=Sharing::credit;
+                in>>std::ws;
+                if (!in.eof()) {
+                    std::string control;
+                    require(bool(in>>control));
+                    if (control=="extra")
+                        require(bool(in>>extra) && extra>=1 && extra<=15 && c.sequence_bits==1);
+                    else
+                        require(control=="cap" && bool(in>>cap_a>>cap_b) &&
+                                cap_a>=0 && cap_a<=4 && cap_b>=0 && cap_b<=4);
+                }
                 in>>std::ws;
             }
             require(policy=="cyclic" || policy=="whole" || policy=="pool");
@@ -115,10 +127,14 @@ int main() {
             const std::vector<Problem> retries{job(1),job(2)};
             const auto plan=schedule(first,c);
             Writer writer;
-            Stream watched(first,c,plan,mode), bare(first,c,plan,mode);
+            Stream watched(first,c,plan,mode,extra), bare(first,c,plan,mode,extra);
             if (lag_b) {
                 watched.replay_pair(lag_a,lag_b,stalls,resets,earliest,sharing);
                 bare.replay_pair(lag_a,lag_b,stalls,resets,earliest,sharing);
+            }
+            if (cap_a>=0) {
+                watched.cap_interrupted_jobs(cap_a,cap_b);
+                bare.cap_interrupted_jobs(cap_a,cap_b);
             }
             watched.observe_wire(writer);
             Matrix out;

@@ -343,6 +343,8 @@ class Stream {
     // The memory-side injector saves one transferred packet. No echo bit
     // crosses the wire. Echoes and original packets share one service port.
     PairReplay pair_replay;
+    // Offline experiment only. Cap issue counts in the two interrupted jobs.
+    std::array<int,2> issue_caps{{-1,-1}};
     Reply replay{};
     int transfers=0, saved_at=-1, offered_at=-1, discarded_at=-1;
     int copy_start=-1, max_wait=0;
@@ -417,11 +419,20 @@ class Stream {
             return std::make_pair(due(a),a.issued)<std::make_pair(due(b),b.issued);
         });
         // Two independent originals feed a separate injector.
-        // The two sharing modes arbitrate before reading current READY.
+        // Bounded sharing modes arbitrate before reading current READY.
         auto& pair=pair_replay;
         const bool original=it!=memory.end() && due(*it)<=now;
+        bool candidate=original;
+        if (pair.pending() && original && pair.sharing==Sharing::credit && !original_held) {
+            // Both signals are sampled before service. A held read keeps
+            // the port even if the credit vanishes during reset.
+            const bool live=std::any_of(active.begin(),active.end(),[&](const auto& c){
+                return c.packet.tag==it->tag && c.packet.slot==it->slot;
+            });
+            candidate=live && (receiver.can_issue(0,now,true) || receiver.can_issue(1,now,true));
+        }
         const bool borrow=pair.pending() && pair.bounded() &&
-                          pair.grant_original(now,cfg.lifetime,original,original_held);
+                          pair.grant_original(now,cfg.lifetime,candidate,original_held);
         if (pair.pending() && !borrow) {
             int w=pair.bounded() ? pair.offer(now) : -1;
             const bool ready=cfg.response_ready[now%cfg.response_ready.size()]=='1';
@@ -641,8 +652,10 @@ class Stream {
             // Only the issue cursor reserves lanes. Panel release follows
             // the slower mesh cursor, so copied bytes cannot alias live reads.
             const bool barrier=cfg.stalls && issue_step>step && issue_step%5==2;
-            const bool eligible=issue_step<=last && active.size()<2 && !barrier && may_issue();
-            if (observer && cfg.lifetime && issue_step<=last && !barrier && !eligible)
+            const bool capped=generation<2 && issue_caps[generation]>=0 &&
+                              issue_step>=issue_caps[generation];
+            const bool eligible=!capped && issue_step<=last && active.size()<2 && !barrier && may_issue();
+            if (observer && cfg.lifetime && !capped && issue_step<=last && !barrier && !eligible)
                 observer->blocked(blocked_by());
             // The replay may suppress a legal reservation only. Service and
             // in-order collection on this edge have already happened.
@@ -1274,10 +1287,12 @@ class Stream {
 
 public:
     Stream(const Problem& problem, const Config& config, const Plan& plan,
-           Allocation mode=Allocation::cyclic)
+           Allocation mode=Allocation::cyclic, unsigned extra=0)
         : p(problem), reset_clock(config.reset_at), retry_delay(config.retry_wait),
-          cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots),
+          cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots,extra),
           allocation(mode) {
+        if (extra && mode!=Allocation::pool)
+            throw std::invalid_argument("extensions require pooled capture");
         // Recorded JSON and legacy auditors assume generation modulo tags.
         // New policies use the live wire observer only.
         if (mode!=Allocation::cyclic &&
@@ -1301,6 +1316,14 @@ public:
     bool single_copy() const {
         return cfg.echo==1 && cfg.echo_count==1 && cfg.echo_policy=="batch" &&
                cfg.echo_delay>=1 && cfg.echo_delay<=cfg.lifetime;
+    }
+
+    void cap_interrupted_jobs(int a,int b) {
+        if (s.cycles || !pair_replay.bounded() || !pair_replay.delay[0] ||
+            cfg.resets.size()!=2 || cfg.size!=1 || p.m!=1 || p.n!=1 || p.k!=4 ||
+            a<0 || a>4 || b<0 || b>4)
+            throw std::invalid_argument("invalid replay caps");
+        issue_caps={a,b};
     }
 
     // Two-source replay for the pooled live capture only.

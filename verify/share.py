@@ -55,7 +55,7 @@ class Shared:
             return self.lock
         i = self.order[0]
         released = t>=self.windows[i][0]
-        if due and (not released or self.case.sharing=='greedy'):
+        if due and (not released or self.case.sharing in ('greedy','credit')):
             windows = tuple((self.windows[j][0]-t,self.windows[j][1]-t) for j in self.order)
             if safe(windows,self.case.stalls,self.cuts):
                 return 'original'

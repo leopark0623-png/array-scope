@@ -69,7 +69,48 @@ static void pooled_wrap(int bound, int bits) {
     }
 }
 
+// Keep the sibling occupied to force a specific address. Each slot
+// must use exactly its own alphabet, including after cancellation.
+static void mixed_wrap(unsigned mask,int addr,int bound) {
+    const int tag=addr/2, slot=addr%2;
+    const int size=(mask & (1u<<addr)) ? 3 : 2;
+    ReplySlots bank(2,bound,1,false,mask);
+    check(bank.reserve(tag,1,0,true)==0);
+    check(bank.reserve(tag,1,1,true)==1);
+    bank.cancel();
+    Reply oldest{tag,slot,{{0,-128}},0};
+    for (int i=0;i<size;++i) {
+        if (i) check(bank.reserve(tag,1,1+i,true)==slot);
+        check(bank.sequence(tag,slot)==i);
+        Reply r{tag,slot,{{0,i-128}},i};
+        check(!bank.discard_duplicate(r,true,2+i));
+        check(bank.offer(r,true,2+i)==(i==0));
+        if (i) bank.collect(tag,slot);
+    }
+    bool invalid=false;
+    try { bank.discard_duplicate({tag,slot,{{0,1}},size},true,2+size); }
+    catch (const std::logic_error&) { invalid=true; }
+    check(invalid);
+    const int deadline=2+bound;
+    check(!bank.can_issue(tag,deadline-1,true));
+    check(bank.discard_duplicate(oldest,false,deadline));
+    check(bank.reserve(tag,1,deadline,true)==slot);
+    check(bank.sequence(tag,slot)==0);
+    bank.cancel();
+    check(bank.discard_duplicate(oldest,true,deadline+2));
+    Reply fresh{tag,slot,{{0,127}},0};
+    check(!bank.discard_duplicate(fresh,true,deadline+3));
+    check(bank.offer(fresh,true,deadline+3));
+    check(bank.offer({tag,1-slot,{{0,42}},0},true,deadline+4));
+    check(bank.used()==0);
+}
+
 int main() {
+    for (unsigned mask=0;mask<16;++mask)
+        for (int addr=0;addr<4;++addr)
+            for (int h=4;h<=64;++h) mixed_wrap(mask,addr,h);
+    std::cout<<"3904 per-slot sequence wraps checked\n";
+
     for (int bits=0;bits<=3;++bits)
         for (int bound=8;bound<=64;++bound) pooled_wrap(bound,bits);
     std::cout << "228 pooled wraps with deadline holds, resets and late aliases checked\n";

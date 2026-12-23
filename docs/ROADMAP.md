@@ -308,7 +308,11 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Port sharing](SHARE.md) checks 306,432 decisions and replays matched jobs under four policies. Greedy saves 10,971 publication clocks overall against Reserve but loses up to ten per job. Reset can cancel the extra reads and extend slot reuse stalls.
 
-Next, isolate how many losses come from cancelled lookahead versus delayed copies. Compare against a sender that sees only currently held credits and reuse state. Keep the current panel for development, then test on different masks and latency windows. Preserve the strict loss bound and one-copy controls.
+## Verified milestone — interrupted reads and reply IDs
+
+[ID reuse controls](REUSE.md) reproduce all 719 losses. Matching the interrupted jobs’ issue counts offline removes every loss on that subset. A ten-ID layout reduces total publication clocks by 4.30% against eight-ID Greedy on a separate grid. It still loses to ten-ID Reserve in 62 cases.
+
+Next, replay those 62 cases with identical ID budgets and attribute the first divergence in useful service. Extend the comparison to longer tiled jobs with more than one PE. Keep the existing reset, single-copy and deadline checks as controls.
 
 ## Next experiment — hardware comparison and capture quality
 
