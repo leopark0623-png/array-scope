@@ -276,7 +276,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Read the last replies](FILTER.md) extends the experiment to 27 patterns. Observing the complete greedy job separates 414 from 444 on an always-ready bus. Patterns 212 and 242 can still look identical. Across the full weighted pair space the savings average less than one tenth of a clock per pair.
 
-Next, measure how much evidence accumulates across several useful jobs before paying for a probe. Intersect only compatible greedy observations, invalidate on a phase change and compare the cost against a controller that knows the phase. Keep the previous deployment panel for development only.
+## Verified milestone — observation budgets across jobs
+
+[Observation costs](EPOCH.md) compares three persistent states with full candidate intersections across 838 compatible transitions. For 16 jobs with a one-clock observation charge, a two-observation cap maximizes the lower of two synthetic mean savings but slows most intervals. Keep immediate issue as the default.
+
+Next, test whether the first observation can be obtained without a dedicated stall. Derive the smallest useful set of bus signals and compare it against the full observer under a strict per-interval loss bound. Separate logic and storage estimates from measured synthesis. Keep the previous deployment panel for development only.
 
 ## Next experiment — hardware comparison and capture quality
 

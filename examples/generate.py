@@ -48,6 +48,7 @@ import deploy_study
 import pause_study
 import history_study
 import filter_study
+import epoch_study
 import directory_view
 import recovery
 
@@ -195,6 +196,7 @@ def outputs():
     yield from pause_study.outputs(BINARY)
     yield from history_study.outputs(BINARY)
     yield from filter_study.outputs(BINARY)
+    yield from epoch_study.outputs(BINARY)
     yield from port_study.outputs(BINARY,preview['../preview.html'])
     for name,table in directory_study.outputs(BINARY,preview['../preview.html']):
         yield name,table
