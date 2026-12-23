@@ -320,7 +320,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Memory link study](QUEUE.md) compares six configurations on 891 common inputs. Doubling width with two entries reduces aggregate Greedy clocks by 6.64% and slows 17 jobs. A byte-stepped reference checks the C++ completion schedule, including service on reset edges.
 
-Next, separate FIFO head blocking from raw bandwidth. Compare with a work-conserving scheduler that selects a ready request only at packet boundaries. Preserve held replies and track the maximum age of cancelled and live requests independently. Keep admission rates visible and retain the 22-clock reversal as a control.
+[Oldest-ready service](OLDEST.md) isolates ordering at fixed width and depth. Two entries at four bytes per clock recover 21 clocks in the reversal. The [offline replay](../oldest.html) includes a five-clock loss at two bytes per clock. The audit separates live and cancelled ages, checks a first-beat bound and reports admissions per configuration.
+
+Next, test the cost of selection. Add a registered selection path and compare it with same-edge selection at equal buffering. Check the effect of a reset between grant and first beat, preserve return stability and revisit the bound. Then extend to larger variable-length jobs.
 
 ## Next experiment — hardware comparison and capture quality
 

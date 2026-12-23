@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a ready packet pass a cancelled read?
+
+At four bytes per clock and two entries, serving the oldest ready read cut one simulation from **142 to 121 clocks**. Across 903 matched cases the worst live request age fell from 31 to 5 clocks. A narrower configuration shows a five-clock regression. Extract the ZIP and open [the clock inspector](oldest.html), or [compare both cases and the waiting bound](docs/OLDEST.md).
+
 ## Can a wider memory link finish later?
 
 Doubling the payload width from two to four bytes per clock cut total publication clocks by **6.64%** over 891 matched simulations with a two-entry FIFO. In one case a cancelled read blocked the queue and the wider link took 142 clocks instead of 120. [Replay the two runs](docs/QUEUE.md) · [Move the slow window](examples/queue.svg)
@@ -481,6 +485,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Service order tests](tests/test_oldest.py) check nonpreemption, reset and return age. [Regenerate the comparison](examples/oldest_study.py) and [check the offline controls](tests/oldest.cjs).
 - [FIFO tests](tests/test_queue.py) check byte counts, backpressure and reset. [Regenerate the link comparison](examples/queue_study.py)
 - [Mesh capture tests](tests/test_collection.py) check nine outputs, clipped tiles and interrupted jobs. [Viewer tests](tests/collection.cjs) exercise all 218 paired counterexamples. [Regenerate results](examples/collection_study.py)
 - [ID reuse tests](tests/test_reuse.py) check interrupted jobs, placement and malformed inputs. [Wrap tests](tests/guard.cpp) exercise the expiry edge. [Generate the comparison](examples/reuse_study.py)

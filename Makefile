@@ -158,6 +158,7 @@ viewer: build/late
 	node tests/pair.cjs
 	node tests/share.cjs
 	node tests/collection.cjs
+	node tests/oldest.cjs
 check: test viewer
 	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py

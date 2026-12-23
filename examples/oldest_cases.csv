@@ -1,0 +1,10 @@
+depth,width,effect,clocks,fifo,oldest,fifo_input,oldest_input
+2,1,saving,25,186,161,2 37 1011010 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift -1 fifo 2 1,2 37 1011010 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift -1 oldest 2 1
+2,1,penalty,3,152,155,2 13 1110111 12 24 pool double 20 1 11 1 greedy 1 2 extra 9 mesh shift 0 fifo 2 1,2 13 1110111 12 24 pool double 20 1 11 1 greedy 1 2 extra 9 mesh shift 0 oldest 2 1
+2,2,saving,28,151,123,2 37 1101010 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 0 fifo 2 2,2 37 1101010 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 0 oldest 2 2
+2,2,penalty,5,127,132,2 13 0111100 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 1 fifo 2 2,2 13 0111100 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 1 oldest 2 2
+2,4,saving,22,143,121,2 37 1100011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 2 fifo 2 4,2 37 1100011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 2 oldest 2 4
+4,1,saving,28,189,161,2 37 0001111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 0 fifo 4 1,2 37 0001111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 0 oldest 4 1
+4,2,saving,28,156,128,2 37 1000111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 1 fifo 4 2,2 37 1000111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 1 oldest 4 2
+4,2,penalty,2,128,130,2 13 1000111 12 24 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift -4 fifo 4 2,2 13 1000111 12 24 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift -4 oldest 4 2
+4,4,saving,25,148,123,2 37 1000111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 0 fifo 4 4,2 37 1000111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 0 oldest 4 4

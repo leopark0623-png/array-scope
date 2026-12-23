@@ -5,6 +5,7 @@
 #include "return_monitor.hpp"
 #include <ostream>
 #include <numeric>
+#include <limits>
 
 namespace arrayscope {
 
@@ -16,6 +17,7 @@ struct WireObserver {
     virtual ~WireObserver() = default;
     virtual void reply(const Reply&, bool ready, bool dropped) = 0;
     virtual void duplicate(const Reply&, bool ready) = 0;
+    virtual void selection(int, int, int) {}  // first beat of an oldest-ready packet
     virtual void beat(int, int) {}  // payload bytes and occupied entries before service
     virtual void blocked(IssueBlock reason) = 0;
     virtual void collect(int tag, int slot, int sequence) = 0;
@@ -228,6 +230,10 @@ class Stream {
 
     int due(const Packet& p) const {
         if (p.end_link>=0) return p.end_link;
+        if (oldest_ready) return std::numeric_limits<int>::max();
+        return source_due(p);
+    }
+    int source_due(const Packet& p) const {
         return p.issued + (cfg.latency.empty() ? 1 : cfg.latency[p.issued%cfg.latency.size()]);
     }
     int cancelled_issue = -1, cancelled_suffix = 0, cancelled_prefix = 0;
@@ -340,6 +346,7 @@ class Stream {
     int bound_tag = -1, grant_tag = -1;
     std::vector<Packet> memory;
     int queue_depth=0, link_bytes=0;
+    bool oldest_ready=false;
 
     // Memory survives a consumer reset. A completed request keeps its
     // entry until its original reply transfers, even if it was cancelled.
@@ -347,8 +354,21 @@ class Stream {
         return queue_depth && int(memory.size())>=queue_depth;
     }
 
-    void trace_link(int now) const {
-        if (!queue_depth || !observer) return;
+    void advance_link(int now) {
+        if (!queue_depth) return;
+        // A packet owns its last beat too. Completed, stalled replies
+        // retain capacity but no longer own the serializer.
+        if (oldest_ready && std::none_of(memory.begin(),memory.end(),
+                [now](const Packet& p){ return p.end_link>=now; })) {
+            for (auto& p:memory) {
+                if (p.end_link>=0 || source_due(p)>now) continue;
+                p.begin_link=now;
+                p.end_link=now+(int(p.data.size())-1)/link_bytes;
+                if (observer) observer->selection(p.tag,p.slot,p.sequence);
+                break;  // memory stays in issue order across resets
+            }
+        }
+        if (!observer) return;
         for (const auto& p:memory) {
             if (now<p.begin_link || now>p.end_link) continue;
             const int left=int(p.data.size())-(now-p.begin_link)*link_bytes;
@@ -382,12 +402,12 @@ class Stream {
         p.slot=receiver.reserve(p.tag,mask,s.cycles,allocation==Allocation::pool);
         p.sequence=receiver.sequence(p.tag,p.slot);
         if (cfg.sample_at=="range") ranges.issue(p.tag,p.slot,s.cycles);
-        if (queue_depth) {
-            if (queue_full()) throw std::logic_error("memory queue overflow");
-            // Sources become available at due(p). A later source may
+        if (queue_full()) throw std::logic_error("memory queue overflow");
+        if (queue_depth && !oldest_ready) {
+            // Sources become available at source_due(p). A later source may
             // have to wait for the head. Packets never share a beat.
             const int prior=memory.empty() ? -1 : memory.back().end_link;
-            p.begin_link=std::max(due(p),prior+1);
+            p.begin_link=std::max(source_due(p),prior+1);
             p.end_link=p.begin_link+(int(p.data.size())-1)/link_bytes;
         }
         memory.push_back(p);
@@ -602,7 +622,7 @@ class Stream {
     void service_pair(int now, bool draining=false) {
         if (serviced==now) return;
         serviced = now;
-        trace_link(now);
+        advance_link(now);
         if (cfg.wire) return service_wire(now,draining);
         const Packet* first = nullptr;
         int old = -1, current = -1;
@@ -1035,7 +1055,7 @@ class Stream {
         }
         port = Beat{};
         staged = Panels{};
-        trace_link(s.cycles);
+        advance_link(s.cycles);
         // Reset wins over a returning packet, a split write and a prefix move.
         // The stack unwind also drops partial lanes, the mesh and resident slots.
         cancelled_issue = pending.issued;
@@ -1378,13 +1398,14 @@ public:
         pair_replay.delay={a,b};
     }
 
-    // Optional memory-side FIFO for the bounded, two-copy mesh probe.
-    void limit_link(int depth,int bytes) {
+    // Optional memory-side queue for the bounded, two-copy mesh probe.
+    void limit_link(int depth,int bytes,bool ready_first=false) {
         if (s.cycles || queue_depth || !pair_replay.delay[0] || !pair_replay.bounded() ||
             cfg.size!=2 || depth<1 || depth>4 || bytes<1 || bytes>4)
             throw std::invalid_argument("invalid memory link");
         queue_depth=depth;
         link_bytes=bytes;
+        oldest_ready=ready_first;
     }
 
     // Attach before series(). The caller owns the observer through drain.

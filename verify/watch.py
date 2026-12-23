@@ -31,12 +31,14 @@ class Case:
     shift: int = 0
     depth: int = 0
     width: int = 0
+    oldest: bool = False
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
                                                 self.lifetime, self.bits, self.echo_delay,
                                                 self.second_delay, self.stalls, self.resets,
                                                 self.shift, self.depth, self.width))
+                and type(self.oldest) is bool and (not self.oldest or self.depth>0)
                 and -4<=self.shift<=4
                 and ((self.depth==self.width==0) or (1<=self.depth<=4 and 1<=self.width<=4))
                 and (not (self.depth or self.shift) or (self.mesh and self.pattern=='double'))
@@ -81,7 +83,8 @@ class Case:
         if self.shift or self.depth:
             suffix += f' shift {self.shift}'
         if self.depth:
-            suffix += f' fifo {self.depth} {self.width}'
+            order = 'oldest' if self.oldest else 'fifo'
+            suffix += f' {order} {self.depth} {self.width}'
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
 
 
@@ -142,17 +145,29 @@ def predict(case):
     # Only unfinished packets need the serializer. Completed packets
     # still consume pending capacity until a take or a stale drop.
     service = deque()
+    active = None
     gen = issued = start = tile = 0
     tiles,result = workload(case.mesh,gen)
     commit = None
     for t in range(4096):
-        if service and service[0][1]<=t:
-            key,release,remaining = service.popleft()
+        if active is None and service:
+            if case.oldest:
+                active = min((x for x in service if x[1]<=t),default=None)
+                if active is not None:
+                    service.remove(active)
+                    key = active[0]
+                    tag,slot = divmod(pending[key][1],2)
+                    yield f'select {tag} {slot} {serial[key]}'
+            elif service[0][1]<=t:
+                active = service.popleft()
+        if active is not None:
+            key,release,remaining = active
             n = min(remaining,case.width)
             yield f'beat {n} {len(pending)}'
             if remaining>n:
-                service.appendleft((key,release,remaining-n))
+                active = key,release,remaining-n
             else:
+                active = None
                 _,addr,data = pending[key]
                 pending[key] = t,addr,data
         if t in (case.first, case.second):

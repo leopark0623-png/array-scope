@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory service order · ArrayScope</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#122a3f;color:#19364e;font:16px/1.48 system-ui,sans-serif}
+main{max-width:990px;margin:auto;padding:28px 32px;background:white;min-height:100vh}
+small{color:#006b70;font-weight:700;letter-spacing:.12em}h1{font-size:clamp(24px,5vw,40px);line-height:1.15;letter-spacing:-.035em;margin:.35em 0}
+p{margin:.7em 0}select,button{font:inherit;border:1px solid #8da5b4;background:white;color:#19364e;border-radius:6px;padding:7px 12px;cursor:pointer}
+select{width:100%;font-weight:bold;background:#edf8f6;color:#006362}button:disabled{color:#89969c}
+#plot svg{width:100%;display:block}#plot{margin:16px 0;cursor:crosshair}
+nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}input{flex:1;min-width:100px;accent-color:#006b70}
+output{font-weight:700;min-width:95px;font-variant-numeric:tabular-nums}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+article{border-top:4px solid #ae4714;padding:12px 16px;background:#faf5f0}article+article{border-color:#006b70;background:#edf8f6}
+h2{font-size:18px;margin:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 monospace;margin:.6em 0}
+details{border-top:1px solid #ced9df;padding:12px 0}summary{font-weight:bold;cursor:pointer}
+@media(max-width:620px){main{padding:16px}section{grid-template-columns:1fr}input{order:5;flex-basis:100%}select{font-size:14px;padding:8px 4px}}
+</style>
+<main>
+<small>ARRAYSCOPE / MEMORY</small>
+<h1>Which read goes first?</h1>
+<p>Two entries, one serializer, the same signed matrix product. Compare two synthetic C++ captures with identical inputs within each pair.</p>
+<select id="choice" aria-label="Choose a replay">
+<option>4 B/clock · saves 21 clocks</option>
+<option>2 B/clock · costs 5 clocks</option>
+</select>
+<p id="story"></p>
+<div id="plot"></div>
+<nav>
+<button id="prev" aria-label="Previous clock">−</button><output id="clock"></output>
+<button id="next" aria-label="Next clock">+</button>
+<input id="slider" type="range" min="0" aria-label="Clock">
+<button id="jump">First bypass</button>
+</nav>
+<section aria-live="polite">
+<article><h2>FIFO</h2><div></div><pre></pre></article>
+<article><h2>Oldest ready</h2><div></div><pre></pre></article>
+</section>
+<details><summary>Read the events</summary>
+<p>Clock IDs start at zero. The cursor shows elapsed clocks after the selected edge. Dots mark publication. Each step counts a final-job collection. Move the slider with the arrow keys or click the plot.</p>
+<p>Order on a clock runs from memory to return, collection and issue. <b>select</b> identifies the first beat in oldest-ready mode. <b>beat</b> lists bytes moved and entries occupied. Packet IDs are tag, slot and sequence. Payloads use lane and signed value pairs.</p>
+<p><b>hold</b> waits for READY. <b>take</b> accepts a live original. <b>old</b> and <b>drop</b> are the stalled and accepted forms of a cancelled original. <b>discard</b> consumes a replay copy. A reset clears the consumer while memory keeps transmitting.</p>
+</details>
+<details><summary>Reproduce and compare costs</summary>
+<p>Run <code>make build/watch</code> and paste these two lines into <code>build/watch</code>.</p>
+<pre id="commands"></pre><pre id="costs"></pre>
+</details>
+</main>
+<script>
+'use strict';
+const data=/*CASES*/;
+const el=id=>document.getElementById(id);
+const slider=el('slider');
+let runs;
+function show(value){
+  slider.value=value;
+  const t=Number(slider.value);
+  el('prev').disabled=t===0;
+  el('next').disabled=t===Number(slider.max);
+  el('clock').textContent='Clock '+t;
+  const x=90+820*(t+1)/(Number(slider.max)+1);
+  el('cursor').setAttribute('d','M'+x+' 74V274');
+  document.querySelectorAll('article').forEach((node,i)=>{
+    const run=runs[i], edge=run.clocks[t];
+    const count=run.collected.filter(k=>k<=t).length;
+    node.querySelector('div').textContent=count+' / 35 collected · '+(t+1>=run.end?'published':'in progress');
+    node.querySelector('pre').textContent=edge?[edge[0]+' '+t,...edge[1]].join('\n'):'Capture ended';
+  });
+}
+function load(){
+  const i=el('choice').selectedIndex;
+  runs=data[i].runs;
+  el('story').textContent=i?
+    'The first packet arrives one clock earlier. Longer tile drains then erase that lead. Compare clocks 36 and 57.':
+    'A read issued at clock 21 survives reset as cancelled work. At 33 a ready packet can pass it. The cancelled read still transfers at 58.';
+  el('plot').innerHTML=data[i].plot.replace('</svg>','<path id="cursor" stroke="#19364e" stroke-width="2"/></svg>');
+  slider.max=Math.max(...runs.map(r=>r.clocks.length))-1;
+  el('commands').textContent=runs.map(r=>r.command).join('\n');
+  el('costs').textContent='Final job · FIFO / oldest ready\n'+
+    ['Credit','Address','ID reuse','Tile drain','Queue'].map((label,j)=>label.padEnd(13)+runs.map(r=>r.costs[j]).join(' / ')).join('\n')+
+    '\nPublication  '+runs.map(r=>r.end).join(' / ')+'\nResult (row major)\n'+runs[0].result.join(' ');
+  show(33);
+}
+el('choice').onchange=load;
+el('jump').onclick=()=>show(33);
+slider.oninput=()=>show(slider.value);
+el('prev').onclick=()=>show(Number(slider.value)-1);
+el('next').onclick=()=>show(Number(slider.value)+1);
+el('plot').onclick=e=>{
+  const box=el('plot').getBoundingClientRect();
+  show(Math.round(((e.clientX-box.left)*960/box.width-90)*(Number(slider.max)+1)/820)-1);
+};
+load();
+</script>
+</html>
