@@ -61,6 +61,7 @@ import collection_study
 import queue_study
 import oldest_study
 import registered_study
+import shape_study
 import directory_view
 import recovery
 
@@ -221,6 +222,7 @@ def outputs():
     yield from queue_study.outputs(BINARY)
     yield from oldest_study.outputs(BINARY)
     yield from registered_study.outputs(BINARY)
+    yield from shape_study.outputs(BINARY)
     yield from port_study.outputs(BINARY,preview['../preview.html'])
     for name,table in directory_study.outputs(BINARY,preview['../preview.html']):
         yield name,table

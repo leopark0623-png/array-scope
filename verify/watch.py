@@ -33,6 +33,8 @@ class Case:
     width: int = 0
     oldest: bool = False
     timing: str = "direct"
+    shape: tuple = ()
+    skew: int | str = 0
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
@@ -41,6 +43,11 @@ class Case:
                                                 self.shift, self.depth, self.width))
                 and type(self.oldest) is bool and (not self.oldest or self.depth>0)
                 and (self.timing=="direct" or (self.oldest and self.timing in ("serial","overlap")))
+                and type(self.shape) is tuple and (type(self.skew) is int or self.skew=="auto")
+                and ((not self.shape and self.skew==0) or
+                     (self.depth and len(self.shape)==3 and all(type(v) is int for v in self.shape)
+                      and 1<=self.shape[0]<=6 and 2<=self.shape[1]<=32 and 1<=self.shape[2]<=6
+                      and (self.skew=="auto" or 0<=self.skew<=3)))
                 and -4<=self.shift<=4
                 and ((self.depth==self.width==0) or (1<=self.depth<=4 and 1<=self.width<=4))
                 and (not (self.depth or self.shift) or (self.mesh and self.pattern=='double'))
@@ -89,6 +96,8 @@ class Case:
             if self.timing!='direct':
                 order = self.timing
             suffix += f' {order} {self.depth} {self.width}'
+        if self.shape:
+            suffix += ' shape '+' '.join(map(str,(*self.shape,self.skew)))
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
 
 
@@ -96,29 +105,49 @@ def operands(g, i):
     return -128 + 37*i + g, 127 - 19*i - g
 
 
-def workload(mesh,g):
+def workload(mesh,g,shape=(),skew=0):
     """Return (load clocks, packets, flush clocks, store clocks) per tile and flat C."""
     if not mesh:
         pairs = [operands(g,i) for i in range(4)]
         return [(2,[f'0 {a} 1 {b}' for a,b in pairs],0,1)], str(sum(a*b for a,b in pairs))
 
-    # Enumerate operands by reduction index, then group by wavefront.
-    rows = [[(53*i+37*k+g)%256-128 for k in range(8)] for i in range(3)]
-    cols = [[127-(61*j+19*k+g)%256 for k in range(8)] for j in range(3)]
+    m,k,n = shape or (3,8,3)
+    rows = [[(53*i+37*q+g)%256-128 for q in range(k)] for i in range(m)]
+    cols = [[127-(61*j+19*q+g)%256 for q in range(k)] for j in range(n)]
     result = [sum(a*b for a,b in zip(row,col)) for row in rows for col in cols]
     tiles = []
     prev = (None,None)
-    for i,j in ((0,0),(0,2),(2,2),(2,0)):
-        left,right = rows[i:i+2],cols[j:j+2]
-        loads = 2*((i!=prev[0])*len(left)+(j!=prev[1])*len(right))
-        prev = i,j
-        waves = [[] for _ in range(7+max(len(left),len(right)))]
-        for base,panel in ((0,left),(2,right)):
-            for lane,data in enumerate(panel):
-                for k,value in enumerate(data):
-                    waves[k+lane].append(f'{base+lane} {value}')
-        tiles.append((loads,[' '.join(w) for w in waves],
-                      min(len(left),len(right))-1,len(left)*len(right)))
+    for band,i in enumerate(range(0,m,2)):
+        order = list(range(0,n,2))
+        for j in (reversed(order) if band%2 else order):
+            left,right = rows[i:i+2],cols[j:j+2]
+            loads = sum((len(panel)*k+3)//4 for panel,changed in
+                        ((left,i!=prev[0]),(right,j!=prev[1])) if changed)
+            prev = i,j
+            # Build each wave from lane arrival times. Bucket by independent
+            # bank port, then transpose the buckets into arbitration rounds.
+            waves = [{} for _ in range(k-1+max(len(left),len(right)))]
+            for side,panel in enumerate((left,right)):
+                for lane,data in enumerate(panel):
+                    for q,value in enumerate(data):
+                        address = q*len(right)+lane if side else lane*k+q
+                        word,bank = divmod(address,4)
+                        if not side and skew=='auto':
+                            # Adjacent blocks of this many words alternate phase.
+                            stride = (k-1)//4
+                            if (k-1)%4==0:
+                                block = stride & -stride
+                                bank += (word//block)%2
+                        elif not side:
+                            bank += skew*word
+                        port = side,bank%4
+                        waves[q+lane].setdefault(port,[]).append((2*side+lane,value))
+            packets = []
+            for wave in waves:
+                for r in range(max(map(len,wave.values()))):
+                    items = sorted(v[r] for v in wave.values() if r<len(v))
+                    packets.append(' '.join(f'{lane} {value}' for lane,value in items))
+            tiles.append((loads,packets,min(len(left),len(right))-1,len(left)*len(right)))
     return tiles,' '.join(map(str,result))
 
 
@@ -152,9 +181,9 @@ def predict(case):
     active = None
     booked = None
     gen = issued = start = tile = 0
-    tiles,result = workload(case.mesh,gen)
+    tiles,result = workload(case.mesh,gen,case.shape,case.skew)
     commit = None
-    for t in range(4096):
+    for t in range(65536 if case.shape else 4096):
         # The register holds an unfinished request, not a new queue slot.
         first = booked is not None
         if first:
@@ -195,7 +224,7 @@ def predict(case):
                 shared.reset()
             gen += 1
             issued, start, commit, tile = 0, t+1, None, 0
-            tiles,result = workload(case.mesh,gen)
+            tiles,result = workload(case.mesh,gen,case.shape,case.skew)
             bound = None
             fifo.clear()
             yield f'reset {t}'

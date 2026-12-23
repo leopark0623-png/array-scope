@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 510" role="img">
+<title>Publication clocks by reduction length for 36 matrix shapes per group</title>
+<rect width="1000" height="510" rx="16" fill="#f3f7fb"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#183552">
+<text x="34" y="44" font-size="27" font-weight="bold" text-anchor="start" fill="#183552">Where a row stride costs an extra bank read</text>
+<text x="34" y="77" font-size="16" font-weight="normal" text-anchor="start" fill="#183552">Total clocks for 36 shapes per K   /   2 × 2 mesh   /   two queue entries   /   4 bytes per clock</text>
+<rect x="40" y="100" width="20" height="16" rx="2" fill="#ac501a"/>
+<text x="70" y="114" font-size="17" font-weight="bold" text-anchor="start" fill="#ac501a">Plain</text>
+<rect x="202" y="100" width="20" height="16" rx="2" fill="#00766c"/>
+<text x="232" y="114" font-size="17" font-weight="bold" text-anchor="start" fill="#00766c">Adaptive</text>
+<text x="952" y="114" font-size="15" font-weight="normal" text-anchor="end" fill="#183552">Fewer clocks is better</text>
+<text x="92" y="410.0" font-size="14" font-weight="normal" text-anchor="end" fill="#183552">0</text>
+<path d="M103 405.0H965" stroke="#c6d5e1"/>
+<text x="92" y="347.5" font-size="14" font-weight="normal" text-anchor="end" fill="#183552">5,000</text>
+<path d="M103 342.5H965" stroke="#c6d5e1"/>
+<text x="92" y="285.0" font-size="14" font-weight="normal" text-anchor="end" fill="#183552">10,000</text>
+<path d="M103 280.0H965" stroke="#c6d5e1"/>
+<text x="92" y="222.5" font-size="14" font-weight="normal" text-anchor="end" fill="#183552">15,000</text>
+<path d="M103 217.5H965" stroke="#c6d5e1"/>
+<text x="92" y="160.0" font-size="14" font-weight="normal" text-anchor="end" fill="#183552">20,000</text>
+<path d="M103 155.0H965" stroke="#c6d5e1"/>
+<rect x="118" y="366.425" width="40" height="38.575" rx="3" fill="#ac501a"/>
+<text x="138" y="359.425" font-size="14" font-weight="bold" text-anchor="middle" fill="#ac501a">3086</text>
+<rect x="170" y="373.3875" width="40" height="31.6125" rx="3" fill="#00766c"/>
+<text x="190" y="366.3875" font-size="14" font-weight="bold" text-anchor="middle" fill="#00766c">2529</text>
+<text x="164" y="434" font-size="16" font-weight="bold" text-anchor="middle" fill="#183552">K = 5</text>
+<rect x="241" y="335.6" width="40" height="69.4" rx="3" fill="#ac501a"/>
+<text x="261" y="328.6" font-size="14" font-weight="bold" text-anchor="middle" fill="#ac501a">5552</text>
+<rect x="293" y="361.875" width="40" height="43.125" rx="3" fill="#00766c"/>
+<text x="313" y="354.875" font-size="14" font-weight="bold" text-anchor="middle" fill="#00766c">3450</text>
+<text x="287" y="434" font-size="16" font-weight="bold" text-anchor="middle" fill="#183552">K = 9</text>
+<rect x="364" y="299.475" width="40" height="105.525" rx="3" fill="#ac501a"/>
+<text x="384" y="292.475" font-size="14" font-weight="bold" text-anchor="middle" fill="#ac501a">8442</text>
+<rect x="416" y="332.5875" width="40" height="72.4125" rx="3" fill="#00766c"/>
+<text x="436" y="325.5875" font-size="14" font-weight="bold" text-anchor="middle" fill="#00766c">5793</text>
+<text x="410" y="434" font-size="16" font-weight="bold" text-anchor="middle" fill="#183552">K = 13</text>
+<rect x="487" y="266.6125" width="40" height="138.3875" rx="3" fill="#ac501a"/>
+<text x="507" y="259.6125" font-size="14" font-weight="bold" text-anchor="middle" fill="#ac501a">11071</text>
+<rect x="539" y="320.3625" width="40" height="84.6375" rx="3" fill="#00766c"/>
+<text x="559" y="313.3625" font-size="14" font-weight="bold" text-anchor="middle" fill="#00766c">6771</text>
+<text x="533" y="434" font-size="16" font-weight="bold" text-anchor="middle" fill="#183552">K = 17</text>
+<rect x="610" y="229.0625" width="40" height="175.9375" rx="3" fill="#ac501a"/>
+<text x="630" y="222.0625" font-size="14" font-weight="bold" text-anchor="middle" fill="#ac501a">14075</text>
+<rect x="662" y="288.4625" width="40" height="116.5375" rx="3" fill="#00766c"/>
+<text x="682" y="281.4625" font-size="14" font-weight="bold" text-anchor="middle" fill="#00766c">9323</text>
+<text x="656" y="434" font-size="16" font-weight="bold" text-anchor="middle" fill="#183552">K = 21</text>
+<rect x="733" y="211.125" width="40" height="193.875" rx="3" fill="#ac501a"/>
+<text x="753" y="204.125" font-size="14" font-weight="bold" text-anchor="middle" fill="#ac501a">15510</text>
+<rect x="785" y="277.2125" width="40" height="127.7875" rx="3" fill="#00766c"/>
+<text x="805" y="270.2125" font-size="14" font-weight="bold" text-anchor="middle" fill="#00766c">10223</text>
+<text x="779" y="434" font-size="16" font-weight="bold" text-anchor="middle" fill="#183552">K = 25</text>
+<rect x="856" y="179.3875" width="40" height="225.6125" rx="3" fill="#ac501a"/>
+<text x="876" y="172.3875" font-size="14" font-weight="bold" text-anchor="middle" fill="#ac501a">18049</text>
+<rect x="908" y="264.4875" width="40" height="140.5125" rx="3" fill="#00766c"/>
+<text x="928" y="257.4875" font-size="14" font-weight="bold" text-anchor="middle" fill="#00766c">11241</text>
+<text x="902" y="434" font-size="16" font-weight="bold" text-anchor="middle" fill="#183552">K = 29</text>
+<text x="34" y="479" font-size="16" font-weight="normal" text-anchor="start" fill="#183552">Only lengths with a collision are shown. The other 24 lengths produced identical totals.</text>
+</g></svg>

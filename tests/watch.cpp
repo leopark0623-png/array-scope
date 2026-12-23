@@ -44,12 +44,15 @@ struct Writer final : WireObserver {
     }
 };
 
-static Problem job(int g, bool mesh) {
+struct Shape { int m=3,k=8,n=3; };
+
+static Problem job(int g, bool mesh, Shape shape) {
     if (mesh) {
-        Problem p{3,8,3,Matrix(3,std::vector<int>(8)),Matrix(8,std::vector<int>(3))};
-        for (int i=0;i<3;++i) for (int k=0;k<8;++k) {
-            p.a[i][k]=(37*k+53*i+g)%256-128;
-            p.b[k][i]=127-(19*k+61*i+g)%256;
+        const auto [m,k,n]=shape;
+        Problem p{m,k,n,Matrix(m,std::vector<int>(k)),Matrix(k,std::vector<int>(n))};
+        for (int q=0;q<k;++q) {
+            for (int i=0;i<m;++i) p.a[i][q]=(37*q+53*i+g)%256-128;
+            for (int j=0;j<n;++j) p.b[q][j]=127-(19*q+61*j+g)%256;
         }
         return p;
     }
@@ -76,6 +79,8 @@ int main() {
             c.resume=c.replace=c.recycle=c.split_words=c.wire=true;
             std::istringstream in(line);
             bool earliest=false, mesh=false, oldest=false;
+            Shape shape;
+            bool shaped=false, separate=false;
             LinkTiming timing=LinkTiming::direct;
             Sharing sharing=Sharing::reserve;
             int shift=0,depth=0,width=0;
@@ -144,6 +149,18 @@ int main() {
                             if (key=="serial") timing=LinkTiming::serial;
                             if (key=="overlap") timing=LinkTiming::overlap;
                             in>>std::ws;
+                            if (!in.eof()) {
+                                std::string layout_id;
+                                require(bool(in>>key>>shape.m>>shape.k>>shape.n>>layout_id) &&
+                                        key=="shape" && shape.m>=1 && shape.m<=6 &&
+                                        shape.k>=2 && shape.k<=32 && shape.n>=1 && shape.n<=6 &&
+                                        (layout_id=="auto" || (layout_id.size()==1 &&
+                                         layout_id[0]>='0' && layout_id[0]<='3')));
+                                separate=layout_id=="auto";
+                                if (!separate) c.skew_a=layout_id[0]-'0';
+                                shaped=true;
+                                in>>std::ws;
+                            }
                         }
                     }
                 }
@@ -158,15 +175,15 @@ int main() {
                     c.reset_at>=0 && second>c.reset_at && second<=63);
             c.resets={c.reset_at,second};
             // Shift the slow windows with the longer panel loads.
-            c.latency.assign(4096,1);
+            c.latency.assign(shaped ? 65536 : 4096,1);
             c.latency[mesh ? 9 : 3]=delay;
             c.latency[mesh ? 10 : 4]=delay-1;
             if (pattern=="double") {
                 c.latency[mesh ? 20+shift : 8]=delay;
                 c.latency[mesh ? 21+shift : 9]=delay-1;
             }
-            const auto first=job(0,mesh);
-            const std::vector<Problem> retries{job(1,mesh),job(2,mesh)};
+            const auto first=job(0,mesh,shape);
+            const std::vector<Problem> retries{job(1,mesh,shape),job(2,mesh,shape)};
             const auto plan=schedule(first,c);
             Writer writer;
             Stream watched(first,c,plan,mode,extra), bare(first,c,plan,mode,extra);
@@ -177,6 +194,10 @@ int main() {
             if (depth) {
                 watched.limit_link(depth,width,oldest,timing);
                 bare.limit_link(depth,width,oldest,timing);
+                if (separate) {
+                    watched.separate_rows();
+                    bare.separate_rows();
+                }
             }
             if (cap_a>=0) {
                 watched.cap_interrupted_jobs(cap_a,cap_b);

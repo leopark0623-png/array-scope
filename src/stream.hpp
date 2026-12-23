@@ -202,10 +202,13 @@ class Stream {
     std::vector<Grant> grants;
     int bank_waits = 0, bank_reads = 0, max_rounds = 0;
     unsigned busy[2] = {};
+    int rotate_bit = -1;
 
     int claim(int side, int offset) {
         int skew = side ? cfg.skew_b : cfg.skew_a;
         int bank = (offset + (offset/cfg.banks)*skew) % cfg.banks;
+        if (!side && rotate_bit>=0)
+            bank = (bank+((offset>>rotate_bit)&1))%4;
         unsigned bit = 1u << bank;
         if (busy[side] & bit) return -1;
         busy[side] |= bit;
@@ -1416,6 +1419,22 @@ public:
         link_bytes=bytes;
         oldest_ready=ready_first;
         timing=mode;
+    }
+
+    // Two active A lanes are K-1 bytes apart. If their low two
+    // bits match, a differing higher bit can rotate one entire word.
+    void separate_rows() {
+        if (s.cycles || !queue_depth || cfg.size!=2 || cfg.banks!=4 ||
+            cfg.skew_a || cfg.skew_b || p.k<2 || !cfg.wire || cfg.trace)
+            throw std::invalid_argument("invalid row rotation");
+        int distance=p.k-1;
+        if (distance%4==0) {
+            rotate_bit=0;
+            while (!(distance&1)) {
+                ++rotate_bit;
+                distance >>= 1;
+            }
+        }
     }
 
     // Attach before series(). The caller owns the observer through drain.

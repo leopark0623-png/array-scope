@@ -1,0 +1,23 @@
+input,clocks,packets,bytes,splits,credit,address,reuse,drain,queue
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 1 shape 5 17 5 0,738,257,510,96,204,0,140,27,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 1 shape 5 17 5 1,738,257,510,96,204,0,140,27,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 1 shape 5 17 5 2,738,257,510,96,204,0,140,27,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 1 shape 5 17 5 3,738,257,510,96,204,0,140,27,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 1 shape 5 17 5 auto,642,161,510,0,313,0,15,43,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 2 shape 5 17 5 0,669,257,510,96,61,0,223,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 2 shape 5 17 5 1,669,257,510,96,61,0,223,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 2 shape 5 17 5 2,669,257,510,96,61,0,223,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 2 shape 5 17 5 3,669,257,510,96,61,0,223,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 2 shape 5 17 5 auto,455,161,510,0,57,0,109,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 3 shape 5 17 5 0,642,257,510,96,1,0,256,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 3 shape 5 17 5 1,642,257,510,96,1,0,256,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 3 shape 5 17 5 2,642,257,510,96,1,0,256,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 3 shape 5 17 5 3,642,257,510,96,1,0,256,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 3 shape 5 17 5 auto,429,161,510,0,29,0,111,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 4 shape 5 17 5 0,642,257,510,96,1,0,256,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 4 shape 5 17 5 1,642,257,510,96,1,0,256,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 4 shape 5 17 5 2,642,257,510,96,1,0,256,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 4 shape 5 17 5 3,642,257,510,96,1,0,256,18,0
+2 2 1 0 1 pool double 20 1 11 1 greedy 0 2 extra 9 mesh shift 0 overlap 2 4 shape 5 17 5 auto,404,161,510,0,1,0,114,18,0
+2 37 0111111 4 20 pool double 20 1 11 1 greedy 1 2 extra 9 mesh shift -1 overlap 1 2 shape 2 5 2 0,59,10,20,4,0,0,0,2,14
+2 37 0111111 4 20 pool double 20 1 11 1 greedy 1 2 extra 9 mesh shift -1 overlap 1 2 shape 2 5 2 auto,83,6,20,0,0,0,0,2,42

@@ -324,7 +324,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Registered decisions](REGISTERED.md) compare same-edge, serial and last-beat grants. In 962 matched runs at two entries and four bytes per clock, overlap saves 9.47% against serial. A third entry improves 17 of the 23 losses. Grant identity survives reset and the reference checks first-beat waiting bounds.
 
-Next, move beyond the fixed four-tile probe. Exercise variable reduction lengths and edge tiles with a deterministic input format, independent signed products and explicit per-tile packet counts. Preserve the fixed traces as controls. Keep issue stalls separate from time spent computing and draining.
+[Variable mesh shapes](SHAPE.md) extend the probe to 1,116 shapes. Two signed references and per-tile traffic counts check clipped edges. Adaptive bank rotation eliminates splits in the sweep. A 59-to-83-clock counterexample shows how a cancelled read can tie up the only queue entry.
+
+Next, let the finite-link probe accept explicit signed matrix data. Preserve the synthetic controls and reject malformed input before issuing traffic. Expose the first differing wave, bank assignments and queue occupancy in an offline replay of the slow-window example.
 
 ## Next experiment — hardware comparison and capture quality
 

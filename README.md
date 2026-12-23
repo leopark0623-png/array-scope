@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Why do all four bank layouts collide at K = 17?
+
+A 5 × 17 times 17 × 5 multiply needs 510 operand bytes. Rotating selected words of A cuts the packet count from **257 to 161** and publication time from **642 to 404 simulated clocks**. A one-entry queue exposes a 24-clock regression on a smaller case. [Replay both comparisons](docs/SHAPE.md) · [Compare reduction lengths](examples/shape.svg)
+
 ## What does a registered grant cost?
 
 With a two-entry queue at four bytes per clock, choosing the next read on the current packet's last beat saved **9.47%** of total clocks versus waiting for an idle link. It still took **4.49%** more clocks than same-edge selection on 962 matched simulations. [Reproduce a 15-clock regression](docs/REGISTERED.md) · [See how reset fills the queue](examples/registered.svg)
@@ -489,6 +493,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Variable shape tests](tests/test_shape.py) check clipped tiles, bank conflicts, reset boundaries and corrupt outputs. [Regenerate the bank comparison](examples/shape_study.py).
 - [Grant timing tests](tests/test_registered.py) cover reset across a registered grant, stable replies and corrupted transfers. [Regenerate the timing comparison](examples/registered_study.py).
 - [Service order tests](tests/test_oldest.py) check nonpreemption, reset and return age. [Regenerate the comparison](examples/oldest_study.py) and [check the offline controls](tests/oldest.cjs).
 - [FIFO tests](tests/test_queue.py) check byte counts, backpressure and reset. [Regenerate the link comparison](examples/queue_study.py)

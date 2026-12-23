@@ -40,12 +40,19 @@ def progress(case,lines):
                 waits[event.split()[1]] += 1
             if op in ('take','drop','discard','old','hold','hold-copy'):
                 actions[t] = op
-    ends = (8,17,25,34) if case.mesh else (3,)
+    from verify.watch import workload
+    tiles,_ = workload(case.mesh,2,case.shape,case.skew)
+    ends = []
+    total = 0
+    fixed = 1  # publication
+    for load,payloads,flush,store in tiles:
+        total += len(payloads)
+        ends.append(total-1)
+        fixed += load+flush+store
     require(len(collected)==len(issues)==ends[-1]+1,'missing final-job packets')
     # Within each tile the only cycles before the last issue are issues
     # and classified waits. Then the remaining credits have to drain.
     drain = sum(collected[k]-issues[k] for k in ends)
-    fixed = 16+1+9+1 if case.mesh else 2+1+1
     duration = fixed+len(issues)+sum(waits.values())+drain
     require(duration+case.second+1==int(lines[-1].split()[1]),'clock accounting')
     costs = [waits['credit'],waits['address'],waits['reuse'],drain]
