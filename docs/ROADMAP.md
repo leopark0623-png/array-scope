@@ -304,7 +304,11 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Bounded service](GUARANTEE.md) gives an exact rule for two first offers under per-copy stalls and shared resets. A finite game agreed on 55,440 cases. Reserving every edge still costs 7,224 clocks across 7,028 matched simulations with the earlier-release tie rule compared with current-READY service.
 
-Next, test whether an original can use spare clocks without seeing READY or risking either deadline. State the service assumption for originals explicitly. Check held traffic across reset and preserve the strict loss bound and one-copy controls. Keep the previous deployment panel for development only.
+## Verified milestone — sharing the return port
+
+[Port sharing](SHARE.md) checks 306,432 decisions and replays matched jobs under four policies. Greedy saves 10,971 publication clocks overall against Reserve but loses up to ten per job. Reset can cancel the extra reads and extend slot reuse stalls.
+
+Next, isolate how many losses come from cancelled lookahead versus delayed copies. Compare against a sender that sees only currently held credits and reuse state. Keep the current panel for development, then test on different masks and latency windows. Preserve the strict loss bound and one-copy controls.
 
 ## Next experiment — hardware comparison and capture quality
 

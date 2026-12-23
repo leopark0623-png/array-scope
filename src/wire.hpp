@@ -63,7 +63,36 @@ inline int guaranteed_orders(int gap,int lifetime,int lag_a,int lag_b,int stalls
     return orders;
 }
 
+enum class Sharing { reserve, fill, greedy };
+
 struct PairReplay {
+    Sharing sharing=Sharing::reserve;
+
+    // Caller holds an awake edge and an unlocked port. Budget for a
+    // complete original transfer before the fixed suffix of copies.
+    bool fits(int now,int lifetime) const {
+        std::int64_t t=std::int64_t(now)+stall_limit+1;
+        for (int i : {first,1-first}) {
+            if (done[i]) continue;
+            const std::int64_t origin=accepted[i];
+            t=std::max(t,origin+delay[i]);
+            if (t+(reset_limit-resets)>origin+lifetime) return false;
+            t+=stall_limit+1;
+        }
+        return true;
+    }
+    bool grant_original(int now,int lifetime,bool due,bool locked) const {
+        if (locked) return true;
+        if (!due || stalls || sharing==Sharing::reserve) return false;
+        if (sharing==Sharing::fill && offer(now)>=0) return false;
+        return fits(now,lifetime);
+    }
+    void sample_original(bool ready) {
+        if (ready) stalls=0;
+        else if (++stalls>stall_limit)
+            throw std::invalid_argument("original stall limit exceeded");
+    }
+
     int stall_limit=-1, reset_limit=0, stalls=0, resets=0, first=0;
     bool earliest=false;
     bool bounded() const { return stall_limit>=0; }

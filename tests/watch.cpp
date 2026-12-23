@@ -58,6 +58,7 @@ int main() {
             c.resume=c.replace=c.recycle=c.split_words=c.wire=true;
             std::istringstream in(line);
             bool earliest=false;
+            Sharing sharing=Sharing::reserve;
             int delay,second,lag_a=0,lag_b=0,stalls=-1,resets=0;
             require(bool(in>>c.tags>>delay>>c.response_ready>>c.reset_at>>second));
             in>>std::ws;
@@ -83,9 +84,12 @@ int main() {
             }
             if (!in.eof()) {
                 std::string mode;
-                require(bool(in>>mode>>stalls>>resets) && (mode=="bound" || mode=="early") &&
+                require(bool(in>>mode>>stalls>>resets) && (mode=="bound" || mode=="early" ||
+                        mode=="fill" || mode=="greedy") &&
                         stalls>=0 && stalls<=64 && resets>=0 && resets<=64);
-                earliest=mode=="early";
+                earliest=mode!="bound";
+                if (mode=="fill") sharing=Sharing::fill;
+                if (mode=="greedy") sharing=Sharing::greedy;
                 in>>std::ws;
             }
             require(policy=="cyclic" || policy=="whole" || policy=="pool");
@@ -113,8 +117,8 @@ int main() {
             Writer writer;
             Stream watched(first,c,plan,mode), bare(first,c,plan,mode);
             if (lag_b) {
-                watched.replay_pair(lag_a,lag_b,stalls,resets,earliest);
-                bare.replay_pair(lag_a,lag_b,stalls,resets,earliest);
+                watched.replay_pair(lag_a,lag_b,stalls,resets,earliest,sharing);
+                bare.replay_pair(lag_a,lag_b,stalls,resets,earliest,sharing);
             }
             watched.observe_wire(writer);
             Matrix out;

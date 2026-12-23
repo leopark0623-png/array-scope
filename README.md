@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can sharing a memory port cost ten clocks?
+
+Open [Return port replay](share.html) from the extracted ZIP. Step from clock 13 to reset at 16 to see two newly issued reads get cancelled. Serving originals when both copy deadlines were safe reduced total clocks to publication by **4.55%** against exclusive reservation across 7,028 matched simulations. It also slowed 719 jobs. [Grant rule and limits](docs/SHARE.md) · [Paired results](examples/share.csv)
+
 ## Can a sender choose before READY?
 
 Two replies share one port. At a gap of four clocks B must go first. At five neither order is safe. At six A must go first. [See the assumptions and proof](docs/GUARANTEE.md). The C++ rule matched an independent game on **55,440 contracts**. On 7,028 matched simulations, choosing the earlier release when both orders were safe cut total publication clocks by 3.38% but slowed seven jobs.
@@ -465,6 +469,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Port sharing tests](tests/test_share.py) compare [C++ grants](tests/share.cpp) with an [independent search](verify/share.py) and check packet stability across reset. [Replay checks](tests/share.cjs)
 - [Service tests](tests/test_guarantee.py) compare [C++](tests/guarantee.cpp) with a [finite game](verify/guarantee.py) and replay budget violations and a slowdown. [Results](examples/guarantee.csv)
 - [Two-source tests](tests/test_pair.py) check both service orders, impossible inputs and identical pasts requiring different actions. [Unit sweep](tests/pair.cpp) · [Map checks](tests/pair.cjs)
 - [Guarded slot tests](tests/test_pool_guard.py) check wrap, reset, injected copies and stall reasons. [Receiver probes](tests/guard.cpp) reproduce late aliasing. [Viewer checks](tests/pool_guard.cjs) cover the paired replays.

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from itertools import zip_longest
 from .edges import require
 from .pair import select
+from .share import Shared
 from .guarantee import bounded_turns
 
 
@@ -22,12 +23,14 @@ class Case:
     stalls: int = -1
     resets: int = 0
     earliest: bool = False
+    sharing: str = ""
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
                                                 self.lifetime, self.bits, self.echo_delay,
                                                 self.second_delay, self.stalls, self.resets))
                 and type(self.earliest) is bool and (not self.earliest or self.stalls>=0)
+                and self.sharing in ('','fill','greedy') and (not self.sharing or self.earliest)
                 and -1 <= self.stalls <= 64 and 0 <= self.resets <= 64
                 and (self.resets==0 if self.stalls<0 else self.second_delay>0)
                 and 0 <= self.second_delay <= self.lifetime
@@ -50,7 +53,7 @@ class Case:
         if self.second_delay:
             suffix += f' {self.second_delay}'
         if self.stalls>=0:
-            policy = 'early' if self.earliest else 'bound'
+            policy = self.sharing or ('early' if self.earliest else 'bound')
             suffix += f' {policy} {self.stalls} {self.resets}'
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
 
@@ -75,6 +78,7 @@ def predict(case):
     copied = False
     sources = []
     pair = {}
+    shared = None
     modulus = 1 << case.bits
     fifo = []     # (issue time, physical address), in program order
     bound = None
@@ -86,6 +90,8 @@ def predict(case):
     for t in range(4096):
         if t in (case.first, case.second):
             require(commit is None or t < commit, 'reset after publication')
+            if shared and pair:
+                shared.reset()
             gen += 1
             issued, start, commit = 0, t+1, None
             bound = None
@@ -101,15 +107,21 @@ def predict(case):
             return
 
         ready = case.mask[t % len(case.mask)] == '1'
-        if pair and min(pair)<=t:
-            turn = min(pair)
+        borrow = False
+        turn = min(pair) if pair and min(pair)<=t else None
+        if shared and pair:
+            choice = shared.choose(t,any(p[0]<=t for p in pending.values()))
+            shared.observe(choice,ready)
+            borrow = choice=='original'
+            turn = None if borrow else choice
+        if turn is not None:
             stamp,addr,(a,b) = pair[turn]
             tag,slot = divmod(addr,2)
             name = 'discard' if ready else 'hold-copy'
             yield f'{name} {tag} {slot} {serial[stamp]} 0 {a} 1 {b}'
             if ready:
                 del pair[turn]
-        elif pending and (not pair or (case.stalls<0 and ready)):
+        elif pending and (not pair or borrow or (case.stalls<0 and ready)):
             key = min(pending, key=lambda i: (pending[i][0], i))
             due, addr, (a,b) = pending[key]
             tag, slot = divmod(addr,2)
@@ -133,8 +145,12 @@ def predict(case):
                             if len(sources)<2:
                                 sources.append((t,key,addr,(a,b)))
                                 if len(sources)==2:
-                                    solver = select if case.stalls<0 else bounded_turns
-                                    turns = solver(case,sources[0][0],t)
+                                    if case.sharing:
+                                        shared = Shared(case,sources[0][0],t)
+                                        turns = (0,1) if shared.order else None
+                                    else:
+                                        solver = select if case.stalls<0 else bounded_turns
+                                        turns = solver(case,sources[0][0],t)
                                     if turns is None:
                                         yield 'impossible' if case.stalls<0 else 'unproven'
                                         return

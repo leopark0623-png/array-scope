@@ -417,10 +417,12 @@ class Stream {
             return std::make_pair(due(a),a.issued)<std::make_pair(due(b),b.issued);
         });
         // Two independent originals feed a separate injector.
-        // The bounded variant reserves the port even on idle turns.
-        // The original experiment can fill spare READY edges.
+        // The two sharing modes arbitrate before reading current READY.
         auto& pair=pair_replay;
-        if (pair.pending()) {
+        const bool original=it!=memory.end() && due(*it)<=now;
+        const bool borrow=pair.pending() && pair.bounded() &&
+                          pair.grant_original(now,cfg.lifetime,original,original_held);
+        if (pair.pending() && !borrow) {
             int w=pair.bounded() ? pair.offer(now) : -1;
             const bool ready=cfg.response_ready[now%cfg.response_ready.size()]=='1';
             if (!pair.bounded()) w=pair.step(now,ready);
@@ -435,7 +437,6 @@ class Stream {
             if (pair.bounded() || !ready) return;
         }
         const int target=saved_at+cfg.echo_delay;
-        const bool original=it!=memory.end() && due(*it)<=now;
         // The gap policy permits one yield per copy. The reservation
         // policy can spend multiple safe turns after the first copy.
         const int remaining=cfg.echo_count-int(windows.size());
@@ -491,6 +492,7 @@ class Stream {
             return;
         }
         if (extra) throw std::logic_error("duplicate escaped receiver");
+        if (borrow) pair.sample_original(ready);
         original_held=!ready;
         const bool old=receive_wire(reply,ready,now);
         if (cfg.trace && !draining) returns.push_back({now,ready,*it,old});
@@ -1302,7 +1304,8 @@ public:
     }
 
     // Two-source replay for the pooled live capture only.
-    void replay_pair(int a,int b,int stalls=-1,int resets=0,bool earliest=false) {
+    void replay_pair(int a,int b,int stalls=-1,int resets=0,bool earliest=false,
+                     Sharing sharing=Sharing::reserve) {
         if (s.cycles || pair_replay.delay[0] || allocation!=Allocation::pool ||
             cfg.echo || cfg.response_ready.empty() || cfg.response_ready.size()>64 ||
             cfg.response_ready.find('1')==std::string::npos ||
@@ -1311,6 +1314,9 @@ public:
             throw std::invalid_argument("incompatible replay pair");
         if (stalls < -1 || stalls>64 || resets<0 || resets>64 || (stalls<0 && (resets || earliest)))
             throw std::invalid_argument("invalid service budget");
+        if (sharing!=Sharing::reserve && (!earliest || stalls<0))
+            throw std::invalid_argument("sharing requires early order and a service budget");
+        pair_replay.sharing=sharing;
         pair_replay.stall_limit=stalls;
         pair_replay.reset_limit=resets;
         pair_replay.earliest=earliest;
