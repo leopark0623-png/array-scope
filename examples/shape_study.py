@@ -67,8 +67,12 @@ def measure(c,t,lines):
     for q in range(k):
         for index in range(m*n):
             i,j = divmod(index,n)
-            a = ((37*q+53*i+2)&255)-128
-            b = 127-((19*q+61*j+2)&255)
+            if c.data:
+                a = c.data[2][i*k+q]
+                b = c.data[2][m*k+q*n+j]
+            else:
+                a = ((37*q+53*i+2)&255)-128
+                b = 127-((19*q+61*j+2)&255)
             values[index] += a*b
     require(list(map(int,lines[-1].split()[2:]))==values,'outer product mismatch')
     counts = list(tiles(c))

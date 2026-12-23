@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · One queue slot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#112e40;font:16px/1.43 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:26px 20px}h1,h2,p{margin:0}h1{font-size:clamp(26px,4vw,42px);letter-spacing:-.045em;line-height:1.15;margin:6px 0 10px}
+small,.label{font:700 12px/1.5 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase;color:#496072}
+.label{color:#006953}header p{color:#40596b;max-width:84ch}section,article{background:white;border:1px solid #d5dfe3;border-radius:14px;margin-top:18px;padding:18px}
+.row,.keys,nav,.buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row{justify-content:space-between}
+button{background:#f5f8fa;border:1px solid #c5d4da;border-radius:7px;padding:8px 11px;color:#193a4a;font:600 14px system-ui;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#173d53;color:white}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #287ad0;outline-offset:2px}output{font:700 23px monospace}.keys{gap:14px;font-size:13px;color:#466170}
+.keys span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;background:var(--c)}
+.timeline{margin:17px 0;display:grid;grid-template-columns:76px 1fr;gap:6px;align-items:center;font-size:13px;font-weight:650}
+.track{height:20px;display:flex;gap:1px;cursor:crosshair}.track i{flex:1;background:#e6ecef;min-width:0}
+.track .live{background:#008373}.track .stale{background:#d66329}.track .done{background:#fff}
+.track .here{outline:2px solid #122c40;outline-offset:1px;position:relative}
+input{margin:0;width:100%;accent-color:#14394d;cursor:pointer}
+#note{margin-top:14px;background:#eef4fa;border-left:3px solid #356487;padding:10px 14px;min-height:65px;font-size:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}article{min-width:0;border-top:4px solid #28557b}article+article{border-top-color:#007c69}
+h2{font-size:20px}.count{font-size:22px;font-weight:700;letter-spacing:-.04em}
+.stats{color:#526978;font-size:14px;padding-bottom:14px;border-bottom:1px solid #e1e8eb}
+.slot{font-weight:650;margin-top:13px}.slot.stale{color:#a3400c}.slot.live{color:#006554}
+.meta{margin:4px 0 10px;color:#475f70;font-size:14px}
+table{border-collapse:collapse;width:100%;font:15px/1.4 monospace;margin-bottom:14px;table-layout:fixed}
+td,th{padding:7px 1px;text-align:center;border:2px solid white;background:#edf2f5}th{font-size:12px;color:#476070}
+td.filled{background:#d3eee7;color:#005649;font-weight:bold}td.cancel{background:#ffdfcc;color:#86330c}
+pre{background:#122f42;color:#f2fbff;font:14px/1.4 monospace;padding:12px;border-radius:8px;min-height:123px;margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:650}details{margin-top:14px}#math{margin:12px 0 0}#math table{margin:0}#math button{font-family:monospace}#inputs{min-height:0}footer{margin:18px 0;color:#435d6d;font-size:14px}footer p{margin-top:8px}code{font-weight:bold}a{color:#095d76}
+@media(max-width:680px){main{padding:16px 10px}.grid{grid-template-columns:1fr;gap:0}section,article{padding:12px;margin-top:12px}.timeline{grid-template-columns:65px 1fr}.track{gap:0}button{padding:8px;font-size:13px}.keys{gap:7px}output{font-size:19px}pre{min-height:0}#sums td{font-size:12px}#sums th{font-size:11px}table{overflow-wrap:anywhere}}
+</style>
+<main>
+<header><div class="label">ArrayScope / Memory replay</div>
+<h1>Fewer reads, 24 more clocks</h1>
+<p>Compare two layouts on a 2 × 2 mesh with one queue slot and a two-byte link. Both compute the same signed product. Follow the read that survives reset and blocks the next job.</p></header>
+<section aria-label="Synchronized clock controls">
+<div class="row"><div class="buttons"><button id="prev" aria-label="Previous edge">−1</button><output id="clock" for="scrub"></output><button id="next" aria-label="Next edge">+1</button></div>
+<div class="keys"><span style="--c:#008373">Live</span><span style="--c:#d66329">Cancelled</span><span style="--c:#e6ecef">Empty</span><span style="--c:#fff;box-shadow:none">Finished</span></div></div>
+<div class="timeline"><span>Plain</span><div class="track" id="plain"></div>
+<span>Adaptive</span><div class="track" id="auto"></div>
+<span>Edge</span><input id="scrub" type="range" min="0" aria-label="Clock edge"></div>
+<nav aria-label="Key edges"></nav>
+<p id="note"></p>
+</section>
+<div class="grid"><article></article><article></article></div>
+<section aria-label="Reference arithmetic">
+<div class="row"><h2>Check the final dot products</h2><code id="result"></code></div>
+<p>Choose a cell to see the reference sum for job 2 in reduction order.</p>
+<div id="math"><div class="buttons" id="cells"></div><br><table aria-label="Signed partial sums" id="sums"></table></div>
+<details><summary>All three matrix pairs</summary><pre id="inputs"></pre></details>
+</section><footer>
+<p>Each column is one bank in a separate A or B store. Cells show signed bytes for the queued request after the selected edge. Wave and bank positions are reconstructed from issue order and checked against returning lanes. The event log shows the C++ capture.</p>
+<p>Offline C++ simulation · Zero-based edges · No device measurements</p></footer>
+</main>
+<script>
+'use strict';
+const data={"first":13,"runs":[{"clocks":59,"packets":10,"waits":14,"frames":[{"events":[],"slot":null,"g":0},{"events":[],"slot":null,"g":0},{"events":[],"slot":null,"g":0},{"events":[],"slot":null,"g":0},{"events":["reset 4"],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":["issue 0 0 0"],"slot":[11,["0","0","0"],[1,0,0,[[0,0,12],[2,0,9]]]],"g":1},{"events":["grant 0 0 0","wait queue"],"slot":[11,["0","0","0"],[1,0,0,[[0,0,12],[2,0,9]]]],"g":1},{"events":["select 0 0 0","beat 2 1","take 0 0 0 0 12 2 9","collect 0 0 0","issue 0 0 1"],"slot":[13,["0","0","1"],[1,1,0,[[0,1,-7],[2,2,-8],[3,1,3]]]],"g":1},{"events":["grant 0 0 1","wait queue"],"slot":[13,["0","0","1"],[1,1,0,[[0,1,-7],[2,2,-8],[3,1,3]]]],"g":1},{"events":["select 0 0 1","beat 2 1","wait queue"],"slot":[13,["0","0","1"],[1,1,0,[[0,1,-7],[2,2,-8],[3,1,3]]]],"g":1},{"events":["beat 1 1","take 0 0 1 0 -7 2 -8 3 3","collect 0 0 1","issue 0 0 2"],"slot":[16,["0","0","2"],[1,1,1,[[1,1,-18]]]],"g":1},{"events":["grant 0 0 2","discard 0 0 1 0 -7 2 -8 3 3","wait queue"],"slot":[16,["0","0","2"],[1,1,1,[[1,1,-18]]]],"g":1},{"events":["select 0 0 2","beat 1 1","take 0 0 2 1 -18","collect 0 0 2","issue 0 1 0"],"slot":[18,["0","1","0"],[1,2,0,[[0,2,43],[2,0,6],[3,3,5]]]],"g":1},{"events":["grant 0 1 0","wait queue"],"slot":[18,["0","1","0"],[1,2,0,[[0,2,43],[2,0,6],[3,3,5]]]],"g":1},{"events":["select 0 1 0","beat 2 1","reset 20"],"slot":[18,["0","1","0"],[1,2,0,[[0,2,43],[2,0,6],[3,3,5]]]],"g":2},{"events":["beat 1 1","old 0 1 0 0 43 2 6 3 5"],"slot":[18,["0","1","0"],[1,2,0,[[0,2,43],[2,0,6],[3,3,5]]]],"g":2},{"events":["drop 0 1 0 0 43 2 6 3 5"],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":["discard 0 0 0 0 12 2 9"],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":["issue 0 1 1"],"slot":[27,["0","1","1"],[2,0,0,[[0,0,-128],[2,0,-128]]]],"g":2},{"events":["grant 0 1 1","wait queue"],"slot":[27,["0","1","1"],[2,0,0,[[0,0,-128],[2,0,-128]]]],"g":2},{"events":["select 0 1 1","beat 2 1","take 0 1 1 0 -128 2 -128","collect 0 1 1","issue 1 0 0"],"slot":[29,["1","0","0"],[2,1,0,[[0,1,-128],[2,2,-128],[3,1,127]]]],"g":2},{"events":["grant 1 0 0","wait queue"],"slot":[29,["1","0","0"],[2,1,0,[[0,1,-128],[2,2,-128],[3,1,127]]]],"g":2},{"events":["select 1 0 0","beat 2 1","wait queue"],"slot":[29,["1","0","0"],[2,1,0,[[0,1,-128],[2,2,-128],[3,1,127]]]],"g":2},{"events":["beat 1 1","take 1 0 0 0 -128 2 -128 3 127","collect 1 0 0","issue 1 0 1"],"slot":[32,["1","0","1"],[2,1,1,[[1,1,127]]]],"g":2},{"events":["grant 1 0 1","wait queue"],"slot":[32,["1","0","1"],[2,1,1,[[1,1,127]]]],"g":2},{"events":["select 1 0 1","beat 1 1","take 1 0 1 1 127","collect 1 0 1","issue 0 0 0"],"slot":[34,["0","0","0"],[2,2,0,[[0,2,-128],[2,0,-128],[3,3,-128]]]],"g":2},{"events":["grant 0 0 0","wait queue"],"slot":[34,["0","0","0"],[2,2,0,[[0,2,-128],[2,0,-128],[3,3,-128]]]],"g":2},{"events":["select 0 0 0","beat 2 1","wait queue"],"slot":[34,["0","0","0"],[2,2,0,[[0,2,-128],[2,0,-128],[3,3,-128]]]],"g":2},{"events":["beat 1 1","take 0 0 0 0 -128 2 -128 3 -128","collect 0 0 0","issue 0 0 1"],"slot":[37,["0","0","1"],[2,2,1,[[1,2,-128]]]],"g":2},{"events":["grant 0 0 1","wait queue"],"slot":[37,["0","0","1"],[2,2,1,[[1,2,-128]]]],"g":2},{"events":["select 0 0 1","beat 1 1","take 0 0 1 1 -128","collect 0 0 1","issue 0 0 2"],"slot":[39,["0","0","2"],[2,3,0,[[0,3,-128],[2,2,-128],[3,1,1]]]],"g":2},{"events":["grant 0 0 2","wait queue"],"slot":[39,["0","0","2"],[2,3,0,[[0,3,-128],[2,2,-128],[3,1,1]]]],"g":2},{"events":["select 0 0 2","beat 2 1","wait queue"],"slot":[39,["0","0","2"],[2,3,0,[[0,3,-128],[2,2,-128],[3,1,1]]]],"g":2},{"events":["beat 1 1","hold 0 0 2 0 -128 2 -128 3 1","wait queue"],"slot":[39,["0","0","2"],[2,3,0,[[0,3,-128],[2,2,-128],[3,1,1]]]],"g":2},{"events":["take 0 0 2 0 -128 2 -128 3 1","collect 0 0 2","issue 0 1 0"],"slot":[43,["0","1","0"],[2,3,1,[[1,3,0]]]],"g":2},{"events":["grant 0 1 0","wait queue"],"slot":[43,["0","1","0"],[2,3,1,[[1,3,0]]]],"g":2},{"events":["select 0 1 0","beat 1 1","take 0 1 0 1 0","collect 0 1 0","issue 1 1 0"],"slot":[45,["1","1","0"],[2,4,0,[[0,0,-128],[2,0,-128],[3,3,-1]]]],"g":2},{"events":["grant 1 1 0","wait queue"],"slot":[45,["1","1","0"],[2,4,0,[[0,0,-128],[2,0,-128],[3,3,-1]]]],"g":2},{"events":["select 1 1 0","beat 2 1","wait queue"],"slot":[45,["1","1","0"],[2,4,0,[[0,0,-128],[2,0,-128],[3,3,-1]]]],"g":2},{"events":["beat 1 1","take 1 1 0 0 -128 2 -128 3 -1","collect 1 1 0","issue 1 1 1"],"slot":[48,["1","1","1"],[2,4,1,[[1,0,1]]]],"g":2},{"events":["grant 1 1 1","wait queue"],"slot":[48,["1","1","1"],[2,4,1,[[1,0,1]]]],"g":2},{"events":["select 1 1 1","beat 1 1","take 1 1 1 1 1","collect 1 1 1","issue 0 1 1"],"slot":[50,["0","1","1"],[2,5,0,[[1,1,0],[3,1,1]]]],"g":2},{"events":["grant 0 1 1"],"slot":[50,["0","1","1"],[2,5,0,[[1,1,0],[3,1,1]]]],"g":2},{"events":["select 0 1 1","beat 2 1","take 0 1 1 1 0 3 1","collect 0 1 1"],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":[],"slot":null,"g":2}]},{"clocks":83,"packets":6,"waits":42,"frames":[{"events":[],"slot":null,"g":0},{"events":[],"slot":null,"g":0},{"events":[],"slot":null,"g":0},{"events":[],"slot":null,"g":0},{"events":["reset 4"],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":[],"slot":null,"g":1},{"events":["issue 0 0 0"],"slot":[11,["0","0","0"],[1,0,0,[[0,0,12],[2,0,9]]]],"g":1},{"events":["grant 0 0 0","wait queue"],"slot":[11,["0","0","0"],[1,0,0,[[0,0,12],[2,0,9]]]],"g":1},{"events":["select 0 0 0","beat 2 1","take 0 0 0 0 12 2 9","collect 0 0 0","issue 0 0 1"],"slot":[13,["0","0","1"],[1,1,0,[[0,1,-7],[1,2,-18],[2,2,-8],[3,1,3]]]],"g":1},{"events":["grant 0 0 1","wait queue"],"slot":[13,["0","0","1"],[1,1,0,[[0,1,-7],[1,2,-18],[2,2,-8],[3,1,3]]]],"g":1},{"events":["select 0 0 1","beat 2 1","wait queue"],"slot":[13,["0","0","1"],[1,1,0,[[0,1,-7],[1,2,-18],[2,2,-8],[3,1,3]]]],"g":1},{"events":["beat 2 1","take 0 0 1 0 -7 1 -18 2 -8 3 3","collect 0 0 1","issue 0 0 2"],"slot":[16,["0","0","2"],[1,2,0,[[0,2,43],[1,3,31],[2,0,6],[3,3,5]]]],"g":1},{"events":["grant 0 0 2","discard 0 0 1 0 -7 1 -18 2 -8 3 3","wait queue"],"slot":[16,["0","0","2"],[1,2,0,[[0,2,43],[1,3,31],[2,0,6],[3,3,5]]]],"g":1},{"events":["select 0 0 2","beat 2 1","wait queue"],"slot":[16,["0","0","2"],[1,2,0,[[0,2,43],[1,3,31],[2,0,6],[3,3,5]]]],"g":1},{"events":["beat 2 1","take 0 0 2 0 43 1 31 2 6 3 5","collect 0 0 2","issue 0 1 0"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":1},{"events":["reset 20"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":[],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":[],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":[],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["discard 0 0 0 0 12 2 9"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":[],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":[],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["grant 0 1 0","wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["select 0 1 0","beat 2 1","wait queue"],"slot":[19,["0","1","0"],[1,3,0,[[0,3,5],[1,0,11],[2,2,4],[3,1,-7]]]],"g":2},{"events":["beat 2 1","drop 0 1 0 0 5 1 11 2 4 3 -7","issue 0 0 0"],"slot":[58,["0","0","0"],[2,0,0,[[0,0,-128],[2,0,-128]]]],"g":2},{"events":["grant 0 0 0","wait queue"],"slot":[58,["0","0","0"],[2,0,0,[[0,0,-128],[2,0,-128]]]],"g":2},{"events":["select 0 0 0","beat 2 1","take 0 0 0 0 -128 2 -128","collect 0 0 0","issue 0 0 1"],"slot":[60,["0","0","1"],[2,1,0,[[0,1,-128],[1,2,127],[2,2,-128],[3,1,127]]]],"g":2},{"events":["grant 0 0 1","wait queue"],"slot":[60,["0","0","1"],[2,1,0,[[0,1,-128],[1,2,127],[2,2,-128],[3,1,127]]]],"g":2},{"events":["select 0 0 1","beat 2 1","wait queue"],"slot":[60,["0","0","1"],[2,1,0,[[0,1,-128],[1,2,127],[2,2,-128],[3,1,127]]]],"g":2},{"events":["beat 2 1","hold 0 0 1 0 -128 1 127 2 -128 3 127","wait queue"],"slot":[60,["0","0","1"],[2,1,0,[[0,1,-128],[1,2,127],[2,2,-128],[3,1,127]]]],"g":2},{"events":["take 0 0 1 0 -128 1 127 2 -128 3 127","collect 0 0 1","issue 0 0 2"],"slot":[64,["0","0","2"],[2,2,0,[[0,2,-128],[1,3,-128],[2,0,-128],[3,3,-128]]]],"g":2},{"events":["grant 0 0 2","wait queue"],"slot":[64,["0","0","2"],[2,2,0,[[0,2,-128],[1,3,-128],[2,0,-128],[3,3,-128]]]],"g":2},{"events":["select 0 0 2","beat 2 1","wait queue"],"slot":[64,["0","0","2"],[2,2,0,[[0,2,-128],[1,3,-128],[2,0,-128],[3,3,-128]]]],"g":2},{"events":["beat 2 1","take 0 0 2 0 -128 1 -128 2 -128 3 -128","collect 0 0 2","issue 0 1 1"],"slot":[67,["0","1","1"],[2,3,0,[[0,3,-128],[1,0,0],[2,2,-128],[3,1,1]]]],"g":2},{"events":["grant 0 1 1","wait queue"],"slot":[67,["0","1","1"],[2,3,0,[[0,3,-128],[1,0,0],[2,2,-128],[3,1,1]]]],"g":2},{"events":["select 0 1 1","beat 2 1","wait queue"],"slot":[67,["0","1","1"],[2,3,0,[[0,3,-128],[1,0,0],[2,2,-128],[3,1,1]]]],"g":2},{"events":["beat 2 1","hold 0 1 1 0 -128 1 0 2 -128 3 1","wait queue"],"slot":[67,["0","1","1"],[2,3,0,[[0,3,-128],[1,0,0],[2,2,-128],[3,1,1]]]],"g":2},{"events":["take 0 1 1 0 -128 1 0 2 -128 3 1","collect 0 1 1","issue 1 0 0"],"slot":[71,["1","0","0"],[2,4,0,[[0,1,-128],[1,1,1],[2,0,-128],[3,3,-1]]]],"g":2},{"events":["grant 1 0 0","wait queue"],"slot":[71,["1","0","0"],[2,4,0,[[0,1,-128],[1,1,1],[2,0,-128],[3,3,-1]]]],"g":2},{"events":["select 1 0 0","beat 2 1","wait queue"],"slot":[71,["1","0","0"],[2,4,0,[[0,1,-128],[1,1,1],[2,0,-128],[3,3,-1]]]],"g":2},{"events":["beat 2 1","take 1 0 0 0 -128 1 1 2 -128 3 -1","collect 1 0 0","issue 1 0 1"],"slot":[74,["1","0","1"],[2,5,0,[[1,2,0],[3,1,1]]]],"g":2},{"events":["grant 1 0 1"],"slot":[74,["1","0","1"],[2,5,0,[[1,2,0],[3,1,1]]]],"g":2},{"events":["select 1 0 1","beat 2 1","take 1 0 1 1 0 3 1","collect 1 0 1"],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":[],"slot":null,"g":2},{"events":[],"slot":null,"g":2}]}],"product":[81920,0,0,32512],"jobs":[[4,3,2,1,0,0,1,2,3,4,-1,1,-2,2,-3,3,-4,4,-5,5],[12,-7,43,5,-6,-18,31,11,-4,8,9,3,-8,5,6,-7,4,-5,-2,1],[-128,-128,-128,-128,-128,127,-128,0,1,0,-128,127,-128,-128,-128,1,-128,-1,-128,1]]};
+const $=id=>document.getElementById(id);
+const end=Math.max(...data.runs.map(r=>r.frames.length))-1;
+const stops=[
+ [data.first,'First split','A row 0 and row 1 both need bank 1. Plain defers the second byte. Adaptive rotates it into bank 2 and sends four bytes together.'],
+ [16,'New issue','Plain requests just the deferred byte. Adaptive has moved to wave 2 and requests four bytes, which need two beats.'],
+ [18,'Short read','Plain finishes its one-byte read and issues again. Adaptive still needs another beat.'],
+ [19,'Slow window','Adaptive issues one clock later and hits the slow memory window. That request becomes eligible for a grant at edge 56.'],
+ [20,'Reset','Reset cancels both reads. The queue slot stays occupied until each obsolete response is accepted.'],
+ [22,'Plain drop','Plain releases its slot. Adaptive is still waiting for the cancelled read.'],
+ [29,'First collection','Plain collects its first replacement packet. Adaptive cannot issue because its only slot is occupied.'],
+ [58,'Adaptive drop','Adaptive drops the obsolete packet and issues a new read on this edge. Plain finishes its last clock.'],
+ [60,'Recovery','Adaptive collects the first replacement packet, 31 clocks after plain.'],
+ [end,'Finish','Adaptive saves four issues but spends 28 additional clocks waiting for space. Both products agree.']
+];
+function state(f){return !f?'done':!f.slot?'empty':f.slot[2][0]===f.g?'live':'stale'}
+const tracks=[$('plain'),$('auto')], cards=document.querySelectorAll('article');
+const buttons=stops.map(([t,name])=>{
+ const b=document.createElement('button');b.textContent=t+' · '+name;
+ b.onclick=()=>show(t);document.querySelector('nav').append(b);return b;
+});
+$('scrub').max=end;
+tracks.forEach((track,i)=>{
+ for(let t=0;t<=end;t++){
+  const el=document.createElement('i'),s=state(data.runs[i].frames[t]);
+  el.title='Edge '+t+' · '+s;el.className=s;track.append(el);
+ }
+ track.onclick=e=>{const rect=track.getBoundingClientRect();show(Math.floor((e.clientX-rect.left)*(end+1)/rect.width))};
+});
+function card(i,t){
+ const r=data.runs[i], f=r.frames[t], s=state(f), slot=f?.slot;
+ let info=s==='done'?'Product published':'Queue empty',detail='No pending read';
+ const banks=[Array(4).fill('·'),Array(4).fill('·')];
+ if(slot){
+  const [issued,id,[g,w,round,cells]]=slot;
+  info=(s==='live'?'Live':'Cancelled')+' · job '+g+' · wave '+w+(round?' · spill':'');
+  detail='Issued at '+issued+' · ID '+id.join('/')+' · '+cells.length+' B';
+  for(const [lane,bank,value] of cells) banks[lane>>1][bank]=value;
+ }
+ const body=banks.map((row,j)=>'<tr><th>'+('AB'[j])+'</th>'+row.map(v=>'<td class="'+(v==='·'?'':s==='stale'?'cancel':'filled')+'">'+v+'</td>').join('')+'</tr>').join('');
+ cards[i].innerHTML='<div class="row"><h2>'+(i?'Adaptive':'Plain')+'</h2><span class="count">'+r.clocks+' clocks</span></div>'+
+ '<p class="stats">Final job · '+r.packets+' reads · '+r.waits+' queue waits · 20 B</p>'+
+ '<p class="slot '+s+'">'+info+'</p><p class="meta">'+detail+'</p>'+
+ '<table aria-label="Queued bank values"><tr><th>Store</th><th>0</th><th>1</th><th>2</th><th>3</th></tr>'+body+
+ '</table><small>Events at edge '+t+'</small><pre></pre>';
+ cards[i].querySelector('pre').textContent=!f?'Run complete':f.events.join('\n')||'No bus event';
+}
+let current;
+function show(t){
+ current=Math.max(0,Math.min(end,t));t=current;
+ $('clock').textContent='Edge '+t+' / '+end;$('scrub').value=t;
+ $('prev').disabled=t===0;$('next').disabled=t===end;
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(stops[i][0]===t)));
+ const last=stops.filter(x=>x[0]<=t).pop();
+ $('note').textContent=last?'Edge '+last[0]+' — '+last[2]:'The first reset interrupts loading at edge 4. Both layouts issue the same first read at edge 11.';
+ tracks.forEach((track,i)=>{track.querySelector('.here')?.classList.remove('here');track.children[t].classList.add('here');card(i,t)});
+}
+$('prev').onclick=()=>show(current-1);$('next').onclick=()=>show(current+1);
+$('scrub').oninput=e=>show(Number(e.target.value));
+$('result').textContent=JSON.stringify([data.product.slice(0,2),data.product.slice(2)]);
+function matrices(block){
+ return [ [block.slice(0,5),block.slice(5,10)], Array.from({length:5},(_,q)=>block.slice(10+2*q,12+2*q)) ];
+}
+$('inputs').textContent=data.jobs.map((block,g)=>{
+ const [a,b]=matrices(block);
+ return 'Job '+g+'\nA = '+JSON.stringify(a)+'\nB = '+JSON.stringify(b);
+}).join('\n\n');
+function explain(cell){
+ const [a,b]=matrices(data.jobs[2]);
+ let sum=0;
+ let rows='<tr><th>q</th><th>A</th><th>B</th><th>A × B</th><th>Sum</th></tr>';
+ for(let q=0;q<5;q++){
+  const x=a[cell>>1][q],y=b[q][cell%2];
+  sum+=x*y;
+  rows+='<tr>'+[q,x,y,x*y,sum].map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+ }
+ if(sum!==data.product[cell])throw Error('Reference mismatch');
+ $('sums').innerHTML=rows;
+ Array.from($('cells').children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===cell)));
+}
+data.product.forEach((value,i)=>{
+ const button=document.createElement('button');
+ button.textContent='C['+(i>>1)+','+(i%2)+'] = '+value;
+ button.onclick=()=>explain(i);
+ $('cells').append(button);
+});
+explain(0);
+show(20);
+</script>
+</html>

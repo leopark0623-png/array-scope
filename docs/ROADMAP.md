@@ -326,7 +326,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Variable mesh shapes](SHAPE.md) extend the probe to 1,116 shapes. Two signed references and per-tile traffic counts check clipped edges. Adaptive bank rotation eliminates splits in the sweep. A 59-to-83-clock counterexample shows how a cancelled read can tie up the only queue entry.
 
-Next, let the finite-link probe accept explicit signed matrix data. Preserve the synthetic controls and reject malformed input before issuing traffic. Expose the first differing wave, bank assignments and queue occupancy in an offline replay of the slow-window example.
+[Explicit operands](OPERANDS.md) supply three signed matrix pairs to the finite-link probe. The sweep checks every ordered INT8 product under both layouts. The [offline comparison](../operands.html) shows bank assignments and the cancelled queue entry at reset. A corrupted obsolete reply demonstrates why final products alone cannot check the protocol.
+
+Next, export the first failing cycle as a self-contained witness for variable rectangles. Track job, tile, wave and request identity through a reused slot. Distinguish actual capture fields from inferred bank positions and preserve a failing example with equal final matrices.
 
 ## Next experiment — hardware comparison and capture quality
 

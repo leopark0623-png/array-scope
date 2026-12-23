@@ -41,7 +41,7 @@ def progress(case,lines):
             if op in ('take','drop','discard','old','hold','hold-copy'):
                 actions[t] = op
     from verify.watch import workload
-    tiles,_ = workload(case.mesh,2,case.shape,case.skew)
+    tiles,_ = workload(case.mesh,2,case.shape,case.skew,case.data)
     ends = []
     total = 0
     fixed = 1  # publication

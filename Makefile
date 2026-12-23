@@ -89,7 +89,7 @@ test: all build/share build/guarantee build/pair-test build/phase-filter build/l
 	$(PYTHON) -B -m unittest discover -s tests -v
 demo: all build/share build/guarantee build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/waits build/holes
 	$(PYTHON) -B examples/generate.py
-viewer: build/late
+viewer: build/late build/watch
 	node tests/inspector.cjs
 	node tests/bus.cjs
 	node tests/service.cjs
@@ -159,7 +159,9 @@ viewer: build/late
 	node tests/share.cjs
 	node tests/collection.cjs
 	node tests/oldest.cjs
+	node tests/operands.cjs
 check: test viewer
+	$(PYTHON) -B examples/signed_sweep.py
 	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py
 	$(PYTHON) -B tests/series_fault.py

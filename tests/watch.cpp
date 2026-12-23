@@ -1,4 +1,5 @@
 #include "../src/stream.hpp"
+#include <charconv>
 #include <iostream>
 #include <sstream>
 
@@ -61,6 +62,20 @@ static Problem job(int g, bool mesh, Shape shape) {
 
 static void require(bool ok) {
     if (!ok) throw std::invalid_argument("bad capture input or replay mismatch");
+}
+
+// Read all three generations before scheduling the first clock. Split on
+// whitespace first so adjacent signs cannot hide a missing separator.
+static void read_problem(std::istream& in, Problem& p) {
+    for (Matrix* matrix : {&p.a,&p.b})
+        for (auto& row : *matrix)
+            for (auto& v : row) {
+                std::string token;
+                require(bool(in>>token));
+                const char* end=token.data()+token.size();
+                auto parsed=std::from_chars(token.data(),end,v);
+                require(parsed.ec==std::errc{} && parsed.ptr==end && v>=-128 && v<=127);
+            }
 }
 
 int main() {
@@ -165,6 +180,15 @@ int main() {
                     }
                 }
             }
+            auto first=job(0,mesh,shape);
+            std::vector<Problem> retries{job(1,mesh,shape),job(2,mesh,shape)};
+            if (shaped && !in.eof()) {
+                std::string key;
+                require(bool(in>>key) && key=="data");
+                read_problem(in,first);
+                for (auto& p : retries) read_problem(in,p);
+                in>>std::ws;
+            }
             require(policy=="cyclic" || policy=="whole" || policy=="pool");
             require(pattern=="single" || pattern=="double");
             const auto mode=policy=="pool" ? Allocation::pool :
@@ -182,8 +206,6 @@ int main() {
                 c.latency[mesh ? 20+shift : 8]=delay;
                 c.latency[mesh ? 21+shift : 9]=delay-1;
             }
-            const auto first=job(0,mesh,shape);
-            const std::vector<Problem> retries{job(1,mesh,shape),job(2,mesh,shape)};
             const auto plan=schedule(first,c);
             Writer writer;
             Stream watched(first,c,plan,mode,extra), bare(first,c,plan,mode,extra);

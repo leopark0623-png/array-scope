@@ -35,6 +35,7 @@ class Case:
     timing: str = "direct"
     shape: tuple = ()
     skew: int | str = 0
+    data: tuple = ()
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
@@ -74,6 +75,15 @@ class Case:
                 and not set(self.mask)-set('01') and '1' in self.mask
                 and 0 <= self.first < self.second <= 63, 'invalid bus stimulus')
 
+        require(type(self.data) is tuple,'expected generation tuple')
+        if self.data:
+            require(self.shape and len(self.data)==3,'need three shaped generations')
+            m,k,n = self.shape
+            for block in self.data:
+                require(type(block) is tuple and len(block)==k*(m+n)
+                        and all(type(x) is int and -128<=x<=127 for x in block),
+                        'invalid signed matrix pair')
+
     def line(self):
         suffix = '' if (self.policy,self.pattern) == ('cyclic','single') else f' {self.policy} {self.pattern}'
         if self.lifetime:
@@ -98,6 +108,8 @@ class Case:
             suffix += f' {order} {self.depth} {self.width}'
         if self.shape:
             suffix += ' shape '+' '.join(map(str,(*self.shape,self.skew)))
+        if self.data:
+            suffix += ' data '+' '.join(str(v) for block in self.data for v in block)
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
 
 
@@ -105,15 +117,20 @@ def operands(g, i):
     return -128 + 37*i + g, 127 - 19*i - g
 
 
-def workload(mesh,g,shape=(),skew=0):
+def workload(mesh,g,shape=(),skew=0,data=()):
     """Return (load clocks, packets, flush clocks, store clocks) per tile and flat C."""
     if not mesh:
         pairs = [operands(g,i) for i in range(4)]
         return [(2,[f'0 {a} 1 {b}' for a,b in pairs],0,1)], str(sum(a*b for a,b in pairs))
 
     m,k,n = shape or (3,8,3)
-    rows = [[(53*i+37*q+g)%256-128 for q in range(k)] for i in range(m)]
-    cols = [[127-(61*j+19*q+g)%256 for q in range(k)] for j in range(n)]
+    if data:
+        block = data[g]
+        rows = [block[i*k:(i+1)*k] for i in range(m)]
+        cols = [block[m*k+j::n] for j in range(n)]
+    else:
+        rows = [[(53*i+37*q+g)%256-128 for q in range(k)] for i in range(m)]
+        cols = [[127-(61*j+19*q+g)%256 for q in range(k)] for j in range(n)]
     result = [sum(a*b for a,b in zip(row,col)) for row in rows for col in cols]
     tiles = []
     prev = (None,None)
@@ -181,7 +198,7 @@ def predict(case):
     active = None
     booked = None
     gen = issued = start = tile = 0
-    tiles,result = workload(case.mesh,gen,case.shape,case.skew)
+    tiles,result = workload(case.mesh,gen,case.shape,case.skew,case.data)
     commit = None
     for t in range(65536 if case.shape else 4096):
         # The register holds an unfinished request, not a new queue slot.
@@ -224,7 +241,7 @@ def predict(case):
                 shared.reset()
             gen += 1
             issued, start, commit, tile = 0, t+1, None, 0
-            tiles,result = workload(case.mesh,gen,case.shape,case.skew)
+            tiles,result = workload(case.mesh,gen,case.shape,case.skew,case.data)
             bound = None
             fifo.clear()
             yield f'reset {t}'
