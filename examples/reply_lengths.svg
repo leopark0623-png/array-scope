@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 426" width="960" height="426" font-family="DejaVu Sans,sans-serif">
+<title>ArrayScope simulated counterexample lengths</title>
+<rect width="960" height="426" fill="#f5f9fc"/>
+<text x="32" y="36" fill="#006d68" font-size="15" font-weight="700">ARRAYSCOPE    /    SYNTHETIC INT8 REPLAY</text>
+<text x="32" y="78" fill="#132e45" font-size="32" font-weight="700">How much trace can we remove?</text>
+<text x="32" y="115" fill="#486279" font-size="16" font-weight="400">Input per replay</text>
+<text x="256" y="115" fill="#006d68" font-size="16" font-weight="700">Clocks before first mismatch</text>
+<text x="529" y="115" fill="#486279" font-size="16" font-weight="400">+   remaining clocks</text>
+<text x="829" y="115" fill="#486279" font-size="16" font-weight="400">Records</text>
+<text x="32" y="163" fill="#132e45" font-size="19" font-weight="700">Original</text>
+<text x="32" y="187" fill="#486279" font-size="15" font-weight="400">5 × 5 × 3   /   120 B</text>
+<rect x="256.00" y="148" width="207.87" height="26" fill="#006d68"/>
+<rect x="463.87" y="148" width="272.13" height="26" fill="#adcfce"/>
+<text x="266" y="167" fill="white" font-size="16" font-weight="700">55</text>
+<text x="746" y="168" fill="#132e45" font-size="18" font-weight="700">127</text>
+<text x="829" y="168" fill="#132e45" font-size="19" font-weight="700">415</text>
+<text x="32" y="241" fill="#132e45" font-size="19" font-weight="700">Fixed coordinate</text>
+<text x="32" y="265" fill="#486279" font-size="15" font-weight="400">1 × 5 × 3   /   60 B</text>
+<rect x="256.00" y="226" width="166.30" height="26" fill="#006d68"/>
+<rect x="422.30" y="226" width="34.02" height="26" fill="#adcfce"/>
+<text x="266" y="245" fill="white" font-size="16" font-weight="700">44</text>
+<text x="466" y="246" fill="#132e45" font-size="18" font-weight="700">53</text>
+<text x="829" y="246" fill="#132e45" font-size="19" font-weight="700">177</text>
+<text x="32" y="319" fill="#132e45" font-size="19" font-weight="700">Moved multiplier</text>
+<text x="32" y="343" fill="#486279" font-size="15" font-weight="400">1 × 4 × 3   /   48 B</text>
+<rect x="256.00" y="304" width="154.96" height="26" fill="#006d68"/>
+<rect x="410.96" y="304" width="15.12" height="26" fill="#adcfce"/>
+<text x="266" y="323" fill="white" font-size="16" font-weight="700">41</text>
+<text x="436" y="324" fill="#132e45" font-size="18" font-weight="700">45</text>
+<text x="829" y="324" fill="#132e45" font-size="19" font-weight="700">158</text>
+<text x="32" y="397" fill="#486279" font-size="16" font-weight="400">The shorter traces run smaller workloads. The bars measure simulated replay length.</text>
+</svg>

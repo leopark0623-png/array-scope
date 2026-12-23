@@ -330,7 +330,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [First divergent bus record](WITNESS.md) links a reused ID to its previous transfer and the expected tile, wave and operand. A temporary C++ fault changes a live byte. A zero multiplier masks the error, and a unit multiplier exposes it. The saved capture replays against independent Python and clean C++ baselines.
 
-Next, reduce the failure to a smaller stimulus by rerunning both models. Preserve cancellation, full ID reuse, a live corrupted operand and the masked versus exposed output pair. Report the smallest case found and the search limits. Avoid hard-coding the original edge or lane value.
+[Bounded counterexample reduction](REPLY_REDUCTION.md) searches 14,040 schedules and replays 53 candidates with paired multipliers in clean and fault-injected C++ builds. A fixed-coordinate crop cuts 415 records to 177. Moving the multiplier yields 158 records and separates first presentation from acceptance.
+
+Next, distinguish a stale but stable response from a payload that changes while stalled. Replay both variants with the same accepted value and compare first-offer, acceptance and output checks. Include reset during a hold and a legal no-stall control.
 
 ## Next experiment — hardware comparison and capture quality
 

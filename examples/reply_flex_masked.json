@@ -1,0 +1,63 @@
+{
+  "schema": "arrayscope.watch.v1",
+  "stimulus": "2 9 1011 7 18 pool double 20 1 11 1 greedy 1 2 extra 9 mesh shift 0 overlap 2 4 shape 1 4 3 auto data -128 -91 -54 -17 127 66 5 108 47 -14 89 28 -33 70 9 -52 -127 -90 -53 -16 126 65 4 107 46 -15 88 27 -34 69 8 -53 -126 -89 -52 -15 125 64 3 106 45 -16 87 26 0 68 7 0",
+  "baseline": "8816c3a6cd89cb2ad0ceeaaa28e200d243a18c3d3206eaa58f8da6153f326a5c",
+  "capture": "db77967745e5730a76e6efffcd40492efea9f7f5a3b24163451d7f006e50190b",
+  "first": {
+    "record": 150,
+    "edge": 41,
+    "job": 2,
+    "expected": "hold 1 1 0 0 -15 2 0",
+    "observed": "hold 1 1 0 0 -16 2 0",
+    "field": "value",
+    "reference_request": {
+      "job": 2,
+      "issued": 39,
+      "wire": [
+        1,
+        1,
+        0
+      ],
+      "previous_id": 15,
+      "previous_slot": 24,
+      "tile": [
+        0,
+        2
+      ],
+      "extent": [
+        1,
+        1
+      ],
+      "wave": 3,
+      "round": 0,
+      "lanes": [
+        {
+          "lane": 0,
+          "matrix": "A",
+          "row": 0,
+          "col": 3,
+          "bank": 3
+        },
+        {
+          "lane": 2,
+          "matrix": "B",
+          "row": 3,
+          "col": 2,
+          "bank": 3
+        }
+      ]
+    },
+    "previous_transfer": {
+      "edge": 19,
+      "job": 1,
+      "event": "drop 1 1 0 0 -16 2 69 3 27"
+    },
+    "reference_lane": 0
+  },
+  "remove": 3,
+  "insert": [
+    "hold 1 1 0 0 -16 2 0",
+    "tick 41",
+    "take 1 1 0 0 -16 2 0"
+  ]
+}

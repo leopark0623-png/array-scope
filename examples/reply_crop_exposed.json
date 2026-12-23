@@ -1,0 +1,87 @@
+{
+  "schema": "arrayscope.watch.v1",
+  "stimulus": "2 9 1011 9 20 pool double 20 1 11 1 greedy 1 2 extra 9 mesh shift 0 overlap 2 4 shape 1 5 3 auto data -128 -91 -54 -17 20 127 66 5 108 47 -14 89 28 -33 70 9 -52 51 -10 -71 -127 -90 -53 -16 21 126 65 4 107 46 -15 88 27 -34 69 8 -53 50 -11 -72 -126 -89 -52 -15 22 125 64 3 106 45 -16 87 26 1 68 7 -54 49 -12 -73",
+  "baseline": "8a36795958e86f290b04308798ca15c30c973bd017ed64632ab1e8811db1e0c2",
+  "capture": "235052eec15810a0bc258d870f7ff8e3539cf201e79a672f8a17572065745336",
+  "first": {
+    "record": 150,
+    "edge": 44,
+    "job": 2,
+    "expected": "take 1 1 0 0 -52 2 1",
+    "observed": "take 1 1 0 0 -53 2 1",
+    "field": "value",
+    "reference_request": {
+      "job": 2,
+      "issued": 42,
+      "wire": [
+        1,
+        1,
+        0
+      ],
+      "previous_id": 18,
+      "previous_slot": 32,
+      "tile": [
+        0,
+        2
+      ],
+      "extent": [
+        1,
+        1
+      ],
+      "wave": 2,
+      "round": 0,
+      "lanes": [
+        {
+          "lane": 0,
+          "matrix": "A",
+          "row": 0,
+          "col": 2,
+          "bank": 2
+        },
+        {
+          "lane": 2,
+          "matrix": "B",
+          "row": 2,
+          "col": 2,
+          "bank": 2
+        }
+      ]
+    },
+    "previous_transfer": {
+      "edge": 22,
+      "job": 1,
+      "event": "drop 1 1 0 0 -53 2 88 3 46"
+    },
+    "reference_lane": 0
+  },
+  "remove": 27,
+  "insert": [
+    "take 1 1 0 0 -53 2 1",
+    "collect 1 1 0",
+    "wait reuse",
+    "tick 44",
+    "select 1 0 1",
+    "beat 2 1",
+    "hold 1 0 1 0 -15 2 -54",
+    "wait reuse",
+    "tick 45",
+    "take 1 0 1 0 -15 2 -54",
+    "collect 1 0 1",
+    "wait reuse",
+    "tick 46",
+    "wait reuse",
+    "tick 47",
+    "issue 1 1 1",
+    "tick 48",
+    "grant 1 1 1",
+    "tick 49",
+    "select 1 1 1",
+    "beat 2 1",
+    "take 1 1 1 0 22 2 -73",
+    "collect 1 1 1",
+    "tick 50",
+    "tick 51",
+    "tick 52",
+    "end 53 -29650 -13790 197"
+  ]
+}
