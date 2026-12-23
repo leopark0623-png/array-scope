@@ -292,7 +292,11 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Allocation replay](ALLOCATION.md) checks two new policies against cyclic allocation. Four pooled slots matched six on the first panel. A second slow window exposed capacity limits and 213 losses relative to cyclic two-tag issue. Keep cyclic as the default.
 
-Next, stress slot sharing with duplicate replies. Test quarantine across resets, sequence wrap and held copies before enabling any guarded combination. Compare identical workloads and count blocked reuse separately from credit stalls. Keep the strict loss bound and the current lab as regressions. Keep the previous deployment panel for development only.
+## Verified milestone — guarded slot sharing
+
+[Guarded Pool](POOL_GUARD.md) checks one bounded copy through sequence wrap, backpressure and reset. A one-clock violation aliases a fresh request in a receiver-level test. The paired study separates credit, address and reuse stalls. The second bit increased publication time on five of 8,370 pooled inputs with a copy.
+
+Next, test multiple outstanding replay sources and conflicting deadlines on the shared port. Separate impossible first-offer schedules from receiver failures. Preserve the one-copy controls and the strict loss bound. Keep the previous deployment panel for development only.
 
 ## Next experiment — hardware comparison and capture quality
 

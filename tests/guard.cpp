@@ -22,7 +22,57 @@ bool rejected(ReplySlots copy, const Reply& r, int t) {
     return false;
 }
 
+// Leave one cancelled sibling in the tag throughout a full serial wrap.
+// At the deadline, the old offer and the next reservation share an edge.
+static void pooled_wrap(int bound, int bits) {
+    ReplySlots slots(2,bound,bits);
+    check(slots.reserve(0,1,0,true)==0);
+    check(slots.reserve(0,1,1,true)==1);
+    slots.cancel();
+    Reply original{0,0,{{0,-128}},0};
+    check(!slots.discard_duplicate(original,true,2));
+    check(slots.offer(original,true,2));
+    for (int seq=1;seq<(1<<bits);++seq) {
+        check(slots.reserve(0,1,1+seq,true)==0);
+        check(slots.sequence(0,0)==seq);
+        Reply live{0,0,{{0,seq}},seq};
+        check(!slots.discard_duplicate(live,true,2+seq));
+        check(!slots.offer(live,true,2+seq));
+        slots.collect(0,0);
+    }
+    int d=2+bound;
+    check(!slots.can_issue(0,d-1,true) && !slots.can_issue(0,d));
+    ReplySlots late=slots;
+    check(slots.discard_duplicate(original,false,d));
+    for (auto r : {&slots,&late}) {
+        check(r->reserve(0,1,d,true)==0);
+        check(r->sequence(0,0)==0);
+    }
+    // Negative control. First observed one edge too late, the old
+    // payload is indistinguishable from a fresh, correctly shaped reply.
+    check(!late.discard_duplicate(original,true,d+1));
+    check(!late.offer(original,true,d+1));
+    Reply fresh{0,0,{{0,127}},0};
+    check(rejected(late,fresh,d+2));
+
+    auto saved=slots;
+    saved.cancel();
+    check(saved.discard_duplicate(original,true,d+2));
+    check(saved.offer(fresh,true,d+3));
+    check(slots.discard_duplicate(original,true,d+1));
+    check(!slots.discard_duplicate(fresh,true,d+2));
+    check(!slots.offer(fresh,true,d+2));
+    slots.collect(0,0);
+    for (auto r : {&slots,&saved}) {
+        check(r->offer({0,1,{{0,4}}},true,d+4));
+        check(r->used()==0);
+    }
+}
+
 int main() {
+    for (int bits=0;bits<=3;++bits)
+        for (int bound=8;bound<=64;++bound) pooled_wrap(bound,bits);
+    std::cout << "228 pooled wraps with deadline holds, resets and late aliases checked\n";
     int probes=0;
     for (int bound=1;bound<=64;++bound) {
         for (int bits=0;bits<=3;++bits) {

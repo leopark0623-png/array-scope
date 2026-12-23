@@ -9,8 +9,17 @@ using namespace arrayscope;
 // by an oracle issue number. Preserve every lane, even on a stalled edge.
 struct Writer final : WireObserver {
     void reply(const Reply& r, bool ready, bool dropped) override {
-        std::cout<<(dropped ? (ready ? "drop" : "old") : (ready ? "take" : "hold"))
-                 <<' '<<r.tag<<' '<<r.slot<<' '<<r.sequence;
+        packet(r,dropped ? (ready ? "drop" : "old") : (ready ? "take" : "hold"));
+    }
+    void duplicate(const Reply& r, bool ready) override {
+        packet(r,ready ? "discard" : "hold-copy");
+    }
+    void blocked(IssueBlock reason) override {
+        std::cout<<"wait "<<(reason==IssueBlock::Credit ? "credit" :
+                             reason==IssueBlock::Address ? "address" : "reuse")<<'\n';
+    }
+    void packet(const Reply& r, const char* name) {
+        std::cout<<name<<' '<<r.tag<<' '<<r.slot<<' '<<r.sequence;
         for (auto [lane,value]:r.lanes) std::cout<<' '<<lane<<' '<<value;
         std::cout<<'\n';
     }
@@ -56,6 +65,14 @@ int main() {
                 require(bool(in>>policy>>pattern));
                 in>>std::ws;
             }
+            if (!in.eof()) {
+                require(bool(in>>c.lifetime>>c.sequence_bits>>c.echo_delay));
+                require(c.tags==2 && policy!="whole" && c.lifetime>=1 && c.lifetime<=64 &&
+                        c.sequence_bits>=0 && c.sequence_bits<=3 &&
+                        c.echo_delay>=0 && c.echo_delay<=c.lifetime);
+                c.echo=c.echo_delay ? 1 : 0;
+                in>>std::ws;
+            }
             require(policy=="cyclic" || policy=="whole" || policy=="pool");
             require(pattern=="single" || pattern=="double");
             const auto mode=policy=="pool" ? Allocation::pool :
@@ -66,10 +83,9 @@ int main() {
                     c.reset_at>=0 && second>c.reset_at && second<=63);
             c.resets={c.reset_at,second};
             // The simulator repeats its latency vector. Span the entire
-            // run so that even a 64-clock READY gap cannot repeat the
-            // two slow requests. At most 12 reads, each waiting up to
-            // 64 clocks for flight and 64 for service if serialized.
-            c.latency.assign(2048,1);
+            // run including quarantine. At most 12 reads plus one copy,
+            // with flight, READY gap and reuse bounded by 64 each.
+            c.latency.assign(4096,1);
             c.latency[3]=delay;
             c.latency[4]=delay-1;
             if (pattern=="double") {

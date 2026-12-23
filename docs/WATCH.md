@@ -49,4 +49,4 @@ Two tags slowed 1,059 inputs and tied the rest relative to one. Three tags impro
 
 [Totals](../examples/watch_totals.csv) include runs with reset during a hold and runs with same-clock stale traffic and issue. [Paired comparisons](../examples/watch_comparison.csv) use positive savings for faster execution. Add the destination tag count before a witness to replay it.
 
-These synthetic cases cover one PE, two credits per tag, two replacements, fixed slot priority and no duplicate packets. The observer rejects echo injection. The driver uses a long latency table so only the initial slow pair is affected even under extended stalls. Slot counts are logical capacity. No area, clock frequency, synthesis or RTL results are inferred.
+These synthetic cases cover one PE, two active read credits, two replacements, fixed slot priority and no duplicate packets. See the [guarded study](POOL_GUARD.md) for single-copy captures. The driver uses a long latency table so only the initial slow pair is affected even under extended stalls. Slot counts are logical capacity. No area, clock frequency, synthesis or RTL results are inferred.

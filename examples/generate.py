@@ -52,6 +52,7 @@ import epoch_study
 import live_study
 import watch_study
 import allocation_study
+import pool_guard_study
 import directory_view
 import recovery
 
@@ -203,6 +204,7 @@ def outputs():
     yield from live_study.outputs(BINARY)
     yield from watch_study.outputs(BINARY)
     yield from allocation_study.outputs(BINARY)
+    yield from pool_guard_study.outputs(BINARY)
     yield from port_study.outputs(BINARY,preview['../preview.html'])
     for name,table in directory_study.outputs(BINARY,preview['../preview.html']):
         yield name,table

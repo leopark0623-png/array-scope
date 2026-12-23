@@ -13,9 +13,16 @@ class Case:
     second: int
     policy: str = 'cyclic'
     pattern: str = 'single'
+    lifetime: int = 0
+    bits: int = 0
+    echo_delay: int = 0
 
     def __post_init__(self):
-        require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second))
+        require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
+                                                self.lifetime, self.bits, self.echo_delay))
+                and 0 <= self.bits <= 3 and 0 <= self.echo_delay <= self.lifetime <= 64
+                and ((self.tags == 2 and self.policy != 'whole') if self.lifetime
+                     else self.bits == 0)
                 and self.policy in ('cyclic','whole','pool')
                 and (self.tags == 2 or self.policy == 'cyclic')
                 and self.pattern in ('single','double')
@@ -26,6 +33,8 @@ class Case:
 
     def line(self):
         suffix = '' if (self.policy,self.pattern) == ('cyclic','single') else f' {self.policy} {self.pattern}'
+        if self.lifetime:
+            suffix = f' {self.policy} {self.pattern} {self.lifetime} {self.bits} {self.echo_delay}'
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
 
 
@@ -40,7 +49,14 @@ def predict(case):
     of the current job live in the FIFO. Positive latency and age tie
     breaking guarantee that a held winner cannot be overtaken.
     """
-    pending = {}  # issued -> due, physical address, operand pair
+    # A copy is another calendar event. Key -1 wins due-time ties but
+    # never consumes storage, enters the FIFO or starts another timer.
+    pending = {}
+    uses = [0]*(2*case.tags)
+    serial = {}
+    released = {}
+    copied = False
+    modulus = 1 << case.bits
     fifo = []     # (issue time, physical address), in program order
     bound = None
     special = {3:3, 4:3}
@@ -48,7 +64,7 @@ def predict(case):
         special.update({8:8, 9:8})
     gen = issued = start = 0
     commit = None
-    for t in range(2048):
+    for t in range(4096):
         if t in (case.first, case.second):
             require(commit is None or t < commit, 'reset after publication')
             gen += 1
@@ -70,41 +86,65 @@ def predict(case):
             due, addr, (a,b) = pending[key]
             tag, slot = divmod(addr,2)
             if due <= t:
-                live = (key,addr) in fifo
                 ready = case.mask[t % len(case.mask)] == '1'
-                name = ('hold','take')[ready] if live else ('old','drop')[ready]
-                yield f'{name} {tag} {slot} 0 0 {a} 1 {b}'
+                if key == -1:
+                    # First possible service may move past the requested
+                    # time because of a reset or an earlier outstanding read.
+                    if not presented:
+                        require(t <= deadline,'echo first offer exceeds lifetime')
+                        presented = True
+                    name = 'discard' if ready else 'hold-copy'
+                else:
+                    live = (key,addr) in fifo
+                    name = ('hold','take')[ready] if live else ('old','drop')[ready]
+                yield f'{name} {tag} {slot} {serial[key]} 0 {a} 1 {b}'
                 if ready:
                     del pending[key]
+                    if key != -1:
+                        released[addr,serial[key]] = t
+                        if case.echo_delay and not copied:
+                            pending[-1] = t+case.echo_delay, addr, (a,b)
+                            serial[-1] = serial[key]
+                            copied, presented, deadline = True, False, t+case.lifetime
 
         if fifo and fifo[0][0] not in pending:
-            _, addr = fifo.pop(0)
+            head, addr = fifo.pop(0)
             tag, slot = divmod(addr,2)
-            yield f'collect {tag} {slot} 0'
+            yield f'collect {tag} {slot} {serial[head]}'
             if issued == 4 and not fifo:
                 commit = t+3  # final MAC, store and publication
 
-        if t >= start+2 and issued < 4 and len(fifo) < 2:
+        request = t >= start+2 and issued < 4
+        if request and len(fifo) == 2 and case.lifetime:
+            yield 'wait credit'
+        if request and len(fifo) < 2:
             # Subtract both in-flight packets and completed but uncollected
             # data from the physical address space before choosing a grant.
             live = {addr for _,addr in fifo}
-            flight = {addr for _,addr,_ in pending.values()}
+            flight = {addr for k,(_,addr,_) in pending.items() if k != -1}
             free = set(range(2*case.tags)) - live - flight
             if case.policy != 'pool':
                 stale = {addr//2 for addr in flight-live}
                 owner = gen % case.tags if case.policy == 'cyclic' else bound
                 free = {a for a in free if a//2 not in stale and
                         (owner is None or a//2 == owner)}
+            physical = free
+            free = {a for a in physical if
+                    t - released.get((a,uses[a] % modulus),-case.lifetime) >= case.lifetime}
+            if not free and case.lifetime:
+                yield 'wait reuse' if physical else 'wait address'
             if free:
                 addr = min(free)
                 tag, slot = divmod(addr,2)
                 if case.policy == 'whole':
                     bound = tag
                 due = special[t]+case.delay if t in special else t+1
+                serial[t] = uses[addr] % modulus
+                uses[addr] += 1
                 pending[t] = due, addr, operands(gen,issued)
                 fifo.append((t,addr))
                 issued += 1
-                yield f'issue {tag} {slot} 0'
+                yield f'issue {tag} {slot} {serial[t]}'
         yield f'{"tail" if tail else "tick"} {t}'
     raise ValueError('bus failed to drain')
 

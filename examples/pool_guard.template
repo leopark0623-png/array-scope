@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope | Reply identity</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f5;color:#132f45;font:16px/1.48 system-ui,sans-serif}
+main{max-width:1130px;margin:auto;padding:22px}
+header,section,article{border-radius:16px;padding:22px;background:white}
+header{background:#102f47;color:white}small{color:#92eadb;letter-spacing:2px;font-weight:700}
+h1,h2,p{margin:5px 0 12px}h1{font-size:clamp(26px,4vw,38px);line-height:1.19}
+button,input{cursor:pointer;accent-color:#06776f}
+button{font:600 15px system-ui;background:#fff;border:1px solid #b5cbd4;border-radius:8px;padding:9px 12px;color:#17354b}
+button[aria-pressed=true]{background:#94efdc;border-color:#94efdc;color:#0f403a}
+button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #cc7700}
+nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}nav{margin-top:18px}
+section{margin:14px 0}input{width:100%;margin:16px 0 7px}output{font-size:20px;font-weight:700;margin-right:auto}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+h2{font-size:21px;margin:0 auto 0 0}.sub,footer{color:#496374;font-size:14px}
+code,.stats,output,.line,.cell{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.stats{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}.stats b{flex:1;text-align:center;background:#ecf2f6;padding:6px;border-radius:7px;font-size:14px}
+.stats strong{font-size:21px;display:block}.track{display:flex;gap:2px;margin:8px 0 13px}
+.cell{padding:6px 0;flex:1;min-width:0;font-size:13px;border:0;background:#e7eef1;border-radius:4px}
+.cell[aria-current=true]{outline:2px solid #112f46;outline-offset:1px}
+.copy{background:#dcd4ff;color:#472982}.stale{background:#ffe1ae;color:#683700}
+.live{background:#a7ecde;color:#114d45}.reset{background:#214966;color:white}
+.legend span{padding:3px 8px;border-radius:5px;font-size:13px}
+.line{font-size:15px;padding:5px 0;overflow-wrap:anywhere}.line b{color:#006d65}
+.events{min-height:102px;padding:2px 10px;border-left:3px solid #b4d4dd;margin:15px 0}
+code{display:block;font-size:14px;overflow-wrap:anywhere}footer{padding:16px 5px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}main{padding:10px}header,section,article{padding:14px}.cell{font-size:12px}}
+</style></head><body><main>
+<header><small>ARRAYSCOPE / RETURN PORT</small><h1>When can a reply ID be reused?</h1>
+Compare two sequence widths on the same four slots. A duplicate can stay on the bus while a new read takes its old ID.
+<nav id="choices" aria-label="Experiment"></nav></header>
+<section>
+<p id="note"></p>
+<div class="row"><output id="stamp" for="clock"></output>
+<button id="prev">Previous</button><button id="next">Next</button><button id="focusEdge">Key clock</button></div>
+<input type="range" id="clock" min="0" aria-label="Clock">
+<div class="row legend"><span class="live">Live return</span><span class="stale">Cancelled</span>
+<span class="copy">Duplicate</span><span class="reset">Reset</span> <span class="sub">Grey means no return. Select a nearby clock below.</span></div>
+</section>
+<div class="grid" id="cards"></div>
+<footer>Checked C++ simulations of a four-term signed dot product. Both results equal −30,728. Counts show elapsed clocks and total blocked issue attempts over all three jobs. The history count is the logical number of reuse deadlines. Each command line is input for <b>build/watch</b>.</footer>
+</main><script type="application/json" id="cases">@DATA@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), data=JSON.parse(el('cases').textContent);
+let sample,limit,edge;
+function choose(i){
+ sample=data[i];
+ limit=Math.max(...sample.runs.map(r=>r.edges.length));
+ el('choices').innerHTML=data.map((v,j)=>'<button data-i="'+j+'" aria-pressed="'+(i===j)+'">'+v.title+'</button>').join('');
+ el('note').textContent=sample.note;
+ el('clock').max=limit-1;
+ draw(sample.focus);
+}
+function kind(row){
+ if(!row)return '';
+ const first=(row[0]||'').split(' ')[0];
+ return ({'hold-copy':'copy',discard:'copy',reset:'reset',old:'stale',drop:'stale',hold:'live',take:'live'})[first]||'';
+}
+function describe(event){
+ const [k,tag,slot,seq,lane,a,other,b]=event.split(' ');
+ if(k==='wait')return 'Blocked by '+({credit:'two active reads',address:'no free address',reuse:'reuse timer'})[tag];
+ if(k==='reset')return 'Reset · cancel active reads';
+ const name=({'hold-copy':'Hold copy',discard:'Discard copy',old:'Hold cancelled',drop:'Drop cancelled',
+               take:'Take',hold:'Hold',issue:'Issue',collect:'Collect'})[k];
+ return '<b>'+name+'</b> · '+tag+'.'+slot+' #'+seq+(a===undefined?'':' · ('+a+', '+b+')');
+}
+function card(r){
+ const n=r.edges.length;
+ const start=Math.max(0,Math.min(edge-4,limit-9));
+ const windows=Array.from({length:Math.min(9,limit)},(_,j)=>{
+   const t=start+j;
+   return '<button aria-current="'+(t===edge)+'" data-t="'+t+'" aria-label="Clock '+t+
+       '" class="cell '+kind(r.edges[t])+'">'+t+'</button>';
+ }).join('');
+ const events=edge>=n?['Port drained']:r.edges[edge].map(describe);
+ const counts=['credit','address','reuse'].map(k=>'<b><strong>'+r.edges.filter(row=>row.includes('wait '+k)).length+'</strong>'+k+'</b>').join('');
+ return '<article><div class="row"><h2>'+r.bits+' bit'+(r.bits===1?'':'s')+'</h2>'+(4<<r.bits)+' histories</div>'+
+   '<p>Publish '+r.commit+' · Drain '+n+'</p><div class="track">'+windows+'</div>'+
+   '<div class="sub">Tag.slot #sequence · (A, B)</div><div class="events">'+
+   (events.length?events:['No bus event']).map(v=>'<div class="line">'+v+'</div>').join('')+'</div>'+
+   '<div class="sub">Blocked issue clocks · full run</div><div class="stats">'+counts+'</div>'+
+   '<code>'+r.command+'</code></article>';
+}
+function draw(t){
+ edge=Math.max(0,Math.min(limit-1,t));
+ el('clock').value=edge;
+ el('prev').disabled=edge===0;
+ el('next').disabled=edge===limit-1;
+ el('stamp').textContent='Clock '+edge+' / '+(limit-1);
+ el('cards').innerHTML=sample.runs.map(card).join('');
+}
+el('choices').onclick=e=>{if(e.target.dataset.i!==undefined)choose(+e.target.dataset.i)};
+el('cards').onclick=e=>{if(e.target.dataset.t!==undefined)draw(+e.target.dataset.t)};
+el('clock').oninput=e=>draw(+e.target.value);
+el('prev').onclick=()=>draw(edge-1);
+el('next').onclick=()=>draw(edge+1);
+el('focusEdge').onclick=()=>draw(sample.focus);
+choose(0);
+</script></body></html>

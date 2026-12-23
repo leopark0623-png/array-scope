@@ -71,6 +71,9 @@ public:
     bool draining(int tag) {
         return at(tag,0).state==Cancelled || at(tag,1).state==Cancelled;
     }
+    bool has_free_slot(int tag) {
+        return at(tag,0).state==Free || at(tag,1).state==Free;
+    }
     bool can_issue(int tag, int now, bool share=false) {
         return (share || !draining(tag)) && (available(tag,0,now) || available(tag,1,now));
     }

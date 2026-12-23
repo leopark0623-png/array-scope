@@ -144,6 +144,7 @@ viewer: build/late
 	node tests/filter.cjs
 	node tests/live.cjs
 	node tests/allocation.cjs
+	node tests/pool_guard.cjs
 check: test viewer
 	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py

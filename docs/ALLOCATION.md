@@ -21,7 +21,7 @@ Download the [ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/h
 
 All four schedules have two active read credits and one return port. The two new policies use the existing tag and slot fields. They consult receiver occupancy after service and collection. They cannot see future resets, latency values or READY. The [receiver](../src/wire.hpp) tracks cancellation by physical slot. A reset clears buffered data but leaves unreturned packets in their slots. A stalled packet retains its address and payload across reset. Pool can share a tag because no two outstanding reads can occupy the same **pair** of tag and slot.
 
-This relies on exactly one response per request. A late duplicate after address reuse could be mistaken for a current read. The experimental [C++ policies](../src/stream.hpp) exclude echo injection and lifetime guards. They run through the live observer in [build/watch](../tests/watch.cpp). The main CLI, recorded traces and prior scheduling studies keep cyclic allocation.
+This relies on exactly one response per request. A late duplicate after address reuse could be mistaken for a current read. This panel runs the [C++ policies](../src/stream.hpp) without copies or guards. A separate [guarded Pool experiment](POOL_GUARD.md) adds a bounded duplicate. They run through the live observer in [build/watch](../tests/watch.cpp). The main CLI, recorded traces and prior scheduling studies keep cyclic allocation.
 
 ## Earlier can be worse
 

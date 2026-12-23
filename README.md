@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can an old reply and a new read share an ID?
+
+Open [the reply ID replay](pool_guard.html) locally. At clock 15 a duplicate stalls while a fresh read gets the same ID. Step to clocks 18 and 23 to see which data survives. Adding a second sequence bit cut total publication clocks by 5.96% in the four-slot, one-copy panel, yet delayed five of 8,370 inputs. [Contract and failure case](docs/POOL_GUARD.md) · [Paired results](examples/pool_guard_pairs.csv)
+
 ## Can four reply slots do the work of six?
 
 Open [the allocation replay](allocation.html) locally. Move a reset by one clock to see why a four-slot pool takes **32 or 107 clocks** to publish the same dot product. Four slots matched six on all 8,370 original inputs, then fell behind on 434 inputs when a second slow window was added. [Design and limits](docs/ALLOCATION.md) · [Paired comparisons](examples/allocation_pairs.csv)
@@ -451,6 +455,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Guarded slot tests](tests/test_pool_guard.py) check wrap, reset, injected copies and stall reasons. [Receiver probes](tests/guard.cpp) reproduce late aliasing. [Viewer checks](tests/pool_guard.cjs) cover the paired replays.
 - [Allocation tests](tests/test_allocation.py) compare four schedules on matched inputs, reject slot aliasing and reproduce cases where earlier issue hurts. The [replay test](tests/allocation.cjs) steps every example.
 - [Tagged capture tests](tests/test_watch.py) check the [C++ driver](tests/watch.cpp) against an [independent Python calendar](verify/watch.py) across stalled replies, resets and post-publication traffic.
 - [Live return tests](tests/test_live.py) compare the [listener](src/live_phase.hpp) against [independent histories](verify/live.py) and replay corrupted frames. The [lab test](tests/live.cjs) exercises all 32 one-bit mappings.

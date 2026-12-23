@@ -10,9 +10,13 @@ namespace arrayscope {
 
 // Ordered callbacks for a tagged port. No absolute issue identity or
 // generation is carried on the response. References expire on return.
+enum class IssueBlock { Credit, Address, Quarantine };
+
 struct WireObserver {
     virtual ~WireObserver() = default;
     virtual void reply(const Reply&, bool ready, bool dropped) = 0;
+    virtual void duplicate(const Reply&, bool ready) = 0;
+    virtual void blocked(IssueBlock reason) = 0;
     virtual void collect(int tag, int slot, int sequence) = 0;
     virtual void issue(int tag, int slot, int sequence) = 0;
     virtual void tick(int clock, bool reset, bool tail) = 0;
@@ -456,6 +460,7 @@ class Stream {
         }
         if (cfg.echo && receiver.discard_duplicate(reply,ready,now)) {
             if (!extra) throw std::logic_error("discarded original reply");
+            if (observer) observer->duplicate(reply,ready);
             if (cfg.trace) bus.push_back({now,ready?"discard":"hold-copy",reply});
             if (ready) {
                 windows.emplace_back(copy_start,now);
@@ -479,6 +484,18 @@ class Stream {
             }
             memory.erase(it);
         }
+    }
+
+    // Classify one lost grant after collection. Only test quarantine
+    // when a legal physical slot would exist without its reuse timer.
+    IssueBlock blocked_by() {
+        if (active.size()==2) return IssueBlock::Credit;
+        for (int tag=0;tag<cfg.tags;++tag) {
+            if (allocation==Allocation::cyclic && tag!=generation%cfg.tags) continue;
+            if (allocation!=Allocation::pool && receiver.draining(tag)) continue;
+            if (receiver.has_free_slot(tag)) return IssueBlock::Quarantine;
+        }
+        return IssueBlock::Address;
     }
 
     bool may_issue() {
@@ -594,6 +611,8 @@ class Stream {
             // the slower mesh cursor, so copied bytes cannot alias live reads.
             const bool barrier=cfg.stalls && issue_step>step && issue_step%5==2;
             const bool eligible=issue_step<=last && active.size()<2 && !barrier && may_issue();
+            if (observer && cfg.lifetime && issue_step<=last && !barrier && !eligible)
+                observer->blocked(blocked_by());
             // The replay may suppress a legal reservation only. Service and
             // in-order collection on this edge have already happened.
             bool skip=eligible && deferred<cfg.defer_issue.size() && cfg.defer_issue[deferred]==s.cycles;
@@ -1232,7 +1251,9 @@ public:
         // New policies use the live wire observer only.
         if (mode!=Allocation::cyclic &&
             ((mode!=Allocation::whole && mode!=Allocation::pool) ||
-             !cfg.wire || cfg.tags!=2 || cfg.credits!=2 || cfg.echo || cfg.lifetime ||
+             !cfg.wire || cfg.tags!=2 || cfg.credits!=2 || cfg.rotate_slots ||
+             (mode==Allocation::whole && cfg.lifetime) ||
+             (cfg.echo && !single_copy()) ||
              cfg.trace || cfg.audit_issue || cfg.predict_from>=0 || !cfg.defer_issue.empty()))
             throw std::invalid_argument("incompatible allocation mode");
         if (config.echo_policy=="slack") {
@@ -1245,10 +1266,16 @@ public:
         }
     }
 
+    // Tested capture protocol replays the first accepted packet once.
+    bool single_copy() const {
+        return cfg.echo==1 && cfg.echo_count==1 && cfg.echo_policy=="batch" &&
+               cfg.echo_delay>=1 && cfg.echo_delay<=cfg.lifetime;
+    }
+
     // Attach before series(). The caller owns the observer through drain.
     void observe_wire(WireObserver& sink_port) {
         if (observer || s.cycles || !cfg.wire || cfg.credits!=2 ||
-            !cfg.tags || cfg.echo || cfg.response_ready.empty())
+            !cfg.tags || (cfg.echo && !single_copy()) || cfg.response_ready.empty())
             throw std::invalid_argument("incompatible wire observer");
         observer=&sink_port;
     }
