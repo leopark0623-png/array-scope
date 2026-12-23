@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from itertools import zip_longest
 from .edges import require
 from .pair import select
+from .guarantee import bounded_turns
 
 
 @dataclass(frozen=True)
@@ -18,11 +19,17 @@ class Case:
     bits: int = 0
     echo_delay: int = 0
     second_delay: int = 0
+    stalls: int = -1
+    resets: int = 0
+    earliest: bool = False
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
                                                 self.lifetime, self.bits, self.echo_delay,
-                                                self.second_delay))
+                                                self.second_delay, self.stalls, self.resets))
+                and type(self.earliest) is bool and (not self.earliest or self.stalls>=0)
+                and -1 <= self.stalls <= 64 and 0 <= self.resets <= 64
+                and (self.resets==0 if self.stalls<0 else self.second_delay>0)
                 and 0 <= self.second_delay <= self.lifetime
                 and (not self.second_delay or (self.echo_delay and self.policy=='pool'))
                 and 0 <= self.bits <= 3 and 0 <= self.echo_delay <= self.lifetime <= 64
@@ -42,6 +49,9 @@ class Case:
             suffix = f' {self.policy} {self.pattern} {self.lifetime} {self.bits} {self.echo_delay}'
         if self.second_delay:
             suffix += f' {self.second_delay}'
+        if self.stalls>=0:
+            policy = 'early' if self.earliest else 'bound'
+            suffix += f' {policy} {self.stalls} {self.resets}'
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
 
 
@@ -99,7 +109,7 @@ def predict(case):
             yield f'{name} {tag} {slot} {serial[stamp]} 0 {a} 1 {b}'
             if ready:
                 del pair[turn]
-        elif pending and (not pair or ready):
+        elif pending and (not pair or (case.stalls<0 and ready)):
             key = min(pending, key=lambda i: (pending[i][0], i))
             due, addr, (a,b) = pending[key]
             tag, slot = divmod(addr,2)
@@ -123,9 +133,10 @@ def predict(case):
                             if len(sources)<2:
                                 sources.append((t,key,addr,(a,b)))
                                 if len(sources)==2:
-                                    turns = select(case,sources[0][0],t)
+                                    solver = select if case.stalls<0 else bounded_turns
+                                    turns = solver(case,sources[0][0],t)
                                     if turns is None:
-                                        yield 'impossible'
+                                        yield 'impossible' if case.stalls<0 else 'unproven'
                                         return
                                     pair = dict(zip(turns,(s[1:] for s in sources)))
                         elif case.echo_delay and not copied:

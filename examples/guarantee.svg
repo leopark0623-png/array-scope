@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 288" role="img">
+<title>Only B can lead at gaps 1–4. Neither order works at 5. Only A can lead at 6–17.</title>
+<rect width="1020" height="288" fill="#edf3f6"/>
+<text x="26" y="38" fill="#102d46" text-anchor="start" font-family="DejaVu Sans,sans-serif" font-size="26">Worst-case slack before the tighter first-offer deadline</text>
+<text x="26" y="69" fill="#436076" text-anchor="start" font-family="DejaVu Sans,sans-serif" font-size="17">Lifetime 20   /   Delays 11 and 1   /   Up to 12 stalls per copy and 2 resets total</text>
+<text x="26" y="110" fill="#436076" text-anchor="start" font-family="DejaVu Sans,sans-serif" font-size="17">Gap</text>
+<text x="26" y="156" fill="#102d46" text-anchor="start" font-family="DejaVu Sans,sans-serif" font-size="17">A first</text>
+<text x="26" y="206" fill="#102d46" text-anchor="start" font-family="DejaVu Sans,sans-serif" font-size="17">B first</text>
+<text x="159" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">1</text>
+<rect x="138" y="128" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="159" y="156" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-5</text>
+<rect x="138" y="178" width="42" height="42" rx="5" fill="#086860"/>
+<text x="159" y="206" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">3</text>
+<text x="204" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">2</text>
+<rect x="183" y="128" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="204" y="156" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-4</text>
+<rect x="183" y="178" width="42" height="42" rx="5" fill="#086860"/>
+<text x="204" y="206" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">2</text>
+<text x="249" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">3</text>
+<rect x="228" y="128" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="249" y="156" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-3</text>
+<rect x="228" y="178" width="42" height="42" rx="5" fill="#086860"/>
+<text x="249" y="206" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">1</text>
+<text x="294" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">4</text>
+<rect x="273" y="128" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="294" y="156" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-2</text>
+<rect x="273" y="178" width="42" height="42" rx="5" fill="#086860"/>
+<text x="294" y="206" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">0</text>
+<text x="339" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">5</text>
+<rect x="318" y="128" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="339" y="156" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-1</text>
+<rect x="318" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="339" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-1</text>
+<text x="384" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">6</text>
+<rect x="363" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="384" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">0</text>
+<rect x="363" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="384" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-2</text>
+<text x="429" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">7</text>
+<rect x="408" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="429" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">1</text>
+<rect x="408" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="429" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-3</text>
+<text x="474" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">8</text>
+<rect x="453" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="474" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">2</text>
+<rect x="453" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="474" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-4</text>
+<text x="519" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">9</text>
+<rect x="498" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="519" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">3</text>
+<rect x="498" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="519" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-5</text>
+<text x="564" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">10</text>
+<rect x="543" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="564" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">4</text>
+<rect x="543" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="564" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-6</text>
+<text x="609" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">11</text>
+<rect x="588" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="609" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">4</text>
+<rect x="588" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="609" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-7</text>
+<text x="654" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">12</text>
+<rect x="633" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="654" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">4</text>
+<rect x="633" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="654" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-8</text>
+<text x="699" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">13</text>
+<rect x="678" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="699" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">4</text>
+<rect x="678" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="699" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-9</text>
+<text x="744" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">14</text>
+<rect x="723" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="744" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">3</text>
+<rect x="723" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="744" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-10</text>
+<text x="789" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">15</text>
+<rect x="768" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="789" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">2</text>
+<rect x="768" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="789" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-11</text>
+<text x="834" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">16</text>
+<rect x="813" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="834" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">1</text>
+<rect x="813" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="834" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-12</text>
+<text x="879" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">17</text>
+<rect x="858" y="128" width="42" height="42" rx="5" fill="#086860"/>
+<text x="879" y="156" fill="white" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">0</text>
+<rect x="858" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="879" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-13</text>
+<text x="924" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">18</text>
+<rect x="903" y="128" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="924" y="156" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-1</text>
+<rect x="903" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="924" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-14</text>
+<text x="969" y="110" fill="#102d46" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">19</text>
+<rect x="948" y="128" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="969" y="156" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-2</text>
+<rect x="948" y="178" width="42" height="42" rx="5" fill="#f9dfd5"/>
+<text x="969" y="206" fill="#882c16" text-anchor="middle" font-family="DejaVu Sans,sans-serif" font-size="17">-15</text>
+<text x="26" y="260" fill="#102d46" text-anchor="start" font-family="DejaVu Sans,sans-serif" font-size="18">Zero meets the deadline exactly. At gap 5, both orders can miss by one clock.</text>
+</svg>

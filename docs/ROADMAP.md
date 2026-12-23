@@ -300,7 +300,11 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Two-source replay](PAIR.md) separates impossible fixed prefixes from receiver errors. An exhaustive reference agrees with the C++ selector on 50,220 inputs. A matched pair requires opposite actions at clock 10 despite identical prior bus histories.
 
-Next, quantify which deadlines can be guaranteed when the sender must decide before seeing READY. Start from the two conflicting traces. Separate a fixed sink service guarantee from a sender prediction. Keep the strict loss bound and one-copy controls. Keep the previous deployment panel for development only.
+## Verified milestone — choosing before READY
+
+[Bounded service](GUARANTEE.md) gives an exact rule for two first offers under per-copy stalls and shared resets. A finite game agreed on 55,440 cases. Reserving every edge still costs 7,224 clocks across 7,028 matched simulations with the earlier-release tie rule compared with current-READY service.
+
+Next, test whether an original can use spare clocks without seeing READY or risking either deadline. State the service assumption for originals explicitly. Check held traffic across reset and preserve the strict loss bound and one-copy controls. Keep the previous deployment panel for development only.
 
 ## Next experiment — hardware comparison and capture quality
 

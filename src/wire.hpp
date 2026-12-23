@@ -41,7 +41,57 @@ struct PairConflict : std::invalid_argument {
     PairConflict() : std::invalid_argument("no legal pair of first offers") {}
 };
 
+// Relative to the second original transfer, the earliest first offer
+// costs one edge. Only the first copy's handshake gates the second offer.
+struct NoGuarantee : std::invalid_argument {
+    NoGuarantee() : std::invalid_argument("no guaranteed order") {}
+};
+
+inline int guaranteed_orders(int gap,int lifetime,int lag_a,int lag_b,int stalls,int resets) {
+    if (gap<=0 || lifetime<1 || lifetime>64 || lag_a<1 || lag_a>lifetime ||
+        lag_b<1 || lag_b>lifetime || stalls<0 || stalls>64 || resets<0 || resets>64)
+        throw std::invalid_argument("invalid service contract");
+    const int release[]={std::max(1,lag_a-gap),lag_b};
+    const int deadline[]={lifetime-gap,lifetime};
+    int orders=0;
+    for (int i=0;i<2;++i) {
+        const int j=1-i;
+        // Resets used to delay the first offer cannot also delay the second.
+        const int last=std::max(release[j],release[i]+stalls+1)+resets;
+        if (release[i]+resets<=deadline[i] && last<=deadline[j]) orders|=1<<i;
+    }
+    return orders;
+}
+
 struct PairReplay {
+    int stall_limit=-1, reset_limit=0, stalls=0, resets=0, first=0;
+    bool earliest=false;
+    bool bounded() const { return stall_limit>=0; }
+    void reserve_order(int lifetime) {
+        const int orders=guaranteed_orders(accepted[1]-accepted[0],lifetime,
+                                           delay[0],delay[1],stall_limit,reset_limit);
+        if (!orders) throw NoGuarantee();
+        first=(orders&1) ? 0 : 1;
+        if (orders==3 && earliest && delay[0]-(accepted[1]-accepted[0])>delay[1])
+            first=1;
+    }
+    // Select before sampling READY. Ownership changes only on acceptance.
+    int offer(int now) const {
+        const int i=done[first] ? 1-first : first;
+        return now-accepted[i]>=delay[i] ? i : -1;
+    }
+    void sample(int w,bool ready) {
+        if (ready) {
+            done[w]=true;
+            stalls=0;
+        } else if (++stalls>stall_limit)
+            throw std::invalid_argument("copy stall limit exceeded");
+    }
+    void interrupt() {
+        if (bounded() && pending() && ++resets>reset_limit)
+            throw std::invalid_argument("copy reset limit exceeded");
+    }
+
     int count=0;
     std::array<int,2> delay{}, accepted{};
     int held=-1;

@@ -57,7 +57,8 @@ int main() {
             c.credits=2;
             c.resume=c.replace=c.recycle=c.split_words=c.wire=true;
             std::istringstream in(line);
-            int delay,second,lag_a=0,lag_b=0;
+            bool earliest=false;
+            int delay,second,lag_a=0,lag_b=0,stalls=-1,resets=0;
             require(bool(in>>c.tags>>delay>>c.response_ready>>c.reset_at>>second));
             in>>std::ws;
             std::string policy="cyclic", pattern="single";
@@ -78,6 +79,13 @@ int main() {
                         c.echo_delay && policy=="pool");
                 lag_a=c.echo_delay;
                 c.echo=c.echo_delay=0;
+                in>>std::ws;
+            }
+            if (!in.eof()) {
+                std::string mode;
+                require(bool(in>>mode>>stalls>>resets) && (mode=="bound" || mode=="early") &&
+                        stalls>=0 && stalls<=64 && resets>=0 && resets<=64);
+                earliest=mode=="early";
                 in>>std::ws;
             }
             require(policy=="cyclic" || policy=="whole" || policy=="pool");
@@ -105,13 +113,20 @@ int main() {
             Writer writer;
             Stream watched(first,c,plan,mode), bare(first,c,plan,mode);
             if (lag_b) {
-                watched.replay_pair(lag_a,lag_b);
-                bare.replay_pair(lag_a,lag_b);
+                watched.replay_pair(lag_a,lag_b,stalls,resets,earliest);
+                bare.replay_pair(lag_a,lag_b,stalls,resets,earliest);
             }
             watched.observe_wire(writer);
             Matrix out;
             try {
                 out=watched.series(retries);
+            } catch (const NoGuarantee&) {
+                try { bare.series(retries); }
+                catch (const NoGuarantee&) {
+                    std::cout<<"unproven\n";
+                    continue;
+                }
+                throw std::logic_error("guarantee changed under observation");
             } catch (const PairConflict&) {
                 try { bare.series(retries); }
                 catch (const PairConflict&) {

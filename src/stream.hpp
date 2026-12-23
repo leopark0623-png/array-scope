@@ -417,20 +417,22 @@ class Stream {
             return std::make_pair(due(a),a.issued)<std::make_pair(due(b),b.issued);
         });
         // Two independent originals feed a separate injector.
-        // Once armed, only grant spare cycles to originals on READY.
-        // Starting a stalled original would lock a reserved turn.
+        // The bounded variant reserves the port even on idle turns.
+        // The original experiment can fill spare READY edges.
         auto& pair=pair_replay;
         if (pair.pending()) {
+            int w=pair.bounded() ? pair.offer(now) : -1;
             const bool ready=cfg.response_ready[now%cfg.response_ready.size()]=='1';
-            const int w=pair.step(now,ready);
+            if (!pair.bounded()) w=pair.step(now,ready);
             if (w>=0) {
+                if (pair.bounded()) pair.sample(w,ready);
                 const auto& copy=pair.packet[w];
                 if (!receiver.discard_duplicate(copy,ready,now))
                     throw std::logic_error("paired duplicate escaped receiver");
                 if (observer) observer->duplicate(copy,ready);
                 return;
             }
-            if (!ready) return;
+            if (pair.bounded() || !ready) return;
         }
         const int target=saved_at+cfg.echo_delay;
         const bool original=it!=memory.end() && due(*it)<=now;
@@ -499,8 +501,10 @@ class Stream {
             if (pair.delay[0] && pair.count<2) {
                 pair.packet[pair.count]=reply;
                 pair.accepted[pair.count]=now;
-                if (++pair.count==2)
-                    pair.admit(cfg.lifetime,cfg.response_ready,cfg.resets);
+                if (++pair.count==2) {
+                    if (pair.bounded()) pair.reserve_order(cfg.lifetime);
+                    else pair.admit(cfg.lifetime,cfg.response_ready,cfg.resets);
+                }
             }
             if (cfg.echo && ++transfers==cfg.echo) {
                 replay=reply;
@@ -586,6 +590,7 @@ class Stream {
     }
 
     void cancel_pair() {
+        pair_replay.interrupt();
         predictor = Predictor{};
         if (cfg.wire) receiver.cancel();
         bound_tag=-1;
@@ -1296,14 +1301,19 @@ public:
                cfg.echo_delay>=1 && cfg.echo_delay<=cfg.lifetime;
     }
 
-    // Offline, two-source replay for the pooled live capture only.
-    void replay_pair(int a,int b) {
+    // Two-source replay for the pooled live capture only.
+    void replay_pair(int a,int b,int stalls=-1,int resets=0,bool earliest=false) {
         if (s.cycles || pair_replay.delay[0] || allocation!=Allocation::pool ||
             cfg.echo || cfg.response_ready.empty() || cfg.response_ready.size()>64 ||
             cfg.response_ready.find('1')==std::string::npos ||
             cfg.response_ready.find_first_not_of("01")!=std::string::npos || a<1 || b<1 ||
             a>cfg.lifetime || b>cfg.lifetime)
             throw std::invalid_argument("incompatible replay pair");
+        if (stalls < -1 || stalls>64 || resets<0 || resets>64 || (stalls<0 && (resets || earliest)))
+            throw std::invalid_argument("invalid service budget");
+        pair_replay.stall_limit=stalls;
+        pair_replay.reset_limit=resets;
+        pair_replay.earliest=earliest;
         pair_replay.delay={a,b};
     }
 
