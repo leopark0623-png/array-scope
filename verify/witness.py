@@ -68,7 +68,7 @@ def route(c):
                     yield dict(tile=[i,j],extent=[h,w],wave=wave,round=1,lanes=[spill])
 
 
-def origins(c,records):
+def origins(c,records, *, packed=False):
     """Annotate the reference stream only. Never follow a damaged observed ID."""
     g = t = returns = 0
     work = route(c)
@@ -93,11 +93,11 @@ def origins(c,records):
             if op=='select':
                 require(not remaining,'overlapping selections')
                 active = origin
-                remaining = len(active['lanes'])
+                remaining = len(active['lanes']) + int(packed)
         elif op=='beat':
             if not c.oldest and not remaining:
                 active = fifo.popleft()
-                remaining = len(active['lanes'])
+                remaining = len(active['lanes']) + int(packed)
             origin = active
             size = int(fields[0])
             require(0<size==min(remaining,c.width),'wrong beat size')

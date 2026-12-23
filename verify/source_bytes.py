@@ -43,17 +43,17 @@ def products(c, values):
     return results, changes, terms
 
 
-def audit(c, raw, events):
+def audit(c, raw, events, *, packed=False):
     """Require a complete, protocol-correct shaped trace. Isolate data failures."""
     raw, events = list(raw), list(events)
     require(c.shape and c.second_delay, 'expected shaped paired replay')
     edges = crosscheck(c, raw, events)
     samples = decode(raw)
-    ref = list(predict(c))
+    ref = list(predict(c, packed=packed))
     require(ref[-1].startswith('end ') and len(events) == len(ref), 'incomplete schedule')
     commit = int(ref[-1].split()[1])
     values, faults = {}, []
-    for expected, got, (t, _, owner) in zip(ref, events, origins(c, ref), strict=True):
+    for expected, got, (t, _, owner) in zip(ref, events, origins(c, ref, packed=packed), strict=True):
         fields = expected.split()
         op = fields[0]
         if op == 'end':
@@ -96,17 +96,18 @@ def main():
     parser.add_argument('--case', help='select a stored capture from a study file')
     parser.add_argument('raw', type=Path, nargs='?')
     parser.add_argument('events', type=Path, nargs='?')
+    parser.add_argument('--packed', action='store_true', help='parity on the data link')
     args = parser.parse_args()
     try:
         doc = json.loads(args.witness.read_text())
         if args.case:
             require(not args.raw and not args.events, 'unexpected trace files')
             case = doc[args.case]
-            report = audit(parse(case['stimulus']), case['raw'], case['events'])
+            report = audit(parse(case['stimulus']), case['raw'], case['events'], packed=args.packed)
         else:
             require(args.raw and args.events, 'supply both raw CSV and event log')
             report = audit(parse(doc['stimulus']), args.raw.read_text().splitlines(),
-                           args.events.read_text().splitlines())
+                           args.events.read_text().splitlines(), packed=args.packed)
     except (ValueError, KeyError, TypeError, OSError) as error:
         parser.error(str(error))
     print(json.dumps(report, indent=2))

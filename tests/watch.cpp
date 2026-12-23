@@ -97,7 +97,15 @@ int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
     try {
-        require(argc==1 || (argc==2 && std::string(argv[1])=="--ingress"));
+        bool raw=false, protect=false, packed=false;
+        for (int i=1;i<argc;++i) {
+            const std::string flag=argv[i];
+            if (flag=="--ingress" && !raw) raw=true;
+            else if (!protect && (flag=="--sideband" || flag=="--packed")) {
+                protect=true;
+                packed=flag=="--packed";
+            } else require(false);
+        }
         std::string line;
         while (std::getline(std::cin,line)) {
             Config c;
@@ -224,7 +232,7 @@ int main(int argc, char** argv) {
             }
             const auto plan=schedule(first,c);
             Writer writer;
-            writer.raw=argc==2;
+            writer.raw=raw;
             if (writer.raw)
                 std::clog<<"edge,reset,valid,ready,tag,slot,seq,mask,d0,d1,d2,d3\n";
             Stream watched(first,c,plan,mode,extra), bare(first,c,plan,mode,extra);
@@ -239,6 +247,10 @@ int main(int argc, char** argv) {
                     watched.separate_rows();
                     bare.separate_rows();
                 }
+            }
+            if (protect) {
+                watched.protect_link(packed);
+                bare.protect_link(packed);
             }
             if (cap_a>=0) {
                 watched.cap_interrupted_jobs(cap_a,cap_b);

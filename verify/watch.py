@@ -168,7 +168,7 @@ def workload(mesh,g,shape=(),skew=0,data=()):
     return tiles,' '.join(map(str,result))
 
 
-def predict(case):
+def predict(case, *, packed=False):
     """Calendar for two interrupted jobs and one complete product.
 
     Requests keyed by issue edge survive resets. Only uncollected reads
@@ -177,6 +177,7 @@ def predict(case):
     """
     # A copy is another calendar event. Key -1 wins due-time ties but
     # never consumes storage, enters the FIFO or starts another timer.
+    require(not packed or case.depth, 'packed parity needs a finite link')
     pending = {}
     uses = [0]*(2*case.tags)
     serial = {}
@@ -361,7 +362,11 @@ def predict(case):
                 serial[t] = uses[addr] % codes[addr]
                 uses[addr] += 1
                 if case.depth:
-                    service.append((t,due,len(payloads[issued].split())//2))
+                    lanes = len(payloads[issued].split())//2
+                    # Each active byte contributes one parity bit. Round
+                    # up at packet boundaries, with no inter-packet sharing.
+                    size = (9*lanes+7)//8 if packed else lanes
+                    service.append((t,due,size))
                     due = float('inf')
                 pending[t] = due, addr, payloads[issued]
                 fifo.append((t,addr))
@@ -371,10 +376,10 @@ def predict(case):
     raise ValueError('bus failed to drain')
 
 
-def check(case, lines):
+def check(case, lines, *, packed=False):
     """Consume an iterator of lines for one job series. Fail at the first divergence."""
     t = 0
-    for want, got in zip_longest(predict(case), lines):
+    for want, got in zip_longest(predict(case, packed=packed), lines):
         if want != got:
             raise ValueError(f'{case.line().strip()} clock {t}: expected {want}, observed {got}')
         if want.startswith(('tick ', 'reset ', 'tail ')):

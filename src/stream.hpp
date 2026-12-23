@@ -231,6 +231,7 @@ class Stream {
         std::vector<std::pair<int,Token>> data;
         int tag = 0, slot = -1, sequence = 0;
         int begin_link = -1, end_link = -1;
+        unsigned parity = 0; // indexed by physical lane
         bool valid() const { return !data.empty(); }
     };
     Packet pending, stale;
@@ -363,6 +364,32 @@ class Stream {
         return queue_depth && int(memory.size())>=queue_depth;
     }
 
+    // Sideband adds one wire per byte of link width. Packed mode sends
+    // one byte of lane parity per nonempty packet on the same serializer.
+    bool parity_enabled=false, packed_parity=false;
+    std::array<unsigned,2> copy_parity{};
+    int link_size(const Packet& p) const {
+        return int(p.data.size()) + int(packed_parity);
+    }
+    static unsigned parity_bit(int lane, int value) {
+        if (lane<0 || lane>=4 || value< -128 || value>127)
+            throw std::logic_error("invalid protected lane");
+        unsigned x=unsigned(value)&255u;
+        x^=x>>4;
+        x^=x>>2;
+        x^=x>>1;
+        return (x&1u)<<lane;
+    }
+    void verify_parity(const Reply& reply, unsigned stored, int now) const {
+        for (const auto& item : reply.lanes) {
+            const int lane=item.first;
+            const unsigned bit=parity_bit(lane,item.second);
+            if ((stored & (1u<<lane))!=bit)
+                throw std::logic_error("response parity "+std::to_string(now)+" "+
+                                       std::to_string(lane));
+        }
+    }
+
     void advance_link(int now) {
         if (!queue_depth) return;
         // Overlap can book tomorrow's link on the final beat of today's
@@ -373,7 +400,7 @@ class Stream {
             for (auto& p:memory) {
                 if (p.end_link>=0 || source_due(p)>now) continue;
                 p.begin_link=now+(timing!=LinkTiming::direct);
-                p.end_link=p.begin_link+(int(p.data.size())-1)/link_bytes;
+                p.end_link=p.begin_link+(link_size(p)-1)/link_bytes;
                 if (observer && timing!=LinkTiming::direct)
                     observer->grant(p.tag,p.slot,p.sequence);
                 break;  // memory stays in issue order across resets
@@ -384,7 +411,7 @@ class Stream {
             if (now<p.begin_link || now>p.end_link) continue;
             if (oldest_ready && now==p.begin_link)
                 observer->selection(p.tag,p.slot,p.sequence);
-            const int left=int(p.data.size())-(now-p.begin_link)*link_bytes;
+            const int left=link_size(p)-(now-p.begin_link)*link_bytes;
             observer->beat(std::min(link_bytes,left),int(memory.size()));
             return;
         }
@@ -421,7 +448,12 @@ class Stream {
             // have to wait for the head. Packets never share a beat.
             const int prior=memory.empty() ? -1 : memory.back().end_link;
             p.begin_link=std::max(source_due(p),prior+1);
-            p.end_link=p.begin_link+(int(p.data.size())-1)/link_bytes;
+            p.end_link=p.begin_link+(link_size(p)-1)/link_bytes;
+        }
+        if (parity_enabled) {
+            p.parity=0;
+            for (const auto& item : p.data)
+                p.parity |= parity_bit(item.first,item.second.value);
         }
         memory.push_back(p);
         // Keep only the lane destinations and reduction coordinates locally.
@@ -502,6 +534,7 @@ class Stream {
                 if (pair.bounded()) pair.sample(w,ready);
                 const auto& copy=pair.packet[w];
                 if (observer) observer->ingress(now,false,ready,&copy);
+                if (parity_enabled) verify_parity(copy,copy_parity[w],now);
                 if (!receiver.discard_duplicate(copy,ready,now))
                     throw std::logic_error("paired duplicate escaped receiver");
                 if (observer) observer->duplicate(copy,ready);
@@ -558,6 +591,8 @@ class Stream {
             for (const auto& item : it->data) reply.lanes.push_back({item.first,item.second.value});
         }
         if (observer) observer->ingress(now,false,ready,&reply);
+        // Protection requires a bounded pair link, which excludes single echoes.
+        if (parity_enabled) verify_parity(reply,it->parity,now);
         if ((cfg.echo || pair.delay[0]) && receiver.discard_duplicate(reply,ready,now)) {
             if (!extra) throw std::logic_error("discarded original reply");
             if (observer) observer->duplicate(reply,ready);
@@ -580,6 +615,7 @@ class Stream {
             last_copy=false;
             max_wait=std::max(max_wait,now-due(*it));
             if (pair.delay[0] && pair.count<2) {
+                if (parity_enabled) copy_parity[pair.count]=it->parity;
                 pair.packet[pair.count]=reply;
                 pair.accepted[pair.count]=now;
                 if (++pair.count==2) {
@@ -1431,6 +1467,15 @@ public:
         link_bytes=bytes;
         oldest_ready=ready_first;
         timing=mode;
+    }
+
+    // Opt in after limit_link() and before the first edge. The checker
+    // raises a diagnostic on the first bad offer, even under backpressure.
+    void protect_link(bool packed) {
+        if (s.cycles || !queue_depth || parity_enabled || cfg.echo)
+            throw std::invalid_argument("invalid parity configuration");
+        parity_enabled=true;
+        packed_parity=packed;
     }
 
     // Two active A lanes are K-1 bytes apart. If their low two

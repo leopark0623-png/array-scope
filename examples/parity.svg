@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 510" role="img">
+<title>Parity transport and response latency in ArrayScope</title>
+<rect width="960" height="510" rx="14" fill="#101e32"/>
+<g fill="#f2f6fc" font-family="DejaVu Sans, sans-serif">
+<text x="32" y="43" font-size="25" font-weight="bold">When do three extra beats finish earlier?</text>
+<text x="33" y="73" font-size="16">Model clocks to publication · 1 × 2 by 2 × 6 · 3 bytes per beat · one queue entry</text>
+<rect x="33" y="95" width="14" height="14" fill="#6ad8c4"/>
+<text x="55" y="108" fill="#6ad8c4" font-size="16">Sideband   /   9 beats</text>
+<rect x="293" y="95" width="14" height="14" fill="#ffbf72"/>
+<text x="315" y="108" fill="#ffbf72" font-size="16">Packed   /   12 beats</text>
+<text x="60" y="154" font-size="17" font-weight="bold">Window delay setting = 2</text>
+<path d="M60 422.0h395" stroke="#41546a"/>
+<text x="51" y="427.0" font-size="13" text-anchor="end">0</text>
+<path d="M60 362.0h395" stroke="#41546a"/>
+<text x="51" y="367.0" font-size="13" text-anchor="end">25</text>
+<path d="M60 302.0h395" stroke="#41546a"/>
+<text x="51" y="307.0" font-size="13" text-anchor="end">50</text>
+<path d="M60 242.0h395" stroke="#41546a"/>
+<text x="51" y="247.0" font-size="13" text-anchor="end">75</text>
+<path d="M60 182.0h395" stroke="#41546a"/>
+<text x="51" y="187.0" font-size="13" text-anchor="end">100</text>
+<rect x="65" y="354.8" width="16" height="67.2" fill="#6ad8c4"/>
+<text x="73" y="347.8" font-size="12" text-anchor="middle">28</text>
+<rect x="83" y="347.6" width="16" height="74.39999999999999" fill="#ffbf72"/>
+<text x="91" y="340.6" font-size="12" text-anchor="middle">31</text>
+<text x="82" y="445" font-size="14" text-anchor="middle">16</text>
+<rect x="109" y="354.8" width="16" height="67.2" fill="#6ad8c4"/>
+<text x="117" y="347.8" font-size="12" text-anchor="middle">28</text>
+<rect x="127" y="347.6" width="16" height="74.39999999999999" fill="#ffbf72"/>
+<text x="135" y="340.6" font-size="12" text-anchor="middle">31</text>
+<text x="126" y="445" font-size="14" text-anchor="middle">17</text>
+<rect x="153" y="354.8" width="16" height="67.2" fill="#6ad8c4"/>
+<text x="161" y="347.8" font-size="12" text-anchor="middle">28</text>
+<rect x="171" y="340.4" width="16" height="81.6" fill="#ffbf72"/>
+<text x="179" y="333.4" font-size="12" text-anchor="middle">34</text>
+<text x="170" y="445" font-size="14" text-anchor="middle">18</text>
+<rect x="197" y="354.8" width="16" height="67.2" fill="#6ad8c4"/>
+<text x="205" y="347.8" font-size="12" text-anchor="middle">28</text>
+<rect x="215" y="347.6" width="16" height="74.39999999999999" fill="#ffbf72"/>
+<text x="223" y="340.6" font-size="12" text-anchor="middle">31</text>
+<text x="214" y="445" font-size="14" text-anchor="middle">19</text>
+<rect x="241" y="354.8" width="16" height="67.2" fill="#6ad8c4"/>
+<text x="249" y="347.8" font-size="12" text-anchor="middle">28</text>
+<rect x="259" y="347.6" width="16" height="74.39999999999999" fill="#ffbf72"/>
+<text x="267" y="340.6" font-size="12" text-anchor="middle">31</text>
+<text x="258" y="445" font-size="14" text-anchor="middle">20</text>
+<rect x="285" y="354.8" width="16" height="67.2" fill="#6ad8c4"/>
+<text x="293" y="347.8" font-size="12" text-anchor="middle">28</text>
+<rect x="303" y="347.6" width="16" height="74.39999999999999" fill="#ffbf72"/>
+<text x="311" y="340.6" font-size="12" text-anchor="middle">31</text>
+<text x="302" y="445" font-size="14" text-anchor="middle">21</text>
+<rect x="329" y="350.0" width="16" height="72.0" fill="#6ad8c4"/>
+<text x="337" y="343.0" font-size="12" text-anchor="middle">30</text>
+<rect x="347" y="347.6" width="16" height="74.39999999999999" fill="#ffbf72"/>
+<text x="355" y="340.6" font-size="12" text-anchor="middle">31</text>
+<text x="346" y="445" font-size="14" text-anchor="middle">22</text>
+<rect x="373" y="350.0" width="16" height="72.0" fill="#6ad8c4"/>
+<text x="381" y="343.0" font-size="12" text-anchor="middle">30</text>
+<rect x="391" y="340.4" width="16" height="81.6" fill="#ffbf72"/>
+<text x="399" y="333.4" font-size="12" text-anchor="middle">34</text>
+<text x="390" y="445" font-size="14" text-anchor="middle">23</text>
+<rect x="417" y="354.8" width="16" height="67.2" fill="#6ad8c4"/>
+<text x="425" y="347.8" font-size="12" text-anchor="middle">28</text>
+<rect x="435" y="345.2" width="16" height="76.8" fill="#ffbf72"/>
+<text x="443" y="338.2" font-size="12" text-anchor="middle">32</text>
+<text x="434" y="445" font-size="14" text-anchor="middle">24</text>
+<text x="522" y="154" font-size="17" font-weight="bold">Window delay setting = 59</text>
+<path d="M522 422.0h395" stroke="#41546a"/>
+<text x="513" y="427.0" font-size="13" text-anchor="end">0</text>
+<path d="M522 362.0h395" stroke="#41546a"/>
+<text x="513" y="367.0" font-size="13" text-anchor="end">25</text>
+<path d="M522 302.0h395" stroke="#41546a"/>
+<text x="513" y="307.0" font-size="13" text-anchor="end">50</text>
+<path d="M522 242.0h395" stroke="#41546a"/>
+<text x="513" y="247.0" font-size="13" text-anchor="end">75</text>
+<path d="M522 182.0h395" stroke="#41546a"/>
+<text x="513" y="187.0" font-size="13" text-anchor="end">100</text>
+<rect x="527" y="354.8" width="16" height="67.2" fill="#6ad8c4"/>
+<text x="535" y="347.8" font-size="12" text-anchor="middle">28</text>
+<rect x="545" y="347.6" width="16" height="74.39999999999999" fill="#ffbf72"/>
+<text x="553" y="340.6" font-size="12" text-anchor="middle">31</text>
+<text x="544" y="445" font-size="14" text-anchor="middle">16</text>
+<rect x="571" y="354.8" width="16" height="67.2" fill="#6ad8c4"/>
+<text x="579" y="347.8" font-size="12" text-anchor="middle">28</text>
+<rect x="589" y="206.0" width="16" height="216.0" fill="#ffbf72"/>
+<text x="597" y="199.0" font-size="12" text-anchor="middle">90</text>
+<text x="588" y="445" font-size="14" text-anchor="middle">17</text>
+<rect x="615" y="354.8" width="16" height="67.2" fill="#6ad8c4"/>
+<text x="623" y="347.8" font-size="12" text-anchor="middle">28</text>
+<rect x="633" y="203.6" width="16" height="218.4" fill="#ffbf72"/>
+<text x="641" y="196.6" font-size="12" text-anchor="middle">91</text>
+<text x="632" y="445" font-size="14" text-anchor="middle">18</text>
+<rect x="659" y="220.4" width="16" height="201.6" fill="#6ad8c4"/>
+<text x="667" y="213.4" font-size="12" text-anchor="middle">84</text>
+<rect x="677" y="347.6" width="16" height="74.39999999999999" fill="#ffbf72"/>
+<text x="685" y="340.6" font-size="12" text-anchor="middle">31</text>
+<text x="676" y="445" font-size="14" text-anchor="middle">19</text>
+<rect x="703" y="215.6" width="16" height="206.4" fill="#6ad8c4"/>
+<text x="711" y="208.6" font-size="12" text-anchor="middle">86</text>
+<rect x="721" y="347.6" width="16" height="74.39999999999999" fill="#ffbf72"/>
+<text x="729" y="340.6" font-size="12" text-anchor="middle">31</text>
+<text x="720" y="445" font-size="14" text-anchor="middle">20</text>
+<rect x="747" y="215.6" width="16" height="206.4" fill="#6ad8c4"/>
+<text x="755" y="208.6" font-size="12" text-anchor="middle">86</text>
+<rect x="765" y="347.6" width="16" height="74.39999999999999" fill="#ffbf72"/>
+<text x="773" y="340.6" font-size="12" text-anchor="middle">31</text>
+<text x="764" y="445" font-size="14" text-anchor="middle">21</text>
+<rect x="791" y="213.20000000000002" width="16" height="208.79999999999998" fill="#6ad8c4"/>
+<text x="799" y="206.20000000000002" font-size="12" text-anchor="middle">87</text>
+<rect x="809" y="206.0" width="16" height="216.0" fill="#ffbf72"/>
+<text x="817" y="199.0" font-size="12" text-anchor="middle">90</text>
+<text x="808" y="445" font-size="14" text-anchor="middle">22</text>
+<rect x="835" y="215.6" width="16" height="206.4" fill="#6ad8c4"/>
+<text x="843" y="208.6" font-size="12" text-anchor="middle">86</text>
+<rect x="853" y="206.0" width="16" height="216.0" fill="#ffbf72"/>
+<text x="861" y="199.0" font-size="12" text-anchor="middle">90</text>
+<text x="852" y="445" font-size="14" text-anchor="middle">23</text>
+<rect x="879" y="354.8" width="16" height="67.2" fill="#6ad8c4"/>
+<text x="887" y="347.8" font-size="12" text-anchor="middle">28</text>
+<rect x="897" y="206.0" width="16" height="216.0" fill="#ffbf72"/>
+<text x="905" y="199.0" font-size="12" text-anchor="middle">90</text>
+<text x="896" y="445" font-size="14" text-anchor="middle">24</text>
+<text x="480" y="483" font-size="16" text-anchor="middle">First issue clock of the second slow window</text>
+</g>
+</svg>

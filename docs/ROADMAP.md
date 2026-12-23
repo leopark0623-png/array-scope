@@ -338,7 +338,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Source-level replay](SOURCE_BYTES.md) locates stable corruptions shared by both records, then recomputes the dot products per tile. In six synthetic schedules it located all 1,480 single-bit injections. Of these, 472 left the final product unchanged. The [offline view](../source.html) separates cancellation of arithmetic errors from discarded reads.
 
-Next, measure the cost of detecting these faults before a tile commits. Compare parity generated at enqueue with an independent source check under single-bit, even-bit and wrong-address substitutions. Account for sideband storage, link packing and extra transfer cycles. State which faults occur before the protection boundary.
+[Link parity](PARITY.md) checks data before classification and compares sideband wires against packet packing. Both modes caught 1,665 single-bit faults each. Even changes in one byte and whole-word substitutions show the protection boundary. The [timing sweep](../examples/parity.svg) shows why fixed issue windows can invert performance.
+
+Next, separate link overhead from the issue-time latency assumption. Compare the current calendar to delays indexed by logical read, with the same operand layout, job and tile. Verify which requests receive a delay across reset and queue stalls. Test whether the observed timing inversions survive equal per-request service times.
 
 ## Next experiment — hardware comparison and capture quality
 
