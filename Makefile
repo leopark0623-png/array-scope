@@ -160,7 +160,10 @@ viewer: build/late build/watch
 	node tests/collection.cjs
 	node tests/oldest.cjs
 	node tests/operands.cjs
+	node tests/holds.cjs
 check: test viewer
+	$(PYTHON) -B examples/hold_study.py --check
+	$(PYTHON) -B examples/hold_sweep.py
 	$(PYTHON) -B examples/reused_reply.py --check
 	$(PYTHON) -B examples/reduce_reply.py --check
 	$(PYTHON) -B examples/origin_sweep.py

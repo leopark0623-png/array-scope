@@ -45,7 +45,11 @@ def mutant(tmp):
         }
     """
     changed = source.replace(state,state+' bool armed=false; int cancelled_byte=0;')
-    (tmp/'stream.hpp').write_text(changed.replace(hook,code))
+    return compile_probe(tmp, changed.replace(hook,code))
+
+
+def compile_probe(tmp, stream):
+    (tmp/'stream.hpp').write_text(stream)
     probe = (ROOT/'tests/watch.cpp').read_text()
     require(probe.count('"../src/stream.hpp"')==1,'probe include changed')
     (tmp/'watch.cpp').write_text(probe.replace('"../src/stream.hpp"','"stream.hpp"'))

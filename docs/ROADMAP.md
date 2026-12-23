@@ -332,7 +332,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Bounded counterexample reduction](REPLY_REDUCTION.md) searches 14,040 schedules and replays 53 candidates with paired multipliers in clean and fault-injected C++ builds. A fixed-coordinate crop cuts 415 records to 177. Moving the multiplier yields 158 records and separates first presentation from acceptance.
 
-Next, distinguish a stale but stable response from a payload that changes while stalled. Replay both variants with the same accepted value and compare first-offer, acceptance and output checks. Include reset during a hold and a legal no-stall control.
+[Response stability](HOLDS.md) compares a stable stale byte, a late change and a one-clock pulse. The guarded receiver and independent monitor reject all 510 changed samples across two multiplier settings. The [offline lab](../holds.html) also covers cancellation during a hold and continuous readiness.
+
+Next, check response stability independently of decoded event names. Capture VALID, READY, reset, ID and lane bytes before receiver classification. Cross-check raw and decoded traces through rejection, cancellation, repeated resets and post-publication copies. Require a failure for a mislabeled READY sample or a missing edge.
 
 ## Next experiment — hardware comparison and capture quality
 
