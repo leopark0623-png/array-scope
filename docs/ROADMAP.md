@@ -344,7 +344,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Replay sizing](REPLAY_SIZE.md) checks minimum first-offer lifetimes against the adaptive game. The [two-read witness](../examples/replay_boundary.json) requires 21 clocks for packed parity and 20 for sideband. Of 8,219 excluded pairs, 328 lacked reset margin and 7,891 armed too late. Offline per-pair sizing admitted 7,807. The [reuse sweep](../examples/replay_cost.svg) shows the cost of a longer lifetime.
 
-Next, address the 412 pairs outside the lifetime cap. Test a sender that arms the first copy before the second original arrives. Keep the 64-clock cap, use no future issue times, and check whether an early copy can block the second original. Preserve locks over reset and distinguish original stalls from duplicate service. Validate against an independent event model before reporting any recovered pairs.
+[Rolling replay](ROLLING.md) admits all 22,320 pairs at H = 20 including the 412 beyond the old cap. In 442 of 44,640 runs the second original slipped one clock. The [offline comparison](../rolling.html) shows the collision, reset locks and post-publication tail.
+
+Next, isolate arbitration from early arming. Hold H and the copy order fixed. Test whether lending a released copy’s turn to an original under a worst-case deadline check avoids the collision. Look for starvation, additional queue stalls and a counterexample under reset before comparing publication times.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -63,7 +63,14 @@ inline int guaranteed_orders(int gap,int lifetime,int lag_a,int lag_b,int stalls
     return orders;
 }
 
-enum class Sharing { reserve, fill, greedy, credit };
+enum class Sharing { reserve, fill, greedy, credit, rolling };
+
+// A-first rolling service. B can be accepted one edge after A, leaving
+// at most max(1, a-1) clocks until the next chance to present A.
+// Even if A then stalls S times, B must still get an offer by age H.
+inline bool rolling_fits(int h,int a,int b,int stalls,int resets) {
+    return std::max({a,b,std::max(1,a-1)+stalls+1})+resets<=h;
+}
 
 struct PairReplay {
     Sharing sharing=Sharing::reserve;
@@ -73,7 +80,7 @@ struct PairReplay {
     bool fits(int now,int lifetime) const {
         std::int64_t t=std::int64_t(now)+stall_limit+1;
         for (int i : {first,1-first}) {
-            if (done[i]) continue;
+            if (done[i] || (sharing==Sharing::rolling && i>=count)) continue;
             const std::int64_t origin=accepted[i];
             t=std::max(t,origin+delay[i]);
             if (t+(reset_limit-resets)>origin+lifetime) return false;
@@ -84,7 +91,7 @@ struct PairReplay {
     bool grant_original(int now,int lifetime,bool due,bool locked) const {
         if (locked) return true;
         if (!due || stalls || sharing==Sharing::reserve) return false;
-        if (sharing==Sharing::fill && offer(now)>=0) return false;
+        if ((sharing==Sharing::fill || sharing==Sharing::rolling) && offer(now)>=0) return false;
         return fits(now,lifetime);
     }
     void sample_original(bool ready) {
@@ -126,7 +133,10 @@ struct PairReplay {
     int held=-1;
     std::array<Reply,2> packet{};
     std::array<bool,2> done{};
-    bool pending() const { return count==2 && (!done[0] || !done[1]); }
+    bool pending() const {
+        if (sharing==Sharing::rolling && count==1) return !done[0];
+        return count==2 && (!done[0] || !done[1]);
+    }
 
     void admit(int bound, const std::string& mask, const std::vector<int>& resets) const {
         if (mask.empty() || mask.size()>64 || mask.find('1')==std::string::npos ||

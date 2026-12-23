@@ -35,16 +35,27 @@ def safe(windows, stalls, resets):
 
 
 class Shared:
-    def __init__(self,c,a,b):
+    def __init__(self,c,a=None,b=None):
         self.case = c
         self.cuts = c.resets
         self.lock = None
         self.low = 0
+        if c.sharing=='rolling':
+            self.windows = []
+            self.order = []
+            return
         self.windows = [(a+c.echo_delay,a+c.lifetime),(b+c.second_delay,b+c.lifetime)]
         x,y,win = game(b-a,c.lifetime,c.echo_delay,c.second_delay,c.stalls,c.resets)
         self.order = []
         if win:
             self.order = sorted((0,1),key=lambda i: (not (x,y)[i],self.windows[i][0],i))
+
+    def arm(self,t):
+        i = len(self.windows)
+        require(self.case.sharing=='rolling' and i<2,'bad replay slot')
+        lag = (self.case.echo_delay,self.case.second_delay)[i]
+        self.windows.append((t+lag,t+self.case.lifetime))
+        self.order.append(i)
 
     def reset(self):
         self.cuts -= 1

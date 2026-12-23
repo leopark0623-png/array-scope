@@ -1,7 +1,7 @@
 CXX ?= c++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
-.PHONY: all test demo check clean viewer parity read-delay replay-size
+.PHONY: all test demo check clean viewer parity read-delay replay-size rolling
 all: build/arrayscope build/late build/probe build/replay
 build/phase-filter: tests/phase_filter.cpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
@@ -166,13 +166,16 @@ viewer: build/late build/watch
 	node tests/holds.cjs
 	node tests/source.cjs
 	node tests/read.cjs
+	node tests/rolling.cjs
 parity: build/watch
 	$(PYTHON) -B examples/parity_study.py --check --sweep
 replay-size: build/watch build/replay-size
 	$(PYTHON) -B examples/replay_size.py --check --sweep
 read-delay: build/watch
 	$(PYTHON) -B examples/read_delay.py --check --sweep
-check: test viewer parity read-delay replay-size
+rolling: build/watch
+	$(PYTHON) -B examples/rolling.py --check --sweep
+check: test viewer parity read-delay replay-size rolling
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Replay timing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101924;color:#edf3f7;font:16px/1.45 system-ui,sans-serif}
+main{width:min(100% - 32px,1010px);margin:36px auto}
+nav,.controls,.head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+nav,b,output,.label{font:600 13px/1.5 monospace;letter-spacing:.055em;color:#78e5ce}
+a{color:inherit}
+h1{font-size:clamp(28px,4.3vw,48px);line-height:1.1;letter-spacing:-.04em;margin:24px 0 12px}
+p{max-width:78ch;margin:8px 0 18px;color:#c7d3de}
+.metrics,.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.metrics{margin:22px 0 26px}
+strong{font-size:24px;letter-spacing:-.025em;display:block}
+small{color:#aec0d1;font-size:14px}
+.meter,.track{background:#314156;border-radius:5px;overflow:hidden;height:7px;margin:8px 0}
+.meter span{display:block;height:100%;background:#95bafc}
+#new{background:#69dfc4}
+section{border:1px solid #364656;background:#172536;border-radius:16px;padding:20px}
+button,select{font:inherit;padding:8px 11px;color:inherit;border:1px solid #53687d;background:#1e3146;border-radius:7px;cursor:pointer;min-height:42px;max-width:100%}
+button:disabled{opacity:.45;cursor:auto}
+button:hover:enabled{background:#344b64}
+input{accent-color:#79e1cd;width:100%;height:24px;margin:10px 0;cursor:pointer}
+.track{display:flex;position:relative;height:30px;gap:1px;background:#101924}
+.track span{flex:1;min-width:0}
+.idle{background:#324459}.read{background:#86b4ff}.copy{background:#67dec4}.held{background:#ffbf6c}.cut{background:#e79ad4}
+.track .selected{outline:2px solid white;outline-offset:-2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:8px 0 18px}
+i{display:inline-block;width:10px;height:10px;margin-right:6px}
+.head{font-size:15px}.head small{font:14px monospace}
+.pair{margin:16px 0 0}
+article{background:#0e1925;border-radius:10px;padding:14px;min-width:0}
+h2{font-size:17px;margin:0 0 8px}
+pre{font:14px/1.5 monospace;color:#c1cfdf;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+#note{min-height:3em;color:#e1e8ef}
+footer{margin:18px 0;color:#adbece;font-size:14px}
+@media(max-width:600px){.pair{grid-template-columns:1fr}section{padding:12px}main{margin:20px auto}button,select{font-size:14px;padding:7px}.controls{gap:6px}strong{font-size:20px}}
+</style>
+<main>
+<nav><span>ARRAYSCOPE / RESPONSE PORT</span><a href="docs/ROLLING.md">Experiment notes ↗</a></nav>
+<h1>When should a reply be replayed?</h1>
+<p>Waiting for a second reply can use up the first reply’s 20-clock window. Sending a copy early frees that deadline but can occupy the port when a new reply is ready.</p>
+<div class="metrics">
+<div><small>Wait for both · greedy</small><strong id="oldCount"></strong><div class="meter"><span id="old"></span></div></div>
+<div><small>Arm separately · rolling</small><strong id="newCount"></strong><div class="meter"><span id="new"></span></div></div>
+</div>
+<p id="stats"></p>
+<section>
+<div class="controls">
+<select id="scenario" aria-label="Example">
+<option value="gap">01 · Long reply gap</option>
+<option value="collision">02 · Port collision</option>
+<option value="copy">03 · Copy held across reset</option>
+<option value="original">04 · Original held across reset</option>
+<option value="tail">05 · After publication</option>
+</select>
+<div><button id="prev" aria-label="Previous clock">−1</button> <button id="focus">Key clock</button> <button id="next" aria-label="Next clock">+1</button></div>
+</div>
+<p id="note"></p>
+<div class="head"><output id="clock" for="cursor"></output><small id="ready"></small></div>
+<input id="cursor" aria-label="Clock" type="range" min="0" step="1">
+<div id="lanes"></div>
+<div class="legend"><span><i class="read"></i>Original</span><span><i class="copy"></i>Copy</span><span><i class="held"></i>Held</span><span><i class="cut"></i>Reset</span><span><i class="idle"></i>No transfer</span></div>
+<div class="pair" id="detail"></div>
+</section>
+<footer>Five synthetic packed-parity captures · signed 1 × 2 by 2 × 1 product · zero-based clocks. The result is −25,184 for every completed capture. A blank track after the last recorded edge means no further samples. Use arrow keys on the slider to step through both traces.</footer>
+</main>
+<script src="examples/rolling_cases.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const scenarios={
+  gap:[17,'The first original transferred at clock 6. Rolling sends its copy at 17. The second original arrives at 68, after the first deadline at 26. Greedy stops without a guarantee.'],
+  collision:[17,'Both transfers want the port at 17. READY is low. Rolling holds the copy through 18 and accepts the second original at 19. Greedy accepts it at 18.'],
+  copy:[17,'At 16, rolling locks a copy while greedy locks an original. Reset interrupts both at 17. Step forward to compare the packets on the first awake edge.'],
+  original:[16,'Both senders locked the original at 15. It keeps the port across reset, even as the copy becomes eligible. The stale original is dropped at 17.'],
+  tail:[17,'The product was already available after 12 clocks. Rolling still owes two copies. Their transfers at 17 and 18 extend monitoring beyond publication.']
+};
+const counts=rollingData.counts, fmt=n=>n.toLocaleString('en-US');
+for(const [id,n] of [['old',counts.common_pairs],['new',counts.pairs]]){
+  el(id+'Count').textContent=fmt(n)+' pairs';
+  el(id).style.width=(100*n/counts.pairs)+'%';
+}
+el('stats').textContent='Both transports completed in each counted pair. Among the '+fmt(counts.common_pairs*2)+' runs comparable under both policies, rolling was slower in '+fmt(counts.slower)+', faster in '+fmt(counts.faster)+' and tied in '+fmt(counts.equal)+'.';
+function node(parent,tag,content,cls){
+  const n=document.createElement(tag);
+  n.textContent=content;
+  n.className=cls||'';
+  parent.append(n);
+  return n;
+}
+function classify(row){
+  if(!row)return '';
+  for(const s of row){
+    const op=s.split(' ')[0];
+    if(op==='reset')return 'cut';
+    if(op==='hold'||op==='hold-copy'||op==='old')return 'held';
+    if(op==='take'||op==='drop')return 'read';
+    if(op==='discard')return 'copy';
+  }
+  return 'idle';
+}
+const slider=el('cursor');
+function render(reset=false){
+  const name=el('scenario').value, c=rollingData.cases[name];
+  const [key,note]=scenarios[name];
+  const size=Math.max(c.greedy.rows.length,c.rolling.rows.length);
+  slider.max=size-1;
+  if(reset)slider.value=key;
+  const t=Number(slider.value);
+  el('prev').disabled=t===0;
+  el('next').disabled=t===size-1;
+  el('note').textContent=note;
+  el('clock').textContent='CLOCK '+t+' / '+slider.max;
+  el('ready').textContent=classify(c.rolling.rows[t])==='cut'?'RESET · no transfer':'READY '+c.mask[t%c.mask.length]+'  ·  mask '+c.mask;
+  el('lanes').replaceChildren();
+  el('detail').replaceChildren();
+  for(const [label,v] of [['Greedy',c.greedy],['Rolling',c.rolling]]){
+    const head=node(el('lanes'),'div',label,'head');
+    node(head,'small',v.end===null?'Unproven':'Result in '+v.end+' clocks');
+    const lane=node(el('lanes'),'div','','track');
+    lane.setAttribute('aria-hidden','true');
+    for(let i=0;i<size;i++)node(lane,'span','',classify(v.rows[i])+(i===t?' selected':''));
+    const card=node(el('detail'),'article','');
+    node(card,'h2',label+' · '+t);
+    node(card,'small','First two originals at '+v.originals.join(' and '));
+    node(card,'pre',v.rows[t]?.join('\n')||'Capture ended');
+  }
+}
+el('scenario').onchange=el('focus').onclick=()=>render(true);
+slider.oninput=()=>render();
+for(const [id,delta] of [['prev',-1],['next',1]])el(id).onclick=()=>{
+  slider.value=Number(slider.value)+delta;
+  render();
+};
+render(true);
+</script>
+</html>

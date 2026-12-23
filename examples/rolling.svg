@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="314" viewBox="0 0 900 314" role="img">
+<title>Rolling replay delays the second original by one clock</title>
+<desc>At clock 17 READY is low. Greedy holds original B while rolling holds copy A.</desc>
+<rect width="900" height="314" rx="16" fill="#101924"/>
+<g font-family="DejaVu Sans, sans-serif">
+<text x="26" y="41" fill="#ffffff" text-anchor="start" font-size="25">One response port, two requests at clock 17</text>
+<text x="26" y="72" fill="#9ab5cf" text-anchor="start" font-size="16">Packed parity   /   20-clock lifetime   /   Synthetic C++ trace</text>
+<text x="92" y="117" fill="#d8e3ec" text-anchor="middle" font-size="16">Policy</text>
+<text x="805" y="117" fill="#d8e3ec" text-anchor="middle" font-size="16">Result</text>
+<text x="219" y="117" fill="#d8e3ec" text-anchor="middle" font-size="16">17  ·  RDY 0</text>
+<text x="361" y="117" fill="#d8e3ec" text-anchor="middle" font-size="16">18  ·  RDY 1</text>
+<text x="503" y="117" fill="#d8e3ec" text-anchor="middle" font-size="16">19  ·  RDY 1</text>
+<text x="645" y="117" fill="#d8e3ec" text-anchor="middle" font-size="16">20  ·  RDY 1</text>
+<text x="92" y="165" fill="#d8e3ec" text-anchor="middle" font-size="18">Greedy</text>
+<text x="805" y="165" fill="#d8e3ec" text-anchor="middle" font-size="17">21 clocks</text>
+<rect x="153" y="131" width="132" height="55" rx="6" fill="#ffcd85"/>
+<text x="219" y="165" fill="#101924" text-anchor="middle" font-size="16">Hold B</text>
+<rect x="295" y="131" width="132" height="55" rx="6" fill="#a8ccff"/>
+<text x="361" y="165" fill="#101924" text-anchor="middle" font-size="16">Accept B</text>
+<rect x="437" y="131" width="132" height="55" rx="6" fill="#80e3c8"/>
+<text x="503" y="165" fill="#101924" text-anchor="middle" font-size="16">Copy A</text>
+<rect x="579" y="131" width="132" height="55" rx="6" fill="#80e3c8"/>
+<text x="645" y="165" fill="#101924" text-anchor="middle" font-size="16">Copy B</text>
+<text x="92" y="231" fill="#d8e3ec" text-anchor="middle" font-size="18">Rolling</text>
+<text x="805" y="231" fill="#d8e3ec" text-anchor="middle" font-size="17">22 clocks</text>
+<rect x="153" y="197" width="132" height="55" rx="6" fill="#ffcd85"/>
+<text x="219" y="231" fill="#101924" text-anchor="middle" font-size="16">Hold copy A</text>
+<rect x="295" y="197" width="132" height="55" rx="6" fill="#80e3c8"/>
+<text x="361" y="231" fill="#101924" text-anchor="middle" font-size="16">Copy A</text>
+<rect x="437" y="197" width="132" height="55" rx="6" fill="#a8ccff"/>
+<text x="503" y="231" fill="#101924" text-anchor="middle" font-size="16">Accept B</text>
+<rect x="579" y="197" width="132" height="55" rx="6" fill="#80e3c8"/>
+<text x="645" y="231" fill="#101924" text-anchor="middle" font-size="16">Copy B</text>
+<text x="26" y="291" fill="#d8e3ec" text-anchor="start" font-size="16">A and B label the first two replies. Both schedules publish the same dot product (−25,184).</text>
+</g></svg>

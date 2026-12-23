@@ -59,7 +59,7 @@ class Case:
                 and type(self.caps) is tuple and (not self.caps or
                      (len(self.caps)==2 and self.stalls>=0 and
                       all(type(n) is int and 0<=n<=4 for n in self.caps)))
-                and self.sharing in ('','fill','greedy','credit') and (not self.sharing or self.earliest)
+                and self.sharing in ('','fill','greedy','credit','rolling') and (not self.sharing or self.earliest)
                 and -1 <= self.stalls <= 64 and 0 <= self.resets <= 64
                 and (self.resets==0 if self.stalls<0 else self.second_delay>0)
                 and 0 <= self.second_delay <= self.lifetime
@@ -76,6 +76,14 @@ class Case:
                 and 0 <= self.first < self.second <= 63, 'invalid bus stimulus')
 
         require(type(self.data) is tuple,'expected generation tuple')
+        if self.sharing=='rolling':
+            # Check the tight back-to-back acceptance case with the
+            # existing finite game and the two isolated release bounds.
+            from .guarantee import game
+            require(self.echo_delay+self.resets<=self.lifetime and
+                    self.second_delay+self.resets<=self.lifetime and
+                    game(1,self.lifetime,self.echo_delay,self.second_delay,
+                         self.stalls,self.resets)[0], 'insufficient rolling replay lifetime')
         if self.data:
             require(self.shape and len(self.data)==3,'need three shaped generations')
             m,k,n = self.shape
@@ -187,7 +195,7 @@ def predict(case, *, packed=False, slow_read=None):
     copied = False
     sources = []
     pair = {}
-    shared = None
+    shared = Shared(case) if case.sharing=='rolling' else None
     codes = [(1 << case.bits) + bool(case.extra & (1<<a)) for a in range(2*case.tags)]
     fifo = []     # (issue time, physical address), in program order
     bound = None
@@ -302,7 +310,10 @@ def predict(case, *, packed=False, slow_read=None):
                         if case.second_delay:
                             if len(sources)<2:
                                 sources.append((t,key,addr,data))
-                                if len(sources)==2:
+                                if case.sharing=='rolling':
+                                    shared.arm(t)
+                                    pair[len(sources)-1] = key,addr,data
+                                elif len(sources)==2:
                                     if case.sharing:
                                         shared = Shared(case,sources[0][0],t)
                                         turns = (0,1) if shared.order else None
