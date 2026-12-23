@@ -31,13 +31,15 @@ def build(tmp, protected):
         (tmp/'wire.hpp').write_text(wire.replace(guard, 'if (false && held && (prior.tag!=r.tag'))
     stream = (ROOT/'src/stream.hpp').read_text()
     hook = 'const bool old=receive_wire(reply,ready,now);'
+    tap = 'if (observer) observer->ingress(now,false,ready,&reply);'
+    require(stream.count(tap) == 1, 'ingress moved')
     require(stream.count(hook) == stream.count('class Stream {') == 1, 'probe moved')
     state = """
         bool armed=false, prior_hold=false;
         int saved_byte=0;
         const std::string injection=std::getenv("HOLD_MODE");
     """
-    code = """
+    before = """
         const bool match_id=reply.tag==1 && reply.slot==1 && reply.sequence==0;
         auto& byte=reply.lanes.at(0).second;
         if (match_id && armed && injection=="sweep" && prior_hold && !ready)
@@ -48,6 +50,8 @@ def build(tmp, protected):
             byte=saved_byte;
         if (match_id && !armed && prior_hold && ready && injection=="reset")
             byte=byte==127 ? -128 : byte+1;
+    """
+    after = """
         bool old;
         try {
             old=receive_wire(reply,ready,now);
@@ -61,7 +65,8 @@ def build(tmp, protected):
             if (old) saved_byte=byte;
         }
     """
-    source = stream.replace('class Stream {', 'class Stream {'+state).replace(hook, code)
+    source = stream.replace('class Stream {', 'class Stream {'+state)
+    source = source.replace(tap, before+tap).replace(hook, after)
     return compile_probe(tmp, '#include <cstdlib>\n'+source)
 
 

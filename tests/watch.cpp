@@ -9,6 +9,21 @@ using namespace arrayscope;
 // A negative classification is represented by the event name, never
 // by an oracle issue number. Preserve every lane, even on a stalled edge.
 struct Writer final : WireObserver {
+    bool raw=false;
+    void ingress(int t, bool reset, bool ready, const Reply* r) override {
+        if (!raw) return;
+        int mask=0, data[4]={};
+        if (r) for (auto [lane,value]:r->lanes) {
+            if (lane<0 || lane>=4 || (mask & (1<<lane)))
+                throw std::logic_error("invalid ingress lane");
+            mask |= 1<<lane;
+            data[lane]=value;
+        }
+        std::clog<<t<<','<<reset<<','<<(r!=nullptr)<<','<<ready<<','
+                 <<(r?r->tag:0)<<','<<(r?r->slot:0)<<','<<(r?r->sequence:0)<<','<<mask;
+        for (int x:data) std::clog<<','<<x;
+        std::clog<<'\n';
+    }
     void reply(const Reply& r, bool ready, bool dropped) override {
         packet(r,dropped ? (ready ? "drop" : "old") : (ready ? "take" : "hold"));
     }
@@ -78,10 +93,11 @@ static void read_problem(std::istream& in, Problem& p) {
             }
 }
 
-int main() {
+int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
     try {
+        require(argc==1 || (argc==2 && std::string(argv[1])=="--ingress"));
         std::string line;
         while (std::getline(std::cin,line)) {
             Config c;
@@ -208,6 +224,9 @@ int main() {
             }
             const auto plan=schedule(first,c);
             Writer writer;
+            writer.raw=argc==2;
+            if (writer.raw)
+                std::clog<<"edge,reset,valid,ready,tag,slot,seq,mask,d0,d1,d2,d3\n";
             Stream watched(first,c,plan,mode,extra), bare(first,c,plan,mode,extra);
             if (lag_b) {
                 watched.replay_pair(lag_a,lag_b,stalls,resets,earliest,sharing);
@@ -250,6 +269,7 @@ int main() {
             std::cout<<'\n';
         }
     } catch (const std::exception& e) {
+        std::clog.flush();
         std::cerr<<e.what()<<'\n';
         return 2;
     }

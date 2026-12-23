@@ -162,6 +162,8 @@ viewer: build/late build/watch
 	node tests/operands.cjs
 	node tests/holds.cjs
 check: test viewer
+	$(PYTHON) -B examples/ingress_study.py --check
+	$(PYTHON) -B examples/ingress_sweep.py
 	$(PYTHON) -B examples/hold_study.py --check
 	$(PYTHON) -B examples/hold_sweep.py
 	$(PYTHON) -B examples/reused_reply.py --check

@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can the receiver log hide a missing response?
+
+Removing the first stalled offer can leave a plausible history. A [second trace taken before receiver classification](docs/INGRESS.md) catches all 52 single-event edits in a 46-clock example. The event-only stability check catches 26. Compare the [raw samples](examples/ingress_rejected.csv) with the [decoded prefix](examples/ingress_rejected.events) to see why the rejected clock appears in only one of them.
+
 ## What if only the middle clock is wrong?
 
 A response carries −15, then −16, then −15. The first offer and the accepted byte agree in a comparison build. The normal receiver rejects the middle sample before transfer. [Open the response lab](holds.html) from the extracted ZIP or [reproduce all 512 signed-byte trials](docs/HOLDS.md).
@@ -511,6 +515,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Port tests](tests/test_ingress.py) check dropped edges, control bits and rejection prefixes. [Reproduce the comparison](examples/ingress_study.py) and [check the shape panel](examples/ingress_sweep.py).
 - [Hold tests](tests/test_hold.py) check stalled packets through reset and publication. [Compare temporary C++ builds](examples/hold_study.py), [audit complete captures](examples/hold_sweep.py) and [exercise the response lab](tests/holds.cjs).
 - [Reduction tests](tests/test_reduce_reply.py) check cropped inputs, signed products, missing holds and changed transfers. [Rebuild the four captures](examples/reduce_reply.py) with `python3 -B examples/reduce_reply.py --check`.
 - [Witness tests](tests/test_witness.py) cover lost records, damaged IDs and replay. [Audit lane origins](examples/origin_sweep.py) or [run the isolated fault](examples/reused_reply.py).

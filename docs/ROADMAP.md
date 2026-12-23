@@ -334,7 +334,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Response stability](HOLDS.md) compares a stable stale byte, a late change and a one-clock pulse. The guarded receiver and independent monitor reject all 510 changed samples across two multiplier settings. The [offline lab](../holds.html) also covers cancellation during a hold and continuous readiness.
 
-Next, check response stability independently of decoded event names. Capture VALID, READY, reset, ID and lane bytes before receiver classification. Cross-check raw and decoded traces through rejection, cancellation, repeated resets and post-publication copies. Require a failure for a mislabeled READY sample or a missing edge.
+[Raw response capture](INGRESS.md) now records the rejecting edge before classification. The raw comparison catches all 52 synthetic log edits, including the 26 missed by event-only stability. The shape panel agrees across 1,502,882 completed-run clocks.
+
+Next, test common-mode errors. Inject a stable wrong response upstream of both records and use the independent operand coordinates to localize the first incorrect lane. Cover cancelled packets, copies after publication and equal final products. Separate protocol failures from arithmetic effects in the replay.
 
 ## Next experiment — hardware comparison and capture quality
 

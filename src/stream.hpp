@@ -16,6 +16,9 @@ enum class IssueBlock { Credit, Address, Quarantine, Queue };
 
 struct WireObserver {
     virtual ~WireObserver() = default;
+    // Edge, reset, READY and a borrowed payload (nullptr when VALID is low).
+    // Sample before the receiver can reject a packet or assign an event name.
+    virtual void ingress(int, bool, bool, const Reply*) {}
     virtual void reply(const Reply&, bool ready, bool dropped) = 0;
     virtual void duplicate(const Reply&, bool ready) = 0;
     virtual void grant(int, int, int) {}  // registered decision for the next edge
@@ -498,12 +501,16 @@ class Stream {
             if (w>=0) {
                 if (pair.bounded()) pair.sample(w,ready);
                 const auto& copy=pair.packet[w];
+                if (observer) observer->ingress(now,false,ready,&copy);
                 if (!receiver.discard_duplicate(copy,ready,now))
                     throw std::logic_error("paired duplicate escaped receiver");
                 if (observer) observer->duplicate(copy,ready);
                 return;
             }
-            if (pair.bounded() || !ready) return;
+            if (pair.bounded() || !ready) {
+                if (observer) observer->ingress(now,false,ready,nullptr);
+                return;
+            }
         }
         const int target=saved_at+cfg.echo_delay;
         // The gap policy permits one yield per copy. The reservation
@@ -528,6 +535,8 @@ class Stream {
         const bool extra=copy_start>=0 || (!original_held && saved_at>=0 && replay_pending() && now>=target &&
                          (!original || (!yield_turn && target<=due(*it))));
         if (!extra && !original) {
+            if (observer) observer->ingress(now,false,
+                cfg.response_ready[now%cfg.response_ready.size()]=='1',nullptr);
             if (cfg.sample_at=="range") ranges.idle(now);
             return;
         }
@@ -548,6 +557,7 @@ class Stream {
             reply={it->tag,it->slot,{},it->sequence};
             for (const auto& item : it->data) reply.lanes.push_back({item.first,item.second.value});
         }
+        if (observer) observer->ingress(now,false,ready,&reply);
         if ((cfg.echo || pair.delay[0]) && receiver.discard_duplicate(reply,ready,now)) {
             if (!extra) throw std::logic_error("discarded original reply");
             if (observer) observer->duplicate(reply,ready);
@@ -1066,6 +1076,8 @@ class Stream {
         port = Beat{};
         staged = Panels{};
         advance_link(s.cycles);
+        if (observer) observer->ingress(s.cycles,true,
+            cfg.response_ready[s.cycles%cfg.response_ready.size()]=='1',nullptr);
         // Reset wins over a returning packet, a split write and a prefix move.
         // The stack unwind also drops partial lanes, the mesh and resident slots.
         cancelled_issue = pending.issued;

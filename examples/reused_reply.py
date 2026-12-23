@@ -30,14 +30,18 @@ def mutant(tmp):
     # Inject before the consumer and observer. Each Stream has independent state.
     source = (ROOT/'src/stream.hpp').read_text()
     hook = 'const bool old=receive_wire(reply,ready,now);'
+    tap = 'if (observer) observer->ingress(now,false,ready,&reply);'
+    require(source.count(tap) == 1, 'ingress moved')
     state = 'class Stream {'
     require(source.count(hook)==source.count(state)==1,'injection points changed')
-    code = """
+    before = """
         const bool match=reply.tag==1 && reply.slot==1 && reply.sequence==0;
         if (match && armed) {
             reply.lanes.at(0).second=cancelled_byte;
             if (ready) armed=false;
         }
+    """
+    after = """
         const bool old=receive_wire(reply,ready,now);
         if (match && ready && old) {
             armed=true;
@@ -45,7 +49,7 @@ def mutant(tmp):
         }
     """
     changed = source.replace(state,state+' bool armed=false; int cancelled_byte=0;')
-    return compile_probe(tmp, changed.replace(hook,code))
+    return compile_probe(tmp, changed.replace(tap, before+tap).replace(hook, after))
 
 
 def compile_probe(tmp, stream):
