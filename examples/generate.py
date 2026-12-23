@@ -58,6 +58,7 @@ import guarantee_study
 import share_study
 import reuse_study
 import collection_study
+import queue_study
 import directory_view
 import recovery
 
@@ -215,6 +216,7 @@ def outputs():
     yield from share_study.outputs(BINARY)
     yield from reuse_study.outputs(BINARY)
     yield from collection_study.outputs(BINARY)
+    yield from queue_study.outputs(BINARY)
     yield from port_study.outputs(BINARY,preview['../preview.html'])
     for name,table in directory_study.outputs(BINARY,preview['../preview.html']):
         yield name,table

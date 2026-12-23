@@ -316,7 +316,11 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Collection timing](COLLECTION.md) traces the 62 one-PE losses and extends the comparison to a 2 × 2 mesh with four tiles. Both schedules pass the same 2,870 mesh cases. Greedy loses 156, including 12 with equal interrupted read counts. The [viewer](../collection.html) aligns packets by collection order.
 
-Next, vary the phase of the latency windows independently of reset. Check whether equal-count losses persist with a bounded-latency memory queue and keep the current fixed-window cases as regression witnesses. Prioritize the external hardware comparison when a simulator is available.
+## Verified milestone — finite memory bandwidth and request capacity
+
+[Memory link study](QUEUE.md) compares six configurations on 891 common inputs. Doubling width with two entries reduces aggregate Greedy clocks by 6.64% and slows 17 jobs. A byte-stepped reference checks the C++ completion schedule, including service on reset edges.
+
+Next, separate FIFO head blocking from raw bandwidth. Compare with a work-conserving scheduler that selects a ready request only at packet boundaries. Preserve held replies and track the maximum age of cancelled and live requests independently. Keep admission rates visible and retain the 22-clock reversal as a control.
 
 ## Next experiment — hardware comparison and capture quality
 

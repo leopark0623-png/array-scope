@@ -1,4 +1,5 @@
 """Predict the complete tagged bus from the stimulus alone, including idle edges."""
+from collections import deque
 from dataclasses import dataclass
 from itertools import zip_longest
 from .edges import require
@@ -27,11 +28,18 @@ class Case:
     extra: int = 0
     caps: tuple = ()
     mesh: bool = False
+    shift: int = 0
+    depth: int = 0
+    width: int = 0
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
                                                 self.lifetime, self.bits, self.echo_delay,
-                                                self.second_delay, self.stalls, self.resets))
+                                                self.second_delay, self.stalls, self.resets,
+                                                self.shift, self.depth, self.width))
+                and -4<=self.shift<=4
+                and ((self.depth==self.width==0) or (1<=self.depth<=4 and 1<=self.width<=4))
+                and (not (self.depth or self.shift) or (self.mesh and self.pattern=='double'))
                 and type(self.earliest) is bool and (not self.earliest or self.stalls>=0)
                 and type(self.mesh) is bool and (not self.mesh or (self.extra and self.earliest))
                 and type(self.extra) is int and 0<=self.extra<=15
@@ -70,6 +78,10 @@ class Case:
             suffix += f' cap {self.caps[0]} {self.caps[1]}'
         if self.mesh:
             suffix += ' mesh'
+        if self.shift or self.depth:
+            suffix += f' shift {self.shift}'
+        if self.depth:
+            suffix += f' fifo {self.depth} {self.width}'
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
 
 
@@ -125,11 +137,24 @@ def predict(case):
     bound = None
     special = {9:9, 10:9} if case.mesh else {3:3, 4:3}
     if case.pattern == 'double':
-        special.update({20:20, 21:20} if case.mesh else {8:8, 9:8})
+        window = 20+case.shift if case.mesh else 8
+        special.update({window:window,window+1:window})
+    # Only unfinished packets need the serializer. Completed packets
+    # still consume pending capacity until a take or a stale drop.
+    service = deque()
     gen = issued = start = tile = 0
     tiles,result = workload(case.mesh,gen)
     commit = None
     for t in range(4096):
+        if service and service[0][1]<=t:
+            key,release,remaining = service.popleft()
+            n = min(remaining,case.width)
+            yield f'beat {n} {len(pending)}'
+            if remaining>n:
+                service.appendleft((key,release,remaining-n))
+            else:
+                _,addr,data = pending[key]
+                pending[key] = t,addr,data
         if t in (case.first, case.second):
             require(commit is None or t < commit, 'reset after publication')
             if shared and pair:
@@ -228,6 +253,9 @@ def predict(case):
         request = t >= start+loads and issued < cap
         if request and len(fifo) == 2 and case.lifetime:
             yield 'wait credit'
+        if request and len(fifo)<2 and case.depth and len(pending)>=case.depth:
+            yield 'wait queue'
+            request = False
         if request and len(fifo) < 2:
             # Subtract both in-flight packets and completed but uncollected
             # data from the physical address space before choosing a grant.
@@ -252,6 +280,9 @@ def predict(case):
                 due = special[t]+case.delay if t in special else t+1
                 serial[t] = uses[addr] % codes[addr]
                 uses[addr] += 1
+                if case.depth:
+                    service.append((t,due,len(payloads[issued].split())//2))
+                    due = float('inf')
                 pending[t] = due, addr, payloads[issued]
                 fifo.append((t,addr))
                 issued += 1

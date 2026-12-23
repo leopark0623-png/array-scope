@@ -1,0 +1,5 @@
+change,win,tie,loss,worst,before,after,input_before,input_after
+depth1to2,0,578,313,28,115,143,2 37 0101011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 1 fifo 1 4,2 37 0101011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 1 fifo 2 4
+depth2to4,22,802,67,10,106,116,2 13 1111101 12 24 pool double 20 1 11 1 greedy 1 2 extra 9 mesh shift 0 fifo 2 4,2 13 1111101 12 24 pool double 20 1 11 1 greedy 1 2 extra 9 mesh shift 0 fifo 4 4
+width1to2,888,0,3,1,156,157,2 37 1100011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 1 fifo 2 1,2 37 1100011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 1 fifo 2 2
+width2to4,872,2,17,22,120,142,2 37 1010110 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 1 fifo 2 2,2 37 1010110 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh shift 1 fifo 2 4

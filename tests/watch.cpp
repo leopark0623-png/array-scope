@@ -14,8 +14,12 @@ struct Writer final : WireObserver {
     void duplicate(const Reply& r, bool ready) override {
         packet(r,ready ? "discard" : "hold-copy");
     }
+    void beat(int bytes,int occupancy) override {
+        std::cout<<"beat "<<bytes<<' '<<occupancy<<'\n';
+    }
     void blocked(IssueBlock reason) override {
         std::cout<<"wait "<<(reason==IssueBlock::Credit ? "credit" :
+                             reason==IssueBlock::Queue ? "queue" :
                              reason==IssueBlock::Address ? "address" : "reuse")<<'\n';
     }
     void packet(const Reply& r, const char* name) {
@@ -67,6 +71,7 @@ int main() {
             std::istringstream in(line);
             bool earliest=false, mesh=false;
             Sharing sharing=Sharing::reserve;
+            int shift=0,depth=0,width=0;
             int extra=0,cap_a=-1,cap_b=-1;
             int delay,second,lag_a=0,lag_b=0,stalls=-1,resets=0;
             require(bool(in>>c.tags>>delay>>c.response_ready>>c.reset_at>>second));
@@ -119,6 +124,17 @@ int main() {
                     c.copy_width=0;
                     c.recycle=false;
                     in>>std::ws;
+                    if (!in.eof()) {
+                        std::string key;
+                        require(pattern=="double" && bool(in>>key>>shift) &&
+                                key=="shift" && shift>=-4 && shift<=4);
+                        in>>std::ws;
+                        if (!in.eof()) {
+                            require(bool(in>>key>>depth>>width) && key=="fifo" &&
+                                    depth>=1 && depth<=4 && width>=1 && width<=4);
+                            in>>std::ws;
+                        }
+                    }
                 }
             }
             require(policy=="cyclic" || policy=="whole" || policy=="pool");
@@ -135,8 +151,8 @@ int main() {
             c.latency[mesh ? 9 : 3]=delay;
             c.latency[mesh ? 10 : 4]=delay-1;
             if (pattern=="double") {
-                c.latency[mesh ? 20 : 8]=delay;
-                c.latency[mesh ? 21 : 9]=delay-1;
+                c.latency[mesh ? 20+shift : 8]=delay;
+                c.latency[mesh ? 21+shift : 9]=delay-1;
             }
             const auto first=job(0,mesh);
             const std::vector<Problem> retries{job(1,mesh),job(2,mesh)};
@@ -146,6 +162,10 @@ int main() {
             if (lag_b) {
                 watched.replay_pair(lag_a,lag_b,stalls,resets,earliest,sharing);
                 bare.replay_pair(lag_a,lag_b,stalls,resets,earliest,sharing);
+            }
+            if (depth) {
+                watched.limit_link(depth,width);
+                bare.limit_link(depth,width);
             }
             if (cap_a>=0) {
                 watched.cap_interrupted_jobs(cap_a,cap_b);

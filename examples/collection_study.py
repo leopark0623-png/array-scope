@@ -48,7 +48,10 @@ def progress(case,lines):
     fixed = 16+1+9+1 if case.mesh else 2+1+1
     duration = fixed+len(issues)+sum(waits.values())+drain
     require(duration+case.second+1==int(lines[-1].split()[1]),'clock accounting')
-    return collected,actions,[waits['credit'],waits['address'],waits['reuse'],drain]
+    costs = [waits['credit'],waits['address'],waits['reuse'],drain]
+    if case.depth:
+        costs.append(waits['queue'])
+    return collected,actions,costs
 
 
 def compare(binary,mesh):
