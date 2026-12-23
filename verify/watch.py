@@ -26,12 +26,14 @@ class Case:
     sharing: str = ""
     extra: int = 0
     caps: tuple = ()
+    mesh: bool = False
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
                                                 self.lifetime, self.bits, self.echo_delay,
                                                 self.second_delay, self.stalls, self.resets))
                 and type(self.earliest) is bool and (not self.earliest or self.stalls>=0)
+                and type(self.mesh) is bool and (not self.mesh or (self.extra and self.earliest))
                 and type(self.extra) is int and 0<=self.extra<=15
                 and (not self.extra or (self.bits==1 and self.stalls>=0 and not self.caps))
                 and type(self.caps) is tuple and (not self.caps or
@@ -66,6 +68,8 @@ class Case:
             suffix += f' extra {self.extra}'
         if self.caps:
             suffix += f' cap {self.caps[0]} {self.caps[1]}'
+        if self.mesh:
+            suffix += ' mesh'
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
 
 
@@ -73,8 +77,34 @@ def operands(g, i):
     return -128 + 37*i + g, 127 - 19*i - g
 
 
+def workload(mesh,g):
+    """Return (load clocks, packets, flush clocks, store clocks) per tile and flat C."""
+    if not mesh:
+        pairs = [operands(g,i) for i in range(4)]
+        return [(2,[f'0 {a} 1 {b}' for a,b in pairs],0,1)], str(sum(a*b for a,b in pairs))
+
+    # Enumerate operands by reduction index, then group by wavefront.
+    rows = [[(53*i+37*k+g)%256-128 for k in range(8)] for i in range(3)]
+    cols = [[127-(61*j+19*k+g)%256 for k in range(8)] for j in range(3)]
+    result = [sum(a*b for a,b in zip(row,col)) for row in rows for col in cols]
+    tiles = []
+    prev = (None,None)
+    for i,j in ((0,0),(0,2),(2,2),(2,0)):
+        left,right = rows[i:i+2],cols[j:j+2]
+        loads = 2*((i!=prev[0])*len(left)+(j!=prev[1])*len(right))
+        prev = i,j
+        waves = [[] for _ in range(7+max(len(left),len(right)))]
+        for base,panel in ((0,left),(2,right)):
+            for lane,data in enumerate(panel):
+                for k,value in enumerate(data):
+                    waves[k+lane].append(f'{base+lane} {value}')
+        tiles.append((loads,[' '.join(w) for w in waves],
+                      min(len(left),len(right))-1,len(left)*len(right)))
+    return tiles,' '.join(map(str,result))
+
+
 def predict(case):
-    """One heap-free calendar for three dot products on one PE.
+    """Calendar for two interrupted jobs and one complete product.
 
     Requests keyed by issue edge survive resets. Only uncollected reads
     of the current job live in the FIFO. Positive latency and age tie
@@ -93,10 +123,11 @@ def predict(case):
     codes = [(1 << case.bits) + bool(case.extra & (1<<a)) for a in range(2*case.tags)]
     fifo = []     # (issue time, physical address), in program order
     bound = None
-    special = {3:3, 4:3}
+    special = {9:9, 10:9} if case.mesh else {3:3, 4:3}
     if case.pattern == 'double':
-        special.update({8:8, 9:8})
-    gen = issued = start = 0
+        special.update({20:20, 21:20} if case.mesh else {8:8, 9:8})
+    gen = issued = start = tile = 0
+    tiles,result = workload(case.mesh,gen)
     commit = None
     for t in range(4096):
         if t in (case.first, case.second):
@@ -104,7 +135,8 @@ def predict(case):
             if shared and pair:
                 shared.reset()
             gen += 1
-            issued, start, commit = 0, t+1, None
+            issued, start, commit, tile = 0, t+1, None, 0
+            tiles,result = workload(case.mesh,gen)
             bound = None
             fifo.clear()
             yield f'reset {t}'
@@ -113,7 +145,6 @@ def predict(case):
         tail = commit is not None and t >= commit
         if tail and not pending and not pair:
             require(gen == 2, "reset after publication")
-            result = sum(a*b for a,b in (operands(gen,i) for i in range(4)))
             yield f'end {commit} {result}'
             return
 
@@ -134,15 +165,15 @@ def predict(case):
             borrow = choice=='original'
             turn = None if borrow else choice
         if turn is not None:
-            stamp,addr,(a,b) = pair[turn]
+            stamp,addr,data = pair[turn]
             tag,slot = divmod(addr,2)
             name = 'discard' if ready else 'hold-copy'
-            yield f'{name} {tag} {slot} {serial[stamp]} 0 {a} 1 {b}'
+            yield f'{name} {tag} {slot} {serial[stamp]} {data}'
             if ready:
                 del pair[turn]
         elif pending and (not pair or borrow or (case.stalls<0 and ready)):
             key = min(pending, key=lambda i: (pending[i][0], i))
-            due, addr, (a,b) = pending[key]
+            due, addr, data = pending[key]
             tag, slot = divmod(addr,2)
             if due <= t:
                 if key == -1:
@@ -155,14 +186,14 @@ def predict(case):
                 else:
                     live = (key,addr) in fifo
                     name = ('hold','take')[ready] if live else ('old','drop')[ready]
-                yield f'{name} {tag} {slot} {serial[key]} 0 {a} 1 {b}'
+                yield f'{name} {tag} {slot} {serial[key]} {data}'
                 if ready:
                     del pending[key]
                     if key != -1:
                         released[addr,serial[key]] = t
                         if case.second_delay:
                             if len(sources)<2:
-                                sources.append((t,key,addr,(a,b)))
+                                sources.append((t,key,addr,data))
                                 if len(sources)==2:
                                     if case.sharing:
                                         shared = Shared(case,sources[0][0],t)
@@ -175,19 +206,26 @@ def predict(case):
                                         return
                                     pair = dict(zip(turns,(s[1:] for s in sources)))
                         elif case.echo_delay and not copied:
-                            pending[-1] = t+case.echo_delay, addr, (a,b)
+                            pending[-1] = t+case.echo_delay, addr, data
                             serial[-1] = serial[key]
                             copied, presented, deadline = True, False, t+case.lifetime
 
+        loads,payloads,flush,stores = tiles[tile]
         if fifo and fifo[0][0] not in pending:
             head, addr = fifo.pop(0)
             tag, slot = divmod(addr,2)
             yield f'collect {tag} {slot} {serial[head]}'
-            if issued == 4 and not fifo:
-                commit = t+3  # final MAC, store and publication
+            if issued == len(payloads) and not fifo:
+                start = t+1+flush+stores
+                if tile+1 == len(tiles):
+                    commit = start+1
+                else:
+                    tile += 1
+                    issued = 0
+                    loads,payloads,_,_ = tiles[tile]
 
-        cap = case.caps[gen] if gen<len(case.caps) else 4
-        request = t >= start+2 and issued < cap
+        cap = case.caps[gen] if gen<len(case.caps) else len(payloads)
+        request = t >= start+loads and issued < cap
         if request and len(fifo) == 2 and case.lifetime:
             yield 'wait credit'
         if request and len(fifo) < 2:
@@ -214,7 +252,7 @@ def predict(case):
                 due = special[t]+case.delay if t in special else t+1
                 serial[t] = uses[addr] % codes[addr]
                 uses[addr] += 1
-                pending[t] = due, addr, operands(gen,issued)
+                pending[t] = due, addr, payloads[issued]
                 fifo.append((t,addr))
                 issued += 1
                 yield f'issue {tag} {slot} {serial[t]}'

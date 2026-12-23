@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## How can an earlier read cost ten clocks?
+
+Open [Collection timing](collection.html) from the extracted ZIP and choose **Equal reads · 10 clocks lost**. A 2 × 2 mesh issues the same number of reads before reset under both policies. One read crosses a latency boundary and delays the next job. Compare all 35 packet collection times across four tiles. [Walkthrough and full results](docs/COLLECTION.md)
+
 ## Can two more reply IDs help after reset?
 
 With the same Greedy scheduler, increasing the legal reply IDs from eight to ten cut total clocks to publication by **4.30%** across 3,046 additional synthetic jobs. A development case still took one clock longer because reset cancelled a newly issued read. The ten-ID layout needs the same sequence field width as sixteen IDs. [Replay the counterexample](docs/REUSE.md) · [Compare ID budgets](examples/reuse.svg)
@@ -473,6 +477,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Mesh capture tests](tests/test_collection.py) check nine outputs, clipped tiles and interrupted jobs. [Viewer tests](tests/collection.cjs) exercise all 218 paired counterexamples. [Regenerate results](examples/collection_study.py)
 - [ID reuse tests](tests/test_reuse.py) check interrupted jobs, placement and malformed inputs. [Wrap tests](tests/guard.cpp) exercise the expiry edge. [Generate the comparison](examples/reuse_study.py)
 - [Port sharing tests](tests/test_share.py) compare [C++ grants](tests/share.cpp) with an [independent search](verify/share.py) and check packet stability across reset. [Replay checks](tests/share.cjs)
 - [Service tests](tests/test_guarantee.py) compare [C++](tests/guarantee.cpp) with a [finite game](verify/guarantee.py) and replay budget violations and a slowdown. [Results](examples/guarantee.csv)

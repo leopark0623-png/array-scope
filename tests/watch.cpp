@@ -34,7 +34,15 @@ struct Writer final : WireObserver {
     }
 };
 
-static Problem job(int g) {
+static Problem job(int g, bool mesh) {
+    if (mesh) {
+        Problem p{3,8,3,Matrix(3,std::vector<int>(8)),Matrix(8,std::vector<int>(3))};
+        for (int i=0;i<3;++i) for (int k=0;k<8;++k) {
+            p.a[i][k]=(37*k+53*i+g)%256-128;
+            p.b[k][i]=127-(19*k+61*i+g)%256;
+        }
+        return p;
+    }
     return {1,4,1,{{-128+g,-91+g,-54+g,-17+g}},{{127-g},{108-g},{89-g},{70-g}}};
 }
 
@@ -57,7 +65,7 @@ int main() {
             c.credits=2;
             c.resume=c.replace=c.recycle=c.split_words=c.wire=true;
             std::istringstream in(line);
-            bool earliest=false;
+            bool earliest=false, mesh=false;
             Sharing sharing=Sharing::reserve;
             int extra=0,cap_a=-1,cap_b=-1;
             int delay,second,lag_a=0,lag_b=0,stalls=-1,resets=0;
@@ -103,6 +111,15 @@ int main() {
                                 cap_a>=0 && cap_a<=4 && cap_b>=0 && cap_b<=4);
                 }
                 in>>std::ws;
+                if (!in.eof()) {
+                    std::string layout;
+                    require(extra && earliest && bool(in>>layout) && layout=="mesh");
+                    mesh=true;
+                    c.size=2;
+                    c.copy_width=0;
+                    c.recycle=false;
+                    in>>std::ws;
+                }
             }
             require(policy=="cyclic" || policy=="whole" || policy=="pool");
             require(pattern=="single" || pattern=="double");
@@ -113,18 +130,16 @@ int main() {
                     c.response_ready.find_first_not_of("01")==std::string::npos &&
                     c.reset_at>=0 && second>c.reset_at && second<=63);
             c.resets={c.reset_at,second};
-            // The simulator repeats its latency vector. Span the entire
-            // run including quarantine. At most 12 reads plus two copies,
-            // with flight, READY gap and reuse bounded by 64 each.
+            // Shift the slow windows with the longer panel loads.
             c.latency.assign(4096,1);
-            c.latency[3]=delay;
-            c.latency[4]=delay-1;
+            c.latency[mesh ? 9 : 3]=delay;
+            c.latency[mesh ? 10 : 4]=delay-1;
             if (pattern=="double") {
-                c.latency[8]=delay;
-                c.latency[9]=delay-1;
+                c.latency[mesh ? 20 : 8]=delay;
+                c.latency[mesh ? 21 : 9]=delay-1;
             }
-            const auto first=job(0);
-            const std::vector<Problem> retries{job(1),job(2)};
+            const auto first=job(0,mesh);
+            const std::vector<Problem> retries{job(1,mesh),job(2,mesh)};
             const auto plan=schedule(first,c);
             Writer writer;
             Stream watched(first,c,plan,mode,extra), bare(first,c,plan,mode,extra);
@@ -156,7 +171,9 @@ int main() {
                 throw std::logic_error("pair feasibility changed under observation");
             }
             require(out==bare.series(retries) && watched.stats().cycles==bare.stats().cycles);
-            std::cout<<"end "<<watched.stats().cycles<<' '<<out.at(0).at(0)<<'\n';
+            std::cout<<"end "<<watched.stats().cycles;
+            for (const auto& row:out) for (int value:row) std::cout<<' '<<value;
+            std::cout<<'\n';
         }
     } catch (const std::exception& e) {
         std::cerr<<e.what()<<'\n';

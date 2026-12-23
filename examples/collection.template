@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collection timing · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#142f42;background:#eff4f5;font:16px/1.48 system-ui,sans-serif}
+main{max-width:1020px;margin:auto;padding:26px 18px}
+header,.bar,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #b6c9ce;padding-bottom:15px;font-size:.86rem}
+h1{font-size:clamp(1.7rem,4vw,2.6rem);letter-spacing:-.04em;line-height:1.1;margin:26px 0 8px}
+h2{font-size:1.12rem;margin:0}
+p{margin:8px 0 16px}
+a{color:#075968}
+section{background:white;border:1px solid #c4d5da;border-radius:14px;margin-top:16px;padding:20px}
+button,select{background:white;border:1px solid #9ab4be;border-radius:7px;padding:9px;color:inherit;font:inherit;max-width:100%;cursor:pointer}
+button:hover,button:focus-visible{background:#daf0ef}
+button:disabled{opacity:.4;cursor:default}
+label,small,.legend{font-size:.86rem;color:#435e70}
+label{display:grid;gap:4px;font-weight:600}
+.bar{justify-content:flex-start}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;margin:22px 0}
+.metrics div{border-left:3px solid #a8c2c9;padding-left:12px}
+strong{display:block;font-size:1.55rem;font-variant-numeric:tabular-nums}
+#costs,.legend{justify-content:flex-start}
+#costs span{padding:6px 10px;border-radius:6px;background:#eff4f5}
+.late{color:#a03d10}.early{color:#00685c}
+#chart{display:grid;gap:2px;margin:14px 0 2px}
+#chart button{height:160px;position:relative;border:none;border-radius:3px;background:linear-gradient(#f3f6f7 49.5%,#78929d 49.5% 50.5%,#f3f6f7 50.5%);padding:0}
+#chart button[aria-pressed=true]{outline:2px solid #112f44;z-index:1}
+#chart i{position:absolute;left:10%;right:10%;background:currentColor}
+#chart button:hover{box-shadow:inset 0 0 0 1px #143244}
+#bands{display:flex;margin-top:6px}
+#bands span{text-align:center;font-size:.8rem;border-top:3px solid #adc3ce;padding:6px 0}
+#bands span:nth-child(even){border-color:#43617a}
+input{width:100%;accent-color:#0a626a}
+output{display:block;font-weight:650;font-variant-numeric:tabular-nums;margin:10px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#183549;color:white;padding:14px;border-radius:8px}
+@media(max-width:520px){section{padding:12px}main{padding:14px 10px}.bar{gap:7px}#chart{gap:1px}}
+</style>
+<main>
+<header><b>ARRAYSCOPE &nbsp; / &nbsp; RETURN PORT</b><a href="README.md">Project guide</a></header>
+<h1>When does Greedy fall behind?</h1>
+<p>Both schedules have ten reply IDs. Explore only the runs where Greedy published later. Each bar follows one packet collected in program order after the last reset.</p>
+<div class="bar">
+<label>Workload<select id="work"><option value="mesh">2 × 2 mesh · four tiles</option><option value="dot">One PE · dot product</option></select></label>
+<label>Loss filter<select id="filter"><option value="all">All losses</option><option value="lead">Greedy led first</option><option value="same">Equal interrupted reads</option></select></label>
+<label>Case by largest delay<select id="pick"></select></label>
+</div>
+<section>
+<div class="bar"><button id="example">Equal reads · 10 clocks lost</button><button id="flip">Early lead · late finish</button></div>
+<div class="metrics">
+<div><small>Reserve clocks</small><strong id="reserve"></strong></div>
+<div><small>Greedy clocks</small><strong id="greedy"></strong></div>
+<div><small>Extra clocks</small><strong class="late" id="loss"></strong></div>
+<div><small>Pre-reset reads R / G</small><strong id="reads"></strong></div>
+</div>
+<h2>Collection clock difference</h2>
+<div class="legend"><b class="late">↑ Greedy later</b><b class="early">↓ Greedy earlier</b><span id="scale"></span></div>
+<div id="chart"></div><div id="bands"></div>
+<input type="range" id="pos" aria-label="Collection number" min="1" step="1">
+<output id="point" aria-live="polite"></output>
+<div class="bar"><button id="first">First difference</button><button id="late">First lag</button><button id="last">Last collection</button></div>
+<p id="detail"></p>
+<h2>Where the extra clocks appear</h2>
+<p>Greedy minus Reserve across the final job. Tile drain runs from the last issue to the last collection of each tile.</p>
+<div class="bar" id="costs"></div>
+</section>
+<section>
+<h2>Replay both schedules</h2>
+<p>After <code>make build/watch</code>, paste both lines into <code>build/watch</code>. The first uses Reserve.</p>
+<pre id="commands"></pre>
+<small>Synthetic INT8 simulation · Zero-based clocks · <a href="examples/collection.csv">All outcomes</a> · <a href="docs/COLLECTION.md">Method and limitations</a></small>
+</section>
+</main>
+<script type="application/json" id="data">@PANELS@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), panels=JSON.parse(el('data').textContent);
+const signed=v=>v>0?'+'+v:String(v);
+let list,d;
+function point(k){
+  el('pos').value=k+1;
+  el('point').textContent='Packet '+(k+1)+' / '+d.x.length+' · Reserve '+d.x[k]+' · Greedy '+d.y[k]+' · Δ '+signed(d.y[k]-d.x[k]);
+  Array.from(el('chart').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===k)));
+}
+function draw(){
+  d=list[+el('pick').value];
+  for(const [id,value] of Object.entries({reserve:d.a,greedy:d.b,loss:signed(d.b-d.a),reads:d.reads.join(' / ')}))
+    el(id).textContent=String(value);
+  const delta=d.y.map((t,i)=>t-d.x[i]), extent=Math.max(...delta.map(Math.abs));
+  el('scale').textContent='Scale ±'+extent+' clocks';
+  el('chart').style.gridTemplateColumns='repeat('+delta.length+',1fr)';
+  el('chart').innerHTML=delta.map((v,i)=>{
+    const size=46*Math.abs(v)/extent;
+    const label='Packet '+(i+1)+' · '+signed(v)+' clocks';
+    return '<button data-index="'+i+'" aria-label="'+label+'" title="'+label+'"><i class="'+(v>0?'late':'early')+'" style="top:'+(50-(v>0?size:0))+'%;height:'+size+'%"></i></button>';
+  }).join('');
+  el('bands').innerHTML=(delta.length===4?[4]:[9,9,8,9]).map((n,i)=>'<span style="flex:'+n+'">Tile '+(i+1)+'</span>').join('');
+  const event={drop:'accepted a cancelled read',discard:'discarded a duplicate',idle:'had no return offer'}[d.event]||d.event;
+  el('detail').textContent='At clock '+d.x[d.late]+', Reserve collected packet '+(d.late+1)+' while Greedy '+event+'. Greedy collected that packet at '+d.y[d.late]+'.';
+  el('costs').innerHTML=['Credit','Address','ID reuse','Tile drain'].map((s,i)=>'<span>'+s+' '+signed(d.costs[i])+'</span>').join('');
+  el('commands').textContent=d.input.replace(' greedy ',' early ')+'\n'+d.input;
+  el('pos').max=delta.length;
+  point(d.late);
+}
+function reset(){
+  const mesh=el('work').value==='mesh';
+  el('filter').options[2].disabled=!mesh;
+  if(!mesh&&el('filter').value==='same')el('filter').value='all';
+  const f=el('filter').value;
+  list=panels[el('work').value].filter(r=>f==='all'||(f==='lead'?r.y[r.first]<r.x[r.first]:r.reads[0]===r.reads[1]));
+  el('pick').innerHTML=list.map((r,i)=>'<option value="'+i+'">'+(i+1)+' of '+list.length+' · +'+(r.b-r.a)+'</option>').join('');
+  el('pick').value='0';
+  draw();
+}
+el('chart').onclick=e=>{const b=e.target.closest('button');if(b)point(+b.dataset.index)};
+el('pos').oninput=()=>point(+el('pos').value-1);
+el('first').onclick=()=>point(d.first);
+el('late').onclick=()=>point(d.late);
+el('last').onclick=()=>point(d.x.length-1);
+el('work').onchange=el('filter').onchange=reset;
+el('pick').onchange=draw;
+el('example').onclick=()=>{el('work').value='mesh';el('filter').value='same';reset()};
+el('flip').onclick=()=>{el('work').value='dot';el('filter').value='lead';reset()};
+reset();
+</script>
+</html>

@@ -1,0 +1,3 @@
+workload,jobs,rejected,reserve,greedy,win,tie,loss,early,equal_reads,lost,credit,address,reuse,drain
+dot,3046,374,98884,91971,1817,1167,62,44,0,142,-89,-7,280,-42
+mesh,2870,550,378050,377919,416,2298,156,4,12,843,139,0,550,154

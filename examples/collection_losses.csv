@@ -1,0 +1,219 @@
+workload,input,reserve,greedy,reads_r,reads_g,first,delta,late,port,credit,address,reuse,drain
+dot,2 37 0011100 3 11 pool double 20 1 11 1 greedy 4 2 extra 9,28,33,4,5,2,1,2,discard,1,0,0,4
+dot,2 37 1111111 3 11 pool double 20 1 11 1 greedy 0 2 extra 9,23,28,4,5,1,-2,4,idle,-1,0,7,-1
+dot,2 37 111001 6 14 pool single 20 1 11 1 greedy 2 2 extra 9,28,32,5,7,1,-2,3,idle,-2,0,5,1
+dot,2 37 0101100 3 11 pool double 20 1 11 1 greedy 4 2 extra 9,28,32,4,5,2,2,2,discard,2,0,0,2
+dot,2 37 1011111 3 11 pool double 20 1 11 1 greedy 1 2 extra 9,24,28,4,5,1,-2,4,idle,-2,0,7,-1
+dot,2 37 1101111 3 11 pool double 20 1 11 1 greedy 1 2 extra 9,24,28,4,5,1,-3,4,idle,-2,0,7,-1
+dot,2 37 1110111 3 11 pool double 20 1 11 1 greedy 1 2 extra 9,24,28,4,5,1,-3,4,idle,-2,0,7,-1
+dot,2 37 1111011 3 11 pool double 20 1 11 1 greedy 1 2 extra 9,25,29,4,5,1,-4,4,idle,-3,0,8,-1
+dot,2 37 1111101 3 11 pool double 20 1 11 1 greedy 1 2 extra 9,24,28,4,5,1,-2,4,idle,-1,0,7,-2
+dot,2 37 1111110 3 11 pool double 20 1 11 1 greedy 1 2 extra 9,24,28,4,5,1,-2,4,idle,-1,0,7,-2
+dot,2 13 100101 6 14 pool single 20 1 11 1 greedy 3 2 extra 9,33,36,6,7,1,3,1,drop,0,0,2,1
+dot,2 13 111100 6 14 pool single 20 1 11 1 greedy 2 2 extra 9,30,33,6,7,1,1,1,drop,0,-1,2,2
+dot,2 37 1011011 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,26,29,4,5,1,-3,4,idle,-3,0,8,-2
+dot,2 13 1011111 3 11 pool double 20 1 11 1 greedy 1 2 extra 9,24,27,4,5,1,-2,4,drop,-2,0,4,1
+dot,2 37 1100111 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,25,28,4,5,1,-4,4,idle,-3,0,7,-1
+dot,2 37 1101101 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,25,28,4,5,1,-3,4,idle,-3,0,7,-1
+dot,2 37 1101110 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,25,28,4,5,1,-3,4,idle,-2,0,7,-2
+dot,2 13 1101111 3 11 pool double 20 1 11 1 greedy 1 2 extra 9,24,27,4,5,1,-3,4,drop,-2,0,4,1
+dot,2 37 1110011 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,26,29,4,5,1,-5,4,idle,-4,0,8,-1
+dot,2 37 1110101 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,25,28,4,5,1,-3,4,idle,-3,0,7,-1
+dot,2 37 1110110 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,25,28,4,5,1,-3,4,idle,-2,0,7,-2
+dot,2 37 1111001 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,27,30,4,5,1,-6,4,idle,-5,0,9,-1
+dot,2 37 1111010 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,26,29,4,5,1,-4,4,idle,-4,0,8,-1
+dot,2 37 1111100 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,25,28,4,5,1,-2,4,idle,-1,0,7,-3
+dot,2 13 1111111 3 11 pool double 20 1 11 1 greedy 0 2 extra 9,23,26,4,5,1,-2,4,idle,-1,0,4,0
+dot,2 13 010101 6 14 pool single 20 1 11 1 greedy 3 2 extra 9,34,36,6,7,1,2,1,drop,0,-1,3,0
+dot,2 13 011101 6 14 pool single 20 1 11 1 greedy 2 2 extra 9,30,32,6,7,1,2,1,drop,0,-1,2,1
+dot,2 5 011111 6 14 pool single 20 1 11 1 greedy 1 2 extra 9,26,28,5,7,1,-1,4,idle,-1,0,3,0
+dot,2 13 101101 6 14 pool single 20 1 11 1 greedy 2 2 extra 9,30,32,6,7,1,1,1,drop,2,0,0,0
+dot,2 13 110100 6 14 pool single 20 1 11 1 greedy 3 2 extra 9,34,36,6,7,1,2,1,drop,0,0,3,-1
+dot,2 5 111111 6 14 pool single 20 1 11 1 greedy 0 2 extra 9,25,27,5,7,1,-1,4,idle,0,0,2,0
+dot,2 5 0101100 3 11 pool double 20 1 11 1 greedy 4 2 extra 9,32,34,4,5,1,2,1,discard,1,0,0,1
+dot,2 13 0101100 3 11 pool double 20 1 11 1 greedy 4 2 extra 9,32,34,4,5,2,2,2,discard,2,0,0,0
+dot,2 37 1010111 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,26,28,4,5,1,-3,4,idle,-3,0,7,-2
+dot,2 37 1011010 3 11 pool double 20 1 11 1 greedy 3 2 extra 9,27,29,4,5,1,-3,4,idle,-4,0,8,-2
+dot,2 37 1011101 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,26,28,4,5,1,-2,4,idle,-3,0,7,-2
+dot,2 37 1011110 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,26,28,4,5,1,-2,4,idle,-2,0,7,-3
+dot,2 37 1101011 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,27,29,4,5,1,-5,4,idle,-4,0,8,-2
+dot,2 13 1101110 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,25,27,4,5,1,-3,4,drop,-2,0,4,0
+dot,2 37 1110100 3 11 pool double 20 1 11 1 greedy 3 2 extra 9,26,28,4,5,1,-3,4,idle,-4,0,7,-1
+dot,2 13 1110111 3 11 pool double 20 1 11 1 greedy 1 2 extra 9,24,26,4,5,1,-3,4,drop,-2,0,4,0
+dot,2 13 1111101 3 11 pool double 20 1 11 1 greedy 1 2 extra 9,24,26,4,5,1,-2,4,drop,-1,0,4,-1
+dot,2 13 1111110 3 11 pool double 20 1 11 1 greedy 1 2 extra 9,24,26,4,5,1,-2,4,drop,-1,0,4,-1
+dot,2 5 000111 3 11 pool single 20 1 11 1 greedy 3 2 extra 9,30,31,4,5,2,1,2,discard,1,0,0,0
+dot,2 13 000111 3 11 pool single 20 1 11 1 greedy 3 2 extra 9,30,31,4,5,2,1,2,discard,1,0,0,0
+dot,2 37 000111 3 11 pool single 20 1 11 1 greedy 3 2 extra 9,30,31,4,5,2,1,2,discard,1,0,0,0
+dot,2 5 101111 6 14 pool single 20 1 11 1 greedy 1 2 extra 9,26,27,5,7,1,-2,4,idle,-1,0,2,0
+dot,2 37 110001 6 14 pool single 20 1 11 1 greedy 3 2 extra 9,32,33,5,7,1,-4,3,idle,-3,0,7,-3
+dot,2 5 110111 6 14 pool single 20 1 11 1 greedy 1 2 extra 9,26,27,5,7,1,-1,4,idle,-1,0,2,0
+dot,2 13 111000 6 14 pool single 20 1 11 1 greedy 3 2 extra 9,34,35,5,6,1,1,1,discard,-1,-1,6,-3
+dot,2 37 111000 6 14 pool single 20 1 11 1 greedy 3 2 extra 9,33,34,5,6,2,1,2,discard,-4,-1,6,0
+dot,2 37 111001 6 12 pool single 20 1 11 1 greedy 2 2 extra 9,28,29,5,6,1,-3,4,idle,-2,-2,5,0
+dot,2 5 111011 6 14 pool single 20 1 11 1 greedy 1 2 extra 9,27,28,5,7,1,-2,4,idle,-2,0,4,-1
+dot,2 13 111111 6 14 pool single 20 1 11 1 greedy 0 2 extra 9,26,27,6,7,1,-2,4,idle,-1,0,3,-1
+dot,2 5 0011100 3 11 pool double 20 1 11 1 greedy 4 2 extra 9,33,34,4,5,1,1,1,discard,1,0,0,0
+dot,2 13 0011100 3 11 pool double 20 1 11 1 greedy 4 2 extra 9,33,34,4,5,2,1,2,discard,1,0,0,0
+dot,2 5 0110100 3 11 pool double 20 1 11 1 greedy 4 2 extra 9,32,33,4,5,1,1,1,discard,2,0,0,-1
+dot,2 37 1011100 3 11 pool double 20 1 11 1 greedy 3 2 extra 9,27,28,4,5,1,-2,4,idle,-4,0,7,-2
+dot,2 13 1011110 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,26,27,4,5,1,-2,4,drop,-2,0,4,-1
+dot,2 37 1101100 3 11 pool double 20 1 11 1 greedy 3 2 extra 9,27,28,4,5,1,-3,4,idle,-4,0,7,-2
+dot,2 13 1110110 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,25,26,4,5,1,-3,4,drop,-2,0,4,-1
+dot,2 13 1111100 3 11 pool double 20 1 11 1 greedy 2 2 extra 9,25,26,4,5,1,-2,4,drop,-1,0,4,-2
+mesh,2 37 1001001 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,136,147,4,5,6,10,6,idle,1,0,4,6
+mesh,2 13 0011111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,118,4,5,1,3,1,drop,6,0,4,0
+mesh,2 13 0111011 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,107,117,4,5,1,2,1,drop,2,0,7,1
+mesh,2 37 1010001 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,136,146,4,5,6,11,6,idle,5,0,3,2
+mesh,2 13 1011101 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,118,4,5,1,2,1,drop,5,0,4,1
+mesh,2 13 1111011 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,105,115,5,5,1,1,1,drop,1,0,9,0
+mesh,2 13 1111101 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,106,116,4,5,1,1,1,drop,1,0,9,0
+mesh,2 13 0101111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,117,4,5,1,2,1,drop,5,0,5,-1
+mesh,2 13 0110111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,117,4,5,1,2,1,drop,4,0,6,-1
+mesh,2 13 0111111 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,106,115,4,5,1,2,1,drop,1,0,8,0
+mesh,2 37 1010010 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,135,144,4,5,7,7,7,idle,-4,0,12,1
+mesh,2 13 1011011 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,107,116,4,5,1,1,1,drop,3,0,5,1
+mesh,2 13 1011111 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,106,115,4,5,1,1,1,drop,1,0,8,0
+mesh,2 37 1100010 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,135,144,4,5,7,7,7,idle,0,0,7,2
+mesh,2 13 1101011 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,107,116,5,5,1,1,1,drop,3,0,5,1
+mesh,2 13 1101101 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,117,4,5,1,1,1,drop,4,0,5,0
+mesh,2 13 1101111 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,106,115,5,5,1,1,1,drop,2,0,6,1
+mesh,2 13 1110101 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,117,4,5,1,1,1,drop,3,0,5,1
+mesh,2 13 1111001 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,117,4,5,1,1,1,drop,4,0,3,2
+mesh,2 13 1111010 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,107,116,4,5,1,1,1,drop,1,0,8,0
+mesh,2 13 1111111 9 23 pool double 20 1 11 1 greedy 0 2 extra 9 mesh,105,114,5,5,1,1,1,drop,1,0,8,0
+mesh,2 37 110111 12 26 pool single 20 1 11 1 greedy 1 2 extra 9 mesh,119,127,6,8,1,7,1,idle,0,0,10,-2
+mesh,2 13 1001111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,116,4,5,1,1,1,drop,6,0,3,-1
+mesh,2 13 1100111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,116,4,5,1,1,1,drop,2,0,8,-2
+mesh,2 13 1110111 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,107,115,4,5,1,1,1,drop,0,0,9,-1
+mesh,2 13 1111110 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,106,114,4,5,1,1,1,drop,0,0,8,0
+mesh,2 37 111111 12 26 pool single 20 1 11 1 greedy 0 2 extra 9 mesh,117,124,6,8,1,7,1,idle,0,0,7,0
+mesh,2 13 0001111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,115,122,4,5,1,4,1,drop,2,0,6,-1
+mesh,2 37 0001111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,122,129,4,5,7,9,7,idle,-2,0,7,2
+mesh,2 37 0010011 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,135,142,4,5,7,7,7,idle,-2,0,8,1
+mesh,2 13 0010111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,115,122,4,5,1,3,1,drop,4,0,3,0
+mesh,2 37 0010111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,122,129,4,5,7,10,7,idle,0,0,3,4
+mesh,2 13 0011011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,115,122,4,5,1,3,1,drop,2,0,6,-1
+mesh,2 37 0011011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,122,129,4,5,7,10,7,idle,0,0,4,3
+mesh,2 37 0100011 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,135,142,4,5,7,7,7,idle,-1,0,10,-2
+mesh,2 13 0100111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,115,122,4,5,1,2,1,drop,5,0,3,-1
+mesh,2 37 0100111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,122,129,4,5,7,11,7,idle,2,0,0,5
+mesh,2 13 0101011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,115,122,4,5,1,2,1,drop,3,0,6,-2
+mesh,2 37 0101011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,122,129,4,5,7,11,7,idle,2,0,0,5
+mesh,2 13 0110011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,115,122,4,5,1,2,1,drop,2,0,5,0
+mesh,2 37 0110011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,122,129,4,5,7,11,7,idle,2,0,1,4
+mesh,2 13 1001101 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,116,123,4,5,1,3,1,drop,2,0,7,-2
+mesh,2 37 1001101 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,123,130,4,5,6,13,6,idle,0,0,2,5
+mesh,2 37 1001110 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,121,128,4,5,7,9,7,idle,-3,0,6,4
+mesh,2 13 1010101 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,116,123,4,5,1,2,1,drop,3,0,5,-1
+mesh,2 37 1010101 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,123,130,4,5,6,13,6,idle,-1,0,3,5
+mesh,2 37 1010110 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,121,128,4,5,7,10,7,idle,-3,0,6,4
+mesh,2 13 1010111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,109,116,4,5,1,1,1,drop,3,0,4,0
+mesh,2 13 1011001 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,116,123,4,5,1,2,1,drop,2,0,6,-1
+mesh,2 37 1011001 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,123,130,4,5,6,13,6,idle,0,0,2,5
+mesh,2 37 1011010 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,121,128,4,5,7,10,7,idle,-2,0,5,4
+mesh,2 37 1011101 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,118,125,4,5,6,14,6,idle,0,0,2,5
+mesh,2 13 1011110 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,109,116,4,5,1,2,1,drop,4,0,3,0
+mesh,2 37 1011110 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,116,123,4,5,5,1,5,idle,-1,0,5,3
+mesh,2 37 1100001 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,137,144,4,5,6,12,6,idle,-5,0,6,6
+mesh,2 37 1100101 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,124,131,4,5,6,13,6,idle,1,0,0,6
+mesh,2 37 1100110 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,121,128,4,5,7,11,7,idle,-1,0,3,5
+mesh,2 37 1101001 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,124,131,4,5,6,13,6,idle,2,0,-1,6
+mesh,2 37 1101010 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,121,128,4,5,7,11,7,idle,-1,0,2,6
+mesh,2 13 1101110 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,109,116,4,5,1,1,1,drop,3,0,5,-1
+mesh,2 37 1101110 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,116,123,4,5,5,1,5,idle,0,0,3,4
+mesh,2 37 1110001 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,123,130,4,5,6,13,6,idle,3,0,-2,6
+mesh,2 37 1110010 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,121,128,4,5,7,11,7,idle,0,0,0,7
+mesh,2 13 1110110 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,109,116,4,5,1,1,1,drop,2,0,5,0
+mesh,2 37 1110110 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,116,123,4,5,5,1,5,idle,1,0,1,5
+mesh,2 37 1111110 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,114,121,4,5,5,2,5,idle,0,0,5,2
+mesh,2 37 1111111 9 23 pool double 20 1 11 1 greedy 0 2 extra 9 mesh,114,121,5,5,5,3,5,idle,0,0,7,0
+mesh,2 37 100011 12 26 pool single 20 1 11 1 greedy 3 2 extra 9 mesh,134,140,6,7,2,6,2,idle,5,0,-2,3
+mesh,2 37 110001 12 26 pool single 20 1 11 1 greedy 3 2 extra 9 mesh,129,135,7,8,4,5,4,idle,4,0,0,2
+mesh,2 37 110011 12 26 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,124,130,6,8,1,7,1,idle,1,0,7,-2
+mesh,2 37 111011 12 26 pool single 20 1 11 1 greedy 1 2 extra 9 mesh,120,126,6,8,1,7,1,idle,0,0,9,-3
+mesh,2 37 0111111 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,115,121,4,5,5,2,5,idle,0,0,4,2
+mesh,2 37 1011111 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,115,121,4,5,5,2,5,idle,0,0,6,0
+mesh,2 13 1100011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,115,121,4,5,1,1,1,drop,1,0,2,3
+mesh,2 37 1101111 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,115,121,5,5,5,2,5,idle,0,0,6,0
+mesh,2 5 1110000 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,131,137,4,5,1,1,1,drop,-2,0,0,8
+mesh,2 13 1110001 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,116,122,4,5,1,1,1,drop,-2,0,5,3
+mesh,2 13 1110011 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,110,116,4,5,1,1,1,drop,-1,0,5,2
+mesh,2 37 1110101 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,118,124,4,5,6,14,6,idle,-1,0,1,6
+mesh,2 37 1110111 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,115,121,4,5,5,3,5,idle,0,0,6,0
+mesh,2 37 1111001 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,118,124,4,5,6,14,6,idle,-1,0,0,7
+mesh,2 37 1111011 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,115,121,5,5,5,3,5,idle,0,0,6,0
+mesh,2 37 1111101 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,117,123,4,5,6,16,6,idle,0,0,4,2
+mesh,2 13 110011 12 26 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,113,118,5,7,5,1,5,idle,3,0,0,2
+mesh,2 37 0101111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,117,122,4,5,5,1,5,idle,0,0,1,4
+mesh,2 5 0110001 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,131,136,4,5,1,2,1,drop,-1,0,-1,7
+mesh,2 37 0110111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,117,122,4,5,5,1,5,idle,-1,0,1,5
+mesh,2 13 1000111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,116,121,4,5,1,1,1,drop,4,0,4,-3
+mesh,2 13 1001011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,116,121,4,5,1,1,1,drop,3,0,6,-4
+mesh,2 13 1001110 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,116,121,4,5,1,3,1,drop,2,0,9,-6
+mesh,2 37 1001111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,116,121,4,5,5,1,5,idle,-1,0,6,0
+mesh,2 13 1010011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,116,121,4,5,1,1,1,drop,2,0,3,0
+mesh,2 13 1010110 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,116,121,4,5,1,2,1,drop,2,0,8,-5
+mesh,2 37 1010111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,116,121,4,5,5,1,5,idle,-1,0,6,0
+mesh,2 13 1011010 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,116,121,4,5,1,2,1,drop,2,0,5,-2
+mesh,2 37 1011011 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,116,121,4,5,5,2,5,idle,-1,0,6,0
+mesh,2 13 1100101 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,117,122,4,5,1,1,1,drop,2,0,7,-4
+mesh,2 37 1100111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,116,121,4,5,5,1,5,idle,0,0,5,0
+mesh,2 13 1101001 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,117,122,4,5,1,1,1,drop,0,0,8,-3
+mesh,2 37 1101011 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,116,121,5,5,5,2,5,idle,0,0,5,0
+mesh,2 37 1101101 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,119,124,4,5,6,14,6,idle,-2,0,1,6
+mesh,2 13 1110010 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,116,121,4,5,1,1,1,drop,1,0,-1,5
+mesh,2 37 1110011 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,116,121,4,5,5,3,5,idle,0,0,5,0
+mesh,2 37 1111010 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,116,121,4,5,5,2,5,idle,0,0,3,2
+mesh,2 5 010111 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,111,115,4,6,7,2,7,idle,0,0,2,2
+mesh,2 13 010111 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,111,115,4,6,7,2,7,idle,0,0,2,2
+mesh,2 37 010111 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,111,115,4,6,7,2,7,idle,0,0,2,2
+mesh,2 37 0011111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,118,122,4,5,5,1,5,idle,-1,0,2,3
+mesh,2 5 0110010 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,131,135,4,5,1,3,1,drop,6,0,-7,5
+mesh,2 37 0111011 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,117,121,4,5,5,2,5,idle,-1,0,3,2
+mesh,2 5 1010001 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,132,136,4,5,1,1,1,drop,0,0,-4,8
+mesh,2 13 1100110 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,117,121,4,5,1,1,1,drop,0,0,7,-3
+mesh,2 13 1101010 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,117,121,4,5,1,1,1,drop,1,0,4,-1
+mesh,2 5 010011 9 23 pool single 20 1 11 1 greedy 3 2 extra 9 mesh,122,125,4,5,9,3,9,idle,1,0,2,0
+mesh,2 13 010011 9 23 pool single 20 1 11 1 greedy 3 2 extra 9 mesh,122,125,4,5,9,3,9,idle,1,0,2,0
+mesh,2 37 010011 9 23 pool single 20 1 11 1 greedy 3 2 extra 9 mesh,122,125,4,5,9,3,9,idle,1,0,2,0
+mesh,2 5 0010011 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,132,135,4,5,1,1,1,drop,3,0,1,-1
+mesh,2 5 0111011 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,107,110,4,5,9,2,9,idle,2,0,0,1
+mesh,2 5 1010010 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,132,135,4,5,1,2,1,drop,2,0,-2,3
+mesh,2 37 1100011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,121,124,4,5,7,12,7,idle,0,0,3,0
+mesh,2 5 1111011 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,105,108,5,5,8,-2,9,idle,0,0,2,1
+mesh,2 5 011011 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,108,110,4,6,9,1,9,idle,-3,0,5,0
+mesh,2 13 011011 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,108,110,4,6,9,1,9,idle,-3,0,5,0
+mesh,2 37 011011 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,108,110,4,6,9,1,9,idle,-3,0,5,0
+mesh,2 5 101110 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,110,112,4,6,6,2,6,idle,0,0,0,2
+mesh,2 13 101110 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,110,112,4,6,6,2,6,idle,0,0,0,2
+mesh,2 37 101110 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,110,112,4,6,6,2,6,idle,0,0,0,2
+mesh,2 37 110101 12 26 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,123,125,6,7,2,8,2,idle,4,0,-3,1
+mesh,2 5 110110 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,107,109,4,6,9,1,9,idle,-2,0,4,0
+mesh,2 13 110110 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,107,109,4,6,9,1,9,idle,-2,0,4,0
+mesh,2 37 110110 9 23 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,107,109,4,6,9,1,9,idle,-2,0,4,0
+mesh,2 13 111111 12 26 pool single 20 1 11 1 greedy 0 2 extra 9 mesh,108,110,5,7,5,3,5,idle,0,0,2,0
+mesh,2 5 0110111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,110,4,5,9,1,9,idle,-1,0,4,-1
+mesh,2 37 1000111 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,121,123,4,5,7,12,7,idle,-1,0,2,1
+mesh,2 37 1001011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,121,123,4,5,7,12,7,idle,-1,0,4,-1
+mesh,2 13 1010010 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,135,137,4,5,1,2,1,drop,3,0,2,-3
+mesh,2 37 1010011 9 23 pool double 20 1 11 1 greedy 3 2 extra 9 mesh,121,123,4,5,7,12,7,idle,-2,0,6,-2
+mesh,2 5 1011011 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,107,109,4,5,9,2,9,idle,2,0,-1,1
+mesh,2 13 1100010 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,135,137,4,5,1,1,1,drop,6,0,3,-7
+mesh,2 5 1101011 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,107,109,5,5,8,-1,9,idle,1,0,-2,3
+mesh,2 5 1101110 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,107,109,4,5,9,1,9,idle,-1,0,3,0
+mesh,2 5 1110101 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,110,4,5,9,2,9,idle,0,0,2,0
+mesh,2 5 1111001 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,108,110,4,5,9,3,9,idle,1,0,-1,2
+mesh,2 5 1111010 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,107,109,4,5,9,2,9,idle,-1,0,3,0
+mesh,2 37 100111 12 26 pool single 20 1 11 1 greedy 2 2 extra 9 mesh,123,124,6,7,2,6,2,idle,1,0,-1,1
+mesh,2 13 110111 12 26 pool single 20 1 11 1 greedy 1 2 extra 9 mesh,110,111,5,7,5,2,5,idle,0,0,0,1
+mesh,2 5 0101111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,107,108,4,5,9,1,9,idle,0,0,1,0
+mesh,2 5 0111111 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,106,107,4,5,9,1,9,idle,0,0,1,0
+mesh,2 13 1000011 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,135,136,4,5,1,1,1,drop,9,0,0,-8
+mesh,2 37 1000011 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,135,136,4,5,7,7,7,idle,3,0,2,-4
+mesh,2 5 1001111 9 23 pool double 20 1 11 1 greedy 2 2 extra 9 mesh,107,108,4,5,9,1,9,idle,-1,0,1,1
+mesh,2 5 1011111 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,106,107,4,5,9,1,9,idle,0,0,-1,2
+mesh,2 13 1100001 9 23 pool double 20 1 11 1 greedy 4 2 extra 9 mesh,136,137,4,5,1,1,1,drop,13,0,0,-12
+mesh,2 5 1101111 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,106,107,5,5,8,-2,9,idle,0,0,1,0
+mesh,2 5 1111110 9 23 pool double 20 1 11 1 greedy 1 2 extra 9 mesh,106,107,4,5,9,1,9,idle,1,0,-1,1
+mesh,2 5 1111111 9 23 pool double 20 1 11 1 greedy 0 2 extra 9 mesh,105,106,5,5,8,-2,9,idle,0,0,1,0
