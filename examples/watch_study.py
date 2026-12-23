@@ -30,10 +30,10 @@ def capture(binary, cases):
             group = []
             for line in lines:
                 group.append(line)
-                if line.startswith('end '):
+                if line.startswith('end ') or line == 'impossible':
                     break
             quiet = check(case, group)
-            commit = int(group[-1].split()[1])
+            commit = None if group[-1]=='impossible' else int(group[-1].split()[1])
             yield case, commit, quiet, group
         require(next(lines,None) is None, 'extra frames')
 

@@ -1,5 +1,7 @@
 #pragma once
 #include <array>
+#include <algorithm>
+#include <limits>
 #include <string>
 #include <cstdint>
 #include <stdexcept>
@@ -30,6 +32,66 @@ struct Reply {
     int tag, slot;
     std::vector<std::pair<int,int>> lanes;
     int sequence = 0;
+};
+
+// Offline memory-side experiment. Arm after two original transfers.
+// The first offered packet owns the port until a non-reset READY edge.
+// The second only needs an awake edge to meet its first-offer deadline.
+struct PairConflict : std::invalid_argument {
+    PairConflict() : std::invalid_argument("no legal pair of first offers") {}
+};
+
+struct PairReplay {
+    int count=0;
+    std::array<int,2> delay{}, accepted{};
+    int held=-1;
+    std::array<Reply,2> packet{};
+    std::array<bool,2> done{};
+    bool pending() const { return count==2 && (!done[0] || !done[1]); }
+
+    void admit(int bound, const std::string& mask, const std::vector<int>& resets) const {
+        if (mask.empty() || mask.size()>64 || mask.find('1')==std::string::npos ||
+            mask.find_first_not_of("01")!=std::string::npos ||
+            accepted[0]<0 || accepted[1]<=accepted[0] || accepted[1]>std::numeric_limits<int>::max()-65 ||
+            bound<1 || bound>64 || delay[0]<1 || delay[1]<1 ||
+            delay[0]>bound || delay[1]>bound)
+            throw std::invalid_argument("invalid pair schedule");
+        const int arm=accepted[1]+1;
+        const int release[2]={std::max(arm,accepted[0]+delay[0]),accepted[1]+delay[1]};
+        const int end[2]={accepted[0]+bound,accepted[1]+bound};
+        auto awake=[&](int t) {
+            return std::find(resets.begin(),resets.end(),t)==resets.end();
+        };
+        // Try the earliest released packet first, breaking ties by age.
+        // If its hold would make the other miss, try the reverse order.
+        const int first=release[1]<release[0] ? 1 : 0;
+        for (int i : {first,1-first}) {
+            int j=1-i;
+            int t=release[i];
+            while (t<=end[i] && !awake(t)) ++t;
+            if (t>end[i]) continue;
+            while (t<end[j] && (!awake(t) || mask[t%mask.size()]!='1')) ++t;
+            t=std::max(t+1,release[j]);
+            while (t<=end[j] && !awake(t)) ++t;
+            if (t<=end[j]) return;
+        }
+        throw PairConflict();
+    }
+
+    // No calendar access. A has the earlier deadline. Let B go first
+    // only when it can clear before A even becomes eligible.
+    int step(int now,bool ready) {
+        int w=held;
+        if (w<0) {
+            if (!done[0] && now>=accepted[0]+delay[0]) w=0;
+            else if (!done[1] && now>=accepted[1]+delay[1] && (done[0] || ready)) w=1;
+        }
+        if (w>=0) {
+            held=ready ? -1 : w;
+            done[w]=ready;
+        }
+        return w;
+    }
 };
 
 class ReplySlots {

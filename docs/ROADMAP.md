@@ -296,7 +296,11 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Guarded Pool](POOL_GUARD.md) checks one bounded copy through sequence wrap, backpressure and reset. A one-clock violation aliases a fresh request in a receiver-level test. The paired study separates credit, address and reuse stalls. The second bit increased publication time on five of 8,370 pooled inputs with a copy.
 
-Next, test multiple outstanding replay sources and conflicting deadlines on the shared port. Separate impossible first-offer schedules from receiver failures. Preserve the one-copy controls and the strict loss bound. Keep the previous deployment panel for development only.
+## Verified milestone — conflicting copy deadlines
+
+[Two-source replay](PAIR.md) separates impossible fixed prefixes from receiver errors. An exhaustive reference agrees with the C++ selector on 50,220 inputs. A matched pair requires opposite actions at clock 10 despite identical prior bus histories.
+
+Next, quantify which deadlines can be guaranteed when the sender must decide before seeing READY. Start from the two conflicting traces. Separate a fixed sink service guarantee from a sender prediction. Keep the strict loss bound and one-copy controls. Keep the previous deployment panel for development only.
 
 ## Next experiment — hardware comparison and capture quality
 

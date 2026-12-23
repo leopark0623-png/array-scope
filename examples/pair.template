@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope | Two replies, one port</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f5;color:#102f47;font:16px/1.45 "DejaVu Sans",Arial,sans-serif}
+main{max-width:1080px;padding:20px;margin:auto}header,article,aside,section{padding:22px;border-radius:16px;background:white}
+header{background:#102f47;color:white}small{letter-spacing:2px;color:#9be7db;font-weight:700}
+h1{font-size:clamp(25px,4vw,37px);margin:4px 0}h2{font-size:20px;margin:0 0 8px}p{margin:5px 0 14px}
+button{border:1px solid #b6c8d2;background:white;color:#123750;padding:9px 12px;border-radius:7px;cursor:pointer;font:bold 14px "DejaVu Sans",Arial,sans-serif}
+button:focus-visible,input:focus-visible{outline:3px solid #dd711d;outline-offset:2px}
+button[aria-pressed=true]{background:#9cefe0;color:#083f3b}nav,.legend{display:flex;flex-wrap:wrap;margin:-3px}nav button,.legend span{margin:3px}
+section,.grid{display:grid;gap:18px;margin:14px 0}section{grid-template-columns:repeat(3,minmax(0,1fr))}
+label{font-weight:700;font-size:15px}output{float:right;font:700 18px monospace}
+input{display:block;width:100%;margin:10px 0 0;accent-color:#007d74;cursor:pointer}
+.grid{grid-template-columns:1.55fr 1fr;gap:14px}article,aside{min-width:0}
+#map{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;align-items:center;margin:12px 0 14px}
+#map b{text-align:center;font:700 13px monospace}
+#map button{border:0;padding:0;min-width:0;height:34px;font:bold 15px monospace;border-radius:5px}
+#map .selected{outline:2px solid #102f47;outline-offset:0}
+.no{background:#e6edf1;color:#627784}.a{background:#95e5d6;color:#064e43}.b{background:#ffd18d;color:#613509}
+.legend span{font-size:13px;border-radius:6px;padding:4px 8px}#explain{background:#f0f6f8;border-left:4px solid #456d83;padding:12px;margin:18px 0 0}
+#result{font-size:24px;line-height:1.25;color:#00665f;font-weight:700}#record{margin:18px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right}th:first-child,td:first-child{text-align:left}
+th,td{padding:8px 2px;border-bottom:1px solid #dde6ed}code{overflow-wrap:anywhere;font-size:14px;display:block;margin:9px 0}
+.muted,footer{color:#435f71;font-size:14px}footer{padding:0 4px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}main{padding:10px}header,article,aside,section{padding:15px}}
+@media(max-width:590px){section{grid-template-columns:1fr}#map{gap:2px}#map b{font-size:11px}#map button{height:30px;font-size:12px}article{padding:11px}}
+</style></head>
+<body><main>
+<header><small>ARRAYSCOPE / MEMORY RETURNS</small><h1>Two replies, one port</h1>
+<p>Can both duplicates appear on time? A copy can wait for READY after its deadline, but the port stays locked until it transfers.</p>
+<nav id="presets" aria-label="Preset"></nav></header>
+<section>
+<label>Second reset <output id="zv"></output><input id="z" type="range" min="10" max="16"></label>
+<label>Lifetime <output id="kv"></output><input id="k" type="range" min="6" max="12"></label>
+<label>Delay of A <output id="xv"></output><input id="x" type="range" min="1" max="12"></label>
+</section>
+<div class="grid"><article>
+<h2>First offers · A down, B across</h2>
+<p class="muted">Select a cell to test a pair of clocks. Letters mark the first copy on the port. A star marks the simulated choice.</p>
+<div id="map"></div>
+<div class="legend"><span class="a">A first</span><span class="b">B first</span><span class="no">X Unavailable</span></div>
+<div id="explain" aria-live="polite"></div>
+</article><aside>
+<h2>Checked C++ run</h2><p id="result"></p><div id="record"></div>
+<p id="context"></p>
+<p class="muted">The originals transferred at 4 and 9. Both copies arm at 10. B has a one-clock delay. READY is high at 14, 19, 24 and every five clocks thereafter. Reset cancels service for one clock.</p>
+<b>Input for build/watch</b><code id="command"></code>
+</aside></div>
+<footer>441 synthetic captures · one signed INT8 processing element · two read credits · four slots. The map enumerates possible first offers after the same two transfers. It assumes a fixed READY pattern. Only the starred cell has a simulated completion time.</footer>
+</main>
+<script type="application/json" id="data">@DATA@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), captures=JSON.parse(el('data').textContent);
+const presets=[['A must go first',14,12,11],['Move reset back',13,12,11],['No legal order',14,8,8],['B clears first',13,11,11]];
+function reason(a,b,z,k,x){
+ if(a===z||b===z)return 'Reset prevents an offer on clock '+z+'.';
+ if(a<4+x)return 'A becomes available at '+(4+x)+'.';
+ if(a>4+k)return 'A must appear by '+(4+k)+'.';
+ if(b>9+k)return 'B must appear by '+(9+k)+'.';
+ if(a===b)return 'One port cannot present both copies on the same clock.';
+ let t=Math.min(a,b);
+ while(t===z||t%5!==4)t++;
+ const first=a<b?'A':'B';
+ return t>=Math.max(a,b)?first+' locks the port through '+t+'. The next offer must wait until at least '+(t+1)+'.':
+   first+' transfers at '+t+'. The other first offer fits before or on its deadline.';
+}
+function inspect(a,b){
+ const z=+el('z').value,k=+el('k').value,x=+el('x').value;
+ el('explain').textContent='A at '+a+' · B at '+b+' — '+reason(a,b,z,k,x);
+ for(const cell of Array.from(el('map').children))if(cell.dataset.a)
+   cell.classList.toggle('selected',+cell.dataset.a===a&&+cell.dataset.b===b);
+}
+function show(z,k,x){
+ x=Math.min(k,x);
+ el('x').max=k;
+ for(const [id,v] of Object.entries({z,k,x})){el(id).value=v;el(id+'v').textContent=v}
+ el('presets').innerHTML=presets.map(([s,a,b,c],i)=>'<button data-i="'+i+'" aria-pressed="'+(a===z&&b===k&&c===x)+'">'+s+'</button>').join('');
+ const [legal,turns,t]=captures[[z,k,x].join('-')];
+ const choice=(a,b)=>t!==null&&a===turns.A[0]&&b===turns.B[0];
+ let grid='<b>A/B</b>';
+ for(let b=10;b<=21;b++)grid+='<b>'+b+'</b>';
+ for(let a=10;a<=16;a++){
+   grid+='<b>'+a+'</b>';
+   for(let b=10;b<=21;b++){
+     const ok=legal.some(([i,j])=>i===a&&j===b), mark=ok?(a<b?'A':'B'):'X';
+     grid+='<button data-a="'+a+'" data-b="'+b+'" class="'+(ok?mark.toLowerCase():'no')+
+       '" aria-label="A '+a+', B '+b+', '+(ok?mark+' first':'unavailable')+(choice(a,b)?', simulated':'')+'">'+(choice(a,b)?'*':mark)+'</button>';
+   }
+ }
+ el('map').innerHTML=grid;
+ const orders=new Set(legal.map(([a,b])=>a<b?'A':'B'));
+ el('result').textContent=!orders.size?'No legal order':orders.size===2?'Either order works':[...orders][0]+' must go first';
+ el('record').innerHTML=t===null?'Stopped after the second original. No matrix result is counted.':
+   '<table><tr><th>Copy</th><th>Offer</th><th>Due by</th><th>Transfer</th></tr>'+
+   ['A','B'].map(s=>'<tr><td>'+s+'</td><td>'+turns[s][0]+'</td><td>'+(k+(s==='A'?4:9))+'</td><td>'+turns[s][1]+'</td></tr>').join('')+
+   '</table><p>Result -30,728 in '+t+' clocks.</p>';
+ el('context').textContent=legal.length+' legal pairs. A can appear from '+Math.max(10,4+x)+' to '+(4+k)+', B from 10 to '+(9+k)+', excluding reset '+z+'.';
+ el('command').textContent='2 2 00001 5 '+z+' pool double '+k+' 1 '+x+' 1';
+ inspect(t===null?Math.max(10,4+x):turns.A[0],t===null?10:turns.B[0]);
+}
+el('map').onclick=e=>{const d=e.target.dataset;if(d.a)inspect(+d.a,+d.b)};
+el('presets').onclick=e=>{if(e.target.dataset.i!==undefined)show(...presets[e.target.dataset.i].slice(1))};
+for(const id of ['z','k','x'])el(id).oninput=()=>show(+el('z').value,+el('k').value,+el('x').value);
+show(14,12,11);
+</script></body></html>

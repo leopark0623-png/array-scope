@@ -57,7 +57,7 @@ int main() {
             c.credits=2;
             c.resume=c.replace=c.recycle=c.split_words=c.wire=true;
             std::istringstream in(line);
-            int delay,second;
+            int delay,second,lag_a=0,lag_b=0;
             require(bool(in>>c.tags>>delay>>c.response_ready>>c.reset_at>>second));
             in>>std::ws;
             std::string policy="cyclic", pattern="single";
@@ -73,6 +73,13 @@ int main() {
                 c.echo=c.echo_delay ? 1 : 0;
                 in>>std::ws;
             }
+            if (!in.eof()) {
+                require(bool(in>>lag_b) && lag_b>=1 && lag_b<=c.lifetime &&
+                        c.echo_delay && policy=="pool");
+                lag_a=c.echo_delay;
+                c.echo=c.echo_delay=0;
+                in>>std::ws;
+            }
             require(policy=="cyclic" || policy=="whole" || policy=="pool");
             require(pattern=="single" || pattern=="double");
             const auto mode=policy=="pool" ? Allocation::pool :
@@ -83,7 +90,7 @@ int main() {
                     c.reset_at>=0 && second>c.reset_at && second<=63);
             c.resets={c.reset_at,second};
             // The simulator repeats its latency vector. Span the entire
-            // run including quarantine. At most 12 reads plus one copy,
+            // run including quarantine. At most 12 reads plus two copies,
             // with flight, READY gap and reuse bounded by 64 each.
             c.latency.assign(4096,1);
             c.latency[3]=delay;
@@ -97,8 +104,22 @@ int main() {
             const auto plan=schedule(first,c);
             Writer writer;
             Stream watched(first,c,plan,mode), bare(first,c,plan,mode);
+            if (lag_b) {
+                watched.replay_pair(lag_a,lag_b);
+                bare.replay_pair(lag_a,lag_b);
+            }
             watched.observe_wire(writer);
-            const auto out=watched.series(retries);
+            Matrix out;
+            try {
+                out=watched.series(retries);
+            } catch (const PairConflict&) {
+                try { bare.series(retries); }
+                catch (const PairConflict&) {
+                    std::cout<<"impossible\n";
+                    continue;
+                }
+                throw std::logic_error("pair feasibility changed under observation");
+            }
             require(out==bare.series(retries) && watched.stats().cycles==bare.stats().cycles);
             std::cout<<"end "<<watched.stats().cycles<<' '<<out.at(0).at(0)<<'\n';
         }

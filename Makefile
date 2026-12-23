@@ -57,6 +57,9 @@ build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp
 build/wire-test: tests/wire.cpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/wire.cpp -o $@
+build/pair-test: tests/pair.cpp src/wire.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
 build/guard-test: tests/guard.cpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/guard.cpp -o $@
@@ -69,10 +72,11 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/flight-range
 	./build/reserve-test
 	./build/echo-test
+	./build/pair-test
 	./build/guard-test
 	./build/wire-test
 	./build/sink-test
@@ -145,6 +149,7 @@ viewer: build/late
 	node tests/live.cjs
 	node tests/allocation.cjs
 	node tests/pool_guard.cjs
+	node tests/pair.cjs
 check: test viewer
 	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py
@@ -153,4 +158,4 @@ check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

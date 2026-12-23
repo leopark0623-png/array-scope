@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from itertools import zip_longest
 from .edges import require
+from .pair import select
 
 
 @dataclass(frozen=True)
@@ -16,10 +17,14 @@ class Case:
     lifetime: int = 0
     bits: int = 0
     echo_delay: int = 0
+    second_delay: int = 0
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
-                                                self.lifetime, self.bits, self.echo_delay))
+                                                self.lifetime, self.bits, self.echo_delay,
+                                                self.second_delay))
+                and 0 <= self.second_delay <= self.lifetime
+                and (not self.second_delay or (self.echo_delay and self.policy=='pool'))
                 and 0 <= self.bits <= 3 and 0 <= self.echo_delay <= self.lifetime <= 64
                 and ((self.tags == 2 and self.policy != 'whole') if self.lifetime
                      else self.bits == 0)
@@ -35,6 +40,8 @@ class Case:
         suffix = '' if (self.policy,self.pattern) == ('cyclic','single') else f' {self.policy} {self.pattern}'
         if self.lifetime:
             suffix = f' {self.policy} {self.pattern} {self.lifetime} {self.bits} {self.echo_delay}'
+        if self.second_delay:
+            suffix += f' {self.second_delay}'
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
 
 
@@ -56,6 +63,8 @@ def predict(case):
     serial = {}
     released = {}
     copied = False
+    sources = []
+    pair = {}
     modulus = 1 << case.bits
     fifo = []     # (issue time, physical address), in program order
     bound = None
@@ -75,18 +84,26 @@ def predict(case):
             continue
 
         tail = commit is not None and t >= commit
-        if tail and not pending:
+        if tail and not pending and not pair:
             require(gen == 2, "reset after publication")
             result = sum(a*b for a,b in (operands(gen,i) for i in range(4)))
             yield f'end {commit} {result}'
             return
 
-        if pending:
+        ready = case.mask[t % len(case.mask)] == '1'
+        if pair and min(pair)<=t:
+            turn = min(pair)
+            stamp,addr,(a,b) = pair[turn]
+            tag,slot = divmod(addr,2)
+            name = 'discard' if ready else 'hold-copy'
+            yield f'{name} {tag} {slot} {serial[stamp]} 0 {a} 1 {b}'
+            if ready:
+                del pair[turn]
+        elif pending and (not pair or ready):
             key = min(pending, key=lambda i: (pending[i][0], i))
             due, addr, (a,b) = pending[key]
             tag, slot = divmod(addr,2)
             if due <= t:
-                ready = case.mask[t % len(case.mask)] == '1'
                 if key == -1:
                     # First possible service may move past the requested
                     # time because of a reset or an earlier outstanding read.
@@ -102,7 +119,16 @@ def predict(case):
                     del pending[key]
                     if key != -1:
                         released[addr,serial[key]] = t
-                        if case.echo_delay and not copied:
+                        if case.second_delay:
+                            if len(sources)<2:
+                                sources.append((t,key,addr,(a,b)))
+                                if len(sources)==2:
+                                    turns = select(case,sources[0][0],t)
+                                    if turns is None:
+                                        yield 'impossible'
+                                        return
+                                    pair = dict(zip(turns,(s[1:] for s in sources)))
+                        elif case.echo_delay and not copied:
                             pending[-1] = t+case.echo_delay, addr, (a,b)
                             serial[-1] = serial[key]
                             copied, presented, deadline = True, False, t+case.lifetime

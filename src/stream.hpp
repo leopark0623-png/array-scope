@@ -342,6 +342,7 @@ class Stream {
 
     // The memory-side injector saves one transferred packet. No echo bit
     // crosses the wire. Echoes and original packets share one service port.
+    PairReplay pair_replay;
     Reply replay{};
     int transfers=0, saved_at=-1, offered_at=-1, discarded_at=-1;
     int copy_start=-1, max_wait=0;
@@ -349,7 +350,8 @@ class Stream {
     int service_gap=1, resets_seen=0;
     std::vector<std::pair<int,int>> windows;
     bool replay_pending() const {
-        return saved_at>=0 && int(windows.size())<cfg.echo_count;
+        return pair_replay.pending() ||
+               (saved_at>=0 && int(windows.size())<cfg.echo_count);
     }
 
     void reserve_wire(Packet& p) {
@@ -414,6 +416,22 @@ class Stream {
         auto it=std::min_element(memory.begin(),memory.end(),[&](const Packet& a,const Packet& b){
             return std::make_pair(due(a),a.issued)<std::make_pair(due(b),b.issued);
         });
+        // Two independent originals feed a separate injector.
+        // Once armed, only grant spare cycles to originals on READY.
+        // Starting a stalled original would lock a reserved turn.
+        auto& pair=pair_replay;
+        if (pair.pending()) {
+            const bool ready=cfg.response_ready[now%cfg.response_ready.size()]=='1';
+            const int w=pair.step(now,ready);
+            if (w>=0) {
+                const auto& copy=pair.packet[w];
+                if (!receiver.discard_duplicate(copy,ready,now))
+                    throw std::logic_error("paired duplicate escaped receiver");
+                if (observer) observer->duplicate(copy,ready);
+                return;
+            }
+            if (!ready) return;
+        }
         const int target=saved_at+cfg.echo_delay;
         const bool original=it!=memory.end() && due(*it)<=now;
         // The gap policy permits one yield per copy. The reservation
@@ -435,7 +453,7 @@ class Stream {
             : last_copy && (cfg.echo_policy=="alternate" ||
                             (cfg.echo_policy=="slack" && slack));
         // Lock either winner through backpressure, even when slack expires.
-        const bool extra=copy_start>=0 || (!original_held && replay_pending() && now>=target &&
+        const bool extra=copy_start>=0 || (!original_held && saved_at>=0 && replay_pending() && now>=target &&
                          (!original || (!yield_turn && target<=due(*it))));
         if (!extra && !original) {
             if (cfg.sample_at=="range") ranges.idle(now);
@@ -458,7 +476,7 @@ class Stream {
             reply={it->tag,it->slot,{},it->sequence};
             for (const auto& item : it->data) reply.lanes.push_back({item.first,item.second.value});
         }
-        if (cfg.echo && receiver.discard_duplicate(reply,ready,now)) {
+        if ((cfg.echo || pair.delay[0]) && receiver.discard_duplicate(reply,ready,now)) {
             if (!extra) throw std::logic_error("discarded original reply");
             if (observer) observer->duplicate(reply,ready);
             if (cfg.trace) bus.push_back({now,ready?"discard":"hold-copy",reply});
@@ -478,6 +496,12 @@ class Stream {
             if (old) (draining ? tail_drops : drops).push_back({it->issued,now});
             last_copy=false;
             max_wait=std::max(max_wait,now-due(*it));
+            if (pair.delay[0] && pair.count<2) {
+                pair.packet[pair.count]=reply;
+                pair.accepted[pair.count]=now;
+                if (++pair.count==2)
+                    pair.admit(cfg.lifetime,cfg.response_ready,cfg.resets);
+            }
             if (cfg.echo && ++transfers==cfg.echo) {
                 replay=reply;
                 saved_at=now;
@@ -1272,6 +1296,17 @@ public:
                cfg.echo_delay>=1 && cfg.echo_delay<=cfg.lifetime;
     }
 
+    // Offline, two-source replay for the pooled live capture only.
+    void replay_pair(int a,int b) {
+        if (s.cycles || pair_replay.delay[0] || allocation!=Allocation::pool ||
+            cfg.echo || cfg.response_ready.empty() || cfg.response_ready.size()>64 ||
+            cfg.response_ready.find('1')==std::string::npos ||
+            cfg.response_ready.find_first_not_of("01")!=std::string::npos || a<1 || b<1 ||
+            a>cfg.lifetime || b>cfg.lifetime)
+            throw std::invalid_argument("incompatible replay pair");
+        pair_replay.delay={a,b};
+    }
+
     // Attach before series(). The caller owns the observer through drain.
     void observe_wire(WireObserver& sink_port) {
         if (observer || s.cycles || !cfg.wire || cfg.credits!=2 ||
@@ -1331,6 +1366,8 @@ public:
                     service_pair(now,true);
                     if (observer) observer->tick(now,false,true);
                 }
+                if (pair_replay.delay[0] && pair_replay.count<2)
+                    throw std::invalid_argument("need two original transfers");
                 if (cfg.echo && saved_at<0)
                     throw std::invalid_argument("echo index exceeds original transfers");
                 if (deferred!=cfg.defer_issue.size())
