@@ -20,7 +20,7 @@ def batch_run(binary, batch, *flags):
     return p.stdout, p.stderr
 
 
-def inspect(batch, result, packed, counts):
+def inspect(batch, result, packed, counts, *, slow_read=None):
     lead, *raw = result[1].split(HEADER+'\n')
     require(not lead and len(raw)==len(batch), 'bad batch')
     records = iter(result[0].splitlines())
@@ -32,10 +32,10 @@ def inspect(batch, result, packed, counts):
             if line.startswith('end ') or line=='unproven':
                 break
         if events and events[-1]=='unproven':
-            check(c, events, packed=packed)
+            check(c, events, packed=packed, slow_read=slow_read)
             outcomes.append(None)
             continue
-        report = audit(c, [HEADER,*csv.splitlines()], events, packed=packed)
+        report = audit(c, [HEADER,*csv.splitlines()], events, packed=packed, slow_read=slow_read)
         require(not report['first'] and not report['changes'], 'clean mismatch')
         counts['packed_edges' if packed else 'side_edges'] += report['edges']
         outcomes.append(report['publication'])

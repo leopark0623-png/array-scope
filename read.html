@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>READY phase · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f5ef;color:#142d30;font:16px/1.5 system-ui,sans-serif;margin:0}
+main{max-width:1080px;margin:auto;padding:28px 4%}
+header,.controls,.key,.steps{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{justify-content:space-between;border-bottom:1px solid #abbeb8;padding-bottom:12px}
+header b,small,.tag{font:700 12px/1.5 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
+a{color:#075e61}
+h1{letter-spacing:-.045em;line-height:1.05;font-size:clamp(30px,4.2vw,50px);margin:24px 0 8px}
+p{margin:8px 0 16px;max-width:82ch}
+button{border:1px solid #92a7a2;border-radius:7px;background:white;min-height:40px;padding:6px 12px;font:bold 15px monospace;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#123d40;color:white;border-color:#123d40}
+button:focus-visible,input:focus-visible{outline:3px solid #b0501b;outline-offset:2px}
+button:hover{border-color:#123d40}
+.controls{gap:6px;margin-top:22px}
+.tag{margin-right:8px}
+.cards,.detail{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+article{background:white;border:1px solid #d3dcd6;border-radius:10px;padding:12px 18px}
+article strong{font-size:32px;letter-spacing:-.04em;margin-right:6px}
+article span{color:#415b59;font-size:14px}
+#lead{font-weight:680;margin-bottom:12px}
+.scope{background:#122e33;color:#effbf5;border-radius:12px;padding:16px}
+.key{font-size:12px;gap:14px;color:#d4e8e5;margin-bottom:12px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px}
+#scroll{overflow-x:auto;padding-bottom:8px}
+#grid{display:grid;grid-template-columns:90px repeat(21,minmax(23px,1fr));gap:3px;min-width:640px;font:13px/29px monospace}
+.label{background:#122e33;position:sticky;left:0;z-index:1;color:#c3dbd7}
+.cell{color:#e4eeef;background:#214147;text-align:center;border-radius:4px;cursor:pointer}
+.cell:hover{box-shadow:inset 0 0 0 1px #fff}
+.beat{background:#97c5ef;color:#0b2835}.take{background:#6bddbc;color:#0c312a}
+.stall{background:#ffbe82;color:#552400}.copy{background:#d5c3ff;color:#381d53}
+.here{outline:2px solid white;outline-offset:-1px}
+.steps{margin-top:10px}
+.steps button{background:#214147;color:white;min-width:44px}
+output{font:bold 14px monospace;min-width:76px}
+input{flex:1;min-width:70px;accent-color:#6bddbc}
+.detail{font-size:14px;margin:12px 0 0}
+.detail div{border-top:1px solid #547377;padding-top:9px}
+footer{font-size:14px;margin-top:20px;color:#3a5552}
+@media(max-width:540px){main{padding:18px 12px}.tag{width:100%}.controls button{padding:5px 7px}
+article,.scope{padding:10px}.cards{gap:6px}article span{display:block;font-size:13px}.key{gap:7px}}
+</style>
+<main>
+<header><b>ArrayScope / Memory link</b><a href="docs/READ_DELAY.md">Experiment notes</a></header>
+<h1>Can an extra beat save time?</h1>
+<p>Nine reads, one queue slot and a two-byte link. The first read issues at clock 8 and waits 50 clocks. Each later read waits one. Change when the receiver can accept a response.</p>
+<div class="controls" role="group" aria-label="Repeating READY pattern">
+<span class="tag">READY from clock 0</span>
+<button data-mask="1011">1011</button><button data-mask="1101">1101</button><button data-mask="1110">1110</button><button data-mask="0111">0111</button><button data-mask="1">Always 1</button>
+</div>
+<div class="cards"><article><small>Sideband parity</small><div id="sideband"></div></article>
+<article><small>Packed parity</small><div id="packed"></div></article></div>
+<div id="lead" aria-live="polite"></div>
+<section class="scope" aria-label="Link and receiver by clock">
+<div class="key"><span><i class="beat"></i>Link beat</span><span><i class="take"></i>Accepted</span><span><i class="copy"></i>Copy discarded</span><span><i class="stall"></i>Stalled</span><span>Cells show read index 0–8</span></div>
+<div id="scroll"><div id="grid"></div></div>
+<div class="steps"><output id="clock" for="cursor"></output>
+<button id="prev" aria-label="Previous clock">−</button>
+<input id="cursor" type="range" min="58" max="78" value="70" aria-label="Clock">
+<button id="next" aria-label="Next clock">+</button></div>
+<div class="detail" aria-live="polite"><div id="sdetail"></div><div id="pdetail"></div></div>
+</section>
+<footer>
+<p>Try <b>1011</b> at clock <b>70</b>. Both links finish read 5. Sideband must discard a replay first. Packed accepts read 5 immediately. Compare <b>Always 1</b> and <b>1110</b>.</p>
+<p>Timing strip covers clocks 58–78. Publication includes the final compute and store cycles. Both runs produce <code id="result"></code> for a 2 × 8 by 8 × 1 product. These are checked C++ model captures with synthetic inputs. No device measurements.</p>
+</footer></main>
+<script id="samples" type="application/json">{"1011":{"sideband":{"clocks":82,"product":[-25840,-3852],"beats":[[58,0,2],[59,1,2],[60,1,1],[61,2,2],[62,2,1],[64,3,2],[65,3,1],[67,4,2],[68,4,1],[69,5,2],[70,5,1],[72,6,2],[73,6,1],[75,7,2],[76,7,1],[77,8,1]],"responses":[[58,0,"take"],[60,1,"take"],[61,1,"hold-copy"],[62,1,"discard"],[63,2,"take"],[65,3,"hold"],[66,3,"take"],[68,4,"take"],[69,0,"hold-copy"],[70,0,"discard"],[71,5,"take"],[73,6,"hold"],[74,6,"take"],[76,7,"take"],[77,8,"hold"],[78,8,"take"]],"issues":[8,58,60,63,66,68,71,74,76]},"packed":{"clocks":79,"product":[-25840,-3852],"beats":[[58,0,2],[59,0,1],[60,1,2],[61,1,2],[63,2,2],[64,2,2],[65,3,2],[66,3,2],[67,4,2],[68,4,2],[69,5,2],[70,5,2],[71,6,2],[72,6,2],[73,7,2],[74,7,2],[75,8,2]],"responses":[[59,0,"take"],[61,1,"hold"],[62,1,"take"],[63,1,"discard"],[64,2,"take"],[66,3,"take"],[68,4,"take"],[70,5,"take"],[71,0,"discard"],[72,6,"take"],[74,7,"take"],[75,8,"take"]],"issues":[8,59,62,64,66,68,70,72,74]}},"1":{"sideband":{"clocks":77,"product":[-25840,-3852],"beats":[[58,0,2],[59,1,2],[60,1,1],[61,2,2],[62,2,1],[63,3,2],[64,3,1],[65,4,2],[66,4,1],[67,5,2],[68,5,1],[69,6,2],[70,6,1],[71,7,2],[72,7,1],[73,8,1]],"responses":[[58,0,"take"],[60,1,"take"],[61,1,"discard"],[62,2,"take"],[64,3,"take"],[66,4,"take"],[68,5,"take"],[69,0,"discard"],[70,6,"take"],[72,7,"take"],[73,8,"take"]],"issues":[8,58,60,62,64,66,68,70,72]},"packed":{"clocks":78,"product":[-25840,-3852],"beats":[[58,0,2],[59,0,1],[60,1,2],[61,1,2],[62,2,2],[63,2,2],[64,3,2],[65,3,2],[66,4,2],[67,4,2],[68,5,2],[69,5,2],[70,6,2],[71,6,2],[72,7,2],[73,7,2],[74,8,2]],"responses":[[59,0,"take"],[61,1,"take"],[62,1,"discard"],[63,2,"take"],[65,3,"take"],[67,4,"take"],[69,5,"take"],[70,0,"discard"],[71,6,"take"],[73,7,"take"],[74,8,"take"]],"issues":[8,59,61,63,65,67,69,71,73]}},"0111":{"sideband":{"clocks":78,"product":[-25840,-3852],"beats":[[58,0,2],[59,1,2],[60,1,1],[62,2,2],[63,2,1],[64,3,2],[65,3,1],[66,4,2],[67,4,1],[68,5,2],[69,5,1],[70,6,2],[71,6,1],[72,7,2],[73,7,1],[74,8,1]],"responses":[[58,0,"take"],[60,1,"hold"],[61,1,"take"],[62,1,"discard"],[63,2,"take"],[65,3,"take"],[67,4,"take"],[69,5,"take"],[70,0,"discard"],[71,6,"take"],[73,7,"take"],[74,8,"take"]],"issues":[8,58,61,63,65,67,69,71,73]},"packed":{"clocks":78,"product":[-25840,-3852],"beats":[[58,0,2],[59,0,1],[60,1,2],[61,1,2],[62,2,2],[63,2,2],[64,3,2],[65,3,2],[66,4,2],[67,4,2],[68,5,2],[69,5,2],[70,6,2],[71,6,2],[72,7,2],[73,7,2],[74,8,2]],"responses":[[59,0,"take"],[61,1,"take"],[62,1,"discard"],[63,2,"take"],[65,3,"take"],[67,4,"take"],[69,5,"take"],[70,0,"discard"],[71,6,"take"],[73,7,"take"],[74,8,"take"]],"issues":[8,59,61,63,65,67,69,71,73]}},"1101":{"sideband":{"clocks":83,"product":[-25840,-3852],"beats":[[58,0,2],[60,1,2],[61,1,1],[62,2,2],[63,2,1],[65,3,2],[66,3,1],[68,4,2],[69,4,1],[70,5,2],[71,5,1],[73,6,2],[74,6,1],[76,7,2],[77,7,1],[78,8,1]],"responses":[[58,0,"hold"],[59,0,"take"],[61,1,"take"],[62,1,"hold-copy"],[63,1,"discard"],[64,2,"take"],[66,3,"hold"],[67,3,"take"],[69,4,"take"],[70,0,"hold-copy"],[71,0,"discard"],[72,5,"take"],[74,6,"hold"],[75,6,"take"],[77,7,"take"],[78,8,"hold"],[79,8,"take"]],"issues":[8,59,61,64,67,69,72,75,77]},"packed":{"clocks":83,"product":[-25840,-3852],"beats":[[58,0,2],[59,0,1],[60,1,2],[61,1,2],[62,2,2],[63,2,2],[65,3,2],[66,3,2],[68,4,2],[69,4,2],[70,5,2],[71,5,2],[73,6,2],[74,6,2],[76,7,2],[77,7,2],[78,8,2]],"responses":[[59,0,"take"],[61,1,"take"],[62,1,"hold-copy"],[63,1,"discard"],[64,2,"take"],[66,3,"hold"],[67,3,"take"],[69,4,"take"],[70,0,"hold-copy"],[71,0,"discard"],[72,5,"take"],[74,6,"hold"],[75,6,"take"],[77,7,"take"],[78,8,"hold"],[79,8,"take"]],"issues":[8,59,61,64,67,69,72,75,77]}},"1110":{"sideband":{"clocks":77,"product":[-25840,-3852],"beats":[[58,0,2],[59,1,2],[60,1,1],[61,2,2],[62,2,1],[63,3,2],[64,3,1],[65,4,2],[66,4,1],[67,5,2],[68,5,1],[69,6,2],[70,6,1],[71,7,2],[72,7,1],[73,8,1]],"responses":[[58,0,"take"],[60,1,"take"],[61,1,"discard"],[62,2,"take"],[64,3,"take"],[66,4,"take"],[68,5,"take"],[69,0,"discard"],[70,6,"take"],[72,7,"take"],[73,8,"take"]],"issues":[8,58,60,62,64,66,68,70,72]},"packed":{"clocks":84,"product":[-25840,-3852],"beats":[[58,0,2],[59,0,1],[61,1,2],[62,1,2],[63,2,2],[64,2,2],[66,3,2],[67,3,2],[69,4,2],[70,4,2],[71,5,2],[72,5,2],[74,6,2],[75,6,2],[77,7,2],[78,7,2],[79,8,2]],"responses":[[59,0,"hold"],[60,0,"take"],[62,1,"take"],[63,1,"hold-copy"],[64,1,"discard"],[65,2,"take"],[67,3,"hold"],[68,3,"take"],[70,4,"take"],[71,0,"hold-copy"],[72,0,"discard"],[73,5,"take"],[75,6,"hold"],[76,6,"take"],[78,7,"take"],[79,8,"hold"],[80,8,"take"]],"issues":[8,60,62,65,68,70,73,76,78]}}}</script>
+<script>
+const el = id => document.getElementById(id);
+const traces = JSON.parse(el('samples').textContent);
+const names = ['sideband','packed'];
+const words = {take:'accepted', hold:'held', 'hold-copy':'copy held', discard:'copy discarded'};
+let mask = '1011';
+function render(follow=false) {
+  const t = Number(el('cursor').value);
+  const pair = traces[mask];
+  const grid = el('grid');
+  grid.replaceChildren();
+  el('clock').textContent = 'Clock ' + t;
+  el('prev').disabled = t===58;
+  el('next').disabled = t===78;
+  function row(title, item) {
+    const label = document.createElement('div');
+    label.className = 'label';
+    label.textContent = title;
+    grid.append(label);
+    for (let i=58; i<=78; i++) {
+      const [value,kind] = item(i);
+      const cell = document.createElement('div');
+      cell.textContent = value;
+      cell.className = 'cell '+kind+(t===i?' here':'');
+      cell.onclick = () => move(i);
+      grid.append(cell);
+    }
+  }
+  row('Clock', i=>[i,'']);
+  row('READY', i=>[mask[i%mask.length],'']);
+  for (const name of names) {
+    const r = pair[name];
+    const holds = r.responses.filter(a=>a[2].startsWith('hold')).length;
+    el(name).innerHTML = '<strong>'+r.clocks+'</strong> clocks <span>· '+r.beats.length+' beats · '+holds+' held cycles</span>';
+    const label = name==='packed'?'Packed':'Sideband';
+    row(label, i=>{
+      const beat = r.beats.find(a=>a[0]===i);
+      return beat ? [beat[1],'beat'] : ['·',''];
+    });
+    row('Receiver', i=>{
+      const reply = r.responses.find(a=>a[0]===i);
+      if (!reply) return ['·',''];
+      return [reply[1],reply[2]==='take'?'take':reply[2]==='discard'?'copy':'stall'];
+    });
+    const beat = r.beats.find(a=>a[0]===t);
+    const reply = r.responses.find(a=>a[0]===t);
+    const link = beat ? 'Read '+beat[1]+' issued at '+r.issues[beat[1]]+', sending '+beat[2]+(beat[2]===1?' byte':' bytes') : 'Link idle';
+    const rx = reply ? 'Read '+reply[1]+' '+words[reply[2]] : 'Receiver idle';
+    el(name==='packed'?'pdetail':'sdetail').innerHTML = '<b>'+label+'</b><br>'+link+'. '+rx+'.';
+  }
+  const d = pair.packed.clocks-pair.sideband.clocks;
+  el('lead').textContent = d===0?'Both publish together.':(d>0?'Sideband':'Packed')+' publishes '+Math.abs(d)+(Math.abs(d)===1?' clock':' clocks')+' earlier.';
+  el('result').textContent = '['+pair.sideband.product.join(', ')+']';
+  document.querySelectorAll('[data-mask]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.mask===mask)));
+  const sc = el('scroll');
+  const x = grid.querySelector('.here').getBoundingClientRect().left-sc.getBoundingClientRect().left;
+  if (follow || x<92 || x>sc.clientWidth-32) sc.scrollLeft += x-sc.clientWidth/2;
+}
+function move(t) { el('cursor').value = t; render(); }
+el('prev').onclick = () => move(Number(el('cursor').value)-1);
+el('next').onclick = () => move(Number(el('cursor').value)+1);
+el('cursor').oninput = () => render();
+document.querySelectorAll('[data-mask]').forEach(b=>b.onclick = () => { mask=b.dataset.mask; render(); });
+render(true);
+</script>
+</html>

@@ -10,6 +10,9 @@ using namespace arrayscope;
 // by an oracle issue number. Preserve every lane, even on a stalled edge.
 struct Writer final : WireObserver {
     bool raw=false;
+    void latency(int ordinal, int delay) override {
+        std::cout<<"latency "<<ordinal<<' '<<delay<<'\n';
+    }
     void ingress(int t, bool reset, bool ready, const Reply* r) override {
         if (!raw) return;
         int mask=0, data[4]={};
@@ -98,9 +101,17 @@ int main(int argc, char** argv) {
     std::cin.tie(nullptr);
     try {
         bool raw=false, protect=false, packed=false;
+        int slow=-1;
         for (int i=1;i<argc;++i) {
             const std::string flag=argv[i];
             if (flag=="--ingress" && !raw) raw=true;
+            else if (flag=="--slow-read" && slow<0 && i+1<argc) {
+                const std::string arg=argv[++i];
+                const auto end=arg.data()+arg.size();
+                auto parsed=std::from_chars(arg.data(),end,slow);
+                require(arg.find_first_not_of("0123456789")==std::string::npos &&
+                        parsed.ec==std::errc{} && parsed.ptr==end && slow>=0 && slow<65536);
+            }
             else if (!protect && (flag=="--sideband" || flag=="--packed")) {
                 protect=true;
                 packed=flag=="--packed";
@@ -247,6 +258,11 @@ int main(int argc, char** argv) {
                     watched.separate_rows();
                     bare.separate_rows();
                 }
+            }
+            if (slow>=0) {
+                require(shaped);
+                watched.delay_read(slow,delay);
+                bare.delay_read(slow,delay);
             }
             if (protect) {
                 watched.protect_link(packed);

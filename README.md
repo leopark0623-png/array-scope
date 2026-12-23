@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can an extra beat save three clocks?
+
+[Change the READY pattern](read.html) while keeping each read's source delay fixed. Packed parity takes 17 beats to sideband's 16. With a continuously ready receiver it costs one extra clock. With READY repeating 1011 it finishes three clocks earlier. At clock 70, only one receiver can accept read 5. [Follow the replay and reproduce the controlled comparison](docs/READ_DELAY.md).
+
 ## When can three extra transfers finish earlier?
 
 With a three-byte link, carrying parity in the packet takes 12 beats instead of 9. In one synthetic latency window this moves a read past a long delay, cutting publication time from 86 to 31 clocks. Moving the window two clocks earlier reverses the result. [Compare the two schedules](docs/PARITY.md) and [inspect the timing sweep](examples/parity.svg).
@@ -523,6 +527,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Read delay tests](tests/test_read_delay.py) cover matched service, interrupted bank spills and malformed records. Run `make read-delay` for the [paired sweep](examples/read_panel.py) and `node tests/read.cjs` for the offline controls.
 - [Link parity tests](tests/test_parity.py) cover scheduling, control flags and trace validation. Run `make parity` for the [fault and cost study](examples/parity_study.py) and use the [paired panel](examples/parity_panel.py) for broader timing checks.
 - [Source tests](tests/test_source_bytes.py) check tile-specific operand reads and dot-product reconstruction. [Rebuild the captures](examples/source_study.py) and [test the replay controls](tests/source.cjs).
 - [Port tests](tests/test_ingress.py) check dropped edges, control bits and rejection prefixes. [Reproduce the comparison](examples/ingress_study.py) and [check the shape panel](examples/ingress_sweep.py).

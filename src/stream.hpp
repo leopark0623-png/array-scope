@@ -26,6 +26,7 @@ struct WireObserver {
     virtual void beat(int, int) {}  // payload bytes and occupied entries before service
     virtual void blocked(IssueBlock reason) = 0;
     virtual void collect(int tag, int slot, int sequence) = 0;
+    virtual void latency(int, int) {}  // logical read and source delay
     virtual void issue(int tag, int slot, int sequence) = 0;
     virtual void tick(int clock, bool reset, bool tail) = 0;
 };
@@ -232,6 +233,7 @@ class Stream {
         int tag = 0, slot = -1, sequence = 0;
         int begin_link = -1, end_link = -1;
         unsigned parity = 0; // indexed by physical lane
+        int fixed_delay = 0; // survives cancellation and subsequent job changes
         bool valid() const { return !data.empty(); }
     };
     Packet pending, stale;
@@ -242,7 +244,9 @@ class Stream {
         if (oldest_ready) return std::numeric_limits<int>::max();
         return source_due(p);
     }
+    int slow_read = -1, read_delay = 1, next_read = 0;
     int source_due(const Packet& p) const {
+        if (p.fixed_delay) return p.issued + p.fixed_delay;
         return p.issued + (cfg.latency.empty() ? 1 : cfg.latency[p.issued%cfg.latency.size()]);
     }
     int cancelled_issue = -1, cancelled_suffix = 0, cancelled_prefix = 0;
@@ -443,6 +447,12 @@ class Stream {
         p.sequence=receiver.sequence(p.tag,p.slot);
         if (cfg.sample_at=="range") ranges.issue(p.tag,p.slot,s.cycles);
         if (queue_full()) throw std::logic_error("memory queue overflow");
+        // Only accepted reservations advance the job's logical read index.
+        if (slow_read>=0) {
+            p.fixed_delay=next_read==slow_read ? read_delay : 1;
+            if (observer) observer->latency(next_read,p.fixed_delay);
+            ++next_read;
+        }
         if (queue_depth && !oldest_ready) {
             // Sources become available at source_due(p). A later source may
             // have to wait for the head. Packets never share a beat.
@@ -710,6 +720,7 @@ class Stream {
     }
 
     void cancel_pair() {
+        next_read=0;
         pair_replay.interrupt();
         predictor = Predictor{};
         if (cfg.wire) receiver.cancel();
@@ -1467,6 +1478,16 @@ public:
         link_bytes=bytes;
         oldest_ready=ready_first;
         timing=mode;
+    }
+
+    // Replace the clock calendar with a single slow source read per job.
+    // The serializer, replay logic and receiver still advance in real cycles.
+    void delay_read(int index, int clocks) {
+        if (s.cycles || !queue_depth || slow_read>=0 || index<0 || index>=65536 ||
+            clocks<2 || clocks>64)
+            throw std::invalid_argument("invalid logical read delay");
+        slow_read=index;
+        read_delay=clocks;
     }
 
     // Opt in after limit_link() and before the first edge. The checker

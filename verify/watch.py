@@ -168,7 +168,7 @@ def workload(mesh,g,shape=(),skew=0,data=()):
     return tiles,' '.join(map(str,result))
 
 
-def predict(case, *, packed=False):
+def predict(case, *, packed=False, slow_read=None):
     """Calendar for two interrupted jobs and one complete product.
 
     Requests keyed by issue edge survive resets. Only uncollected reads
@@ -178,6 +178,8 @@ def predict(case, *, packed=False):
     # A copy is another calendar event. Key -1 wins due-time ties but
     # never consumes storage, enters the FIFO or starts another timer.
     require(not packed or case.depth, 'packed parity needs a finite link')
+    require(slow_read is None or (case.shape and type(slow_read) is int and
+                                  0 <= slow_read < 65536), 'bad logical read')
     pending = {}
     uses = [0]*(2*case.tags)
     serial = {}
@@ -358,7 +360,14 @@ def predict(case, *, packed=False):
                 tag, slot = divmod(addr,2)
                 if case.policy == 'whole':
                     bound = tag
-                due = special[t]+case.delay if t in special else t+1
+                if slow_read is None:
+                    due = special[t]+case.delay if t in special else t+1
+                else:
+                    # Reconstruct the position from the matrix work plan.
+                    ordinal = issued + sum(len(row[1]) for row in tiles[:tile])
+                    delay = case.delay if ordinal == slow_read else 1
+                    due = t + delay
+                    yield f'latency {ordinal} {delay}'
                 serial[t] = uses[addr] % codes[addr]
                 uses[addr] += 1
                 if case.depth:
@@ -376,10 +385,10 @@ def predict(case, *, packed=False):
     raise ValueError('bus failed to drain')
 
 
-def check(case, lines, *, packed=False):
+def check(case, lines, *, packed=False, slow_read=None):
     """Consume an iterator of lines for one job series. Fail at the first divergence."""
     t = 0
-    for want, got in zip_longest(predict(case, packed=packed), lines):
+    for want, got in zip_longest(predict(case, packed=packed, slow_read=slow_read), lines):
         if want != got:
             raise ValueError(f'{case.line().strip()} clock {t}: expected {want}, observed {got}')
         if want.startswith(('tick ', 'reset ', 'tail ')):

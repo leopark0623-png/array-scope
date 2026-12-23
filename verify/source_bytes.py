@@ -43,13 +43,13 @@ def products(c, values):
     return results, changes, terms
 
 
-def audit(c, raw, events, *, packed=False):
+def audit(c, raw, events, *, packed=False, slow_read=None):
     """Require a complete, protocol-correct shaped trace. Isolate data failures."""
     raw, events = list(raw), list(events)
     require(c.shape and c.second_delay, 'expected shaped paired replay')
     edges = crosscheck(c, raw, events)
     samples = decode(raw)
-    ref = list(predict(c, packed=packed))
+    ref = list(predict(c, packed=packed, slow_read=slow_read))
     require(ref[-1].startswith('end ') and len(events) == len(ref), 'incomplete schedule')
     commit = int(ref[-1].split()[1])
     values, faults = {}, []
@@ -96,6 +96,7 @@ def main():
     parser.add_argument('--case', help='select a stored capture from a study file')
     parser.add_argument('raw', type=Path, nargs='?')
     parser.add_argument('events', type=Path, nargs='?')
+    parser.add_argument('--slow-read', type=int, help='zero-based slow source read in each job')
     parser.add_argument('--packed', action='store_true', help='parity on the data link')
     args = parser.parse_args()
     try:
@@ -103,11 +104,11 @@ def main():
         if args.case:
             require(not args.raw and not args.events, 'unexpected trace files')
             case = doc[args.case]
-            report = audit(parse(case['stimulus']), case['raw'], case['events'], packed=args.packed)
+            report = audit(parse(case['stimulus']), case['raw'], case['events'], packed=args.packed, slow_read=args.slow_read)
         else:
             require(args.raw and args.events, 'supply both raw CSV and event log')
             report = audit(parse(doc['stimulus']), args.raw.read_text().splitlines(),
-                           args.events.read_text().splitlines(), packed=args.packed)
+                           args.events.read_text().splitlines(), packed=args.packed, slow_read=args.slow_read)
     except (ValueError, KeyError, TypeError, OSError) as error:
         parser.error(str(error))
     print(json.dumps(report, indent=2))

@@ -340,7 +340,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Link parity](PARITY.md) checks data before classification and compares sideband wires against packet packing. Both modes caught 1,665 single-bit faults each. Even changes in one byte and whole-word substitutions show the protection boundary. The [timing sweep](../examples/parity.svg) shows why fixed issue windows can invert performance.
 
-Next, separate link overhead from the issue-time latency assumption. Compare the current calendar to delays indexed by logical read, with the same operand layout, job and tile. Verify which requests receive a delay across reset and queue stalls. Test whether the observed timing inversions survive equal per-request service times.
+[Matched read latency](READ_DELAY.md) removes the window advantage in the nine-read example. The [READY explorer](../read.html) shows a different inversion from replay contention. Of 14,101 pairs with two publication times, three favored packing. All three had periodic backpressure.
+
+Next, examine the 8,219 excluded pairs. For a short unproven replay, compare the controller with an independent exhaustive search over legal READY and reset continuations. Distinguish lack of a controller guarantee from an unavoidable missed deadline. Save a minimal trace and verify the boundary with the C++ probe.
 
 ## Next experiment — hardware comparison and capture quality
 
