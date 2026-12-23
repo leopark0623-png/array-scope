@@ -13,7 +13,7 @@ from verify.ingress import HEADER, compare
 from verify.watch import check
 
 
-def sweep(binary):
+def sweep(binary, checker=compare):
     panel = iter(cases())
     counts = Counter()
     while batch := list(islice(panel, 32)):
@@ -33,7 +33,7 @@ def sweep(binary):
                 counts['unproven'] += 1
                 continue
             raw = [HEADER, *trace.splitlines()]
-            counts['edges'] += compare(c, raw, events)
+            counts['edges'] += checker(c, raw, events)
             counts['completed'] += 1
             counts['idle'] += sum(row.split(',', 3)[1:3] == ['0', '0'] for row in raw[1:])
             counts['tail'] += sum(line.startswith('tail ') for line in events)

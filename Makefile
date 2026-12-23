@@ -161,7 +161,9 @@ viewer: build/late build/watch
 	node tests/oldest.cjs
 	node tests/operands.cjs
 	node tests/holds.cjs
+	node tests/source.cjs
 check: test viewer
+	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py
 	$(PYTHON) -B examples/hold_study.py --check

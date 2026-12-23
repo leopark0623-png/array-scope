@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Trace a wrong byte</title>
+<style>
+*{box-sizing:border-box}
+body{background:#101a26;color:#f4f6fa;font:16px/1.55 system-ui,sans-serif;margin:0 auto;padding:clamp(14px,4vw,48px);max-width:980px}
+h1{font-size:clamp(27px,5vw,44px);letter-spacing:-.045em;margin:.28em 0}
+h2{font-size:1.12rem;margin:0 0 12px}
+small,label,th{color:#abc1d2}
+header{color:#80e7c9;font-weight:700;letter-spacing:.12em;font-size:.81rem}
+section{border:1px solid #344657;background:#172535;padding:clamp(14px,3vw,24px);border-radius:14px;margin:18px 0}
+select,button{font:inherit;background:#20364a;border:1px solid #527288;color:inherit;border-radius:7px;padding:9px 12px;cursor:pointer;max-width:100%}
+button[aria-pressed=true]{background:#80e7c9;color:#122538}
+select:focus-visible,button:focus-visible{outline:3px solid #ffcd84;outline-offset:2px}
+#steps{display:flex;gap:8px;flex-wrap:wrap}
+#byte,#result{font:600 clamp(17px,3vw,23px)/1.6 monospace;overflow-wrap:anywhere;color:#ffcd84;margin:15px 0 4px}
+#result{color:#80e7c9}
+table{border-collapse:collapse;width:100%;font:15px/1.6 monospace;white-space:nowrap}
+td,th{padding:8px 12px 8px 0;text-align:left;border-bottom:1px solid #344657}
+.scroll{overflow:auto}
+p{margin:.5em 0 1em}
+</style>
+<header>ARRAYSCOPE &nbsp; / &nbsp; MEMORY VERIFICATION</header>
+<h1>Can a correct answer hide a wrong read?</h1>
+<p>Both capture channels agree in all five replays. Follow a wrong byte from its request to the final dot product.</p>
+<label for="mode">Experiment &nbsp;</label>
+<select id="mode">
+<option value="balance">Two errors cancel</option>
+<option value="tail">Late copy</option>
+<option value="reset">Interrupted read</option>
+<option value="reuse">Reused ID</option>
+<option value="split">Bank conflict</option>
+</select>
+<section>
+<h2>1 &nbsp; Explore mismatched samples</h2>
+<div id="steps"></div>
+<div aria-live="polite">
+<div id="byte"></div>
+<div id="location"></div>
+</div>
+</section>
+<section aria-live="polite">
+<h2>2 &nbsp; Check the complete run</h2>
+<p id="reason"></p>
+<div class="scroll">
+<table id="terms">
+<thead><tr><th>Output</th><th>k index</th><th>Expected</th><th>Received</th><th>Δ</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+<div id="result"></div>
+<div id="status"></div>
+</section>
+<small>Synthetic C++ captures · Zero-based indices · INT8 operands · Row-major output · Only changed input pairs are listed. Repeated samples of one read count once in each affected dot product.</small>
+<script type="application/json" id="data">@REPORTS@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const runs=JSON.parse(el('data').textContent);
+const notes={
+ balance:'Two wrong A values change two terms of the same dot product. The changes sum to zero.',
+ tail:'The replay bank returns a corrupt copy after the output is published. It is discarded before computation.',
+ reset:'Resets at clocks 6 and 7 cancel the stalled read. Neither its return nor its later copy feeds the final job.',
+ reuse:'A reused wire ID belongs to a new read. The second tile gets the wrong A value while the first tile stays intact.',
+ split:'A bank collision defers one lane. The new byte feeds two output columns with different signs.'
+};
+function render(){
+ const name=el('mode').value, run=runs[name], steps=el('steps');
+ steps.replaceChildren();
+ function select(i){
+   const s=run.samples[i];
+   Array.from(steps.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+   el('byte').textContent=s.matrix+'['+s.row+','+s.col+']   '+s.expected+' → '+s.observed;
+   el('location').textContent='Job '+s.job+' · issued '+s.issued+' · lane '+s.lane+' · tile ['+s.tile+'] · '+(s.tail?'after publication':'before publication');
+ }
+ run.samples.forEach((s,i)=>{
+   const b=document.createElement('button');
+   b.textContent=s.edge+' · '+s.event;
+   b.onclick=()=>select(i);
+   steps.append(b);
+ });
+ select(0);
+ el('reason').textContent=notes[name];
+ el('terms').hidden=!run.terms.length;
+ el('rows').replaceChildren();
+ for(const t of run.terms){
+   const tr=document.createElement('tr');
+   for(const field of ['C['+t.row+','+t.col+']',t.q,t.expected.join(' × '),t.received.join(' × '),(t.delta>0?'+':'')+t.delta]){
+     const td=document.createElement('td');
+     td.textContent=String(field);
+     tr.append(td);
+   }
+   el('rows').append(tr);
+ }
+ el('result').textContent='C = ['+run.product.join(', ')+']';
+ el('status').textContent='Published at clock '+run.publication+' · '+run.changes.length+' changed output entries';
+}
+el('mode').onchange=render;
+render();
+</script>
+</html>

@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can two wrong reads still produce 14?
+
+Changing [3, 4] to [4, 3] leaves the dot product with [2, 2] unchanged. [Explore the offline replay](source.html) to see which reads changed and how their errors cancel. In a separate [single-bit study](docs/SOURCE_BYTES.md), the checker located all 1,480 injected faults. The final matrix stayed correct in 472 runs.
+
 ## Can the receiver log hide a missing response?
 
 Removing the first stalled offer can leave a plausible history. A [second trace taken before receiver classification](docs/INGRESS.md) catches all 52 single-event edits in a 46-clock example. The event-only stability check catches 26. Compare the [raw samples](examples/ingress_rejected.csv) with the [decoded prefix](examples/ingress_rejected.events) to see why the rejected clock appears in only one of them.
@@ -515,6 +519,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Source tests](tests/test_source_bytes.py) check tile-specific operand reads and dot-product reconstruction. [Rebuild the captures](examples/source_study.py) and [test the replay controls](tests/source.cjs).
 - [Port tests](tests/test_ingress.py) check dropped edges, control bits and rejection prefixes. [Reproduce the comparison](examples/ingress_study.py) and [check the shape panel](examples/ingress_sweep.py).
 - [Hold tests](tests/test_hold.py) check stalled packets through reset and publication. [Compare temporary C++ builds](examples/hold_study.py), [audit complete captures](examples/hold_sweep.py) and [exercise the response lab](tests/holds.cjs).
 - [Reduction tests](tests/test_reduce_reply.py) check cropped inputs, signed products, missing holds and changed transfers. [Rebuild the four captures](examples/reduce_reply.py) with `python3 -B examples/reduce_reply.py --check`.

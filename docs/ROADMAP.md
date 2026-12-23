@@ -336,7 +336,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Raw response capture](INGRESS.md) now records the rejecting edge before classification. The raw comparison catches all 52 synthetic log edits, including the 26 missed by event-only stability. The shape panel agrees across 1,502,882 completed-run clocks.
 
-Next, test common-mode errors. Inject a stable wrong response upstream of both records and use the independent operand coordinates to localize the first incorrect lane. Cover cancelled packets, copies after publication and equal final products. Separate protocol failures from arithmetic effects in the replay.
+[Source-level replay](SOURCE_BYTES.md) locates stable corruptions shared by both records, then recomputes the dot products per tile. In six synthetic schedules it located all 1,480 single-bit injections. Of these, 472 left the final product unchanged. The [offline view](../source.html) separates cancellation of arithmetic errors from discarded reads.
+
+Next, measure the cost of detecting these faults before a tile commits. Compare parity generated at enqueue with an independent source check under single-bit, even-bit and wrong-address substitutions. Account for sideband storage, link packing and extra transfer cycles. State which faults occur before the protection boundary.
 
 ## Next experiment — hardware comparison and capture quality
 
