@@ -1,5 +1,5 @@
 #pragma once
-#include "../src/phase_filter.hpp"
+#include "../src/live_phase.hpp"
 #include "../src/issue_window.hpp"
 #include <iostream>
 #include <sstream>
@@ -38,12 +38,15 @@ static Config fixture(const std::string& p, const std::string& word) {
     return c;
 }
 
-static int run(Config config, bool pause, PhaseFilter* learner=nullptr) {
+static int run(Config config, bool pause, PhaseFilter* learner=nullptr,
+               ReturnMonitor* monitor=nullptr) {
     const auto first=dot(0);
     const std::vector<Problem> retries{dot(1),dot(2)};
     const auto route=schedule(first,config);
     config.trace=learner!=nullptr;
+    if (monitor && !pause) config.audit_issue=false;
     Stream stream(first,config,route);
+    if (monitor) stream.listen(*monitor);
     IssueWindow policy(0,pause);
     if (pause) stream.attach(policy,0);
     check(stream.series(retries).at(0).at(0)==-31826);

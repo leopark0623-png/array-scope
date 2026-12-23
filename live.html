@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Return bus lab</title>
+<style>
+*{box-sizing:border-box}
+body{background:#edf2f5;color:#15354a;margin:0;font:16px/1.5 Arial,sans-serif}
+main{max-width:1150px;margin:auto;padding:26px}
+header,section{padding:24px;border-radius:16px;background:white;margin-bottom:16px}
+header{background:#113249;color:white}
+small{display:block;letter-spacing:1.6px;font-weight:bold;font-size:12px;text-transform:uppercase;color:#42677f}
+header small{color:#6ee2ce}
+h1,h2,p{margin:5px 0 10px}h1{font-size:34px;line-height:1.2}h2{font-size:22px;line-height:1.25}
+header p{color:#d4e8f1}p:last-child{margin-bottom:0}
+button{font:600 15px Arial,sans-serif;color:#18405a;border:1px solid #b5c9d4;border-radius:8px;background:#fff;padding:9px 14px;cursor:pointer;margin:0 5px 6px 0}
+button:hover,button:focus{outline:2px solid #bf641a;outline-offset:1px}
+#pins,.pair{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0}
+#pins button{margin:0;padding:10px 2px;font-size:15px}
+#pins b{display:block;font:700 25px monospace}
+button[aria-pressed=true]{background:#d6f4ed;border-color:#108570;color:#075f50}
+.pair{grid-template-columns:1fr 1fr}
+.pair div{border:1px solid #cfdde6;padding:14px;border-radius:10px;min-width:0}
+.pair b{display:block;font-size:19px}
+code{font:14px monospace;word-break:break-all}
+#scroll{overflow:auto}
+#signals{display:grid;align-items:center;gap:3px;text-align:center;font:600 15px monospace}
+#signals b{font:600 14px Arial,sans-serif;text-align:left}
+#signals span{padding:6px 0;border-radius:4px;background:#eff4f7}
+#signals .held{background:#ffebcd;color:#8c4500}
+#signals .take{background:#ccefe8;color:#00594c}
+#signals .same{background:#e1eaf7;color:#213f73}
+#signals .diff{background:#184762;color:#fff}
+#signals .clock{background:white;color:#57758a}
+#verdict{background:#e4f5f1;border-left:4px solid #078370;padding:12px 14px;font-weight:bold;margin-top:20px}
+.note,footer{font-size:14px;color:#496579}
+@media(max-width:720px){main{padding:10px}section,header{padding:14px}h1{font-size:25px}h2{font-size:19px}.pair{grid-template-columns:1fr}#pins{grid-template-columns:repeat(3,1fr);gap:5px}button{font-size:14px;padding:8px}}
+</style>
+</head>
+<body>
+<main>
+<header><small>ArrayScope &nbsp; / &nbsp; Return bus lab</small>
+<h1>Can one bit tell us when to pause?</h1>
+<p>Choose a one-bit encoding. Find two jobs that transmit identical bits but require different scheduling decisions under the full observation rule.</p>
+</header>
+<section>
+<small>01 &nbsp; Choose the bit sent on each clock</small>
+<h2>Toggle any event to change the encoding</h2>
+<div id="pins"></div>
+<button id="valid">Send VALID</button><button id="take">Send transfer</button><button id="slot">Send slot 1</button><button id="invert">Invert bits</button>
+<p class="note">A hold keeps the offered slot until a transfer. The encoder sees the current event only. Changing it selects a new counterexample when needed.</p>
+</section>
+<section>
+<small>02 &nbsp; Compare the two jobs</small>
+<h2 id="headline"></h2>
+<div class="pair"><div id="jobA"></div><div id="jobB"></div></div>
+<p class="note">READY starts at clock 8. The three-digit flight pattern repeats from clock 7. Decisions apply to the next job if its pattern stays fixed.</p>
+<div id="scroll"><div id="signals"></div></div>
+<p id="verdict" aria-live="polite"></p>
+<p class="note">H = held reply, T = transfer, digit = slot. The two-bit monitor sends 00 for idle, 11 for either hold, 01 for T0 and 10 for T1. A single bit flip changes the transfer count. Dark cells show where the two-bit streams differ.</p>
+</section>
+<footer>Four-read INT8 simulation · Two credits · All 32 fixed binary mappings of five return events · Clock and reset shared. The result excludes stateful encoders and other input signals.</footer>
+</main>
+<script type="application/json" id="records">[["00000","000000000000","411","110101110111111111111111","000132400134",0,"412","111101111111111111111111","000041300043",1],["01000","000001000000","212","100101111111111111111111","002241300043",0,"412","111101111111111111111111","000041300043",1],["00100","000000000000","411","111111100111111111111111","000340001134",0,"412","111101111111111111111111","000041300043",1],["01100","000011011000000","142","111001001111111111111111","040011322400003",0,"412","111001001111111111111111","000022411304003",1],["00010","000000100001","214","101111100111111111111111","002400302243",0,"412","111101111111111111111111","000041300043",1],["01010","000001100001","212","100101111111111111111111","002241300043",0,"412","111101111111111111111111","000041300043",1],["00110","000000100001","214","111111111111111111111111","004000304003",0,"412","111101111111111111111111","000041300043",1],["01110","00000111111111101","412","111100001000001111111111","00004111132222243",1,"412","111100000100001111111111","00004111113222243",0],["00001","000010000010","212","100101111111111111111111","002241300043",0,"412","111101111111111111111111","000041300043",1],["01001","000011000010","212","100101111111111111111111","002241300043",0,"412","111101111111111111111111","000041300043",1],["00101","00001000001000","412","111111111111111111111111","00004300004003",0,"412","111101111100111111111111","00004130004113",1],["01101","000011000011110","412","111101111001011111111111","000041300022413",1,"412","111101111000111111111111","000041300022243",0],["00011","000010100011","411","110101110111111111111111","000132400134",0,"412","111101111111111111111111","000041300043",1],["01011","000011100011","212","100101111111111111111111","002241300043",0,"412","111101111111111111111111","000041300043",1],["00111","000011000100011","411","110111111111011111111111","000134000300024",0,"412","111010001111111111111111","000024111300043",1],["01111","000011100011111","412","111101111001011111111111","000041300022413",1,"412","111101111000111111111111","000041300022243",0]]</script>
+<script>
+'use strict';
+const data=JSON.parse(document.getElementById('records').textContent);
+const el=id=>document.getElementById(id);
+const labels=['Idle','Hold 0','Hold 1','Take 0','Take 1'];
+const symbols=['·','H0','H1','T0','T1'];
+const packed=['00','11','11','01','10'];
+const invert=s=>Array.from(s,c=>c==='0'?'1':'0').join('');
+let code;
+function show(bits){
+ code=bits;
+ const key=bits[0]==='0'?bits:invert(bits);
+ const [,shared,p,w,a,x,q,v,b,y]=data.find(row=>row[0]===key);
+ const one=s=>Array.from(s,c=>bits[c]).join('');
+ if(one(a)!==one(b)||one(a)!==(key===bits?shared:invert(shared))||x===y)
+  throw Error('inconsistent witness');
+ el('pins').innerHTML=labels.map((name,i)=>'<button data-i="'+i+'" aria-pressed="'+(bits[i]==='1')+'">'+name+'<b>'+bits[i]+'</b></button>').join('');
+ el('headline').textContent='Same '+a.length+' bits, different decisions';
+ for(const [id,phase,word,pause] of [['A',p,w,x],['B',q,v,y]]){
+  el('job'+id).innerHTML='<b>'+id+' · '+phase+' · '+(pause?'Pause one clock':'Issue immediately')+'</b>READY <code>'+word+'</code>';
+ }
+ const first=Array.from(a).findIndex((c,i)=>packed[c]!==packed[b[i]]);
+ const grid=el('signals');
+ grid.style.gridTemplateColumns='96px repeat('+a.length+',minmax(33px,1fr))';
+ grid.style.minWidth=(96+a.length*36)+'px';
+ let html='';
+ function row(name,s,kind){
+  html+='<b>'+name+'</b>'+Array.from(s,(c,i)=>{
+   const style=kind==='bus'?c>2?'take':c>0?'held':'':kind==='two'?
+    packed[a[i]]!==packed[b[i]]?'diff':'':kind;
+   const value=kind==='clock'?i+7:kind==='bus'?symbols[c]:kind==='two'?packed[c]:bits[c];
+   return '<span class="'+style+'">'+value+'</span>';
+  }).join('');
+ }
+ row('Clock',a,'clock');row('Bus A',a,'bus');row('Bus B',b,'bus');
+ row('1 bit · A',a,'same');row('1 bit · B',b,'same');
+ row('2 bits · A',a,'two');row('2 bits · B',b,'two');
+ grid.innerHTML=html;
+ el('verdict').textContent='First visible difference with two bits at clock '+(first+7)+
+  '  ·  A sends '+packed[a[first]]+' and B sends '+packed[b[first]]+'.';
+}
+el('pins').onclick=e=>{
+ const button=e.target.closest('button');
+ if(!button)return;
+ const i=Number(button.dataset.i);
+ show(code.slice(0,i)+invert(code[i])+code.slice(i+1));
+};
+el('valid').onclick=()=>show('01111');
+el('take').onclick=()=>show('00011');
+el('slot').onclick=()=>show('00101');
+el('invert').onclick=()=>show(invert(code));
+el('valid').onclick();
+</script>
+</body>
+</html>

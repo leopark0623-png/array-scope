@@ -280,7 +280,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 [Observation costs](EPOCH.md) compares three persistent states with full candidate intersections across 838 compatible transitions. For 16 jobs with a one-clock observation charge, a two-observation cap maximizes the lower of two synthetic mean savings but slows most intervals. Keep immediate issue as the default.
 
-Next, test whether the first observation can be obtained without a dedicated stall. Derive the smallest useful set of bus signals and compare it against the full observer under a strict per-interval loss bound. Separate logic and storage estimates from measured synthesis. Keep the previous deployment panel for development only.
+## Verified milestone — live return monitoring
+
+The [two-bit listener](LIVE.md) reproduces the full final mask without a dedicated simulated stall in the four-read fixture. The [interactive lab](../live.html) shows a collision for every fixed one-bit return encoding. A transfer-count check catches every single data-bit substitution in complete frames. Two changed bits can still reverse a decision.
+
+Next, use a separate protocol checker to exercise overlapping tags, stale replies and resets during a held offer. Identify what extra information is needed when greedy issue can no longer be reconstructed. Preserve the strict loss bound and the current lab as regressions. Separate logic and storage estimates from measured synthesis. Keep the previous deployment panel for development only.
 
 ## Next experiment — hardware comparison and capture quality
 

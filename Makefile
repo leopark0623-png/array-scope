@@ -3,19 +3,22 @@ CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
 .PHONY: all test demo check clean viewer
 all: build/arrayscope build/late build/probe build/replay
-build/phase-filter: tests/phase_filter.cpp tests/phase_fixture.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/phase-filter: tests/phase_filter.cpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-build/epoch: tests/epoch.cpp src/phase_epoch.hpp tests/phase_fixture.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/live: tests/live.cpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-build/history: tests/history.cpp src/history_gate.hpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/epoch: tests/epoch.cpp src/phase_epoch.hpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-build/pause: tests/pause.cpp src/issue_window.hpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/history: tests/history.cpp src/history_gate.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-build/preview: tests/preview.cpp src/deployment.hpp src/issue_window.hpp src/policy_port.hpp src/policy_rom.hpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/pause: tests/pause.cpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
+build/preview: tests/preview.cpp src/deployment.hpp src/issue_window.hpp src/policy_port.hpp src/policy_rom.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 build/late: src/late.cpp src/model.hpp
@@ -27,7 +30,7 @@ build/replay: src/replay.cpp src/model.hpp
 build/probe: src/probe.cpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/probe.cpp -o $@
-build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/main.cpp -o $@
 build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
@@ -36,16 +39,16 @@ build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
 build/envelope: src/envelope.cpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/envelope.cpp -o $@
-build/holes: tests/holes.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/holes: tests/holes.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/holes.cpp -o $@
-build/blind: tests/blind.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/blind: tests/blind.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/blind.cpp -o $@
-build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/enumerate.cpp -o $@
-build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/waits.cpp -o $@
 build/wire-test: tests/wire.cpp src/wire.hpp
@@ -63,7 +66,7 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/phase-filter build/epoch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/phase-filter build/live build/epoch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/flight-range
 	./build/reserve-test
 	./build/echo-test
@@ -71,7 +74,7 @@ test: all build/phase-filter build/epoch build/history build/pause build/preview
 	./build/wire-test
 	./build/sink-test
 	$(PYTHON) -B -m unittest discover -s tests -v
-demo: all build/phase-filter build/epoch build/history build/pause build/preview build/waits build/holes
+demo: all build/phase-filter build/live build/epoch build/history build/pause build/preview build/waits build/holes
 	$(PYTHON) -B examples/generate.py
 viewer: build/late
 	node tests/inspector.cjs
@@ -136,6 +139,7 @@ viewer: build/late
 	node tests/pause.cjs
 	node tests/history.cjs
 	node tests/filter.cjs
+	node tests/live.cjs
 check: test viewer
 	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py
@@ -144,4 +148,4 @@ check: test viewer
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/phase-filter build/epoch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/phase-filter build/live build/epoch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

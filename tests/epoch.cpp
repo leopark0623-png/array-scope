@@ -43,14 +43,14 @@ int main() {
                 check((keep=="0" || keep=="1") && (watch=="0" || watch=="1"));
                 auto action=gate.begin(keep=="1",watch=="1");
                 auto config=fixture(phase,word);
-                PhaseFilter observer;
+                LivePhase observer;
                 bool sample=action==Action::observe;
-                int actual=run(config,action==Action::pause,sample?&observer:nullptr);
-                if (sample) gate.complete(observer);
+                int actual=run(config,action==Action::pause,nullptr,sample?&observer:nullptr);
+                if (sample) gate.complete(observer.result());
                 if (!first) std::cout<<' ';
                 first=false;
                 std::cout<<(sample?'O':action==Action::pause?'P':'B')<<' '
-                         <<(sample?observer.finish(true):0)<<' '
+                         <<(sample?observer.result().finish(true):0)<<' '
                          <<run(config,false)<<' '<<actual;
             }
             check(!first);

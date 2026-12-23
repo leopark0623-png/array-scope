@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can one bit tell us when to pause?
+
+Open [Return bus lab](live.html) locally. Toggle any of five events and see two jobs that transmit the same bits but require different scheduling decisions. All 32 fixed one-bit mappings have a counterexample. A two-bit listener recovers the full observer’s final decision across **185,170 simulated runs** without logging a trace. [Design, fault injection and limits](docs/LIVE.md) · [Witness pairs](examples/live_width.csv)
+
 ## Can a faster average hide a slowdown on most inputs?
 
 The [observation budget study](docs/EPOCH.md) follows 16 useful jobs through two stall patterns. With a one-clock charge per observation and a cap of two, independent receiver words save **0.895 clocks per interval on average** while **89.1% of intervals slow down**. The controller defaults to immediate issue. [Budget graph](examples/epoch.svg) · [C++ replay results](examples/epoch_direct.csv)
@@ -439,6 +443,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Live return tests](tests/test_live.py) compare the [listener](src/live_phase.hpp) against [independent histories](verify/live.py) and replay corrupted frames. The [lab test](tests/live.cjs) exercises all 32 one-bit mappings.
 - [Interval tests](tests/test_epoch.py) compare the [three-state controller](src/phase_epoch.hpp) to full mask intersections, check all phase boundaries and enumerate short sequences against the [cost and risk model](verify/epoch.py).
 - [Filter tests](tests/test_phase_filter.py) compare the [C++ observer](src/phase_filter.hpp) to independent queue partitions, check invalidation across every phase change and enumerate short word pairs. [Viewer tests](tests/filter.cjs) replay all 203 class transitions.
 - [History tests](tests/test_history.py) check the [C++ gate](src/history_gate.hpp), ambiguous observations, lost continuity and phase aliases. [Viewer checks](tests/history.cjs) reproduce the six matched trial summaries.

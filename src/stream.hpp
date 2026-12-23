@@ -2,6 +2,7 @@
 #include "sink.hpp"
 #include "flight_range.hpp"
 #include "wire.hpp"
+#include "return_monitor.hpp"
 #include <ostream>
 #include <numeric>
 
@@ -241,6 +242,7 @@ class Stream {
     FlightRange ranges;
     struct Training { int clock, issued, sample, high = 0; };
     std::vector<Training> training;
+    ReturnMonitor* monitor = nullptr;
     int previous_take = -2;
     std::vector<Credit> active;
     std::vector<Packet> obsolete;
@@ -867,6 +869,15 @@ class Stream {
             }
             pair_ready = s.cycles+1;
         }
+        // record() commits a clock once, even when edge() was called
+        // repeatedly during setup. Exclude asynchronous post-commit drain.
+        if (monitor) {
+            ReturnBeat beat = ReturnBeat::idle;
+            if (offer_edge==s.cycles)
+                beat = previous_take!=s.cycles ? ReturnBeat::held :
+                       offer_slot==0 ? ReturnBeat::take0 : ReturnBeat::take1;
+            monitor->edge(s.cycles, s.cycles==reset_clock, beat);
+        }
         ++s.cycles;
         if (port.valid() && !accepted) ++s.blocked;
         if (concurrent && concurrent->valid() && !read_ready) ++s.blocked;
@@ -1188,6 +1199,15 @@ public:
                 service_gap=std::max(service_gap,zeros+1);
             }
         }
+    }
+
+    // Non-owning. The listener must outlive the run. One tag makes
+    // transferred slot numbers unambiguous. Duplicates are unsupported.
+    void listen(ReturnMonitor& listener) {
+        if (monitor || s.cycles || !cfg.wire || cfg.credits!=2 ||
+            cfg.tags!=1 || cfg.echo || cfg.response_ready.empty())
+            throw std::invalid_argument("incompatible return monitor");
+        monitor = &listener;
     }
 
     void attach(IssuePolicy& controller, int lead) {
