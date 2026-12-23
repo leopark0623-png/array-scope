@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Why would a longer reply lifetime slow the array?
+
+A receiver must distinguish a delayed copy from a new response using the same ID. [Size the lifetime](docs/REPLAY_SIZE.md) with a C++ tool and check the boundary against a Python game. Rerunning both transports at a common lifetime chosen per pair admitted 7,807 of 8,219 previously excluded pairs. Another 412 exceeded the 64-clock limit. In one 32-read example, extending the lifetime from 21 to 64 [added 129 clocks](examples/replay_cost.svg) to each transport.
+
 ## Can an extra beat save three clocks?
 
 [Change the READY pattern](read.html) while keeping each read's source delay fixed. Packed parity takes 17 beats to sideband's 16. With a continuously ready receiver it costs one extra clock. With READY repeating 1011 it finishes three clocks earlier. At clock 70, only one receiver can accept read 5. [Follow the replay and reproduce the controlled comparison](docs/READ_DELAY.md).
@@ -527,6 +531,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Replay sizing tests](tests/test_replay_size.py) check the minimum lifetime, unsupported schedules and ID reuse stalls. Run `make replay-size` for the [matched reruns](examples/replay_size.py).
 - [Read delay tests](tests/test_read_delay.py) cover matched service, interrupted bank spills and malformed records. Run `make read-delay` for the [paired sweep](examples/read_panel.py) and `node tests/read.cjs` for the offline controls.
 - [Link parity tests](tests/test_parity.py) cover scheduling, control flags and trace validation. Run `make parity` for the [fault and cost study](examples/parity_study.py) and use the [paired panel](examples/parity_panel.py) for broader timing checks.
 - [Source tests](tests/test_source_bytes.py) check tile-specific operand reads and dot-product reconstruction. [Rebuild the captures](examples/source_study.py) and [test the replay controls](tests/source.cjs).

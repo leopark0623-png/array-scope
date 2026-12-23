@@ -342,7 +342,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Matched read latency](READ_DELAY.md) removes the window advantage in the nine-read example. The [READY explorer](../read.html) shows a different inversion from replay contention. Of 14,101 pairs with two publication times, three favored packing. All three had periodic backpressure.
 
-Next, examine the 8,219 excluded pairs. For a short unproven replay, compare the controller with an independent exhaustive search over legal READY and reset continuations. Distinguish lack of a controller guarantee from an unavoidable missed deadline. Save a minimal trace and verify the boundary with the C++ probe.
+[Replay sizing](REPLAY_SIZE.md) checks minimum first-offer lifetimes against the adaptive game. The [two-read witness](../examples/replay_boundary.json) requires 21 clocks for packed parity and 20 for sideband. Of 8,219 excluded pairs, 328 lacked reset margin and 7,891 armed too late. Offline per-pair sizing admitted 7,807. The [reuse sweep](../examples/replay_cost.svg) shows the cost of a longer lifetime.
+
+Next, address the 412 pairs outside the lifetime cap. Test a sender that arms the first copy before the second original arrives. Keep the 64-clock cap, use no future issue times, and check whether an early copy can block the second original. Preserve locks over reset and distinguish original stalls from duplicate service. Validate against an independent event model before reporting any recovered pairs.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 476" width="940" height="476" role="img" aria-labelledby="title desc">
+<title id="title">Cost of extending the duplicate lifetime</title>
+<desc id="desc">For 32 reads the two publication times increase from 105 and 110 clocks at lifetime 21 to 234 and 239 at lifetime 64.</desc>
+<rect width="940" height="476" fill="#f5f6f1"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#182e38">
+<text x="34" y="39" font-size="24" font-weight="bold">How long should a reply ID stay reserved?</text>
+<text x="35" y="68" font-size="15">32 reads · FIFO depth 1 · 2 bytes per beat · READY always high · synthetic INT8 model</text>
+<text x="35" y="102" font-size="14" font-weight="bold">Clocks to publication</text>
+<path d="M82 359.0H770" stroke="#c9d4d5"/><text x="69" y="364.0" text-anchor="end" font-size="14">100</text>
+<path d="M82 317.75H770" stroke="#c9d4d5"/><text x="69" y="322.75" text-anchor="end" font-size="14">125</text>
+<path d="M82 276.5H770" stroke="#c9d4d5"/><text x="69" y="281.5" text-anchor="end" font-size="14">150</text>
+<path d="M82 235.25H770" stroke="#c9d4d5"/><text x="69" y="240.25" text-anchor="end" font-size="14">175</text>
+<path d="M82 194.0H770" stroke="#c9d4d5"/><text x="69" y="199.0" text-anchor="end" font-size="14">200</text>
+<path d="M82 152.75H770" stroke="#c9d4d5"/><text x="69" y="157.75" text-anchor="end" font-size="14">225</text>
+<path d="M82 111.5H770" stroke="#c9d4d5"/><text x="69" y="116.5" text-anchor="end" font-size="14">250</text>
+<text x="82" y="388" font-size="14" text-anchor="middle">21</text>
+<text x="194" y="388" font-size="14" text-anchor="middle">28</text>
+<text x="322" y="388" font-size="14" text-anchor="middle">36</text>
+<text x="450" y="388" font-size="14" text-anchor="middle">44</text>
+<text x="578" y="388" font-size="14" text-anchor="middle">52</text>
+<text x="706" y="388" font-size="14" text-anchor="middle">60</text>
+<text x="770" y="388" font-size="14" text-anchor="middle">64</text>
+<polyline points="82,350.75 98,345.80 114,340.85 130,335.90 146,330.95 162,326.00 178,321.05 194,316.10 210,311.15 226,306.20 242,301.25 258,296.30 274,291.35 290,286.40 306,281.45 322,276.50 338,271.55 354,266.60 370,261.65 386,256.70 402,251.75 418,246.80 434,241.85 450,236.90 466,231.95 482,227.00 498,222.05 514,217.10 530,212.15 546,207.20 562,202.25 578,197.30 594,192.35 610,187.40 626,182.45 642,177.50 658,172.55 674,167.60 690,162.65 706,157.70 722,152.75 738,147.80 754,142.85 770,137.90" fill="none" stroke="#05665c" stroke-width="3"/>
+<circle cx="82" cy="350.75" r="4" fill="#05665c"/>
+<circle cx="770" cy="137.9" r="4" fill="#05665c"/>
+<text x="782" y="155.9" font-size="15" font-weight="bold" fill="#05665c">Sideband 234</text>
+<polyline points="82,342.50 98,337.55 114,332.60 130,327.65 146,322.70 162,317.75 178,312.80 194,307.85 210,302.90 226,297.95 242,293.00 258,288.05 274,283.10 290,278.15 306,273.20 322,268.25 338,263.30 354,258.35 370,253.40 386,248.45 402,243.50 418,238.55 434,233.60 450,228.65 466,223.70 482,218.75 498,213.80 514,208.85 530,203.90 546,198.95 562,194.00 578,189.05 594,184.10 610,179.15 626,174.20 642,169.25 658,164.30 674,159.35 690,154.40 706,149.45 722,144.50 738,139.55 754,134.60 770,129.65" fill="none" stroke="#994110" stroke-width="3"/>
+<circle cx="82" cy="342.5" r="4" fill="#994110"/>
+<circle cx="770" cy="129.65" r="4" fill="#994110"/>
+<text x="782" y="122.65" font-size="15" font-weight="bold" fill="#994110">Packed 239</text>
+<text x="426" y="419" font-size="15" text-anchor="middle">First-offer lifetime H (clocks)</text>
+<text x="35" y="456" font-size="14">At H = 21 both parity modes are admitted. Longer reuse timers can stall later reads.</text>
+</g></svg>
