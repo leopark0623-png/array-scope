@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which request supplied a stale byte?
+
+At edge 55 a temporary faulty C++ build accepts the wrong byte on a reused ID. With one multiplier set to zero, **all 15 outputs agree**. Set it to one and C[0,2] falls from **198 to 197**. [Reproduce both runs](docs/WITNESS.md) · [Follow the request](examples/cancelled.svg) · [Inspect the saved failure](examples/cancelled.json)
+
 ## Can a correct product hide a bad response?
 
 Yes. Flipping one bit in a cancelled response leaves the final matrix intact. A clock-by-clock comparison catches the error. [Download the ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip), extract it and open [operands.html](operands.html). Jump to edge 58 to see an obsolete packet leave as a new read takes its slot. Select any output cell to inspect its signed partial sums.
@@ -499,6 +503,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Witness tests](tests/test_witness.py) cover lost records, damaged IDs and replay. [Audit lane origins](examples/origin_sweep.py) or [run the isolated fault](examples/reused_reply.py).
 - [Explicit operand tests](tests/test_operands.py) cover signed limits, resets, stale data and malformed input. [Replay controls](tests/operands.cjs) check all 83 edges against fresh C++ runs. [Regenerate the demo](examples/operand_replay.py).
 - [Variable shape tests](tests/test_shape.py) check clipped tiles, bank conflicts, reset boundaries and corrupt outputs. [Regenerate the bank comparison](examples/shape_study.py).
 - [Grant timing tests](tests/test_registered.py) cover reset across a registered grant, stable replies and corrupted transfers. [Regenerate the timing comparison](examples/registered_study.py).

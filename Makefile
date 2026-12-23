@@ -161,6 +161,8 @@ viewer: build/late build/watch
 	node tests/oldest.cjs
 	node tests/operands.cjs
 check: test viewer
+	$(PYTHON) -B examples/reused_reply.py --check
+	$(PYTHON) -B examples/origin_sweep.py
 	$(PYTHON) -B examples/signed_sweep.py
 	$(PYTHON) -B tests/tie_fault.py
 	$(PYTHON) -B tests/late_fault.py

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 484" role="img" aria-labelledby="title desc">
+<title id="title">A stale byte survives ID reuse in a temporary faulty build</title>
+<desc id="desc">The same wire ID is issued at edges 20 and 52. The second response uses the cancelled byte at edge 55. Multiplying by zero masks the error. Multiplying by one changes 198 to 197.</desc>
+<rect width="960" height="484" rx="18" fill="#f2f6f8"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#14324b">
+<text x="34" y="40" font-size="14" font-weight="bold" letter-spacing="2" fill="#006c65">ARRAYSCOPE  /  C++ FAULT INJECTION</text>
+<text x="34" y="82" font-size="31" font-weight="bold">When a correct product hides a stale byte</text>
+<text x="35" y="114" font-size="17">Tag 1, slot 1, sequence 0   ·   Selected clock edges in event order</text>
+<path d="M82 166H866" stroke="#90a5b5" stroke-width="3"/>
+<g text-anchor="middle" font-weight="bold" font-size="17">
+<g fill="#234e6b">
+<circle cx="82" cy="166" r="23"/><circle cx="240" cy="166" r="23"/><circle cx="398" cy="166" r="23"/>
+<circle cx="556" cy="166" r="23" fill="#64798a"/><circle cx="714" cy="166" r="23" fill="#007169"/><circle cx="872" cy="166" r="23" fill="#a93a14"/>
+</g>
+<g fill="white">
+<text x="82" y="172">20</text><text x="240" y="172">25</text><text x="398" y="172">30</text>
+<text x="556" y="172">38</text><text x="714" y="172">52</text><text x="872" y="172">55</text>
+</g>
+<text x="82" y="218">Issue</text><text x="240" y="218">Reset</text><text x="398" y="218">Drop</text>
+<text x="556" y="218">Same slot</text><text x="714" y="218">ID reused</text><text x="872" y="218" fill="#a93a14">Bad return</text>
+<g font-size="15" font-weight="normal">
+<text x="82" y="242">Job 1</text><text x="240" y="242">Start job 2</text><text x="398" y="242">Byte −53</text>
+<text x="556" y="242">Sequence 2</text><text x="714" y="242">Expect −52</text><text x="872" y="242">Got −53</text>
+</g></g>
+<rect x="30" y="272" width="438" height="147" rx="10" fill="#dcefea"/>
+<rect x="492" y="272" width="438" height="147" rx="10" fill="#fce7dc"/>
+<g font-size="15" font-weight="bold">
+<text x="52" y="304" fill="#006353">MASKED   /   B[2,2] = 0</text>
+<text x="514" y="304" fill="#9c3610">EXPOSED   /   B[2,2] = 1</text>
+</g>
+<g font-size="22" font-weight="bold">
+<text x="52" y="345">C[0,2] stays at 250</text>
+<text x="514" y="345">C[0,2] falls from 198 to 197</text>
+</g>
+<g font-size="17"><text x="52" y="387">250 + (−52 × 0) = 250 + (−53 × 0)</text>
+<text x="514" y="387">250 + (−52 × 1) ≠ 250 + (−53 × 1)</text>
+<text x="34" y="456">Each comparison uses the same input for the clean and faulty models. All runs take 127 clocks.</text></g>
+</g></svg>

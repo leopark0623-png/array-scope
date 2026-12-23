@@ -328,7 +328,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Explicit operands](OPERANDS.md) supply three signed matrix pairs to the finite-link probe. The sweep checks every ordered INT8 product under both layouts. The [offline comparison](../operands.html) shows bank assignments and the cancelled queue entry at reset. A corrupted obsolete reply demonstrates why final products alone cannot check the protocol.
 
-Next, export the first failing cycle as a self-contained witness for variable rectangles. Track job, tile, wave and request identity through a reused slot. Distinguish actual capture fields from inferred bank positions and preserve a failing example with equal final matrices.
+[First divergent bus record](WITNESS.md) links a reused ID to its previous transfer and the expected tile, wave and operand. A temporary C++ fault changes a live byte. A zero multiplier masks the error, and a unit multiplier exposes it. The saved capture replays against independent Python and clean C++ baselines.
+
+Next, reduce the failure to a smaller stimulus by rerunning both models. Preserve cancellation, full ID reuse, a live corrupted operand and the masked versus exposed output pair. Report the smallest case found and the search limits. Avoid hard-coding the original edge or lane value.
 
 ## Next experiment — hardware comparison and capture quality
 
