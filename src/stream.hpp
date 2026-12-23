@@ -11,12 +11,14 @@ namespace arrayscope {
 
 // Ordered callbacks for a tagged port. No absolute issue identity or
 // generation is carried on the response. References expire on return.
+enum class LinkTiming { direct, serial, overlap };
 enum class IssueBlock { Credit, Address, Quarantine, Queue };
 
 struct WireObserver {
     virtual ~WireObserver() = default;
     virtual void reply(const Reply&, bool ready, bool dropped) = 0;
     virtual void duplicate(const Reply&, bool ready) = 0;
+    virtual void grant(int, int, int) {}  // registered decision for the next edge
     virtual void selection(int, int, int) {}  // first beat of an oldest-ready packet
     virtual void beat(int, int) {}  // payload bytes and occupied entries before service
     virtual void blocked(IssueBlock reason) = 0;
@@ -347,6 +349,7 @@ class Stream {
     std::vector<Packet> memory;
     int queue_depth=0, link_bytes=0;
     bool oldest_ready=false;
+    LinkTiming timing=LinkTiming::direct;
 
     // Memory survives a consumer reset. A completed request keeps its
     // entry until its original reply transfers, even if it was cancelled.
@@ -356,21 +359,25 @@ class Stream {
 
     void advance_link(int now) {
         if (!queue_depth) return;
-        // A packet owns its last beat too. Completed, stalled replies
-        // retain capacity but no longer own the serializer.
+        // Overlap can book tomorrow's link on the final beat of today's
+        // packet. Serial waits for a completely idle edge before granting.
+        const int available=now+(timing==LinkTiming::overlap);
         if (oldest_ready && std::none_of(memory.begin(),memory.end(),
-                [now](const Packet& p){ return p.end_link>=now; })) {
+                [available](const Packet& p){ return p.end_link>=available; })) {
             for (auto& p:memory) {
                 if (p.end_link>=0 || source_due(p)>now) continue;
-                p.begin_link=now;
-                p.end_link=now+(int(p.data.size())-1)/link_bytes;
-                if (observer) observer->selection(p.tag,p.slot,p.sequence);
+                p.begin_link=now+(timing!=LinkTiming::direct);
+                p.end_link=p.begin_link+(int(p.data.size())-1)/link_bytes;
+                if (observer && timing!=LinkTiming::direct)
+                    observer->grant(p.tag,p.slot,p.sequence);
                 break;  // memory stays in issue order across resets
             }
         }
         if (!observer) return;
         for (const auto& p:memory) {
             if (now<p.begin_link || now>p.end_link) continue;
+            if (oldest_ready && now==p.begin_link)
+                observer->selection(p.tag,p.slot,p.sequence);
             const int left=int(p.data.size())-(now-p.begin_link)*link_bytes;
             observer->beat(std::min(link_bytes,left),int(memory.size()));
             return;
@@ -1399,13 +1406,16 @@ public:
     }
 
     // Optional memory-side queue for the bounded, two-copy mesh probe.
-    void limit_link(int depth,int bytes,bool ready_first=false) {
+    void limit_link(int depth,int bytes,bool ready_first=false,
+                    LinkTiming mode=LinkTiming::direct) {
         if (s.cycles || queue_depth || !pair_replay.delay[0] || !pair_replay.bounded() ||
+            (!ready_first && mode!=LinkTiming::direct) ||
             cfg.size!=2 || depth<1 || depth>4 || bytes<1 || bytes>4)
             throw std::invalid_argument("invalid memory link");
         queue_depth=depth;
         link_bytes=bytes;
         oldest_ready=ready_first;
+        timing=mode;
     }
 
     // Attach before series(). The caller owns the observer through drain.

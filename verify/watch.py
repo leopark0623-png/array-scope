@@ -32,6 +32,7 @@ class Case:
     depth: int = 0
     width: int = 0
     oldest: bool = False
+    timing: str = "direct"
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
@@ -39,6 +40,7 @@ class Case:
                                                 self.second_delay, self.stalls, self.resets,
                                                 self.shift, self.depth, self.width))
                 and type(self.oldest) is bool and (not self.oldest or self.depth>0)
+                and (self.timing=="direct" or (self.oldest and self.timing in ("serial","overlap")))
                 and -4<=self.shift<=4
                 and ((self.depth==self.width==0) or (1<=self.depth<=4 and 1<=self.width<=4))
                 and (not (self.depth or self.shift) or (self.mesh and self.pattern=='double'))
@@ -84,6 +86,8 @@ class Case:
             suffix += f' shift {self.shift}'
         if self.depth:
             order = 'oldest' if self.oldest else 'fifo'
+            if self.timing!='direct':
+                order = self.timing
             suffix += f' {order} {self.depth} {self.width}'
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
 
@@ -146,20 +150,35 @@ def predict(case):
     # still consume pending capacity until a take or a stale drop.
     service = deque()
     active = None
+    booked = None
     gen = issued = start = tile = 0
     tiles,result = workload(case.mesh,gen)
     commit = None
     for t in range(4096):
-        if active is None and service:
+        # The register holds an unfinished request, not a new queue slot.
+        first = booked is not None
+        if first:
+            require(active is None,'grant collides with in-flight bytes')
+            active,booked = booked,None
+        may_grant = active is None or (case.timing=='overlap' and active[2]<=case.width)
+        if may_grant and service:
             if case.oldest:
-                active = min((x for x in service if x[1]<=t),default=None)
-                if active is not None:
-                    service.remove(active)
-                    key = active[0]
-                    tag,slot = divmod(pending[key][1],2)
-                    yield f'select {tag} {slot} {serial[key]}'
+                choice = min((x for x in service if x[1]<=t),default=None)
+                if choice is not None:
+                    service.remove(choice)
+                    if case.timing=='direct':
+                        active,first = choice,True
+                    else:
+                        booked = choice
+                        key = booked[0]
+                        tag,slot = divmod(pending[key][1],2)
+                        yield f'grant {tag} {slot} {serial[key]}'
             elif service[0][1]<=t:
                 active = service.popleft()
+        if first:
+            key = active[0]
+            tag,slot = divmod(pending[key][1],2)
+            yield f'select {tag} {slot} {serial[key]}'
         if active is not None:
             key,release,remaining = active
             n = min(remaining,case.width)

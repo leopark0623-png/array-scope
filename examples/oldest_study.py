@@ -20,7 +20,10 @@ def ages(c,lines):
     started = set()
     maxima = Counter()
     t = 0
-    bound = (c.depth-1)*((4+c.width-1)//c.width)
+    registered = c.timing!='direct'
+    grants = {}
+    beats = (4+c.width-1)//c.width
+    bound = registered+(c.depth-1)*(beats+(c.timing=='serial'))
     for line in lines:
         op,*fields = line.split()
         key = tuple(fields[:3])
@@ -34,7 +37,14 @@ def ages(c,lines):
                 if window<=t<=window+1:
                     ready = window+c.delay
             pending[key] = t,ready
+        elif op=='grant':
+            require(registered and key in pending and key not in started and not grants.get(t+1),
+                    'invalid grant')
+            require(pending[key][1]<=t,'grant before ready')
+            grants[t+1] = key
         elif op=='select':
+            if registered:
+                require(grants.pop(t,None)==key,'wrong registered packet')
             require(c.oldest and key in pending and key not in started,'bad selection')
             wait = t-pending[key][1]
             require(0<=wait<=bound,'service bound')
@@ -47,6 +57,7 @@ def ages(c,lines):
             stale = any(issued<edge<t for edge in (c.first,c.second))
             require(stale==(op=='drop'),'wrong generation')
             maxima[op] = max(maxima[op],t-issued)
+    require(not grants,'lost grant')
     require(not pending and lines[-1].startswith('end '),'incomplete capture')
     return maxima
 

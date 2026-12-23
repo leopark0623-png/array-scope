@@ -322,7 +322,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Oldest-ready service](OLDEST.md) isolates ordering at fixed width and depth. Two entries at four bytes per clock recover 21 clocks in the reversal. The [offline replay](../oldest.html) includes a five-clock loss at two bytes per clock. The audit separates live and cancelled ages, checks a first-beat bound and reports admissions per configuration.
 
-Next, test the cost of selection. Add a registered selection path and compare it with same-edge selection at equal buffering. Check the effect of a reset between grant and first beat, preserve return stability and revisit the bound. Then extend to larger variable-length jobs.
+[Registered decisions](REGISTERED.md) compare same-edge, serial and last-beat grants. In 962 matched runs at two entries and four bytes per clock, overlap saves 9.47% against serial. A third entry improves 17 of the 23 losses. Grant identity survives reset and the reference checks first-beat waiting bounds.
+
+Next, move beyond the fixed four-tile probe. Exercise variable reduction lengths and edge tiles with a deterministic input format, independent signed products and explicit per-tile packet counts. Preserve the fixed traces as controls. Keep issue stalls separate from time spent computing and draining.
 
 ## Next experiment — hardware comparison and capture quality
 

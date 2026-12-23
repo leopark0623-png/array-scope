@@ -14,6 +14,9 @@ struct Writer final : WireObserver {
     void duplicate(const Reply& r, bool ready) override {
         packet(r,ready ? "discard" : "hold-copy");
     }
+    void grant(int tag,int slot,int seq) override {
+        std::cout<<"grant "<<tag<<' '<<slot<<' '<<seq<<'\n';
+    }
     void selection(int tag,int slot,int seq) override {
         std::cout<<"select "<<tag<<' '<<slot<<' '<<seq<<'\n';
     }
@@ -73,6 +76,7 @@ int main() {
             c.resume=c.replace=c.recycle=c.split_words=c.wire=true;
             std::istringstream in(line);
             bool earliest=false, mesh=false, oldest=false;
+            LinkTiming timing=LinkTiming::direct;
             Sharing sharing=Sharing::reserve;
             int shift=0,depth=0,width=0;
             int extra=0,cap_a=-1,cap_b=-1;
@@ -133,9 +137,12 @@ int main() {
                                 key=="shift" && shift>=-4 && shift<=4);
                         in>>std::ws;
                         if (!in.eof()) {
-                            require(bool(in>>key>>depth>>width) && (key=="fifo" || key=="oldest") &&
+                            require(bool(in>>key>>depth>>width) &&
+                                    (key=="fifo" || key=="oldest" || key=="serial" || key=="overlap") &&
                                     depth>=1 && depth<=4 && width>=1 && width<=4);
-                            oldest=key=="oldest";
+                            oldest=key!="fifo";
+                            if (key=="serial") timing=LinkTiming::serial;
+                            if (key=="overlap") timing=LinkTiming::overlap;
                             in>>std::ws;
                         }
                     }
@@ -168,8 +175,8 @@ int main() {
                 bare.replay_pair(lag_a,lag_b,stalls,resets,earliest,sharing);
             }
             if (depth) {
-                watched.limit_link(depth,width,oldest);
-                bare.limit_link(depth,width,oldest);
+                watched.limit_link(depth,width,oldest,timing);
+                bare.limit_link(depth,width,oldest,timing);
             }
             if (cap_a>=0) {
                 watched.cap_interrupted_jobs(cap_a,cap_b);
