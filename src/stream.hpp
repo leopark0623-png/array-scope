@@ -8,6 +8,16 @@
 
 namespace arrayscope {
 
+// Ordered callbacks for a tagged port. No absolute issue identity or
+// generation is carried on the response. References expire on return.
+struct WireObserver {
+    virtual ~WireObserver() = default;
+    virtual void reply(const Reply&, bool ready, bool dropped) = 0;
+    virtual void collect(int tag, int slot, int sequence) = 0;
+    virtual void issue(int tag, int slot, int sequence) = 0;
+    virtual void tick(int clock, bool reset, bool tail) = 0;
+};
+
 // A single logical transfer spans arbitrarily many handshakes. The current
 // beat is immutable until acceptance, including at the mesh/store boundary.
 struct Beat {
@@ -319,6 +329,7 @@ class Stream {
     ReplySlots receiver;
     std::vector<Packet> memory;
     struct BusEvent { int clock; const char* kind; Reply reply; };
+    WireObserver* observer = nullptr;
     std::vector<BusEvent> bus;
 
     // The memory-side injector saves one transferred packet. No echo bit
@@ -342,6 +353,7 @@ class Stream {
         memory.push_back(p);
         // Keep only the lane destinations and reduction coordinates locally.
         for (auto& item : p.data) item.second.value=0;
+        if (observer) observer->issue(p.tag,p.slot,p.sequence);
         if (cfg.trace) bus.push_back({s.cycles,"issue",{p.tag,p.slot,{},p.sequence}});
     }
 
@@ -349,6 +361,7 @@ class Stream {
         offer_edge = now;
         offer_slot = reply.slot;
         const bool old=receiver.offer(reply,ready,now);
+        if (observer) observer->reply(reply,ready,old);
         if (cfg.trace) bus.push_back({now,old ? (ready?"drop":"hold-old") :
                                      (ready?"take":"hold"),reply});
         const bool bounded = cfg.sample_at=="range";
@@ -547,6 +560,7 @@ class Stream {
                 for (const auto& item : head.data) lanes[item.first]=item.second;
                 if (cfg.wire) {
                     receiver.collect(head.tag,head.slot);
+                    if (observer) observer->collect(head.tag,head.slot,head.sequence);
                     if (cfg.trace) bus.push_back({s.cycles,"collect",{head.tag,head.slot,{},head.sequence}});
                 }
                 if (cfg.trace) collections.push_back({s.cycles,head.issued});
@@ -878,6 +892,7 @@ class Stream {
                        offer_slot==0 ? ReturnBeat::take0 : ReturnBeat::take1;
             monitor->edge(s.cycles, s.cycles==reset_clock, beat);
         }
+        if (observer) observer->tick(s.cycles,s.cycles==reset_clock,false);
         ++s.cycles;
         if (port.valid() && !accepted) ++s.blocked;
         if (concurrent && concurrent->valid() && !read_ready) ++s.blocked;
@@ -1201,6 +1216,14 @@ public:
         }
     }
 
+    // Attach before series(). The caller owns the observer through drain.
+    void observe_wire(WireObserver& sink_port) {
+        if (observer || s.cycles || !cfg.wire || cfg.credits!=2 ||
+            !cfg.tags || cfg.echo || cfg.response_ready.empty())
+            throw std::invalid_argument("incompatible wire observer");
+        observer=&sink_port;
+    }
+
     // Non-owning. The listener must outlive the run. One tag makes
     // transferred slot numbers unambiguous. Duplicates are unsupported.
     void listen(ReturnMonitor& listener) {
@@ -1248,8 +1271,10 @@ public:
                 // sink and published cycle count frozen at commit.
                 const auto& remaining=cfg.wire ? memory : obsolete;
                 for (const auto& packet : remaining) live_at_commit.push_back(packet.issued);
-                for (int now=s.cycles;!remaining.empty() || replay_pending();++now)
+                for (int now=s.cycles;!remaining.empty() || replay_pending();++now) {
                     service_pair(now,true);
+                    if (observer) observer->tick(now,false,true);
+                }
                 if (cfg.echo && saved_at<0)
                     throw std::invalid_argument("echo index exceeds original transfers");
                 if (deferred!=cfg.defer_issue.size())

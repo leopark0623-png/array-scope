@@ -284,7 +284,11 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 The [two-bit listener](LIVE.md) reproduces the full final mask without a dedicated simulated stall in the four-read fixture. The [interactive lab](../live.html) shows a collision for every fixed one-bit return encoding. A transfer-count check catches every single data-bit substitution in complete frames. Two changed bits can still reverse a decision.
 
-Next, use a separate protocol checker to exercise overlapping tags, stale replies and resets during a held offer. Identify what extra information is needed when greedy issue can no longer be reconstructed. Preserve the strict loss bound and the current lab as regressions. Separate logic and storage estimates from measured synthesis. Keep the previous deployment panel for development only.
+## Verified milestone — tagged responses through drain
+
+The [tagged observer](WATCH.md) exposes every clock through the final stale transfer. An independent calendar checks 33,480 synthetic captures. A second tag can cost 15 clocks when the replacement job is cancelled too. A third can save 65 clocks to publication while saving only 22 through drain.
+
+Next, test a two-tag allocator that selects a free tag after reset instead of wrapping blindly. Check whether the choice can recover the third tag’s benefit without changing the wire format. Require explicit counterexamples for remaining losses. Preserve the strict loss bound and the current lab as regressions. Keep the previous deployment panel for development only.
 
 ## Next experiment — hardware comparison and capture quality
 
