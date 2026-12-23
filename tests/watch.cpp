@@ -51,6 +51,15 @@ int main() {
             int delay,second;
             require(bool(in>>c.tags>>delay>>c.response_ready>>c.reset_at>>second));
             in>>std::ws;
+            std::string policy="cyclic", pattern="single";
+            if (!in.eof()) {
+                require(bool(in>>policy>>pattern));
+                in>>std::ws;
+            }
+            require(policy=="cyclic" || policy=="whole" || policy=="pool");
+            require(pattern=="single" || pattern=="double");
+            const auto mode=policy=="pool" ? Allocation::pool :
+                            policy=="whole" ? Allocation::whole : Allocation::cyclic;
             require(in.eof() && c.tags>=1 && c.tags<=4 && delay>=2 && delay<=64 &&
                     c.response_ready.size()<=64 && c.response_ready.find('1')!=std::string::npos &&
                     c.response_ready.find_first_not_of("01")==std::string::npos &&
@@ -63,11 +72,15 @@ int main() {
             c.latency.assign(2048,1);
             c.latency[3]=delay;
             c.latency[4]=delay-1;
+            if (pattern=="double") {
+                c.latency[8]=delay;
+                c.latency[9]=delay-1;
+            }
             const auto first=job(0);
             const std::vector<Problem> retries{job(1),job(2)};
             const auto plan=schedule(first,c);
             Writer writer;
-            Stream watched(first,c,plan), bare(first,c,plan);
+            Stream watched(first,c,plan,mode), bare(first,c,plan,mode);
             watched.observe_wire(writer);
             const auto out=watched.series(retries);
             require(out==bare.series(retries) && watched.stats().cycles==bare.stats().cycles);

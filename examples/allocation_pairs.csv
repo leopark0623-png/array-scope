@@ -1,0 +1,17 @@
+pattern,baseline,candidate,metric,win,tie,loss,best,best_case,worst,worst_case
+single,wrap,whole,publish,3087,5283,0,65,64 00001 5 6,0,2 00001 3 4
+single,wrap,whole,drain,3087,5283,0,22,32 00001 4 5,0,2 00001 3 4
+single,wrap,pool,publish,3087,5283,0,65,64 00001 5 6,0,2 00001 3 4
+single,wrap,pool,drain,3087,5283,0,22,32 00001 4 5,0,2 00001 3 4
+single,whole,pool,publish,2,8368,0,1,16 11100 4 11,0,2 00001 3 4
+single,whole,pool,drain,2,8368,0,1,16 11100 4 11,0,2 00001 3 4
+single,pool,three,publish,0,8370,0,0,2 00001 3 4,0,2 00001 3 4
+single,pool,three,drain,0,8370,0,0,2 00001 3 4,0,2 00001 3 4
+double,wrap,whole,publish,1436,6721,213,65,64 00001 5 7,-60,64 10000 3 5
+double,wrap,whole,drain,1436,6721,213,22,32 00001 4 7,-60,64 10000 3 5
+double,wrap,pool,publish,2601,5556,213,70,64 00001 5 9,-60,64 10000 3 5
+double,wrap,pool,drain,2589,5568,213,22,32 00001 4 7,-60,64 10000 3 5
+double,whole,pool,publish,1165,7205,0,70,64 00001 5 9,0,2 00001 3 4
+double,whole,pool,drain,1153,7217,0,22,32 00001 4 10,0,2 00001 3 4
+double,pool,three,publish,434,7936,0,75,64 00001 5 10,0,2 00001 3 4
+double,pool,three,drain,390,7980,0,22,32 00001 5 10,0,2 00001 3 4

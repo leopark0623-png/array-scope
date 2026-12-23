@@ -93,6 +93,8 @@ public:
     virtual bool wait(int slot, const std::string& ready, bool eligible) = 0;
 };
 
+enum class Allocation { cyclic, whole, pool };
+
 class Stream {
     struct Restart {};
     Problem p;
@@ -327,6 +329,8 @@ class Stream {
     // Each tag owns exactly two packet slots. Loading a replacement can
     // overlap the old reads, but issue waits for every alias to disappear.
     ReplySlots receiver;
+    Allocation allocation;
+    int bound_tag = -1, grant_tag = -1;
     std::vector<Packet> memory;
     struct BusEvent { int clock; const char* kind; Reply reply; };
     WireObserver* observer = nullptr;
@@ -347,7 +351,7 @@ class Stream {
     void reserve_wire(Packet& p) {
         std::uint32_t mask=0;
         for (const auto& item : p.data) mask |= std::uint32_t(1)<<item.first;
-        p.slot=receiver.reserve(p.tag,mask,s.cycles);
+        p.slot=receiver.reserve(p.tag,mask,s.cycles,allocation==Allocation::pool);
         p.sequence=receiver.sequence(p.tag,p.slot);
         if (cfg.sample_at=="range") ranges.issue(p.tag,p.slot,s.cycles);
         memory.push_back(p);
@@ -479,8 +483,22 @@ class Stream {
 
     bool may_issue() {
         if (cfg.wire) {
-            if (!receiver.draining(generation%cfg.tags))
-                return receiver.can_issue(generation%cfg.tags,s.cycles);
+            grant_tag=generation%cfg.tags;
+            if (allocation==Allocation::cyclic) {
+                if (!receiver.draining(grant_tag))
+                    return receiver.can_issue(grant_tag,s.cycles);
+            } else {
+                // Look only at the receiver after service and collection.
+                // Whole binds on the first grant. Pool arbitrates each read.
+                const bool share=allocation==Allocation::pool;
+                for (int tag=0;tag<cfg.tags;++tag) {
+                    if (bound_tag>=0 && tag!=bound_tag) continue;
+                    if (receiver.can_issue(tag,s.cycles,share)) {
+                        grant_tag=tag;
+                        return true;
+                    }
+                }
+            }
             ++tag_wait;
             return false;
         }
@@ -529,6 +547,7 @@ class Stream {
     void cancel_pair() {
         predictor = Predictor{};
         if (cfg.wire) receiver.cancel();
+        bound_tag=-1;
         if ((cfg.echo_policy=="reserve" || cfg.echo_policy=="paced") && replay_pending() &&
             (copy_start<0 || int(windows.size())+1<cfg.echo_count))
             ++resets_seen;
@@ -605,7 +624,8 @@ class Stream {
             }
             if (grant) {
                 auto packet=issue(t,inputs,issue_step,reserved_lanes);
-                if (cfg.tags) packet.tag=generation%cfg.tags;
+                if (cfg.tags) packet.tag=cfg.wire ? grant_tag : generation%cfg.tags;
+                if (allocation==Allocation::whole) bound_tag=packet.tag;
                 if (!packet.valid()) throw std::logic_error("empty bank round");
                 for (const auto& item : packet.data) reserved_lanes |= 1u<<item.first;
                 if (packet.last) { ++issue_step; reserved_lanes=0; }
@@ -1203,9 +1223,18 @@ class Stream {
     }
 
 public:
-    Stream(const Problem& problem, const Config& config, const Plan& plan)
+    Stream(const Problem& problem, const Config& config, const Plan& plan,
+           Allocation mode=Allocation::cyclic)
         : p(problem), reset_clock(config.reset_at), retry_delay(config.retry_wait),
-          cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots) {
+          cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots),
+          allocation(mode) {
+        // Recorded JSON and legacy auditors assume generation modulo tags.
+        // New policies use the live wire observer only.
+        if (mode!=Allocation::cyclic &&
+            ((mode!=Allocation::whole && mode!=Allocation::pool) ||
+             !cfg.wire || cfg.tags!=2 || cfg.credits!=2 || cfg.echo || cfg.lifetime ||
+             cfg.trace || cfg.audit_issue || cfg.predict_from>=0 || !cfg.defer_issue.empty()))
+            throw std::invalid_argument("incompatible allocation mode");
         if (config.echo_policy=="slack") {
             // Two periods include the zero run across the wrap boundary.
             int zeros=0;

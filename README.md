@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can four reply slots do the work of six?
+
+Open [the allocation replay](allocation.html) locally. Move a reset by one clock to see why a four-slot pool takes **32 or 107 clocks** to publish the same dot product. Four slots matched six on all 8,370 original inputs, then fell behind on 434 inputs when a second slow window was added. [Design and limits](docs/ALLOCATION.md) · [Paired comparisons](examples/allocation_pairs.csv)
+
 ## Can more read slots slow down a job?
 
 A second memory tag slowed **1,059 of 8,370** synthetic inputs. A third tag cut aggregate time to publication by 28.0% relative to one tag, but time through the final stale reply fell only 7.8%. [Replay both counterexamples](docs/WATCH.md) · [Compare timelines](examples/watch.svg) · [Paired results](examples/watch_comparison.csv)
@@ -447,6 +451,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Allocation tests](tests/test_allocation.py) compare four schedules on matched inputs, reject slot aliasing and reproduce cases where earlier issue hurts. The [replay test](tests/allocation.cjs) steps every example.
 - [Tagged capture tests](tests/test_watch.py) check the [C++ driver](tests/watch.cpp) against an [independent Python calendar](verify/watch.py) across stalled replies, resets and post-publication traffic.
 - [Live return tests](tests/test_live.py) compare the [listener](src/live_phase.hpp) against [independent histories](verify/live.py) and replay corrupted frames. The [lab test](tests/live.cjs) exercises all 32 one-bit mappings.
 - [Interval tests](tests/test_epoch.py) compare the [three-state controller](src/phase_epoch.hpp) to full mask intersections, check all phase boundaries and enumerate short sequences against the [cost and risk model](verify/epoch.py).

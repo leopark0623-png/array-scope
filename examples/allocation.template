@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope | Reply slots</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f6;color:#112e43;font:16px/1.45 "DejaVu Sans",Arial,sans-serif}
+main{max-width:1160px;margin:auto;padding:24px}header,article,section{border-radius:16px;padding:22px;background:white}
+header{background:#102f47;color:white}h1{font-size:clamp(25px,4vw,39px);margin:6px 0 14px;line-height:1.18}
+small{letter-spacing:2px;font-weight:bold;color:#71ded1}button{padding:9px 13px;background:white;color:#13354a;font:inherit;font-size:15px;font-weight:600;border:1px solid #9ebac9;border-radius:9px;cursor:pointer}
+nav,.controls,.legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap}nav button,.controls button,.legend span{margin:2px}
+button[aria-pressed=true]{background:#9cf0df;color:#0a3d37;border-color:#9cf0df}
+button:disabled{opacity:.45;cursor:default}input{accent-color:#047971;width:100%;margin:15px 0;cursor:pointer}
+section{margin:14px 0}p{margin:7px 0 14px}code,output,.event,.slot,.metric{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+output{font-size:21px;font-weight:700;margin-right:auto}code{color:#496578}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+h2{margin:0;font-size:21px}h2 span{font-weight:400;color:#4b687b;font-size:15px}
+.slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:12px 0}
+.slot,.legend span{border-radius:7px;padding:6px;text-align:center;font-size:14px}
+.slot b{display:block}.free{background:#e8eff2;color:#425d70}.stale{background:#ffdfab;color:#703700}
+.live{background:#adede2;color:#014e43}.filled{background:#ddd8ff;color:#422e86}
+.event{font-size:15px;min-height:24px;color:#183f58}
+.track{height:12px;margin:16px 0 7px;background:#e8eff2;border-radius:4px;position:relative}
+.track i,.track b,.track em{position:absolute;height:100%;left:0;background:#efb557;border-radius:4px}
+.track b{background:#087d78}.track em{height:22px;top:-5px;width:3px;background:#102f47}
+.metric{font-size:14px}.legend{margin:14px 0 5px}.note{color:#395b70;font-size:14px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}main{padding:12px}header,article,section{padding:14px}}
+@media(max-width:500px){.slots{grid-template-columns:repeat(3,minmax(0,1fr))}output{width:100%}.metric{font-size:13px}button{font-size:14px;padding:7px}}
+</style></head><body><main>
+<header><small>ARRAYSCOPE &nbsp; / &nbsp; MEMORY REPLAY</small><h1>Can four slots do the work of six?</h1><nav id="choices" aria-label="Example"></nav></header>
+<section>
+<code id="params"></code><p id="hint"></p>
+<div class="controls"><output id="stamp" for="clock"></output><button id="prev">Previous</button><button id="next">Next</button><button id="focusEdge">Key clock</button></div>
+<input id="clock" aria-label="Clock" type="range" min="0" value="0">
+<div>Slot state after the edge &nbsp;·&nbsp; Address = tag.slot</div>
+<div class="legend"><span class="free">Free</span><span class="live">Live read</span><span class="stale">Cancelled read</span><span class="filled">Filled, awaiting collection</span></div>
+</section>
+<div class="grid" id="cards"></div>
+<p class="note">Bars use a common clock scale. Teal ends at publication, gold covers remaining traffic. The dark marker follows the selected edge. Counts are elapsed clocks, starting with edge 0.</p>
+<p class="note">Single slows requests issued at 3 and 4. Double also slows 8 and 9. A reset cancels live reads. Their replies still need to transfer. Old means a stale offer is held, drop means it transferred. Each replay ends with the same signed INT8 dot product of −30,728. Synthetic C++ runs checked against Python.</p>
+</main>
+<script type="application/json" id="cases">@CASES@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const data=JSON.parse(el('cases').textContent);
+const names=['Wrap','Whole','Pool','Three'];
+const descriptions=['Cyclic tags','One free tag per job','One free slot per read','Cyclic tags'];
+function states(run,n){
+ const slots=Array(n).fill('free');
+ return run.edges.map(events=>{
+   for(const event of events){
+     if(event==='reset'){
+       slots.forEach((v,i)=>slots[i]=v==='live'?'stale':v==='filled'?'free':v);
+       continue;
+     }
+     const [kind,addr]=event.split(' ');
+     const [tag,slot]=addr.split('.').map(Number),i=2*tag+slot;
+     const need={issue:'free',hold:'live',take:'live',collect:'filled',old:'stale',drop:'stale'};
+     if(slots[i]!==need[kind])throw Error('Illegal event '+event);
+     slots[i]=({issue:'live',take:'filled',collect:'free',drop:'free'})[kind]||slots[i];
+   }
+   return slots.slice();
+ });
+}
+let sample,historyRows,limit;
+function choose(i){
+ sample=data[i];
+ historyRows=sample.runs.map((r,j)=>states(r,j===3?6:4));
+ limit=Math.max(...sample.runs.map(r=>r.edges.length));
+ el('choices').innerHTML=data.map((s,j)=>'<button aria-pressed="'+(i===j)+'" data-i="'+j+'">'+s.title+'</button>').join('');
+ const [delay,mask,a,b,pattern]=sample.input.split(' ');
+ el('params').textContent=pattern+' / delay '+delay+' / READY '+mask+' / resets '+a+', '+b;
+ el('hint').textContent=sample.hint;
+ el('clock').max=limit-1;
+ render(sample.clock);
+}
+function render(t){
+ t=Math.min(limit-1,Math.max(0,t));
+ el('clock').value=t;
+ el('stamp').textContent='Clock '+t+' / '+(limit-1);
+ el('prev').disabled=t===0;
+ el('next').disabled=t===limit-1;
+ const pct=v=>100*v/limit+'%';
+ el('cards').innerHTML=sample.runs.map((r,i)=>{
+   const end=r.edges.length, current=historyRows[i][Math.min(t,end-1)];
+   const event=t>=end?'Complete':r.edges[t].join(' · ')||'No bus event';
+   const cells=current.map((v,j)=>'<div class="slot '+v+'">'+Math.floor(j/2)+'.'+(j%2)+'<b>'+v+'</b></div>').join('');
+   return '<article><h2>'+names[i]+' <span> / '+descriptions[i]+'</span></h2><div class="slots">'+cells+
+     '</div><div class="event">'+event+'</div><div class="track"><i style="width:'+pct(end)+'"></i><b style="width:'+pct(r.commit)+
+     '"></b><em style="left:'+pct(t+1)+'"></em></div><div class="metric">Publish '+r.commit+' · Drain complete '+end+'</div></article>';
+ }).join('');
+}
+el('choices').onclick=e=>{if(e.target.dataset.i!==undefined)choose(Number(e.target.dataset.i))};
+el('prev').onclick=()=>render(Number(el('clock').value)-1);
+el('next').onclick=()=>render(Number(el('clock').value)+1);
+el('focusEdge').onclick=()=>render(sample.clock);
+el('clock').oninput=e=>render(Number(e.target.value));
+choose(0);
+</script></body></html>

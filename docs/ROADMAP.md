@@ -288,7 +288,11 @@ The [two-bit listener](LIVE.md) reproduces the full final mask without a dedicat
 
 The [tagged observer](WATCH.md) exposes every clock through the final stale transfer. An independent calendar checks 33,480 synthetic captures. A second tag can cost 15 clocks when the replacement job is cancelled too. A third can save 65 clocks to publication while saving only 22 through drain.
 
-Next, test a two-tag allocator that selects a free tag after reset instead of wrapping blindly. Check whether the choice can recover the third tag’s benefit without changing the wire format. Require explicit counterexamples for remaining losses. Preserve the strict loss bound and the current lab as regressions. Keep the previous deployment panel for development only.
+## Verified milestone — shared reply slots
+
+[Allocation replay](ALLOCATION.md) checks two new policies against cyclic allocation. Four pooled slots matched six on the first panel. A second slow window exposed capacity limits and 213 losses relative to cyclic two-tag issue. Keep cyclic as the default.
+
+Next, stress slot sharing with duplicate replies. Test quarantine across resets, sequence wrap and held copies before enabling any guarded combination. Compare identical workloads and count blocked reuse separately from credit stalls. Keep the strict loss bound and the current lab as regressions. Keep the previous deployment panel for development only.
 
 ## Next experiment — hardware comparison and capture quality
 

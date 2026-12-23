@@ -1,0 +1,9 @@
+pattern,mode,slots,runs,publish,drain
+single,wrap,4,8370,317826,317826
+single,whole,4,8370,225073,288024
+single,pool,4,8370,225071,288022
+single,three,6,8370,225071,288022
+double,wrap,4,8370,332787,340018
+double,whole,4,8370,290513,326678
+double,pool,4,8370,254613,317282
+double,three,6,8370,243128,314586

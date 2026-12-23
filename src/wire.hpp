@@ -71,15 +71,17 @@ public:
     bool draining(int tag) {
         return at(tag,0).state==Cancelled || at(tag,1).state==Cancelled;
     }
-    bool can_issue(int tag, int now) {
-        return !draining(tag) && (available(tag,0,now) || available(tag,1,now));
+    bool can_issue(int tag, int now, bool share=false) {
+        return (share || !draining(tag)) && (available(tag,0,now) || available(tag,1,now));
     }
     int sequence(int tag, int slot) {
         at(tag,slot);
         return (next[2*tag+slot]+modulus-1)%modulus;
     }
-    int reserve(int tag, std::uint32_t mask, int now=0) {
-        if (!mask || draining(tag)) throw std::logic_error("invalid reservation");
+    // Sharing relaxes only the tag-wide barrier. The selected slot must
+    // still be free and outside its own sequence quarantine.
+    int reserve(int tag, std::uint32_t mask, int now=0, bool share=false) {
+        if (!mask || (!share && draining(tag))) throw std::logic_error("invalid reservation");
         for (int offset=0;offset<2;++offset) {
             const int slot=preferred[tag]^offset;
             auto& e=at(tag,slot);
