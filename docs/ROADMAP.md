@@ -422,7 +422,9 @@ The [phase-aware bound](DEADLINE.md) now uses outstanding response deadlines, ab
 
 [Deferred issue](DEFER.md) preserves the nominal reply pair with programmed masks. Keep the two-reset reversal and the separate service calendars in regression. The offline replay compares all three policies. Eager issue remains the default.
 
-Next, remove perfect knowledge of future grants. Drive an independent, bounded service trace with unexpected lost grants, compare the predictive policy with a controller limited to observed handshakes and preserve the first violated nominal deadline. Distinguish the guaranteed maximum service gap from the nominal mask. Keep the activation barrier.
+[Return timing](FORECAST.md) separates the actual grant trace from a forecast. Preserve the missed grant at 15, the reset-at-4 penalty and the three-receipt bound. The exact result covers one scalar recovery.
+
+Next, test whether serving every reply as late as possible is still worst with different word delays and a second reset. Use an independent state search with an explicit gap counter, reconstruct a shortest failing trace and check it against the executable. Keep activation fenced until all tags retire.
 
 ## Next experiment — hardware comparison and capture quality
 

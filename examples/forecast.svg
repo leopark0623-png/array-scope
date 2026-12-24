@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" role="img" aria-labelledby="title desc">
+<title id="title">Why a 28-clock recovery target can fail</title>
+<desc id="desc">Forecast issue. Shifting the grant phase adds four clocks. Removing the grant at 15 adds eight. All results equal minus 16,256.</desc>
+<rect width="960" height="470" rx="15" fill="#102036"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f1f6ff">
+<text x="34" y="46" font-size="26" font-weight="bold">When does a 28-clock recovery target fail?</text>
+<text x="34" y="79" fill="#bfd0e2" font-size="16">Forecast issue   /   Reset at clock 2   /   The deadline is absolute clock 30</text>
+<g font-size="14"><circle cx="43" cy="115" r="6" fill="#ffac91"/><text x="57" y="120">Discard old reply</text>
+<circle cx="232" cy="115" r="6" fill="#6beaca"/><text x="246" y="120">Accept new reply</text>
+<rect x="421" y="109" width="12" height="12" fill="#a4c3ff"/><text x="440" y="120">Publish</text>
+<text x="807" y="120">Recovery</text></g>
+<path d="M174 150v226" stroke="#374d69" stroke-dasharray="4 4"/>
+<text x="174" y="400" text-anchor="middle" font-size="14">0</text>
+<path d="M249 150v226" stroke="#374d69" stroke-dasharray="4 4"/>
+<text x="249" y="400" text-anchor="middle" font-size="14">5</text>
+<path d="M324 150v226" stroke="#374d69" stroke-dasharray="4 4"/>
+<text x="324" y="400" text-anchor="middle" font-size="14">10</text>
+<path d="M399 150v226" stroke="#374d69" stroke-dasharray="4 4"/>
+<text x="399" y="400" text-anchor="middle" font-size="14">15</text>
+<path d="M474 150v226" stroke="#374d69" stroke-dasharray="4 4"/>
+<text x="474" y="400" text-anchor="middle" font-size="14">20</text>
+<path d="M549 150v226" stroke="#374d69" stroke-dasharray="4 4"/>
+<text x="549" y="400" text-anchor="middle" font-size="14">25</text>
+<path d="M624 150v226" stroke="#ffcf7d" stroke-dasharray="4 4"/>
+<text x="624" y="400" text-anchor="middle" font-size="14">30</text>
+<path d="M699 150v226" stroke="#374d69" stroke-dasharray="4 4"/>
+<text x="699" y="400" text-anchor="middle" font-size="14">35</text>
+<path d="M774 150v226" stroke="#374d69" stroke-dasharray="4 4"/>
+<text x="774" y="400" text-anchor="middle" font-size="14">40</text>
+<text x="34" y="188" font-size="16">Nominal</text>
+<path d="M204 183H624" stroke="#8ca3bb" stroke-width="2"/>
+<circle cx="279" cy="183" r="7" fill="#ffac91"/><text x="279" y="169" font-size="14" text-anchor="middle">7</text>
+<circle cx="399" cy="183" r="7" fill="#6beaca"/><text x="399" y="169" font-size="14" text-anchor="middle">15</text>
+<circle cx="519" cy="183" r="7" fill="#6beaca"/><text x="519" y="169" font-size="14" text-anchor="middle">23</text>
+<rect x="617" y="176" width="14" height="14" fill="#a4c3ff"/><text x="624" y="169" font-size="14" text-anchor="middle">30</text>
+<text x="807" y="189" font-size="18" font-weight="bold">28 clocks</text>
+<text x="34" y="268" font-size="16">Shifted phase</text>
+<path d="M204 263H684" stroke="#8ca3bb" stroke-width="2"/>
+<circle cx="339" cy="263" r="7" fill="#ffac91"/><text x="339" y="249" font-size="14" text-anchor="middle">11</text>
+<circle cx="459" cy="263" r="7" fill="#6beaca"/><text x="459" y="249" font-size="14" text-anchor="middle">19</text>
+<circle cx="579" cy="263" r="7" fill="#6beaca"/><text x="579" y="249" font-size="14" text-anchor="middle">27</text>
+<rect x="677" y="256" width="14" height="14" fill="#a4c3ff"/><text x="684" y="249" font-size="14" text-anchor="middle">34</text>
+<text x="807" y="269" font-size="18" font-weight="bold">32 clocks</text>
+<text x="34" y="348" font-size="16">Lost grant</text>
+<path d="M204 343H744" stroke="#8ca3bb" stroke-width="2"/>
+<circle cx="279" cy="343" r="7" fill="#ffac91"/><text x="279" y="329" font-size="14" text-anchor="middle">7</text>
+<circle cx="519" cy="343" r="7" fill="#6beaca"/><text x="519" y="329" font-size="14" text-anchor="middle">23</text>
+<circle cx="639" cy="343" r="7" fill="#6beaca"/><text x="639" y="329" font-size="14" text-anchor="middle">31</text>
+<rect x="737" y="336" width="14" height="14" fill="#a4c3ff"/><text x="744" y="329" font-size="14" text-anchor="middle">38</text>
+<text x="807" y="349" font-size="18" font-weight="bold">36 clocks</text>
+<text x="34" y="399" font-size="14">Absolute clock</text>
+<text x="34" y="446" font-size="15" fill="#bfd0e2">Synthetic C++ traces   /   Two tags, four-clock reads   /   All three publish −16,256</text>
+</g></svg>

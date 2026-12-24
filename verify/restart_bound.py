@@ -8,7 +8,18 @@ def gap(mask):
     return 1+max(map(len,(mask+mask).split('1')))
 
 
-def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, fetch=None, tags=None):
+def issue_slack(tags,read,forecast,feedback):
+    """Extra clocks before a second offer, independent of actual service."""
+    from verify.tagged import validate_policy
+    validate_policy(tags,False,forecast,feedback)
+    if feedback is not None:
+        return feedback-1
+    if forecast is not None:
+        return gap(read)+2*gap(forecast)-2
+    return 0
+
+
+def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, fetch=None, tags=None, forecast=None, feedback=None):
     """Clocks strictly after the last sampled X through V, both policies.
 
     Assume every partial sum spills, no forwarding and no concurrency credit.
@@ -43,6 +54,9 @@ def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, 
         validate(tags,descriptor,fetch)
         count,first,second = tags
         cost['tag_returns'] = count*max(first,second)+first+second+(count+2)*(gap(ack)-1)
+    slack = issue_slack(tags,masks[0],forecast,feedback)
+    if slack:
+        cost['issue_hold'] = slack
     return cost
 
 
@@ -97,7 +111,7 @@ def _carry(events, returns, spill, panel):
 
 
 def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None,
-                lane=None, events=(), returns=(), descriptor=False, fetch=None, overlap=False, tags=None):
+                lane=None, events=(), returns=(), descriptor=False, fetch=None, overlap=False, tags=None, forecast=None, feedback=None):
     """Bound clocks from immediately after X through V, or from power-on.
 
     Provide only the audited prefix (including X), its spill receipts, the
@@ -127,6 +141,7 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
             t = ack(max(t, release))
         return t
 
+    slack = issue_slack(tags,masks[0],forecast,feedback)
     outstanding = {}
     if tags is not None:
         from verify.tagged import validate
@@ -187,7 +202,10 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
             # on the issue edge can release credit for the following edge.
             pending = sorted(outstanding.values())
             cursor = end
-            for latency in tags[1:]:
+            for index,latency in enumerate(tags[1:]):
+                if index:
+                    # Closing the issue gate cannot prevent earlier responses.
+                    end += slack
                 if len(pending)==tags[0]:
                     cursor = reply(max(cursor,pending.pop(0)))
                     end = max(end,cursor)

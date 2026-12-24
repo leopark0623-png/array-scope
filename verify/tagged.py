@@ -10,6 +10,17 @@ def validate(tags, descriptor, fetch):
         raise ValueError('expected one or two tags and two positive delays up to 64')
 
 
+def validate_policy(tags,defer,forecast,feedback):
+    enabled = int(bool(defer)) + (forecast is not None) + (feedback is not None)
+    if enabled and (enabled!=1 or not tags or tags[0]!=2):
+        raise ValueError('select one policy with two tags')
+    if forecast is not None and (not isinstance(forecast,str) or len(forecast)>32
+                                 or set(forecast)-set('01') or '1' not in forecast):
+        raise ValueError('invalid forecast mask')
+    if feedback is not None and (type(feedback) is not int or not 1<=feedback<=32):
+        raise ValueError('feedback timeout outside 1..32')
+
+
 class Request(NamedTuple):
     due: int
     issue: int
@@ -21,8 +32,11 @@ class Request(NamedTuple):
 
 
 class Bookings:
-    def __init__(self,tags,defer=False):
-        self.defer = defer
+    def __init__(self,tags,defer=False,forecast=None,feedback=None):
+        self.feedback = feedback
+        self.defer = defer or forecast is not None
+        self.prediction = None if forecast is None else [
+            (forecast+forecast).index('1',i)-i for i in range(len(forecast))]
         self.capacity,*self.delays = tags
         self.old = []
         self.peak = self.dropped = self.count = self.waits = 0
@@ -70,14 +84,19 @@ class Bookings:
             requests.append(Request(issue+delay,issue,tag,owner,8*index,*fields[2*index:2*index+2]))
             self.count += 1
             cursor = issue+1
+            if self.feedback and index==0:
+                # A trailing B cannot change an earlier observed transfer.
+                first = min(t for t in schedule().values() if t>=issue)
+                cursor = min(first+1,issue+self.feedback)
             if self.defer and index==0:
+                phase = self.prediction if self.prediction is not None else port.phase
                 # Enumerate read opportunities until either nominal transfer
                 # moves. Compare sorted service dates, independent of tag ID.
                 def dates_for(second):
                     a,b = sorted((issue+delay,second+self.delays[1]))
-                    a += port.phase[a%len(port.phase)]
+                    a += phase[a%len(phase)]
                     b = max(a+1,b)
-                    return a,b+port.phase[b%len(port.phase)]
+                    return a,b+phase[b%len(phase)]
                 baseline = None
                 for edge in count(issue+1):
                     if read[edge%len(read)]=='0':

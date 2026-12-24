@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from examples.reshape import BINARY, checked_bounds
 
 
-def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False):
+def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None):
     stale_fetch = conflicts = 0
     loaded = aborted = activated = 0
     rng = Random(seed)
@@ -41,7 +41,8 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False):
         edges = (t,t+1,u,u+rng.randint(1,100))
         for policy in ('address','global','forward','retain'):
             for mode in ('drain','overlap'):
-                opts = dict(descriptor=descriptor,fetch=fetch,tags=tags,defer=defer,reset=edges,posted=(policy,s,delays,masks[3]),lane=lane,
+                opts = dict(descriptor=descriptor,fetch=fetch,tags=tags,defer=defer,forecast=forecast,feedback=feedback,
+                            reset=edges,posted=(policy,s,delays,masks[3]),lane=lane,
                             queue=queue,refill=refill,replace=(mode,masks[4],jobs[1:],depths[1:]))
                 try:
                     j,result = checked_bounds(args,opts,binary)
@@ -83,6 +84,8 @@ if __name__=='__main__':
     parser.add_argument('--binary',type=Path,default=BINARY)
     parser.add_argument('--seed',type=int,default=109)
     parser.add_argument("--descriptor",action="store_true")
+    parser.add_argument('--forecast')
+    parser.add_argument('--feedback',type=int)
     parser.add_argument('--defer',action='store_true')
     parser.add_argument('--tags',type=int,nargs=3,metavar=('COUNT','FIRST','SECOND'))
     parser.add_argument('--fetch',type=int,choices=range(1,65))

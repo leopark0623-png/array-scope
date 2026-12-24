@@ -18,6 +18,8 @@ class TaggedFetch {
     std::array<int,2> delay{};
 
     bool defer=false;
+    std::string forecast;
+    int feedback=0;
 
     // Use only programmed masks. Keep both nominal return dates even
     // when the second word can arrive first. Actual spills may steal grants.
@@ -47,7 +49,12 @@ class TaggedFetch {
 
 public:
     int peak=0, dropped=0;
-    void configure(int count, int first, int second, bool postpone=false) {
+    void configure(int count, int first, int second, bool postpone=false,
+                   const std::string& nominal={}, int timeout=0) {
+        forecast=nominal;
+        feedback=timeout;
+        if ((!forecast.empty() || feedback) && count!=2)
+            throw std::invalid_argument("issue control requires two tags");
         if (postpone && count!=2) throw std::invalid_argument("--defer requires two tags");
         defer=postpone;
         if (count<1 || count>2 || first<1 || first>64 || second<1 || second>64)
@@ -92,14 +99,20 @@ public:
                 --live;
             }
             if (send) {
-                if (defer && next==0)
-                    release=second_offer(t,clk.read,clk.port.posted.return_mask());
+                if (next==0) {
+                    if (feedback) release=t+feedback;
+                    else if (!forecast.empty()) release=second_offer(t,clk.read,forecast);
+                    else if (defer) release=second_offer(t,clk.read,clk.port.posted.return_mask());
+                }
                 slots[offered]={owner,next,t+delay[next],t,{record[2*next],record[2*next+1]}};
                 ++next;
                 offered=-1;
                 clk.bytes['L']+=8;
                 if (++live>peak) peak=live;
             }
+            // A transfer, including a stale reply on A's issue edge, can
+            // unlock B only on the following clock. Never withdraw an offer.
+            if (feedback && take && next==1) release=0;
         }
         if (filled!=3) throw std::logic_error("incomplete descriptor");
         return shadow;

@@ -262,14 +262,29 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 
 int main(int argc, char** argv) try {
     TaggedFetch bank;
+    // Only one issue policy may follow the two latency parameters.
+    std::string forecast;
+    int feedback=0;
+    if (argc>=3 && std::string(argv[argc-2])=="--forecast") {
+        forecast=argv[argc-1];
+        if (forecast.size()>32 || forecast.find('1')==forecast.npos ||
+            forecast.find_first_not_of("01")!=forecast.npos)
+            throw std::invalid_argument("invalid forecast mask");
+        argc-=2;
+    } else if (argc>=3 && std::string(argv[argc-2])=="--feedback") {
+        feedback=QueueConfig::positive(argv[argc-1],32);
+        argc-=2;
+    }
     const bool defer=argc>=2 && std::string(argv[argc-1])=="--defer";
     if (defer) --argc;
     const bool tagged=argc>=5 && std::string(argv[argc-4])=="--tags";
+    if ((feedback || !forecast.empty()) && (!tagged || defer))
+        throw std::invalid_argument("expected one issue policy after --tags 2");
     if (defer && !tagged) throw std::invalid_argument("--defer requires --tags 2");
     if (tagged) {
         bank.configure(QueueConfig::positive(argv[argc-3],2),
                        QueueConfig::positive(argv[argc-2],64),
-                       QueueConfig::positive(argv[argc-1],64),defer);
+                       QueueConfig::positive(argv[argc-1],64),defer,forecast,feedback);
         argc-=4;
     }
     const bool timed=argc>=3 && std::string(argv[argc-2])=="--fetch";

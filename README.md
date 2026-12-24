@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a 28-clock deadline survive a phase shift?
+
+A return grant every eight clocks can yield **28 or 32 recovery clocks**. Losing one grant pushes the same example to **36**. [Change the grants locally](forecast.html) or [derive the worst case](docs/FORECAST.md). Run `make forecast-check` to compare a fixed forecast against a controller that sees only past transfers and elapsed time.
+
 ## Should the second read start now?
 
 [Replay a second reset](defer.html) locally to see why postponing one read saves **five clocks** with a single reset and costs **four clocks** when another reset follows. The [controller study](docs/DEFER.md) compares three issue policies, including a case that the 1,080-configuration grid missed. Run `make defer-check`.

@@ -87,19 +87,24 @@ def audit_setup(job, args, opts):
                     raise ValueError(f'clock {t} tag response')
                 if send:
                     payload = [rows,inner] if offset==0 else [cols,depth]
-                    if offset==0 and opts.get('defer'):
+                    if offset==0 and opts.get('feedback'):
+                        release = t+opts['feedback']
+                    if offset==0 and (opts.get('defer') or opts.get('forecast')):
+                        nominal = opts.get('forecast') or ack
                         def grant(start,mask):
                             return next(i for i in range(start,start+len(mask)) if mask[i%len(mask)]=='1')
-                        left = grant(t+tags[1],ack)
-                        right = grant(grant(t+1,read)+tags[2],ack)
+                        left = grant(t+tags[1],nominal)
+                        right = grant(grant(t+1,read)+tags[2],nominal)
                         if left==right:
-                            right = grant(left+1,ack)
+                            right = grant(left+1,nominal)
                         release = max(i for i in range(t+1,right-tags[2]+1) if read[i%len(read)]=='1')
                     live[held] = (t+tags[1+offset//8],t,owner,offset,payload)
                     peak = max(peak,len(live))
                     offset += 8
                     accepted += 8
                     held = None
+                if opts.get('feedback') and e[6] and offset==8:
+                    release = t+1
             elif offset<16:
                 pair = [rows,inner] if not offset else [cols,depth]
                 take = int(read[t%len(read)])
