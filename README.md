@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can an empty queue miss a 20-clock deadline?
+
+The same replacement job takes **13 or 76 clocks** with an empty queue at reset. The next memory delay depends on how many requests have already issued. [See the timing argument](docs/DEADLINE.md) and run `make deadline-check` to regenerate the comparison in memory. The new predictor budgets 14 and 77 clocks, down from 272 for both. This changes the estimate only.
+
+![Recovery times and phase bounds across 14 reset clocks](examples/deadline.svg)
+
 ## Can a narrower write corrupt a matrix?
 
 An 8-byte store is still in flight when a new job writes 4 bytes to the same address. A faulty controller publishes **8** four clocks before the correct result **10**. [Follow the counterexample](docs/RESHAPE.md) or extract the ZIP and open [reshape.html](reshape.html) to step through both traces. The reverse case shows exactly which word survives.
@@ -690,6 +696,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Two-credit tests](tests/test_credits.py) check physical reads, in-order collection and replacement at 160 reset positions per policy plus 96 seeded cases. The [viewer checks](tests/credits.cjs) compare eight captures with 3,165 simulated clocks.
 - [Deadline checks](tests/test_robust.py) compare every one of the 57,600 demo combinations with C++ and with the browser table. [Viewer tests](tests/uncertainty.cjs) check all four buffer sizes at 30 deadlines and 20 offsets.
 - [Phase checks](tests/test_phase.py) compare the resumable scheduler with 43,920 compiled C++ permutations and 48 randomized CLI replays. The [four-run viewer](tests/phase.cjs) covers all 54 offsets.
+- Run `make deadline-sweep` for [7,776 two-bit service cases](examples/deadline.py) with timing, ownership and output checks.
 - Run `make reshape-check` to [replay width conflicts](examples/reshape.py) and check the offline captures. Run [mixed-shape stress](examples/reshape_stress.py) to test the [recovery budget](verify/restart_bound.py).
 - Run `make switch-check` to [replace signed operands](examples/job_switch.py), check [atomic publication](verify/publication.py) and reproduce the reset-priority fault.
 - Run `make reset-check` to [replay two resets](examples/reset_train.py), verify the [response diagram](examples/reset_order.svg) and check [address ownership](verify/recovery_history.py) across cancelled attempts.

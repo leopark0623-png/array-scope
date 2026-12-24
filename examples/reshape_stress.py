@@ -5,13 +5,14 @@ from random import Random
 import sys
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from examples.reshape import BINARY, checked
+from examples.reshape import BINARY, checked_bounds
 
 
 def stress(binary, seed):
     rng = Random(seed)
     count = clocks = switches = old = staged = collisions = 0
-    longest = (0,0)
+    longest = (0,0,0)
+    tight = phase_sum = coarse_sum = 0
 
     def workload():
         m,n,d = rng.randint(1,5),rng.randint(1,6),rng.randint(1,8)
@@ -41,7 +42,7 @@ def stress(binary, seed):
                 opts = dict(reset=edges,posted=(policy,s,delays,masks[3]),lane=lane,
                             queue=queue,refill=refill,replace=(mode,masks[4],jobs[1:],depths[1:]))
                 try:
-                    j,span,limit = checked(args,opts,binary)
+                    j,result = checked_bounds(args,opts,binary)
                 except Exception:
                     print('seed, case, arguments, options',seed,case,args,opts)
                     raise
@@ -51,9 +52,13 @@ def stress(binary, seed):
                 old += j['stale']
                 staged += j['discarded_bytes']
                 collisions += j.get('contests',0)
-                longest = max(longest,(span,limit))
+                longest = max(longest,result)
+                tight += result.observed == result.phase
+                phase_sum += result.phase
+                coarse_sum += result.coarse
     print(count,'runs',clocks,'clocks',switches,'switches',old,'stale returns',
-          staged,'discarded bytes',collisions,'contests, longest and bound',longest)
+          staged,'discarded bytes',collisions,'contests, longest',longest)
+    print('exact',tight,'sum of phase bounds',phase_sum,'sum of coarse bounds',coarse_sum)
 
 
 if __name__=='__main__':

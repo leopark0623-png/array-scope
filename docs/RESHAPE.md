@@ -43,6 +43,8 @@ The budget, queue sizes, policies, masks and absolute clock persist. Each job re
 
 ## How long can recovery take?
 
+For a bound using only the observed prefix and configuration, see [recovery deadlines](DEADLINE.md).
+
 The [clock budget](../verify/restart_bound.py) counts clocks after the final sampled reset through publication. For a periodic mask, let G be one plus its longest circular run of zeros. An always-ready port has G = 1. Assume positive bounded delays, work-conserving response arbitration, finite jobs and no further reset.
 
 1. Charge each 8-byte input beat up to G read clocks, each mesh step up to G enable clocks and each merge one clock. Passes use K + passes × (M + N − 2) mesh steps in total. Charge one extra install clock per queued beat.

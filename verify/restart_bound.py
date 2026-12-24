@@ -33,3 +33,144 @@ def restart_bound(shape, masks, posted, ready, queue=None):
         cost['panel_returns'] = (slots+beats)*(max(delays)+gap(ack))
         cost['install'] = beats
     return cost
+
+
+def _grant(mask):
+    """First clock *after* a handshake at or after t."""
+    gap(mask)
+    if len(mask) > 32:
+        raise ValueError('mask too long')
+    waits = [(mask+mask).index('1', i)-i+1 for i in range(len(mask))]
+    return lambda t: t + waits[t % len(waits)]
+
+
+def _bank(config):
+    slots, delays, mask = config
+    if (type(slots) is not int or not 1 <= slots <= 32 or not 1 <= len(delays) <= 32
+            or any(type(x) is not int or not 1 <= x <= 64 for x in delays)):
+        raise ValueError('invalid bank')
+    return slots, delays, _grant(mask)
+
+
+def _carry(events, returns, spill, panel):
+    """Reconstruct outstanding due clocks from a validated prefix through X."""
+    if events and events[-1][0] != 'X':
+        raise ValueError('prefix must end at reset')
+    responses = {r[0]: r[1] for r in returns}
+    if len(responses) != len(returns):
+        raise ValueError('duplicate response clock')
+    stores, inputs = {}, {}
+    serial = 0
+    for t, e in enumerate(events):
+        if t in responses:
+            tag = responses.pop(t)
+            if e[0] == 'X' or tag not in stores or stores.pop(tag) > t:
+                raise ValueError('invalid spill response')
+        if e[0] in ('R','W') and e[4]:
+            delays = spill[1]
+            stores[serial] = t + delays[serial % len(delays)]
+            serial += 1
+        if e[0] in ('Q','D'):
+            if not panel:
+                raise ValueError('unexpected panel traffic')
+            if e[7] and (e[6] not in inputs or inputs.pop(e[6]) > t):
+                raise ValueError('invalid panel response')
+            if e[5]:
+                if e[4] in inputs:
+                    raise ValueError('duplicate panel request')
+                delays = panel[1]
+                inputs[e[4]] = t + delays[e[4] % len(delays)]
+    if responses or len(stores) > spill[0] or len(inputs) > (panel[0] if panel else 0):
+        raise ValueError('inconsistent prefix')
+    return serial, list(stores.values()), list(inputs.values())
+
+
+def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None,
+                lane=None, events=(), returns=()):
+    """Bound clocks from immediately after X through V, or from power-on.
+
+    Provide only the audited prefix (including X), its spill receipts, the
+    incoming shape and the fixed service configuration. No later reset.
+    See docs/DEADLINE.md for the serialization argument and assumptions.
+    """
+    m, k, n, d = shape
+    if (any(type(x) is not int for x in shape) or min(shape) < 1 or max(m,n) > 16
+            or k > 4096 or d > min(k,128) or type(scratch) is not int or scratch > 65536):
+        raise ValueError('invalid layout')
+    if (posted[0] not in ('global','address','forward','retain')
+            or refill not in (None,'ping','a-first','shared','dual')
+            or (queue is not None and refill not in ('shared','dual'))
+            or lane not in (None,'rr','panel','spill')
+            or (lane and (not queue or queue[-1] != posted[-1]))):
+        raise ValueError('incompatible service configuration')
+    read, write, step = map(_grant, masks)
+    publish = _grant(ready)
+    spill = _bank(posted[1:])
+    panel = _bank(queue) if queue is not None else None
+    serial, old_s, old_p = _carry(events, returns, spill, panel)
+    start = len(events)
+
+    def drain(due, ack):
+        t = start
+        for release in sorted(due):
+            t = ack(max(t, release))
+        return t
+
+    end = drain(old_s + old_p if lane else old_s, spill[2])
+    if panel and not lane:
+        end = max(end, drain(old_p, panel[2]))
+
+    slots = spill[0] + (panel[0] if panel else 0)
+    room = scratch - 8*slots - d*(m+n)*(2 if refill == 'ping' and d < k else 1)
+    if room < 0:
+        raise ValueError('insufficient scratch')
+    pairs = (m*n+1)//2
+    local = pairs if room >= 4*m*n else room//8
+
+    def load(t, width):
+        beats = (width*m+7)//8 + (width*n+7)//8
+        for j in range(beats):
+            if panel and j >= panel[0]:
+                t += 1  # make room for one issue even if every slot is buffered
+            t = read(t)
+            if panel:
+                delays = panel[1]
+                t = panel[2](t - 1 + delays[j % len(delays)])
+        return t + (min(beats, panel[0]) if panel else 0)
+
+    # Optional forwarding changes the latency of *later* requests. Preserve
+    # the latest cursor for each reachable next spill ordinal modulo period.
+    delays = spill[1]
+    period = len(delays)
+    states = {serial % period: load(end, d)}
+    for base in range(0, k, d):
+        width = min(d, k-base)
+        more = base+width < k
+
+        def compute(t):
+            if base and not refill:
+                t = load(t, width)
+            for _ in range(width+m+n-2):
+                t = step(t)
+            if more and refill:
+                t = load(t, min(d,k-base-width))
+            return t
+
+        states = {i: compute(t) for i,t in states.items()}
+        for pair in range(pairs):
+            external = pair >= local
+            if base and external:
+                reads = {(i+1)%period: spill[2](read(t)-1+delays[i])
+                         for i,t in states.items()}
+                if posted[0] in ('forward','retain'):
+                    for i,t in states.items():
+                        reads[i] = max(reads.get(i,0), t+1)
+                states = reads
+            if not more:
+                states = {i: write(t+1) for i,t in states.items()}
+            elif external:
+                states = {(i+1)%period: spill[2](write(t+1)-1+delays[i])
+                          for i,t in states.items()}
+            else:
+                states = {i: t+1 for i,t in states.items()}
+    return publish(max(states.values())) - start

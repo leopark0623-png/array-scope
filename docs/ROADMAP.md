@@ -410,7 +410,11 @@ The [posted port](POSTED.md) orders writes by output pair and handles out-of-ord
 
 [Mixed-shape recovery](RESHAPE.md) now switches M, K, N and D. Keep the 4-byte and 8-byte collision replays, the word-two tail test and the periodic-service budget. The longest observed span in the seeded study was 3,249 clocks under a 6,408-clock envelope.
 
-Next, tighten the envelope using actual carried requests and mask phase. Check it exhaustively on small cases and include descriptor loading costs before interpreting it as a system deadline.
+## Bounding the next publication
+
+The [phase-aware bound](DEADLINE.md) now uses outstanding response deadlines, absolute mask phase, scratch capacity and the running spill ordinal. The 7,776-case sweep and two 2,048-run seeds found no underestimates. The new budget for the same 3,249-clock recovery is 4,473 clocks. Keep the 13 versus 76 clock empty-queue example to catch accidental ordinal resets.
+
+Next, model explicit descriptor transfer and activation costs. Specify whether another reset can interrupt a partially loaded descriptor, how one port arbitrates with panel reads, and when a new scratch layout may become visible. Extend the calendar and the bound before using it for system deadlines.
 
 ## Next experiment — hardware comparison and capture quality
 
