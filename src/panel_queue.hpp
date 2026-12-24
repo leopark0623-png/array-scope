@@ -107,7 +107,7 @@ public:
         const int steps=target ? depth+p.m+p.n-2 : 0;
         bool drain=false;
         while (drain ? used>0 : (step<steps || issued<total || used>0)) {
-            if (clk.cycle==clk.reset) {
+            if (clk.resetting()) {
                 clk.log('X',0,0,0,true,0,0);
                 ++clk.restarts;
                 drain=true;

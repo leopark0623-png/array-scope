@@ -2,6 +2,7 @@
 #include "model.hpp"
 #include "spill_port.hpp"
 #include <array>
+#include <charconv>
 #include <iostream>
 #include <limits>
 #include <type_traits>
@@ -24,19 +25,45 @@ std::string mask() {
     return s;
 }
 
+// Absolute edge numbers persist across a replay. No counter wraps or
+// sampling of reset only at command boundaries.
+std::vector<int> reset_schedule() {
+    std::string list;
+    if (!(std::cin >> list)) throw std::invalid_argument("missing reset schedule");
+    if (list=="-1") return {};
+    std::vector<int> edges;
+    const char* first=list.data();
+    const char* end=first+list.size();
+    for (;;) {
+        int t=0;
+        auto result=std::from_chars(first,end,t);
+        if (result.ec!=std::errc{} || *first=='-' || t>100000000 ||
+            edges.size()==256 || (!edges.empty() && edges.back()>=t))
+            throw std::invalid_argument("expected increasing reset clocks");
+        edges.push_back(t);
+        if (result.ptr==end) return edges;
+        if (*result.ptr!=',') throw std::invalid_argument("expected comma between resets");
+        first=result.ptr+1;
+    }
+}
+
 struct Restart {};
 struct Clock {
     using Cancellation=Restart;
     std::string read, write, enable;
-    int reset;
+    std::vector<int> resets;
     bool trace;
     int cycle=0, waits=0, restarts=0;
     std::array<int,256> bytes{};
 
     SpillPort port{};
 
+    bool resetting() const {
+        return restarts < int(resets.size()) && cycle == resets[restarts];
+    }
+
     void tick() {
-        if (cycle==reset) port.posted.cancel();
+        if (resetting()) port.posted.cancel();
         else port.tick(cycle);
         ++cycle;
     }
@@ -48,7 +75,7 @@ struct Clock {
     }
 
     void check_reset() {
-        if (cycle!=reset) return;
+        if (!resetting()) return;
         log('X',0,0,0,true,0,0);
         ++restarts;
         throw Restart{};
@@ -228,7 +255,7 @@ int main(int argc, char** argv) try {
     if (lane) buffer.share(argv[argc+1],cfg);
     const int reservation=buffer.bytes()+8*cfg.slots+d*(m+n)*(mode==Mode::ping && k>d ? 2 : 1);
     int budget=number(reservation,65536);
-    Clock clk{mask(),mask(),mask(),number(-1,100000000),bool(number(0,1))};
+    Clock clk{mask(),mask(),mask(),reset_schedule(),bool(number(0,1))};
     if (posted) clk.port.posted=std::move(buffer);
     clk.port.posted.capture(clk.trace);
     if (delayed) clk.port.configure(argv[options+1],argv[options+2],argv[options+3]);
@@ -243,8 +270,14 @@ int main(int argc, char** argv) try {
     std::cout << "{\"events\":[";
     std::vector<int> result;
     for (;;) {
-        try { result=execute_tile(p,d,kept,clk,mode,cfg); break; }
-        catch (Restart&) { clk.port.restart(clk); } // Drop tentative output and replay from immutable operands.
+        try {
+            // Draining a blocking request can itself be interrupted.
+            clk.port.begin(clk);
+            result=execute_tile(p,d,kept,clk,mode,cfg);
+            break;
+        } catch (Restart&) {
+            clk.port.restart();
+        }
     }
     std::cout << ']';
     if (posted) clk.port.posted.report();

@@ -396,7 +396,11 @@ The [posted port](POSTED.md) orders writes by output pair and handles out-of-ord
 
 ## Verified milestone — a shared response lane
 
-[Replay the ownership failure](../return-lane.html) and keep [clocks 37 and 39](RETURN_LANE.md) as separate detection points. The shared path covers input beats and posted completions through backpressure and one reset. Next, permit repeated resets during drains and distinguish responses from multiple cancelled jobs.
+[Replay the ownership failure](../return-lane.html) and keep [clocks 37 and 39](RETURN_LANE.md) as separate detection points. The shared path covers input beats and posted completions through backpressure and one reset.
+
+## Verified milestone — repeated resets
+
+[Two resets](RESET_TRAIN.md) expose an unsafe one-bit generation comparison. Keep the grant at 18, the wrong result of 64 in the temporary build, and the 6,048 reset pairs as regressions. Next, replace replay operands with a distinct job while old responses are still draining. Check address reuse, output publication and progress after the final reset.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="414" viewBox="0 0 940 414" role="img">
+<title>Two resets let a late store overwrite a newer value in the faulty build</title>
+<rect width="940" height="414" fill="#f4f6f3" rx="14"/>
+<g font-family="DejaVu Sans, sans-serif">
+<text x="24" y="32" fill="#11695e" font-size="14" font-weight="700">ARRAYSCOPE   /   SPLIT-K     +     RESET RECOVERY</text>
+<text x="24" y="70" fill="#14333d" font-size="30" font-weight="700">Which write survives two resets?</text>
+<text x="24" y="99" fill="#14333d" font-size="16" font-weight="400">W2 starts at clock 11. Resets at 12 and 13 interrupt the controller. Both writes target address 0.</text>
+<text x="24" y="160" fill="#006652" font-size="18" font-weight="700">Sticky bit</text>
+<text x="24" y="189" fill="#466069" font-size="16" font-weight="400">47 clocks</text>
+<rect x="182" y="124" width="174" height="90" rx="9" fill="#ffe3c6"/>
+<text x="195" y="151" fill="#14333d" font-size="16" font-weight="700">W2  /  clock 31</text>
+<text x="195" y="186" fill="#14333d" font-size="18" font-weight="400">Old write  26</text>
+<path d="M360 169h17m-6 -6l6 6 -6 6" stroke="#466069" stroke-width="2" fill="none"/>
+<rect x="382" y="124" width="174" height="90" rx="9" fill="#cdece4"/>
+<text x="395" y="151" fill="#14333d" font-size="16" font-weight="700">W3  /  clock 33</text>
+<text x="395" y="186" fill="#14333d" font-size="18" font-weight="400">New write  -28</text>
+<path d="M560 169h17m-6 -6l6 6 -6 6" stroke="#466069" stroke-width="2" fill="none"/>
+<rect x="582" y="124" width="174" height="90" rx="9" fill="#dfe7ef"/>
+<text x="595" y="151" fill="#14333d" font-size="16" font-weight="700">R4  /  clock 37</text>
+<text x="595" y="186" fill="#14333d" font-size="18" font-weight="400">Reload  -28</text>
+<path d="M760 169h17m-6 -6l6 6 -6 6" stroke="#466069" stroke-width="2" fill="none"/>
+<text x="792" y="153" fill="#466069" font-size="14" font-weight="700">OUTPUT</text>
+<text x="792" y="190" fill="#006652" font-size="30" font-weight="700">10</text>
+<text x="24" y="281" fill="#ab3424" font-size="18" font-weight="700">Toggle fault</text>
+<text x="24" y="310" fill="#466069" font-size="16" font-weight="400">43 clocks</text>
+<rect x="182" y="245" width="174" height="90" rx="9" fill="#cdece4"/>
+<text x="195" y="272" fill="#14333d" font-size="16" font-weight="700">W3  /  clock 19</text>
+<text x="195" y="307" fill="#14333d" font-size="18" font-weight="400">New write  -28</text>
+<path d="M360 290h17m-6 -6l6 6 -6 6" stroke="#466069" stroke-width="2" fill="none"/>
+<rect x="382" y="245" width="174" height="90" rx="9" fill="#ffe3c6"/>
+<text x="395" y="272" fill="#14333d" font-size="16" font-weight="700">W2  /  clock 31</text>
+<text x="395" y="307" fill="#14333d" font-size="18" font-weight="400">Old write  26</text>
+<path d="M560 290h17m-6 -6l6 6 -6 6" stroke="#466069" stroke-width="2" fill="none"/>
+<rect x="582" y="245" width="174" height="90" rx="9" fill="#dfe7ef"/>
+<text x="595" y="272" fill="#14333d" font-size="16" font-weight="700">R4  /  clock 33</text>
+<text x="595" y="307" fill="#14333d" font-size="18" font-weight="400">Reload  26</text>
+<path d="M760 290h17m-6 -6l6 6 -6 6" stroke="#466069" stroke-width="2" fill="none"/>
+<text x="792" y="274" fill="#466069" font-size="14" font-weight="700">OUTPUT</text>
+<text x="792" y="311" fill="#ab3424" font-size="30" font-weight="700">64</text>
+<text x="24" y="371" fill="#14333d" font-size="16" font-weight="400">The remaining products add 54 and subtract 16. Reloading 26 instead of −28 changes the result by 54.</text>
+<text x="24" y="398" fill="#466069" font-size="14" font-weight="400">Synthetic C++ simulation  /  Response order shown left to right  /  Spacing is independent of time</text>
+</g></svg>

@@ -79,4 +79,4 @@ Request 1 returns before 0 on clock 2. Response 3 stalls at 4 and is accepted at
 
 The [C++ queue](../src/panel_queue.hpp) computes the last use of each destination from the old layout. The [Python reference](../verify/panel_queue.py) independently enumerates consumed addresses on enabled steps and schedules returns with a priority queue. Tests interrupt each clock of a stalled, spilling case in both port modes.
 
-The model covers one output tile, one optional reset and delayed operand reads. Partial-sum transfers, merges and output writes remain serial. No RTL timing, device measurements, synthesis results or general speedup follow from these simulations.
+The model covers one output tile, [repeated resets](RESET_TRAIN.md) and delayed operand reads. Partial-sum transfers, merges and output writes remain serial. No RTL timing, device measurements, synthesis results or general speedup follow from these simulations.

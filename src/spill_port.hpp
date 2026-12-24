@@ -50,17 +50,25 @@ public:
     template<class Timer>
     void fence(Timer& clk) {
         while (abandoned.op) {
+            clk.check_reset();
             bool done=available(abandoned,clk.cycle);
             clk.log('F',abandoned.base,abandoned.pos,4*abandoned.size,done,0,0);
             if (!done) ++clk.waits;
         }
     }
 
-    template<class Timer>
-    void restart(Timer& clk) {
+    void restart() {
+        // Another reset can arrive before the previous request retires.
+        // In that case the empty current slot must not erase the fence.
+        if (!current.op) return;
+        if (abandoned.op) throw std::logic_error("two blocking requests");
         abandoned=current;
         current={};
-        if (!eager) fence(clk);
+    }
+
+    template<class Timer>
+    void begin(Timer& clk) {
+        if (!eager && abandoned.op) fence(clk);
     }
 
     template<class Timer>

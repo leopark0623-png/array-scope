@@ -1,4 +1,5 @@
 """Schedule responses from prefix dots without simulating a backing store."""
+from bisect import bisect_left
 from heapq import heappush, heappop
 
 
@@ -6,7 +7,8 @@ class Calendar:
     def __init__(self, config, reset, trace, arbitration=None):
         self.policy, self.slots, self.latencies, mask = config
         self.phase = [(mask+mask).index('1', i)-i for i in range(len(mask))]
-        self.reset = reset
+        self.edges = reset
+        self.blocked = frozenset(reset)
         self.trace = trace
         self.lane = 0
         self.due = []
@@ -20,6 +22,11 @@ class Calendar:
         self.contests = 0
         self.last_contest = (-1, 0)
         self.offer = (-1, None)
+
+    def cancelled(self, issued, now):
+        # Compare unbounded generation counts, independently of the DUT's
+        # per-entry sticky invalidation bit. Neither endpoint is a reset.
+        return bisect_left(self.edges,issued) != bisect_left(self.edges,now)
 
     def reserve(self, now, panel):
         """Book panel edges in the spill calendar. Only consecutive offers
@@ -36,7 +43,7 @@ class Calendar:
                 owner = int(panel>=0)
             elif self.arbitration=='rr':
                 last, winner = self.last_contest
-                owner = 1 if last<=self.reset<now else 1-winner
+                owner = 1 if self.cancelled(last,now) else 1-winner
             else:
                 owner = int(self.arbitration=='panel')
         ready = int(self.phase[now % len(self.phase)]==0)
@@ -56,14 +63,14 @@ class Calendar:
         while self.due:
             t = max(self.lane, self.due[0][0])
             t += self.phase[t % len(self.phase)]
-            if t == self.reset:
+            while t in self.blocked:
                 t += 1
                 t += self.phase[t % len(self.phase)]
             if t >= end:
                 break
             _, tag, issued, op, pos, x, y = heappop(self.due)
             self.lane = t+1
-            old = issued < self.reset < t
+            old = self.cancelled(issued,t)
             self.stale += old
             if self.trace:
                 self.receipts.append([t, tag, op, pos, int(old), x, y])
@@ -75,9 +82,9 @@ class Calendar:
 
     def source(self, pos, now):
         if self.policy in ('forward','retain'):
-            if pos in self.stores and not self.stores[pos] < self.reset < now:
+            if pos in self.stores and not self.cancelled(self.stores[pos],now):
                 return 'Y'
-            if self.saved and self.saved[0] == pos and not self.saved[1] < self.reset < now:
+            if self.saved and self.saved[0] == pos and not self.cancelled(self.saved[1],now):
                 return 'K'
         return None
 
@@ -86,7 +93,7 @@ class Calendar:
         if len(self.due) >= self.slots:
             return 1
         if self.policy == 'global':
-            conflict = self.stores and (op == 'R' or min(self.stores.values()) < self.reset < now)
+            conflict = self.stores and (op == 'R' or self.cancelled(min(self.stores.values()),now))
             return 3 if conflict else 0
         return 2 if pos in self.stores else 0
 

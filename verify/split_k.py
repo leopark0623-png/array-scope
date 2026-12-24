@@ -1,4 +1,5 @@
 """Audit split-K with direct prefix dots and periodic grant calendars."""
+from bisect import bisect_left
 import json
 from pathlib import Path
 import subprocess
@@ -7,9 +8,20 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/split-k'
 
 
+def schedule(reset):
+    if isinstance(reset,int):
+        return () if reset==-1 else schedule((reset,))
+    edges = tuple(reset)
+    if (len(edges)>256 or any(type(t) is not int or not 0<=t<=100000000 for t in edges)
+            or any(x>=y for x,y in zip(edges,edges[1:]))):
+        raise ValueError('invalid reset schedule')
+    return edges
+
+
 def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None):
     shape = (len(a), len(b), len(b[0]))
-    tokens = [*shape, depth, budget, *masks, reset, int(trace)]
+    clocks = ','.join(map(str,schedule(reset))) or '-1'
+    tokens = [*shape, depth, budget, *masks, clocks, int(trace)]
     tokens.extend(x for row in a + b for x in row)
     args = [binary] + (['--refill',refill] if refill else [])
     if queue:
@@ -28,6 +40,13 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
 
 
 def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None):
+    edges = schedule(reset)
+    blocked = frozenset(edges)
+
+    def next_reset(t):
+        i = bisect_left(edges,t)
+        return edges[i] if i<len(edges) else float('inf')
+
     m, k, n = len(a), len(b), len(b[0])
     pairs = list(range(0, m*n, 2))
     space = depth*(m+n)
@@ -41,7 +60,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         raise ValueError('invalid shared lane')
     if posted:
         from verify.posted import Calendar
-        port = Calendar(posted, reset, trace, lane)
+        port = Calendar(posted, edges, trace, lane)
         space += 8*port.slots
     if space>budget:
         raise ValueError('insufficient scratch')
@@ -101,19 +120,29 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
     def completion(t):
         return t + phase[t % len(ack)]
 
-    def barrier(t):
-        if t > stale:
-            return t
+    def barrier():
+        # The response date already excludes every reset. Emit the prefix
+        # before the next interruption and restart the command stream on X.
+        nonlocal now, waits, resets
+        if now > stale:
+            return False
+        stop = min(stale,next_reset(now))
         if trace:
-            events.extend(['F', *aborted, int(i==stale), 0, 0] for i in range(t, stale+1))
-        return stale+1
+            events.extend(['F', *aborted, 0, 0, 0] for _ in range(now,stop))
+            events.append(['F', *aborted, 1, 0, 0] if stop==stale else ['X',0,0,0,1,0,0])
+        waits += stop-now
+        now = stop+1
+        resets += int(stop<stale)
+        return stop<stale
 
     traffic = dict.fromkeys('ABRWC', 0)
     while True:
+        if spill and policy=='drain' and barrier():
+            continue
         for op, base, pos, amount, x, y in commands():
             if op=='Q':
                 interrupted = False
-                for event,side in transfers(a,b,base,amount,pos,masks,refill,queue,now,reset,
+                for event,side in transfers(a,b,base,amount,pos,masks,refill,queue,now,blocked,
                                            port.reserve if lane else None):
                     now += 1
                     if trace:
@@ -131,7 +160,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                 continue
             if op=='P':
                 for event in window(m, n, base, pos, amount, refill, masks, now):
-                    if now==reset:
+                    if now in blocked:
                         if trace:
                             events.append(['X',0,0,0,1,0,0])
                         now += 1
@@ -151,7 +180,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
             if asynchronous:
                 port.before(now)
                 src = port.source(pos,now)
-                if op=='R' and src and now!=reset:
+                if op=='R' and src and now not in blocked:
                     if trace:
                         events.append([src,base,pos,amount,1,x,y])
                     now += 1
@@ -159,7 +188,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                 payload = (x,y)
                 if op=='R':
                     x = y = 0
-                while now != reset:
+                while now not in blocked:
                     reason = port.reason(op,pos,now)
                     if not reason:
                         break
@@ -169,15 +198,15 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                     now += 1
             delayed = spill and op in ('W','R')
             if delayed:
-                resume = barrier(now)
-                waits += max(0,resume-now-1)
-                now = resume
+                if barrier():
+                    break
                 data = (x,y) if op=='R' else (0,0)
                 if op=='R':
                     x = y = 0
             table = delays[op]
             grant = now + table[now % len(table)]
-            restart = now <= reset <= grant
+            reset = next_reset(now)
+            restart = reset <= grant
             stop = reset if restart else grant
             waits += stop-now
             if trace:
@@ -192,7 +221,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
             if asynchronous:
                 tag = port.grant(grant,op,pos,*payload)
                 if op=='R':
-                    while now != reset:
+                    while now not in blocked:
                         if trace:
                             events.append(['J',base,pos,amount,0,tag,0])
                         now += 1
@@ -210,7 +239,8 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                 due = grant + latency[sequence % len(latency)]
                 sequence += 1
                 end = completion(due)
-                cancelled = now <= reset <= end
+                reset = next_reset(now)
+                cancelled = reset <= end
                 stop = reset if cancelled else end
                 waits += stop-now
                 if trace:
@@ -221,15 +251,14 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                 if cancelled:
                     aborted = (base,pos,amount)
                     stale = completion(max(now,due))
+                    while stale in blocked:
+                        stale = completion(stale+1)
                     resets += 1
-                    if policy=='drain':
-                        waits += stale-now
-                        now = barrier(now)
                     break
         else:
             if posted:
                 port.before(now)
-                while port.due and now!=reset:
+                while port.due and now not in blocked:
                     if trace:
                         events.append(['Z',0,0,0,0,0,len(port.due)])
                     now += 1

@@ -40,7 +40,7 @@ def transfers(a, b, target, width, depth, masks, mode, queue, clock, reset, rese
     sent = step = 0
     drain = False
     while pending or buffered or (not drain and (sent<len(beats) or clock<cursor)):
-        if clock==reset:
+        if clock in reset:
             yield ['X',0,0,0,1,0,0], None
             drain = True
             buffered.clear()
