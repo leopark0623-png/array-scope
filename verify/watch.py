@@ -40,6 +40,7 @@ class Case:
     alternate_tags: bool = False
     feedback: int = -1
     sink: tuple = ()  # pending capacity, service width, periodic enable
+    bursts: tuple = ()
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
@@ -92,6 +93,11 @@ class Case:
         require((not self.alternate_tags and self.feedback<0) or (self.shape and self.depth and
                 self.sharing in ('rolling','lend','rolling_buf','lend_buf')),
                 'rotation and feedback require shaped rolling or lend')
+        require(type(self.bursts) is tuple and len(self.bursts)<=256 and
+                (not self.bursts or (self.sink and self.sink[1]>1 and
+                 all(type(t) is int and 0<=t<65536 and self.sink[2][t%len(self.sink[2])]=='1'
+                     for t in self.bursts) and tuple(sorted(set(self.bursts)))==self.bursts)),
+                'invalid burst schedule')
         if self.sharing.endswith('_buf'):
             require(self.shape and self.depth, 'buffer requires a shaped memory link')
         require(type(self.data) is tuple,'expected generation tuple')
@@ -140,6 +146,8 @@ class Case:
             suffix += ' shape '+' '.join(map(str,(*self.shape,self.skew)))
         if self.sink:
             suffix += ' sink '+' '.join(map(str,self.sink))
+        if self.bursts:
+            suffix += f' burst {len(self.bursts)} '+' '.join(map(str,self.bursts))
         if self.data:
             suffix += ' data '+' '.join(str(v) for block in self.data for v in block)
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
@@ -243,10 +251,12 @@ def predict(case, *, packed=False, slow_read=None):
         return len(pending) - int(parked is not None and not case.combined)
 
     limit,width,enable = case.sink or (1,1,'1')
+    peaks = set(case.bursts)
     transit = 0
     for t in range(65536 if case.shape else 4096):
         opening = charged_count()
-        arrived = min(width,transit) if enable[t%len(enable)]=='1' else 0
+        quota = width if not peaks or t in peaks else 1
+        arrived = min(quota,transit) if enable[t%len(enable)]=='1' else 0
         retained = transit-arrived
         # A privately staged response may have paid its credit already.
         can_offer = retained<limit or (parked is not None and not case.combined)

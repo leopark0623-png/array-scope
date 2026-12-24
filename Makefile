@@ -1,7 +1,7 @@
 CXX ?= c++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
-.PHONY: all test demo check clean viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink
+.PHONY: all test demo check clean viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search
 all: build/arrayscope build/late build/probe build/replay
 build/phase-filter: tests/phase_filter.cpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
@@ -185,6 +185,8 @@ lend: build/watch build/lend-test
 	$(PYTHON) -B examples/lend.py --check --sweep
 	$(PYTHON) -B examples/lend_locks.py
 	node tests/lend.cjs
+burst-search: build/watch
+	$(PYTHON) -B examples/reduce_bursts.py --check
 credit-sink: build/watch
 	$(PYTHON) -B examples/credit_sink.py --check
 	$(PYTHON) -B examples/sink_view.py --check
@@ -201,7 +203,7 @@ elastic: build/watch
 	$(PYTHON) -B examples/elastic.py --check
 	$(PYTHON) -B examples/elastic_view.py --check
 	node tests/elastic.cjs
-check: test viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink
+check: test viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

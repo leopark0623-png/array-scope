@@ -243,6 +243,7 @@ int main(int argc, char** argv) {
             std::vector<Problem> retries{job(1,mesh,shape),job(2,mesh,shape)};
             int capacity=1, refunds=1;
             std::string enable="1";
+            std::vector<int> bursts;
             if (shaped && !in.eof()) {
                 std::string key;
                 require(bool(in>>key));
@@ -251,6 +252,15 @@ int main(int argc, char** argv) {
                     in>>std::ws;
                     key.clear();
                     if (!in.eof()) require(bool(in>>key));
+                    if (key=="burst") {
+                        int count;
+                        require(bool(in>>count) && count>=1 && count<=256);
+                        bursts.resize(count);
+                        for (auto& edge : bursts) require(bool(in>>edge));
+                        in>>std::ws;
+                        key.clear();
+                        if (!in.eof()) require(bool(in>>key));
+                    }
                 }
                 if (!key.empty()) {
                     require(key=="data");
@@ -318,8 +328,8 @@ int main(int argc, char** argv) {
             }
             if (feedback>=0) {
                 require(shaped);
-                watched.feedback(feedback,capacity,refunds,enable);
-                bare.feedback(feedback,capacity,refunds,enable);
+                watched.feedback(feedback,capacity,refunds,enable,bursts);
+                bare.feedback(feedback,capacity,refunds,enable,bursts);
             }
             watched.observe_wire(writer);
             Matrix out;

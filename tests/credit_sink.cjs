@@ -12,7 +12,7 @@ const ui = Object.fromEntries(Array.from(html.matchAll(/ id="(\w+)"/g),m=>[m[1],
 const document = {createElement:element,getElementById:k=>ui[k]};
 const cases = require('node:vm').runInNewContext(
   source+'\n'+html.match(/<script>([\s\S]*?)<\/script>/)[1]+'\nruns',{document});
-assert.equal(cases.length,6);
+assert.equal(cases.length,10);
 let count=0;
 for(const [i,pair] of cases.entries()){
   ui.choices.children[i].onclick();
@@ -41,6 +41,24 @@ for(const [i,pair] of cases.entries()){
         assert(card[4].textContent.includes(open?'open':'closed'));
         assert(card[4].textContent.endsWith('Arrived '+arrived));
         assert(card[5].textContent.endsWith('Pending '+pending));
+        if(run.pins){
+          const other=pair[1-j].pins[t],sample=run.pins[t];
+          assert(card[7].textContent.startsWith('VALID '+sample.split(',')[2]));
+          assert.equal(card[7].className.includes('different'),other!==undefined && sample!==other);
+          assert.equal(card[7].textContent.includes('No offer'),sample.split(',')[2]==='0');
+          if(events.includes('wait reuse')){
+            const states=card[8].textContent.split(' · ');
+            assert.equal(states.length,4);
+            assert(states.some(x=>x.includes('opens')));
+            assert(states.every(x=>x.endsWith('busy')||Number(x.split('opens ')[1])>t));
+            if(i===6 && j===1 && t===170)
+              assert.equal(states.join(', '),'0/0/0 opens 171, 0/1/1 opens 179, 1/0/1 opens 175, 1/1 busy');
+          }
+          if(run.bursts.length){
+            assert(card[0].textContent.includes('PEAK AT '+run.bursts.join(', ')));
+            if(arrived>1)assert(run.bursts.includes(t));
+          }
+        }
         assert.equal(card[6].textContent,events.join('\n')||'No packet events');
       }else assert.equal(card[6].textContent,'Port idle');
     }
@@ -55,5 +73,9 @@ for(const [i,pair] of cases.entries()){
   ui.prev.onclick();
   assert.equal(+ui.clock.value,Math.floor(n/2)-1);
 }
-assert.equal(count,800);
+const mismatches=pair=>pair[0].pins.flatMap((v,i)=>v!==pair[1].pins[i]?[i]:[]);
+assert.equal(String(mismatches(cases[7])),'69,117');
+assert.equal(mismatches(cases[8]).length,0);
+assert.notEqual(cases[8][0].frames[45][3],cases[8][1].frames[45][3]);
+assert.equal(count,1504);
 console.log(count,'paired credit sink clocks');

@@ -25,11 +25,17 @@ def parse(line):
     m,k,n = map(int,f[23:26])
     data = ()
     sink = ()
+    bursts = ()
     offset = 27
     if f[27:28]==['sink']:
         require(len(f)>=31,'incomplete sink')
         sink = (int(f[28]),int(f[29]),f[30])
         offset = 31
+        if f[31:32]==['burst']:
+            require(len(f)>=33 and 1<=int(f[32])<=256,'invalid burst count')
+            offset = 33+int(f[32])
+            require(len(f)>=offset,'truncated burst list')
+            bursts = tuple(map(int,f[33:offset]))
     if len(f)>offset:
         size = (m+n)*k
         require(f[offset]=='data' and size>0 and len(f)==offset+1+3*size,'bad block length')
@@ -41,7 +47,7 @@ def parse(line):
              timing='direct' if f[19] in ('fifo','oldest') else f[19],
              depth=int(f[20]),width=int(f[21]),shape=(m,k,n),
              skew='auto' if f[26]=='auto' else int(f[26]),data=data,
-             combined=mode!=policy,alternate_tags=mode!=base,feedback=feedback,sink=sink)
+             combined=mode!=policy,alternate_tags=mode!=base,feedback=feedback,sink=sink,bursts=bursts)
     require(c.depth and c.stalls>=0 and c.line().split()==f,'unsupported watch mode')
     return c
 

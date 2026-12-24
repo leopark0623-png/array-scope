@@ -19,7 +19,7 @@ make test
 make credit-sink
 ```
 
-The second target recomputes the sweep, regenerates the six pairs and chart in memory, checks them against the committed files and exercises the viewer. To inspect the wider **ID conflict** trace alone, run the following after building.
+The second target recomputes the sweep, regenerates the six baseline pairs and four [reduced comparisons](BURSTS.md) and chart in memory, checks them against the committed files and exercises the viewer. To inspect the wider **ID conflict** trace alone, run the following after building.
 
 ```sh
 echo '2 42 1001 0 1 pool double 20 1 11 1 lend_buf_fb1 3 2 extra 9 mesh shift 0 oldest 3 2 shape 3 9 3 0 sink 2 2 10010' | build/watch --sideband --slow-read 0

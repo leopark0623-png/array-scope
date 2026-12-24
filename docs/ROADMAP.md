@@ -356,9 +356,13 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 ## Verified milestone — bounded credit returns
 
-[Return backpressure](CREDIT_SINK.md) separates storage from service width. Two credits per grant at fixed capacity saved 15.21% of aggregate result clocks in the direct queue. Preserve the [six trace pairs](../credit-sink.html), especially the 195-to-196 ID conflict and the reversal under a fixed slow read.
+[Return backpressure](CREDIT_SINK.md) separates storage from service width. Two credits per grant at fixed capacity saved 15.21% of aggregate result clocks in the direct queue. Preserve the [six original trace pairs](../credit-sink.html), especially the 195-to-196 ID conflict and the reversal under a fixed slow read.
 
-Next, minimize the ID conflict while preserving the first differing issue, valid reset and stall constraints, equal products and the delayed result. Replay each candidate with a fixed delay window and a fixed read ordinal. Keep both original traces for comparison.
+## Verified milestone — sparse grant replay
+
+[Reduce the ID conflict](BURSTS.md) from 12 double returns to four while matching all 55 issues and 176 sideband receiver samples. The [replay](../credit-sink.html#bursts) retains the full-length pair and the two-grant near miss at clocks 69 and 117.
+
+Next, search every open grant in the reduced capture. Prune prefixes as soon as a required issue or pin diverges. Check pruning against exhaustive small horizons and retain a witness for every lower bound. Distinguish receiver equivalence from matching internal counters.
 
 ## Next experiment — hardware comparison and capture quality
 

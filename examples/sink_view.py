@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from examples.capacity import HERE, example, ledger, parse, require
 from examples.read_delay import capture
+from examples.reduce_bursts import conflict, wide
 from verify.return_credits import check_returns
 
 
@@ -18,20 +19,30 @@ def cases(data):
         yield [parse(s) for s in row['lines']],0,row['clocks'],row['idle']
     reset = replace(example(6),sharing='lend',depth=3,first=8,second=9,feedback=1)
     yield [replace(reset,sink=(2,w,'00000001')) for w in (1,2)],None,[66,35],[80,40]
-    rev = parse('2 42 1001 0 1 pool double 20 1 11 1 lend_buf_fb1 3 2 extra 9 mesh shift 0 oldest 3 2 shape 3 9 3 0 sink 2 1 10010')
-    yield [replace(rev,sink=(2,w,'10010')) for w in (1,2)],0,[195,196],[196,196]
+    rev = conflict()
+    yield [rev, wide(rev)],0,[195,196],[196,196]
     timed = parse('2 34 1110 0 1 pool double 20 1 11 1 lend_fb1 3 2 extra 3 mesh shift 0 oldest 3 3 shape 2 9 2 0 sink 2 1 010')
     jobs = [replace(timed,sink=(2,w,'010')) for w in (1,2)]
     yield jobs,None,[68,83],[68,83]
     yield jobs,6,[92,83],[92,83]
 
 
-def export(data):
+def reductions(search):
+    base = parse(search['reduced']['line'])
+    winners = search['reduced']['winners']
+    one, two, four = (wide(base,tuple(winners[k]['bursts'])) for k in ('split','issues','pins'))
+    yield [base,one],0,[175,176],[176,176]
+    yield [wide(base),two],0,[176,176],[176,176]
+    yield [wide(base),four],0,[176,176],[176,176]
+    yield [base,one],None,[175,172],[176,174]
+
+
+def export(data, reduced=False):
     pairs = []
-    for jobs,slow,clocks,idle in cases(data):
+    for jobs,slow,clocks,idle in (reductions(data) if reduced else cases(data)):
         pair = []
         for i,job in enumerate(jobs):
-            lines,_ = capture(job,False,slow)
+            lines,raw = capture(job,False,slow)
             ledger(job,lines)
             stats = check_returns(job,lines)
             frames,events = [],[]
@@ -50,8 +61,14 @@ def export(data):
             command = f"echo '{job.line().strip()}' | build/watch {args}"
             pair.append(dict(frames=frames,result=int(end),product=product,sink=job.sink,
                              ready=job.mask,command=command,maxAge=stats['max_age']))
+            if reduced:
+                require((job.first,job.second,job.tags)==(0,1,2),'unexpected reset prefix')
+                codes = [(1<<job.bits)+((job.extra>>k)&1) for k in range(4)]
+                pair[-1].update(bursts=job.bursts,pins=raw[1:],codes=codes,lifetime=job.lifetime)
         require(pair[0]['product']==pair[1]['product'],'product changed')
         pairs.append(pair)
+    if reduced:
+        return 'runs.push(...'+json.dumps(pairs,separators=(',',':'))+');\n'
     return 'const runs = '+json.dumps(pairs,separators=(',',':'))+';\n'
 
 
@@ -92,7 +109,9 @@ if __name__=='__main__':
     parser.add_argument('--check',action='store_true')
     args = parser.parse_args()
     data = json.loads((HERE/'credit_sink.json').read_text())
-    for name,content in [('sink_cases.js',export(data)),('credit_sink.svg',chart(data))]:
+    search = json.loads((HERE/'burst_search.json').read_text())
+    for name,content in [('sink_cases.js',export(data)),('credit_sink.svg',chart(data)),
+                         ('burst_cases.js',export(search,True))]:
         if args.check:
             require((HERE/name).read_text()==content,'stale '+name)
         else:

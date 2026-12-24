@@ -15,7 +15,14 @@ def check_returns(case, events):
     # This predicts arrivals without stepping a hardware debt counter.
     limit,width,enable = case.sink or (1,1,'1')
     bookings = Counter()
-    bound = len(enable)*((limit+width-1)//width)
+    minimum = 1 if case.bursts else width
+    bound = len(enable)*((limit+minimum-1)//minimum)
+
+    def quota(edge):
+        if enable[edge%len(enable)]=='0':
+            return 0
+        return 1 if case.bursts and edge not in case.bursts else width
+
     due = 0
     stats = Counter()
     issue = release = sample = None
@@ -55,7 +62,7 @@ def check_returns(case, events):
             if release and case.feedback:
                 need(due-arrived<limit, f'credit storage overflow at {t}')
                 slot = t+1
-                while enable[slot%len(enable)]!='1' or bookings[slot]>=width:
+                while bookings[slot]>=quota(slot):
                     slot += 1
                     need(slot-t<=bound, 'credit fairness bound exceeded')
                 bookings[slot] += 1

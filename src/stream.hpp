@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include "sink.hpp"
 #include "flight_range.hpp"
 #include "wire.hpp"
@@ -376,6 +377,7 @@ class Stream {
     // releases cannot spend bandwidth until the following clock.
     int debt_limit=1, refund_width=1;
     std::string refund_enable="1";
+    std::vector<int> burst_edges;
     int charged_entries() const {
         return int(memory.size()) + int(combined_limit && parked.valid());
     }
@@ -430,8 +432,11 @@ class Stream {
     void advance_link(int now) {
         if (!queue_depth) return;
         // A consumer reset cannot cancel an in-flight memory credit.
+        // A sparse experiment allows peak width only on selected open edges.
+        const bool peak=burst_edges.empty() ||
+                        std::binary_search(burst_edges.begin(),burst_edges.end(),now);
         arrived=returning && refund_enable[now%refund_enable.size()]=='1'
-                ? std::min(returning,refund_width) : 0;
+                ? std::min(returning,peak ? refund_width : 1) : 0;
         available_credits+=arrived;
         returning-=arrived;
         // Overlap can book tomorrow's link on the final beat of today's
@@ -1561,7 +1566,8 @@ public:
         timing=mode;
     }
 
-    void feedback(int latency, int capacity=1, int width=1, const std::string& enable="1") {
+    void feedback(int latency, int capacity=1, int width=1, const std::string& enable="1",
+                  const std::vector<int>& bursts={}) {
         if (s.cycles || return_delay>=0 || !queue_depth || latency<0 || latency>1 ||
             capacity<1 || capacity>queue_depth || width<1 || width>capacity ||
             enable.size()>64 || enable.find_first_not_of("01")!=std::string::npos ||
@@ -1569,6 +1575,14 @@ public:
             (!latency && (capacity!=1 || enable!="1")) ||
             !arms_on_transfer(pair_replay.sharing))
             throw std::invalid_argument("invalid issue credit feedback");
+        int previous=-1;
+        for (int edge : bursts) {
+            if (width<2 || bursts.size()>256 || edge<=previous || edge>=65536 ||
+                enable[edge%enable.size()]!='1')
+                throw std::invalid_argument("invalid burst schedule");
+            previous=edge;
+        }
+        burst_edges=bursts;
         debt_limit=capacity;
         refund_width=width;
         refund_enable=enable;

@@ -14,7 +14,7 @@ button{background:#172e43;color:inherit;border:1px solid #45627c;border-radius:8
 button[aria-pressed=true]{background:#87e8ce;color:#071f2c;border-color:#87e8ce}
 button:disabled{opacity:.42;cursor:default}
 :focus-visible{outline:3px solid #ffbf75;outline-offset:2px}
-nav,#cards,.scrub{display:grid;gap:8px}nav{grid-template-columns:repeat(6,1fr)}
+nav,#cards,.scrub{display:grid;gap:8px}nav{grid-template-columns:repeat(5,1fr)}
 #story{min-height:3em;color:#ccdeed;margin:15px 0}
 .scrub{grid-template-columns:auto 1fr auto auto;align-items:center}
 input{width:100%;min-width:0;accent-color:#87e8ce;margin:0}
@@ -31,6 +31,8 @@ p{margin:9px 0;color:#bed3e4}b{color:#91f0d6}
 .track i.done{background:#233b4e}
 .status{font:15px/1.6 monospace;color:#ffcb8b}
 pre{font:14px/1.45 monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
+.sample{padding:7px 9px;background:#0a1a2b;margin-top:9px;font:14px/1.5 monospace;overflow-wrap:anywhere}
+.different{border-left:3px solid #ffbc77;color:#ffcb8b}
 article pre{min-height:8em;border-top:1px solid #39536b;padding-top:10px}
 details{margin:15px 0}summary,a{color:#87e8ce;cursor:pointer}
 img{width:100%}footer{font-size:14px}
@@ -42,7 +44,7 @@ img{width:100%}footer{font-size:14px}
 <nav id="choices" aria-label="Experiment"></nav>
 <p id="story"></p>
 <div class="scrub">
-<button id="prev" aria-label="Previous clock">−1</button>
+<button id="prev" aria-label="Previous clock">-1</button>
 <input id="clock" aria-label="Clock" type="range" min="0" value="0">
 <button id="next" aria-label="Next clock">+1</button>
 <output id="position" for="clock"></output>
@@ -55,9 +57,10 @@ img{width:100%}footer{font-size:14px}
 <p>Packet events show tag, slot and sequence, followed by lane and signed byte pairs. A queue wait means no visible memory credit. A credit wait means both receiver slots are busy. Reuse waits protect recently retired IDs.</p></details>
 <details><summary>Reproduce this pair and check the product</summary><pre id="commands"></pre></details>
 <details><summary>Compare all four grant phases</summary><img src="examples/credit_sink.svg" alt="Doubling width at two pending credits reduced aggregate publication clocks by 15.21 percent."></details>
-<footer>Synthetic C++ traces · <a href="docs/CREDIT_SINK.md">Experiment notes</a> · <a href="elastic.html#credits">Single-clock returns</a></footer>
+<footer><a href="docs/BURSTS.md">Why four grants?</a> · Synthetic C++ traces · <a href="docs/CREDIT_SINK.md">Experiment notes</a> · <a href="elastic.html#credits">Single-clock returns</a></footer>
 </main>
 <script src="examples/sink_cases.js"></script>
+<script src="examples/burst_cases.js"></script>
 <script>
 'use strict';
 const info=[
@@ -66,11 +69,35 @@ const info=[
  ['Two resets','At 7 the sink drains and memory refills on one edge. Resets at 8 and 9 preserve the debt. Watch the cancelled reply drain at 10 or 15.',[7,8,9,10,15,39,79]],
  ['ID conflict','At 185 the wider path has free credits but waits for an ID. It issues the last read at 191 instead of 188. The result slips by one clock while idle time ties.',[185,188,190,191,195]],
  ['Timed delay','Only the wider path issues at 20, inside the synthetic slow window. Its packet returns at 54. Compare Fixed read to hold the identity of the delayed read constant.',[20,16,17,25,54,67,82]],
- ['Fixed read','Both sides delay logical read 6 by the same 34-clock service latency. The narrower path issues it at 25. The wider path issues it at 20 and now finishes sooner.',[25,20,54,60,82,91]]
+ ['Fixed read','Both sides delay logical read 6 by the same 34-clock service latency. The narrower path issues it at 25. The wider path issues it at 20 and now finishes sooner.',[25,20,54,60,82,91]],
+ ['One burst','Allow two returns only at 85. Read 25 moves forward at 92, but the last read slips from 168 to 171. At 170 three empty slots still have protected IDs.',[85,92,93,165,168,170,171]],
+ ['Two bursts','Compare the full-width reference with two peak grants. All 55 issues match, yet VALID differs at 69 and 117 while READY is low. Amber marks a different pin sample.',[69,117,128,132,170]],
+ ['Four bursts','Four peak grants reproduce every issue and every receiver sample. At 45 the pending counts still differ. Receiver equivalence leaves internal state unconstrained.',[45,63,69,85,110,117,128]],
+ ['Time window','Keep the single burst at 85 but delay reads by issue time. Now the last issue moves from 168 to 165 and the result comes three clocks earlier.',[85,88,90,165,168,171]]
 ];
 const get=id=>document.getElementById(id);
 function add(parent,tag,text,cls=''){
  const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.appendChild(e);return e;
+}
+// The reduction fixtures reset twice before the first issue. For a reuse
+// stall, reconstruct each next sequence from issues and accepted originals.
+function blockers(run,t){
+ const busy=new Set(),until=new Map(),next=[0,0,0,0];
+ for(let i=0;i<=t;i++){
+  for(const line of run.frames[i][5]){
+   const [op,tag,slot,seq]=line.split(' '),key=2*Number(tag)+Number(slot);
+   if(op==='issue'){
+    busy.add(key);
+    next[key]=(Number(seq)+1)%run.codes[key];
+   }
+   if(op==='take')until.set(key+'/'+seq,i+run.lifetime);
+   if(op==='collect')busy.delete(key);
+  }
+ }
+ return next.map((seq,k)=>{
+  const id=Math.floor(k/2)+'/'+k%2;
+  return busy.has(k)?id+' busy':id+'/'+seq+' opens '+(until.get(k+'/'+seq)||0);
+ }).join(' · ');
 }
 let current=0;
 function draw(t){
@@ -82,7 +109,9 @@ function draw(t){
  runs[current].forEach(run=>{
   const card=add(cards,'article',''),[limit,width,mask]=run.sink;
   const row=run.frames[t];
-  add(card,'h3','LIMIT '+limit+'   /   WIDTH '+width+'   /   '+(row?row[0].toUpperCase():'IDLE'));
+  const sparse=run.bursts && run.bursts.length;
+  const label=sparse?'PEAK AT '+run.bursts.join(', '):'WIDTH '+width;
+  add(card,'h3','LIMIT '+limit+'   /   '+label+'   /   '+(row?row[0].toUpperCase():'IDLE'));
   add(card,'h2','Result '+run.result+' · Idle '+run.frames.length+' clocks');
   add(card,'p','Longest return '+run.maxAge+' clocks · Sink '+mask);
   const bar=add(card,'div','','track');
@@ -94,6 +123,14 @@ function draw(t){
   add(card,'div',row?'READY '+run.ready[t%run.ready.length]+' · Sink '+(mask[t%mask.length]==='1'?'open':'closed')+' · Arrived '+row[4]:'Trace complete','status');
   add(card,'b',row?'Used '+row[1]+' · Free '+row[2]+' · Pending '+row[3]:'All credits returned');
   add(card,'pre',row?row[5].join('\n')||'No packet events':'Port idle');
+  if(run.pins && row){
+   const raw=run.pins[t],other=runs[current][run===runs[current][0]?1:0].pins[t];
+   const [edge,reset,valid,ready,tag,slot,seq,mask,...bytes]=raw.split(',');
+   add(card,'div','VALID '+valid+' · READY '+ready+(valid==='1'?' · ID '+[tag,slot,seq].join('/')+
+    ' · Mask '+mask+' · Data '+bytes.join(' '):' · No offer'),
+    'sample'+(other!==undefined && raw!==other?' different':''));
+   if(row[5].includes('wait reuse'))add(card,'div',blockers(run,t),'sample');
+  }
  });
 }
 function select(i){
@@ -111,6 +148,6 @@ info.forEach(([name],i)=>add(get('choices'),'button',name).onclick=()=>select(i)
 get('prev').onclick=()=>draw(+get('clock').value-1);
 get('next').onclick=()=>draw(+get('clock').value+1);
 get('clock').oninput=e=>draw(e.target.value);
-select(0);
+select(typeof location!=='undefined' && location.hash==='#bursts'?6:0);
 </script>
 </html>
