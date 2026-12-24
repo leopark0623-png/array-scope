@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can you match the bus in four moves?
+
+Choose when to return two credits instead of one. The [offline lab](grant-lab.html) shows the first clock where your read issues or receiver pins diverge. Across two synthetic captures, a direct C++ enumeration agreed with the search on **2,616,088 schedules**. Each capture has 54 minimum solutions. [Try a near miss and check the minimum](docs/GRANT_SEARCH.md).
+
 ## When does a replay really match?
 
 Two double returns reproduce all 55 read issues in a reduced ID conflict. **VALID still differs at clocks 69 and 117.** Four carefully timed double returns reproduce all 176 receiver samples, even though the pending credit counts differ internally.
@@ -575,6 +579,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Grant search](tests/test_grant_search.py) checks small domains and prefix invariants. Run `make grant-search` for the stored examples and controls or `make grant-exhaustive` for the [unpruned C++ comparison](tests/grant_oracle.cpp).
 - [Sparse grants](tests/test_bursts.py) distinguish matching publication times, issues and receiver pins. Run `make burst-search` to check the [bounded reduction](examples/reduce_bursts.py).
 - [Return stalls](tests/test_credit_sink.py) cover grant phase, finite storage, consecutive resets and lost credits. Run `make credit-sink` to reproduce the [sweep](examples/credit_sink.py) and check the offline replay.
 - [Credit returns](tests/test_return_credits.py) exercise reset crossings, duplicate releases, same-edge reservations and delayed quiescence. Run `make return-credits` to check the [matched sweep](examples/return_credits.py) and playback.

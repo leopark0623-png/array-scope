@@ -1,7 +1,7 @@
 CXX ?= c++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
-.PHONY: all test demo check clean viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search
+.PHONY: all test demo check clean viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 all: build/arrayscope build/late build/probe build/replay
 build/phase-filter: tests/phase_filter.cpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
@@ -185,6 +185,16 @@ lend: build/watch build/lend-test
 	$(PYTHON) -B examples/lend.py --check --sweep
 	$(PYTHON) -B examples/lend_locks.py
 	node tests/lend.cjs
+build/grant-oracle: tests/grant_oracle.cpp $(wildcard src/*.hpp)
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
+grant-search: build/watch
+	$(PYTHON) -B examples/grant_search.py --check
+	node tests/grant_search.cjs
+	node tests/grant_lab.cjs
+.PHONY: grant-exhaustive
+grant-exhaustive: build/grant-oracle grant-search
+	node tests/grant_search.cjs --exhaustive
 burst-search: build/watch
 	$(PYTHON) -B examples/reduce_bursts.py --check
 credit-sink: build/watch
@@ -203,7 +213,7 @@ elastic: build/watch
 	$(PYTHON) -B examples/elastic.py --check
 	$(PYTHON) -B examples/elastic_view.py --check
 	node tests/elastic.cjs
-check: test viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search
+check: test viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py
@@ -220,4 +230,4 @@ check: test viewer parity read-delay replay-size rolling lend elastic capacity r
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

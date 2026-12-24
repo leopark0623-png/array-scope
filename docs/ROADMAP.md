@@ -362,7 +362,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Reduce the ID conflict](BURSTS.md) from 12 double returns to four while matching all 55 issues and 176 sideband receiver samples. The [replay](../credit-sink.html#bursts) retains the full-length pair and the two-grant near miss at clocks 69 and 117.
 
-Next, search every open grant in the reduced capture. Prune prefixes as soon as a required issue or pin diverges. Check pruning against exhaustive small horizons and retain a witness for every lower bound. Distinguish receiver equivalence from matching internal counters.
+## Verified milestone — every enabled clock
+
+[Match the bus](../grant-lab.html) searches all 71 and 79 enabled clocks respectively. The [minimum and witnesses](GRANT_SEARCH.md) cover 2,616,088 schedules with up to four permissions. The lookup and exhaustive C++ observer agree on every first difference. Preserve all 108 solutions and the held VALID failures.
 
 ## Next experiment — hardware comparison and capture quality
 

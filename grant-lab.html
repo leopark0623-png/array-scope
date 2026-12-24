@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Match the bus</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101d2b;color:#f5f8ff;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:26px 30px}
+header,.controls,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header,small{font:600 13px/1.5 monospace;text-transform:uppercase;letter-spacing:1.4px;color:#87ebd3}
+h1{font-size:clamp(30px,4vw,43px);letter-spacing:-1.4px;margin:10px 0 0}
+h2{font-size:20px;margin:0}
+p{color:#c7d6e6;margin:6px 0 16px}
+button{border:1px solid #54718b;background:#1c3248;border-radius:7px;font:600 14px/1.35 system-ui,sans-serif;color:inherit;padding:8px 13px;cursor:pointer}
+button:hover{border-color:#d1f7fe}
+button[aria-pressed=true]{background:#82ebd3;color:#102335;border-color:#82ebd3}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #ffd390;outline-offset:2px}
+.controls div{display:flex;gap:6px;flex-wrap:wrap}
+section{border:1px solid #3d536a;border-radius:13px;margin-top:16px;background:#162a3d;padding:18px}
+#result{border-top:3px solid #ffbe77}
+#result.pass{border-top-color:#82ebd3}
+#result small,#count{color:#ffd39b}
+#result.pass small,a,summary{color:#8bf2d9}
+#result h2{font-size:24px}
+#blurb{margin:4px 0 10px}
+#track{height:46px;display:flex;gap:1px;align-items:flex-end;background:#0f1c2b;border-bottom:1px solid #577087;padding-top:4px}
+#track i{flex:1;min-width:0;height:8%;background:#384b60}
+#track .open{background:#597793;height:32%}
+#track .pick{background:#82ebd3;height:80%}
+#track .miss{background:#ffbe77;height:100%;box-shadow:0 0 0 1px #ffbe77}
+#scale,.note{font:13px/1.55 monospace;color:#b9cdde}
+#scale{display:flex;justify-content:space-between;margin-top:3px}
+#pins{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+#pins div{padding:10px 13px;background:#0f1f2e;border-radius:8px;white-space:pre-line;font:14px/1.55 monospace}
+#pins div:first-child{color:#9fe9da}
+#grants{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:5px;margin-top:12px}
+#grants button{font:15px monospace;padding:9px 1px}
+#grants .hint{border-color:#ffbe77;box-shadow:inset 0 -3px #ffbe77}
+#count{font:15px/1.4 monospace}
+#tip{margin:8px 0 0}
+details{margin:16px 0}summary{cursor:pointer}
+pre{padding:12px;background:#081727;white-space:pre-wrap;overflow-wrap:anywhere}
+footer{font-size:14px;color:#b9cdde}
+@media(max-width:640px){main{padding:16px}section{padding:12px}#pins{grid-template-columns:1fr}#pins div{font-size:13px}button{padding:8px}#track{gap:0}#grants{grid-template-columns:repeat(auto-fit,minmax(38px,1fr))}#result h2{font-size:21px}#grants button{padding:11px 1px}}
+</style>
+<main>
+<header>ArrayScope / Memory interface <span>Offline replay</span></header>
+<h1>Match the bus</h1>
+<p>Allow two credit returns at up to four clocks. Can you match all 55 read issues and every receiver sample from the full-width run?</p>
+<div class="controls">
+<div><button id="short">176 clocks</button><button id="long">196 clocks</button></div>
+<div><button id="clear">Clear</button><button id="near">Near miss</button><button id="hint">Hint</button><button id="solve">Show a match</button></div>
+</div>
+<section id="result" aria-live="polite">
+<div class="row"><small id="status"></small><span class="note" id="prefix"></span></div>
+<h2 id="title"></h2>
+<p id="blurb"></p>
+<div id="track" aria-hidden="true"></div>
+<div id="scale"></div>
+<div class="note">Blue · open &nbsp; Mint · selected &nbsp; Amber · first mismatch</div>
+<div id="pins"></div>
+</section>
+<section>
+<div class="row"><h2 id="gridTitle"></h2><span id="count"></span></div>
+<div id="grants" role="group" aria-label="Select up to four clocks"></div>
+<p id="tip"></p>
+</section>
+<details><summary>Replay this selection in C++</summary>
+<p>These results come from checked synthetic traces. The browser looks up the first mismatch. Run both commands from the project folder to see every event. Receiver CSV goes to standard error.</p>
+<pre id="commands"></pre></details>
+<footer><a href="docs/GRANT_SEARCH.md">Search method</a> · <a href="credit-sink.html#bursts">Step through example traces</a> · <a href="README.md">ArrayScope</a></footer>
+</main>
+<script src="examples/grant_tree.js"></script>
+<script src="examples/grant_lookup.js"></script>
+<script>
+'use strict';
+const get = id=>document.getElementById(id);
+const put = (id,value)=>{get(id).textContent=value;};
+let study, selected, hint=false;
+function add(id,tag,label){
+  const node=document.createElement(tag);
+  node.textContent=label;
+  get(id).appendChild(node);
+  return node;
+}
+function describe(row){
+  const [issue,csv]=row;
+  const [, ,valid,ready,tag,slot,seq]=csv.split(',');
+  return 'VALID '+valid+'   READY '+ready+'   Reply '+(valid==='1'?[tag,slot,seq].join('/'):'–')+
+         '\nRead issue '+(issue?issue.split(' ').join('/'):'–');
+}
+function draw(){
+  const cut=firstDifference(study,selected),ok=cut===-1;
+  get('result').className=ok?'pass':'';
+  put('status',ok?'Exact interface match':'First mismatch / clock '+cut);
+  put('prefix',(ok?study.idle:cut)+' of '+study.idle+' leading clocks match');
+  put('pins','');
+  if(ok){
+    put('title','All 55 read issues and '+study.idle+' samples match');
+    put('blurb','One of 54 minimum schedules. The result and drain times match too. Internal credit counts may differ.');
+  }else{
+    const [ref,run]=study.samples[cut],issue=ref[0]!==run[0];
+    put('title',issue?'A read missed its issue clock':'VALID changed while READY was low');
+    put('blurb',issue?'The reference starts a read here. Your schedule has no issue on this edge.':
+      'Neither side transfers data here, but only the reference is presenting a reply.');
+    add('pins','div','Reference\n'+describe(ref));
+    add('pins','div','Your selection\n'+describe(run));
+  }
+  put('track','');
+  for(let t=0;t<study.idle;t++){
+    add('track','i','').className=t===cut?'miss':selected.includes(t)?'pick':study.grants.includes(t)?'open':'';
+  }
+  put('scale','');
+  for(let i=0;i<=4;i++)add('scale','span',String(Math.round((study.idle-1)*i/4)));
+  put('count',selected.length+'/4 · '+(selected.join(', ')||'none'));
+  const group=study.choices.find(g=>!g.some(t=>selected.includes(t)));
+  Array.from(get('grants').children).forEach((b,i)=>{
+    const t=study.grants[i];
+    b.setAttribute('aria-pressed',String(selected.includes(t)));
+    b.className=hint && group && group.includes(t)?'hint':'';
+  });
+  get('hint').setAttribute('aria-pressed',String(hint));
+  put('tip',hint && group?(selected.length===4?'Free a slot first, then try · ':'Choose one of these clocks next · ')+group.join(', '):
+    selected.length===4?'Deselect a clock before adding another.':'Other open clocks return at most one credit. Select a clock again to remove it.');
+  put('commands','make build/watch\n'+[study.reference,stimulus(study,selected)].map(line=>
+    "echo '"+line+"' | build/watch --ingress --sideband --slow-read 0").join('\n'));
+}
+function choose(i){
+  study=studies[i];hint=false;
+  get('short').setAttribute('aria-pressed',String(i===0));
+  get('long').setAttribute('aria-pressed',String(i===1));
+  put('gridTitle',study.grants.length+' open clocks');
+  put('grants','');
+  for(const t of study.grants){
+    const b=add('grants','button',String(t));
+    b.setAttribute('aria-label','Clock '+t);
+    b.onclick=()=>{
+      if(selected.includes(t))selected=selected.filter(x=>x!==t);
+      else if(selected.length<4)selected.push(t);
+      else {put('tip','Four clocks selected. Remove one to free a slot.');return;}
+      selected.sort((a,b)=>a-b);draw();
+    };
+  }
+  get('near').onclick();
+}
+get('short').onclick=()=>choose(0);
+get('long').onclick=()=>choose(1);
+get('clear').onclick=()=>{selected=[];draw();};
+get('near').onclick=()=>{selected=study.choices.slice(0,3).map(g=>g[0]);draw();};
+get('hint').onclick=()=>{hint=!hint;draw();};
+get('solve').onclick=()=>{selected=study.choices.map(g=>g[0]);draw();};
+choose(0);
+</script>
+</html>

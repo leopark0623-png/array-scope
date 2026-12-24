@@ -60,7 +60,7 @@ The optional `burst N t1 ... tN` clause follows `sink C W MASK` and precedes ope
 | 3 | 220 | 55 | 10 | 0 |
 | 4 | 495 | 165 | 45 | 1 |
 
-The four-grant result is minimal **within the 12 original double-transfer positions**. Other multi-grant schedules remain unexplored. The original 196-clock reference also needs four within that domain, at 83, 105, 130 and 148.
+The four-grant result is minimal **within the 12 original double-transfer positions**. A [follow-up search](GRANT_SEARCH.md) checks all enabled clocks and finds 54 minimum schedules per capture. The original 196-clock reference also needs four within that domain, at 83, 105, 130 and 148.
 
 Every candidate runs with both delay rules. Ranking uses the fixed read only. Across both stages the 2,952 shape-delay pairs and 1,712 sparse schedules account for 15,232 candidate simulations and 1,332,429 edges, excluding reference runs. The Python calendar, ownership ledger, return-slot bookings and reconstructed signed products check the C++ runs. The [tests](../tests/test_bursts.py) also reject invalid schedules, a mismatched grant calendar and a false match on runtime alone.
 
