@@ -348,7 +348,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Deadline-aware lending](LEND.md) isolates the grant rule across 44,640 runs. It eliminates 353 of 442 delayed second replies. All 89 remaining cases had an already held copy. The [reset explorer](../lend.html) shows why a two-clock saving can turn into a two-clock penalty.
 
-Next, quantify the cost of buffering one pending response. Separate acceptance at the memory interface from delivery to the receiver. Keep payloads stable across reset, define which boundary starts the ID lifetime, and test simultaneous enqueue and drain. Compare storage bits, backpressure, result time and tail length against both unbuffered policies. Check for stale-ID aliasing before drawing performance conclusions.
+[One response slot](ELASTIC.md) decouples queue admission from receiver delivery. The [offline viewer](../elastic.html) shows the reset and ID timing hazards. In 12,288 simulations the extra 45 logical bits helped mostly at depth one. The depth-two slowdown remains a regression.
+
+Next, isolate the value of earlier admission from extra capacity. Compare a queue of depth D+1 to depth D with one stage, then constrain combined occupancy to D. Account for payload and metadata separately. Replay the depth-two ID reversal and test whether a different free-slot selection removes it without violating copy deadlines or increasing tail time.
 
 ## Next experiment — hardware comparison and capture quality
 

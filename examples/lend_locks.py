@@ -1,5 +1,4 @@
 """Check the remaining delayed second replies against raw port samples."""
-from collections import Counter
 from dataclasses import replace
 from itertools import islice
 from pathlib import Path
@@ -16,9 +15,8 @@ from verify.edges import require
 from verify.ingress import decode
 
 
-def classify(n,packed):
+def locked_cases(n,packed):
     flag = FLAGS[packed]
-    counts = Counter()
     it = (replace(c,first=0,second=1,mask='1011') for c in cases())
     while batch := list(islice(it,48)):
         def run(mode):
@@ -42,8 +40,11 @@ def classify(n,packed):
                     samples[b].valid and samples[b].ready and
                     samples[b-1].packet()==samples[b].packet()==samples[a].packet(),
                     'not a locked copy')
-            counts['locked'] += 1
-    return counts['locked']
+            yield c,b
+
+
+def classify(n,packed):
+    return sum(1 for _ in locked_cases(n,packed))
 
 
 if __name__=='__main__':

@@ -19,6 +19,7 @@ struct WireObserver {
     // Edge, reset, READY and a borrowed payload (nullptr when VALID is low).
     // Sample before the receiver can reject a packet or assign an event name.
     virtual void ingress(int, bool, bool, const Reply*) {}
+    virtual void admit(const Reply&) {}  // memory hands off one completed original
     virtual void reply(const Reply&, bool ready, bool dropped) = 0;
     virtual void duplicate(const Reply&, bool ready) = 0;
     virtual void grant(int, int, int) {}  // registered decision for the next edge
@@ -358,6 +359,8 @@ class Stream {
     Allocation allocation;
     int bound_tag = -1, grant_tag = -1;
     std::vector<Packet> memory;
+    Packet parked;
+    bool elastic = false;
     int queue_depth=0, link_bytes=0;
     bool oldest_ready=false;
     LinkTiming timing=LinkTiming::direct;
@@ -521,10 +524,33 @@ class Stream {
         auto it=std::min_element(memory.begin(),memory.end(),[&](const Packet& a,const Packet& b){
             return std::make_pair(due(a),a.issued)<std::make_pair(due(b),b.issued);
         });
+        const bool available=it!=memory.end() && due(*it)<=now;
+        const bool full=parked.valid();
+        // A full stage drives the port for the entire edge. A replacement
+        // can enter on the drain edge but cannot also reach the receiver.
+        const bool consumed=arbitrate_wire(now,draining,full ? &parked :
+                                                      (available ? &*it : nullptr));
+        if (full && !consumed) return;
+        if (full) parked=Packet{};
+        if (!available || (!elastic && !consumed)) return;
+        if (elastic) {
+            if (observer) {
+                Reply handoff{it->tag,it->slot,{},it->sequence};
+                for (const auto& item:it->data)
+                    handoff.lanes.push_back({item.first,item.second.value});
+                observer->admit(handoff);
+            }
+            if (full || !consumed) parked=std::move(*it);
+        }
+        memory.erase(it);
+    }
+
+    // Only a receiver transfer releases the original ID and arms replay.
+    bool arbitrate_wire(int now, bool draining, const Packet* it) {
         // Two independent originals feed a separate injector.
         // Bounded sharing modes arbitrate before reading current READY.
         auto& pair=pair_replay;
-        const bool original=it!=memory.end() && due(*it)<=now;
+        const bool original=it!=nullptr;
         bool candidate=original;
         if (pair.pending() && original && pair.sharing==Sharing::credit && !original_held) {
             // Both signals are sampled before service. A held read keeps
@@ -548,11 +574,11 @@ class Stream {
                 if (!receiver.discard_duplicate(copy,ready,now))
                     throw std::logic_error("paired duplicate escaped receiver");
                 if (observer) observer->duplicate(copy,ready);
-                return;
+                return false;
             }
             if (pair.bounded() || !ready) {
                 if (observer) observer->ingress(now,false,ready,nullptr);
-                return;
+                return false;
             }
         }
         const int target=saved_at+cfg.echo_delay;
@@ -581,7 +607,7 @@ class Stream {
             if (observer) observer->ingress(now,false,
                 cfg.response_ready[now%cfg.response_ready.size()]=='1',nullptr);
             if (cfg.sample_at=="range") ranges.idle(now);
-            return;
+            return false;
         }
         const auto& mask=cfg.response_ready;
         const bool ready=mask[now%mask.size()]=='1';
@@ -613,7 +639,7 @@ class Stream {
                 copy_start=-1;
                 last_copy=true;
             }
-            return;
+            return false;
         }
         if (extra) throw std::logic_error("duplicate escaped receiver");
         if (borrow) pair.sample_original(ready);
@@ -639,8 +665,9 @@ class Stream {
                 replay=reply;
                 saved_at=now;
             }
-            memory.erase(it);
+            return true;
         }
+        return false;
     }
 
     // Classify one lost grant after collection. Only test quarantine
@@ -1484,6 +1511,12 @@ public:
         timing=mode;
     }
 
+    void buffer_reply() {
+        if (s.cycles || elastic || !queue_depth || !arms_on_transfer(pair_replay.sharing))
+            throw std::invalid_argument("invalid response buffer");
+        elastic=true;
+    }
+
     // Replace the clock calendar with a single slow source read per job.
     // The serializer, replay logic and receiver still advance in real cycles.
     void delay_read(int index, int clocks) {
@@ -1574,7 +1607,8 @@ public:
                 // sink and published cycle count frozen at commit.
                 const auto& remaining=cfg.wire ? memory : obsolete;
                 for (const auto& packet : remaining) live_at_commit.push_back(packet.issued);
-                for (int now=s.cycles;!remaining.empty() || replay_pending();++now) {
+                if (parked.valid()) live_at_commit.push_back(parked.issued);
+                for (int now=s.cycles;!remaining.empty() || parked.valid() || replay_pending();++now) {
                     service_pair(now,true);
                     if (observer) observer->tick(now,false,true);
                 }

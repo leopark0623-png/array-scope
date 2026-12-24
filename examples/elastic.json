@@ -1,0 +1,420 @@
+{
+  "depth": [
+    {
+      "lend": {
+        "buffered": {
+          "boundary": 3184,
+          "bypass": 9690,
+          "clocks": 71398,
+          "drain": 3840,
+          "dropped": 384,
+          "earlier": 4902,
+          "edges": 72250,
+          "holds": 4674,
+          "occupied": 6060,
+          "queue": 34164,
+          "replace": 1062,
+          "retained": 0,
+          "reuse": 806,
+          "runs": 768,
+          "store": 3840,
+          "tail": 852
+        },
+        "changes": {
+          "faster": 290,
+          "same": 478
+        },
+        "direct": {
+          "boundary": 4418,
+          "clocks": 73612,
+          "dropped": 384,
+          "earlier": 0,
+          "edges": 74452,
+          "holds": 4000,
+          "occupied": 0,
+          "queue": 37940,
+          "retained": 0,
+          "reuse": 520,
+          "runs": 768,
+          "tail": 840
+        },
+        "examples": {
+          "faster": {
+            "after": 160,
+            "before": 186,
+            "delta": -26,
+            "packed": true,
+            "stimulus": "2 17 10 0 1 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 serial 1 2 shape 3 8 3 0"
+          }
+        }
+      },
+      "rolling": {
+        "buffered": {
+          "boundary": 3230,
+          "bypass": 9656,
+          "clocks": 71606,
+          "drain": 3774,
+          "dropped": 384,
+          "earlier": 4936,
+          "edges": 72458,
+          "holds": 4556,
+          "occupied": 6470,
+          "queue": 33986,
+          "replace": 1162,
+          "retained": 0,
+          "reuse": 844,
+          "runs": 768,
+          "store": 3774,
+          "tail": 852
+        },
+        "changes": {
+          "faster": 342,
+          "same": 426
+        },
+        "direct": {
+          "boundary": 4394,
+          "clocks": 74064,
+          "dropped": 384,
+          "earlier": 0,
+          "edges": 74904,
+          "holds": 3896,
+          "occupied": 0,
+          "queue": 38284,
+          "retained": 0,
+          "reuse": 514,
+          "runs": 768,
+          "tail": 840
+        },
+        "examples": {
+          "faster": {
+            "after": 162,
+            "before": 188,
+            "delta": -26,
+            "packed": true,
+            "stimulus": "2 17 10 0 1 pool double 20 1 11 1 rolling 3 2 extra 9 mesh shift 0 serial 1 2 shape 3 8 3 0"
+          }
+        }
+      }
+    },
+    {
+      "lend": {
+        "buffered": {
+          "boundary": 4550,
+          "bypass": 9987,
+          "clocks": 66092,
+          "drain": 3426,
+          "dropped": 594,
+          "earlier": 4965,
+          "edges": 66315,
+          "holds": 4672,
+          "occupied": 6439,
+          "queue": 3252,
+          "replace": 1539,
+          "retained": 48,
+          "reuse": 1317,
+          "runs": 768,
+          "store": 3426,
+          "tail": 223
+        },
+        "changes": {
+          "faster": 28,
+          "same": 738,
+          "slower": 2
+        },
+        "direct": {
+          "boundary": 4544,
+          "clocks": 66142,
+          "dropped": 594,
+          "earlier": 0,
+          "edges": 66365,
+          "holds": 4701,
+          "occupied": 0,
+          "queue": 3392,
+          "retained": 0,
+          "reuse": 1308,
+          "runs": 768,
+          "tail": 223
+        },
+        "examples": {
+          "faster": {
+            "after": 41,
+            "before": 43,
+            "delta": -2,
+            "packed": false,
+            "stimulus": "2 17 10 6 7 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 fifo 2 2 shape 1 2 1 0"
+          },
+          "slower": {
+            "after": 126,
+            "before": 124,
+            "delta": 2,
+            "packed": false,
+            "stimulus": "2 17 1011 9 13 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 fifo 2 2 shape 3 8 3 0"
+          }
+        }
+      },
+      "rolling": {
+        "buffered": {
+          "boundary": 4529,
+          "bypass": 9936,
+          "clocks": 66139,
+          "drain": 3430,
+          "dropped": 594,
+          "earlier": 5016,
+          "edges": 66362,
+          "holds": 4632,
+          "occupied": 6637,
+          "queue": 3252,
+          "replace": 1586,
+          "retained": 48,
+          "reuse": 1330,
+          "runs": 768,
+          "store": 3430,
+          "tail": 223
+        },
+        "changes": {
+          "faster": 28,
+          "same": 738,
+          "slower": 2
+        },
+        "direct": {
+          "boundary": 4520,
+          "clocks": 66189,
+          "dropped": 594,
+          "earlier": 0,
+          "edges": 66412,
+          "holds": 4661,
+          "occupied": 0,
+          "queue": 3392,
+          "retained": 0,
+          "reuse": 1311,
+          "runs": 768,
+          "tail": 223
+        },
+        "examples": {
+          "faster": {
+            "after": 41,
+            "before": 43,
+            "delta": -2,
+            "packed": false,
+            "stimulus": "2 17 10 6 7 pool double 20 1 11 1 rolling 3 2 extra 9 mesh shift 0 fifo 2 2 shape 1 2 1 0"
+          },
+          "slower": {
+            "after": 126,
+            "before": 124,
+            "delta": 2,
+            "packed": false,
+            "stimulus": "2 17 1011 9 13 pool double 20 1 11 1 rolling 3 2 extra 9 mesh shift 0 fifo 2 2 shape 3 8 3 0"
+          }
+        }
+      }
+    },
+    {
+      "lend": {
+        "buffered": {
+          "boundary": 4538,
+          "bypass": 9991,
+          "clocks": 65306,
+          "drain": 3458,
+          "dropped": 618,
+          "earlier": 4985,
+          "edges": 65605,
+          "holds": 4697,
+          "occupied": 6475,
+          "queue": 756,
+          "replace": 1527,
+          "retained": 48,
+          "reuse": 1296,
+          "runs": 768,
+          "store": 3458,
+          "tail": 299
+        },
+        "changes": {
+          "faster": 6,
+          "same": 762
+        },
+        "direct": {
+          "boundary": 4538,
+          "clocks": 65317,
+          "dropped": 618,
+          "earlier": 0,
+          "edges": 65616,
+          "holds": 4708,
+          "occupied": 0,
+          "queue": 792,
+          "retained": 0,
+          "reuse": 1296,
+          "runs": 768,
+          "tail": 299
+        },
+        "examples": {
+          "faster": {
+            "after": 41,
+            "before": 43,
+            "delta": -2,
+            "packed": false,
+            "stimulus": "2 17 10 9 13 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 fifo 3 2 shape 1 2 1 0"
+          }
+        }
+      },
+      "rolling": {
+        "buffered": {
+          "boundary": 4515,
+          "bypass": 9950,
+          "clocks": 65361,
+          "drain": 3451,
+          "dropped": 618,
+          "earlier": 5026,
+          "edges": 65660,
+          "holds": 4668,
+          "occupied": 6656,
+          "queue": 756,
+          "replace": 1575,
+          "retained": 48,
+          "reuse": 1308,
+          "runs": 768,
+          "store": 3451,
+          "tail": 299
+        },
+        "changes": {
+          "faster": 6,
+          "same": 762
+        },
+        "direct": {
+          "boundary": 4515,
+          "clocks": 65372,
+          "dropped": 618,
+          "earlier": 0,
+          "edges": 65671,
+          "holds": 4679,
+          "occupied": 0,
+          "queue": 792,
+          "retained": 0,
+          "reuse": 1308,
+          "runs": 768,
+          "tail": 299
+        },
+        "examples": {
+          "faster": {
+            "after": 41,
+            "before": 43,
+            "delta": -2,
+            "packed": false,
+            "stimulus": "2 17 10 9 13 pool double 20 1 11 1 rolling 3 2 extra 9 mesh shift 0 fifo 3 2 shape 1 2 1 0"
+          }
+        }
+      }
+    },
+    {
+      "lend": {
+        "buffered": {
+          "boundary": 4538,
+          "bypass": 9975,
+          "clocks": 65232,
+          "drain": 3462,
+          "dropped": 618,
+          "earlier": 5001,
+          "edges": 65531,
+          "holds": 4718,
+          "occupied": 6487,
+          "queue": 60,
+          "replace": 1539,
+          "retained": 48,
+          "reuse": 1296,
+          "runs": 768,
+          "store": 3462,
+          "tail": 299
+        },
+        "changes": {
+          "same": 768
+        },
+        "direct": {
+          "boundary": 4538,
+          "clocks": 65232,
+          "dropped": 618,
+          "earlier": 0,
+          "edges": 65531,
+          "holds": 4718,
+          "occupied": 0,
+          "queue": 67,
+          "retained": 0,
+          "reuse": 1296,
+          "runs": 768,
+          "tail": 299
+        },
+        "examples": {}
+      },
+      "rolling": {
+        "buffered": {
+          "boundary": 4515,
+          "bypass": 9923,
+          "clocks": 65297,
+          "drain": 3465,
+          "dropped": 618,
+          "earlier": 5053,
+          "edges": 65596,
+          "holds": 4689,
+          "occupied": 6715,
+          "queue": 60,
+          "replace": 1588,
+          "retained": 48,
+          "reuse": 1308,
+          "runs": 768,
+          "store": 3465,
+          "tail": 299
+        },
+        "changes": {
+          "same": 768
+        },
+        "direct": {
+          "boundary": 4515,
+          "clocks": 65297,
+          "dropped": 618,
+          "earlier": 0,
+          "edges": 65596,
+          "holds": 4689,
+          "occupied": 0,
+          "queue": 67,
+          "retained": 0,
+          "reuse": 1308,
+          "runs": 768,
+          "tail": 299
+        },
+        "examples": {}
+      }
+    }
+  ],
+  "locks": [
+    {
+      "accepted_by_b": 27,
+      "delivered_by_b": 0,
+      "earlier_result": 0,
+      "later_result": 0,
+      "runs": 27,
+      "saved": 0
+    },
+    {
+      "accepted_by_b": 27,
+      "delivered_by_b": 0,
+      "earlier_result": 0,
+      "later_result": 0,
+      "runs": 27,
+      "saved": 0
+    },
+    {
+      "accepted_by_b": 18,
+      "delivered_by_b": 5,
+      "earlier_result": 9,
+      "later_result": 0,
+      "runs": 18,
+      "saved": 29
+    },
+    {
+      "accepted_by_b": 17,
+      "delivered_by_b": 6,
+      "earlier_result": 9,
+      "later_result": 0,
+      "runs": 17,
+      "saved": 175
+    }
+  ]
+}

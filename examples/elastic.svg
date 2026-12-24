@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 425" role="img" aria-labelledby="title">
+<title id="title">Effect of adding a one-entry response stage by memory queue depth</title>
+<rect width="900" height="425" rx="16" fill="#11233a"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f6fbff">
+<text x="34" y="45" font-size="29" font-weight="700" fill="#f6fbff">Where does one extra response slot help?</text>
+<text x="34" y="77" font-size="17" font-weight="400" fill="#c0d1e7">Reduction in total clocks to result  /  768 matched synthetic inputs per depth and policy</text>
+<text x="34" y="121" font-size="16" font-weight="400" fill="#f6fbff">Queue depth</text>
+<text x="187" y="121" font-size="18" font-weight="700" fill="#55e3c4">Rolling</text>
+<text x="532" y="121" font-size="18" font-weight="700" fill="#fbbd72">Lend</text>
+<text x="74" y="165" font-size="21" font-weight="700" fill="#f6fbff">1</text>
+<rect x="187" y="148" width="216.000" height="18" fill="#293f58"/>
+<rect x="187" y="148" width="179.213" height="18" fill="#55e3c4"/>
+<text x="415" y="165" font-size="17" font-weight="400" fill="#f6fbff">3.319%</text>
+<rect x="532" y="148" width="216.000" height="18" fill="#293f58"/>
+<rect x="532" y="148" width="162.414" height="18" fill="#fbbd72"/>
+<text x="760" y="165" font-size="17" font-weight="400" fill="#f6fbff">3.008%</text>
+<text x="74" y="219" font-size="21" font-weight="700" fill="#f6fbff">2</text>
+<rect x="187" y="202" width="216.000" height="18" fill="#293f58"/>
+<rect x="187" y="202" width="4.079" height="18" fill="#55e3c4"/>
+<text x="415" y="219" font-size="17" font-weight="400" fill="#f6fbff">0.076%</text>
+<rect x="532" y="202" width="216.000" height="18" fill="#293f58"/>
+<rect x="532" y="202" width="4.082" height="18" fill="#fbbd72"/>
+<text x="760" y="219" font-size="17" font-weight="400" fill="#f6fbff">0.076%</text>
+<text x="74" y="273" font-size="21" font-weight="700" fill="#f6fbff">3</text>
+<rect x="187" y="256" width="216.000" height="18" fill="#293f58"/>
+<rect x="187" y="256" width="0.909" height="18" fill="#55e3c4"/>
+<text x="415" y="273" font-size="17" font-weight="400" fill="#f6fbff">0.017%</text>
+<rect x="532" y="256" width="216.000" height="18" fill="#293f58"/>
+<rect x="532" y="256" width="0.909" height="18" fill="#fbbd72"/>
+<text x="760" y="273" font-size="17" font-weight="400" fill="#f6fbff">0.017%</text>
+<text x="74" y="327" font-size="21" font-weight="700" fill="#f6fbff">4</text>
+<rect x="187" y="310" width="216.000" height="18" fill="#293f58"/>
+<rect x="187" y="310" width="0.000" height="18" fill="#55e3c4"/>
+<text x="415" y="327" font-size="17" font-weight="400" fill="#f6fbff">0.000%</text>
+<rect x="532" y="310" width="216.000" height="18" fill="#293f58"/>
+<rect x="532" y="310" width="0.000" height="18" fill="#fbbd72"/>
+<text x="760" y="327" font-size="17" font-weight="400" fill="#f6fbff">0.000%</text>
+<text x="34" y="374" font-size="16" font-weight="400" fill="#c0d1e7">Scale  0–4%    /    Simulated clocks only    /    Added packet storage  45 logical bits</text>
+<text x="34" y="402" font-size="16" font-weight="400" fill="#fbbd72">At depth 2, both policies have two regressions of 2 clocks each.</text>
+</g></svg>

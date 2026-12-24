@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope / Response buffer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c192b;color:#eef6ff;font:16px/1.5 "DejaVu Sans",Arial,sans-serif}
+main{max-width:1000px;margin:auto;padding:24px}header,.controls,.tabs,.jumps{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header{justify-content:space-between;color:#8ce8d4;text-transform:uppercase;font:600 13px monospace;letter-spacing:1px}
+h1{font-size:clamp(25px,4vw,40px);line-height:1.1;margin:24px 0 16px}h2{font-size:18px;margin:0}
+button{border:1px solid #50627a;background:#152940;color:inherit;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#89eed4;color:#092439;border-color:#89eed4}button:disabled{opacity:.4;cursor:auto}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ffbd77}
+p,small,details{color:#c5d8ec}#story{min-height:3em}strong{color:#ffcb87}
+.controls{background:#162941;border-radius:12px;padding:12px}input{accent-color:#8ce8d4;min-width:70px;flex:1}
+output{font:700 19px monospace;min-width:105px;text-align:center}
+.jumps{margin-top:12px}.jumps button{background:transparent;color:#ffcb87;font-size:14px;padding:7px 10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+article{border:1px solid #3a506a;border-radius:12px;background:#13253b;padding:16px;min-width:0}
+article+article{border-color:#5cbfa8}article b{font:600 14px monospace;color:#89eed4}
+pre,code{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 monospace}
+pre{margin:8px 0 0;min-height:8em}article div{border-top:1px solid #37506b;margin-top:12px;padding-top:10px;color:#ffcb87}
+summary{cursor:pointer;color:#8ce8d4}details{margin:15px 0}img{width:100%;max-width:900px}a{color:#8ce8d4}
+@media(max-width:650px){main{padding:15px}.grid{grid-template-columns:1fr}pre{min-height:0}.tabs button{flex:1 1 43%;font-size:14px;padding:9px 5px}.controls{gap:5px}.controls button{padding:8px}output{min-width:82px;font-size:16px}}
+</style>
+<main>
+<header>ArrayScope / Return path <span>Offline · C++ traces</span></header>
+<h1>When can a response ID be reused?</h1>
+<div class="tabs" id="tabs"></div>
+<p id="story"></p>
+<div class="controls">
+<button id="prev" aria-label="Previous clock">-1</button>
+<input id="edge" aria-label="Clock" type="range" min="0" value="0">
+<button id="next" aria-label="Next clock">+1</button>
+<output id="clock" for="edge"></output>
+</div>
+<div class="jumps" id="jumps"></div>
+<div class="grid" aria-live="polite" id="grid"></div>
+<p><strong>admit</strong> frees a queue entry. <strong>take / drop</strong> starts the ID timer. The first three packet fields are tag, slot and sequence. Remaining pairs give lane and signed byte. The stage shows its state after this edge.</p>
+<details><summary>Replay this pair and inspect the output</summary><pre id="command"></pre></details>
+<details><summary>Compare four queue depths</summary><img src="examples/elastic.svg" alt="The reduction in simulated clocks peaks at queue depth one and vanishes at four."></details>
+<small>Synthetic operands · Deadline-aware lending · Two receiver credits · <a href="docs/ELASTIC.md">Experiment notes</a></small>
+</main>
+<script src="examples/elastic_cases.js"></script>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const examples=[
+ ['Reset lock','At 5 the stage accepts a stalled reply. Reset 6 cancels its job. At 8 the receiver drops it. A 15-clock window from admission would miss the legal copy at 21.',[5,6,8,21,23]],
+ ['ID reuse','At 22 the old packet drains and the stage refills. The first ID entered at 7 and transferred at 8. With a 20-clock window it is still blocked at 27. Look at 28.',[22,7,8,27,28]],
+ ['26 clocks saved','One queue entry, packed parity. At 29 a stalled original enters the stage. Compare the new issue against the queue wait, then jump to the buffered finish.',[29,30,159,185]],
+ ['2 clocks lost','Two queue entries. At 25 the stage frees space while the cancelled read still owns slot 0. The next read takes a different ID. At 76 the buffered run waits for reuse.',[25,26,76,105,123,125]]
+];
+let current=0;
+function button(container,text,fn){
+ const b=document.createElement('button');b.textContent=text;b.onclick=fn;get(container).appendChild(b);return b;
+}
+function draw(t){
+ const edge=get('edge');edge.value=String(t);t=Number(edge.value);
+ get('clock').textContent=t+' / '+edge.max;
+ get('prev').disabled=t===0;get('next').disabled=t===Number(edge.max);
+ get('grid').textContent='';
+ captures[current].pair.forEach((run,j)=>{
+  const card=document.createElement('article');
+  function add(tag,text){const x=document.createElement(tag);x.textContent=text;card.appendChild(x)}
+  const row=run.rows[t];
+  add('h2',j?'Lend + one slot':'Lend · direct');
+  add('b',run.end+' clocks · '+(run.rows.length-run.end)+' tail · '+(row?row[0]:'finished'));
+  add('div',j?'Stage  |  '+(row&&row[1]||'empty'):'No response stage');
+  add('pre',row?row[2].join('\n')||'No transfers':'Trace complete');
+  get('grid').appendChild(card);
+ });
+}
+function selectCase(i){
+ current=i;const c=captures[i],info=examples[i];
+ Array.from(get('tabs').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ get('story').textContent=info[1];get('jumps').textContent='';
+ get('edge').max=String(Math.max(...c.pair.map(x=>x.rows.length))-1);
+ info[2].forEach(t=>button('jumps','Clock '+t,()=>draw(t)));
+ get('command').textContent='make build/watch\n'+[c.line,c.line.replace(' lend ',' lend_buf ')].map(s=>
+  "echo '"+s+"' | build/watch "+c.args).join('\n')+'\n\nBoth outputs in row order\n'+c.pair[0].out.join(' ');
+ draw(info[2][0]);
+}
+examples.forEach((x,i)=>button('tabs',x[0],()=>selectCase(i)));
+get('prev').onclick=()=>draw(Number(get('edge').value)-1);
+get('next').onclick=()=>draw(Number(get('edge').value)+1);
+get('edge').oninput=e=>draw(e.target.value);
+selectCase(0);
+</script>
+</html>

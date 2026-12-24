@@ -59,7 +59,7 @@ class Case:
                 and type(self.caps) is tuple and (not self.caps or
                      (len(self.caps)==2 and self.stalls>=0 and
                       all(type(n) is int and 0<=n<=4 for n in self.caps)))
-                and self.sharing in ('','fill','greedy','credit','rolling','lend') and (not self.sharing or self.earliest)
+                and self.sharing in ('','fill','greedy','credit','rolling','lend','rolling_buf','lend_buf') and (not self.sharing or self.earliest)
                 and -1 <= self.stalls <= 64 and 0 <= self.resets <= 64
                 and (self.resets==0 if self.stalls<0 else self.second_delay>0)
                 and 0 <= self.second_delay <= self.lifetime
@@ -75,8 +75,10 @@ class Case:
                 and not set(self.mask)-set('01') and '1' in self.mask
                 and 0 <= self.first < self.second <= 63, 'invalid bus stimulus')
 
+        if self.sharing.endswith('_buf'):
+            require(self.shape and self.depth, 'buffer requires a shaped memory link')
         require(type(self.data) is tuple,'expected generation tuple')
-        if self.sharing in ('rolling','lend'):
+        if self.sharing in ('rolling','lend','rolling_buf','lend_buf'):
             # Check the tight back-to-back acceptance case with the
             # existing finite game and the two isolated release bounds.
             from .guarantee import game
@@ -189,13 +191,16 @@ def predict(case, *, packed=False, slow_read=None):
     require(slow_read is None or (case.shape and type(slow_read) is int and
                                   0 <= slow_read < 65536), 'bad logical read')
     pending = {}
+    # All undelivered originals still own their address. Only the oldest
+    # completed one may have left the serializer queue for the buffer.
+    parked = None
     uses = [0]*(2*case.tags)
     serial = {}
     released = {}
     copied = False
     sources = []
     pair = {}
-    shared = Shared(case) if case.sharing in ('rolling','lend') else None
+    shared = Shared(case) if case.sharing in ('rolling','lend','rolling_buf','lend_buf') else None
     codes = [(1 << case.bits) + bool(case.extra & (1<<a)) for a in range(2*case.tags)]
     fifo = []     # (issue time, physical address), in program order
     bound = None
@@ -204,7 +209,7 @@ def predict(case, *, packed=False, slow_read=None):
         window = 20+case.shift if case.mesh else 8
         special.update({window:window,window+1:window})
     # Only unfinished packets need the serializer. Completed packets
-    # still consume pending capacity until a take or a stale drop.
+    # consume queue capacity until admission or direct delivery.
     service = deque()
     active = None
     booked = None
@@ -239,7 +244,7 @@ def predict(case, *, packed=False, slow_read=None):
         if active is not None:
             key,release,remaining = active
             n = min(remaining,case.width)
-            yield f'beat {n} {len(pending)}'
+            yield f'beat {n} {len(pending)-int(parked is not None)}'
             if remaining>n:
                 active = key,release,remaining-n
             else:
@@ -265,6 +270,13 @@ def predict(case, *, packed=False, slow_read=None):
             return
 
         ready = case.mask[t % len(case.mask)] == '1'
+        handoff = None
+        if case.sharing.endswith('_buf'):
+            incoming = min((k for k in pending if k!=parked and pending[k][0]<=t),
+                           key=lambda k:(pending[k][0],k), default=None)
+            if incoming is not None:
+                _,address,payload = pending[incoming]
+                handoff = f'admit {address//2} {address%2} {serial[incoming]} {payload}'
         borrow = False
         turn = min(pair) if pair and min(pair)<=t else None
         if shared and pair:
@@ -310,7 +322,7 @@ def predict(case, *, packed=False, slow_read=None):
                         if case.second_delay:
                             if len(sources)<2:
                                 sources.append((t,key,addr,data))
-                                if case.sharing in ('rolling','lend'):
+                                if case.sharing in ('rolling','lend','rolling_buf','lend_buf'):
                                     shared.arm(t)
                                     pair[len(sources)-1] = key,addr,data
                                 elif len(sources)==2:
@@ -329,6 +341,14 @@ def predict(case, *, packed=False, slow_read=None):
                             serial[-1] = serial[key]
                             copied, presented, deadline = True, False, t+case.lifetime
 
+        # Link completion times are ordered. Receiver selection above
+        # therefore needs no stage flag, only the oldest pending packet.
+        if parked not in pending:
+            parked = None
+        if parked is None and handoff is not None:
+            yield handoff
+            if incoming in pending:
+                parked = incoming
         loads,payloads,flush,stores = tiles[tile]
         if fifo and fifo[0][0] not in pending:
             head, addr = fifo.pop(0)
@@ -347,7 +367,7 @@ def predict(case, *, packed=False, slow_read=None):
         request = t >= start+loads and issued < cap
         if request and len(fifo) == 2 and case.lifetime:
             yield 'wait credit'
-        if request and len(fifo)<2 and case.depth and len(pending)>=case.depth:
+        if request and len(fifo)<2 and case.depth and len(pending)-int(parked is not None)>=case.depth:
             yield 'wait queue'
             request = False
         if request and len(fifo) < 2:

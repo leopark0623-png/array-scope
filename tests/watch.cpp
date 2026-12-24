@@ -10,6 +10,7 @@ using namespace arrayscope;
 // by an oracle issue number. Preserve every lane, even on a stalled edge.
 struct Writer final : WireObserver {
     bool raw=false;
+    void admit(const Reply& r) override { packet(r,"admit"); }
     void latency(int ordinal, int delay) override {
         std::cout<<"latency "<<ordinal<<' '<<delay<<'\n';
     }
@@ -135,6 +136,7 @@ int main(int argc, char** argv) {
             Sharing sharing=Sharing::reserve;
             int shift=0,depth=0,width=0;
             int extra=0,cap_a=-1,cap_b=-1;
+            bool elastic=false;
             int delay,second,lag_a=0,lag_b=0,stalls=-1,resets=0;
             require(bool(in>>c.tags>>delay>>c.response_ready>>c.reset_at>>second));
             in>>std::ws;
@@ -160,7 +162,10 @@ int main(int argc, char** argv) {
             }
             if (!in.eof()) {
                 std::string mode;
-                require(bool(in>>mode>>stalls>>resets) && (mode=="bound" || mode=="early" ||
+                require(bool(in>>mode>>stalls>>resets));
+                elastic=mode=="rolling_buf" || mode=="lend_buf";
+                if (elastic) mode.resize(mode.size()-4);
+                require((mode=="bound" || mode=="early" ||
                         mode=="fill" || mode=="greedy" || mode=="credit" || mode=="rolling" || mode=="lend") &&
                         stalls>=0 && stalls<=64 && resets>=0 && resets<=64);
                 earliest=mode!="bound";
@@ -273,6 +278,11 @@ int main(int argc, char** argv) {
             if (cap_a>=0) {
                 watched.cap_interrupted_jobs(cap_a,cap_b);
                 bare.cap_interrupted_jobs(cap_a,cap_b);
+            }
+            if (elastic) {
+                require(shaped);
+                watched.buffer_reply();
+                bare.buffer_reply();
             }
             watched.observe_wire(writer);
             Matrix out;

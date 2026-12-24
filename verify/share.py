@@ -40,7 +40,7 @@ class Shared:
         self.cuts = c.resets
         self.lock = None
         self.low = 0
-        if c.sharing in ('rolling','lend'):
+        if c.sharing in ('rolling','lend','rolling_buf','lend_buf'):
             self.windows = []
             self.order = []
             return
@@ -52,7 +52,7 @@ class Shared:
 
     def arm(self,t):
         i = len(self.windows)
-        require(self.case.sharing in ('rolling','lend') and i<2,'bad replay slot')
+        require(self.case.sharing in ('rolling','lend','rolling_buf','lend_buf') and i<2,'bad replay slot')
         lag = (self.case.echo_delay,self.case.second_delay)[i]
         self.windows.append((t+lag,t+self.case.lifetime))
         self.order.append(i)
@@ -66,7 +66,7 @@ class Shared:
             return self.lock
         i = self.order[0]
         released = t>=self.windows[i][0]
-        if due and (not released or self.case.sharing in ('greedy','credit','lend')):
+        if due and (not released or self.case.sharing in ('greedy','credit','lend','lend_buf')):
             windows = tuple((self.windows[j][0]-t,self.windows[j][1]-t) for j in self.order)
             if safe(windows,self.case.stalls,self.cuts):
                 return 'original'
