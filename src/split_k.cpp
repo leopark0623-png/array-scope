@@ -226,7 +226,8 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 } // namespace
 
 int main(int argc, char** argv) try {
-    const bool replace=argc>=4 && std::string(argv[argc-3])=="--replace";
+    const bool reshape=argc>=4 && std::string(argv[argc-3])=="--reshape";
+    const bool replace=reshape || (argc>=4 && std::string(argv[argc-3])=="--replace");
     bool drain=false;
     std::string publish;
     if (replace) {
@@ -266,17 +267,34 @@ int main(int argc, char** argv) try {
     Posted buffer;
     if (posted) buffer.configure(argv[options+1],argv[options+2],argv[options+3],argv[options+4]);
     if (lane) buffer.share(argv[argc+1],cfg);
-    const int reservation=buffer.bytes()+8*cfg.slots+d*(m+n)*(mode==Mode::ping && k>d ? 2 : 1);
-    int budget=number(reservation,65536);
+    const int buffers=buffer.bytes()+8*cfg.slots;
+    int budget=number(1,65536);
     Clock clk{mask(),mask(),mask(),reset_schedule(),bool(number(0,1))};
     if (posted) clk.port.posted=std::move(buffer);
     clk.port.posted.capture(clk.trace);
     if (delayed) clk.port.configure(argv[options+1],argv[options+2],argv[options+3]);
     // Validate even records whose reset edge may occur after publication.
+    struct Layout { int depth, kept, scratch; };
+    std::vector<Layout> layouts;
+    int staging=0, peak_scratch=0;
     std::vector<Problem> jobs;
     const auto count=replace ? clk.resets.size()+1 : 1;
     jobs.reserve(count);
     while (jobs.size()<count) {
+        if (reshape && !jobs.empty()) {
+            m=number(1,16);
+            k=number(1,4096);
+            n=number(1,16);
+            d=number(1,std::min(k,128));
+        }
+        // The response queues keep their reservations across every switch.
+        int reservation=buffers+d*(m+n)*(mode==Mode::ping && k>d ? 2 : 1);
+        if (reservation>budget) throw std::invalid_argument("insufficient scratch for job");
+        int room=(budget-reservation)/4;
+        int keep=d==k ? 0 : room>=m*n ? m*n : 2*(room/2);
+        layouts.push_back({d,keep,reservation+4*keep});
+        staging=std::max(staging,4*m*n);
+        peak_scratch=std::max(peak_scratch,layouts.back().scratch);
         Problem p{m,k,n,Matrix(m,std::vector<int>(k)),Matrix(k,std::vector<int>(n))};
         for (auto* matrix : {&p.a,&p.b})
             for (auto& row : *matrix)
@@ -285,8 +303,6 @@ int main(int argc, char** argv) try {
     }
     std::string extra;
     if (std::cin>>extra) throw std::invalid_argument("unexpected input");
-    int room=(budget-reservation)/4;
-    int kept=d==k ? 0 : room>=m*n ? m*n : 2*(room/2);
     std::cout << "{\"events\":[";
     std::vector<int> result;
     for (;;) {
@@ -295,14 +311,16 @@ int main(int argc, char** argv) try {
             clk.port.begin(clk);
             if (drain) clk.port.posted.finish(clk);
             const int owner=replace ? clk.restarts : 0;
-            auto staged=execute_tile(jobs.at(owner),d,kept,clk,mode,cfg);
+            const auto& job=jobs.at(owner);
+            const auto& layout=layouts.at(owner);
+            auto staged=execute_tile(job,layout.depth,layout.kept,clk,mode,cfg);
             if (replace) {
                 // Only a V handshake makes the entire staged vector visible.
                 // X unwinds this scope even on the first ready edge.
                 for (;;) {
                     clk.check_reset();
                     bool fire=publish[clk.cycle%publish.size()]=='1';
-                    clk.log('V',owner,0,4*m*n,fire,0,0);
+                    clk.log('V',owner,0,4*job.m*job.n,fire,0,0);
                     if (fire) break;
                     ++clk.waits;
                 }
@@ -314,19 +332,23 @@ int main(int argc, char** argv) try {
         }
     }
     std::cout << ']';
+    const auto& final_layout=layouts.at(replace ? clk.restarts : 0);
+    const int words=static_cast<int>(result.size());
+    if (reshape)
+        std::cout << ",\"peak_scratch\":" << peak_scratch << ",\"staging\":" << staging;
     if (replace) {
         std::cout << ",\"commit\":[" << clk.restarts << ',' << clk.cycle-1
-                  << "],\"discarded_bytes\":" << clk.bytes['C']-4*m*n;
+                  << "],\"discarded_bytes\":" << clk.bytes['C']-4*words;
     }
     if (posted) clk.port.posted.report();
     if (delayed) std::cout << ",\"stale_completion\":" << clk.port.stale_completion();
     std::cout << ",\"cycles\":" << clk.cycle << ",\"waits\":" << clk.waits
-        << ",\"resets\":" << clk.restarts << ",\"kept\":" << kept
-        << ",\"scratch\":" << reservation+4*kept << ",\"bytes\":{";
+        << ",\"resets\":" << clk.restarts << ",\"kept\":" << final_layout.kept
+        << ",\"scratch\":" << final_layout.scratch << ",\"bytes\":{";
     for (char op : std::string("ABRWC"))
         std::cout << (op=='A'?"":",") << '"' << op << "\":" << clk.bytes[op];
     std::cout << "},\"c\":[";
-    for (int j=0;j<m*n;++j) std::cout << (j?",":"") << result[j];
+    for (int j=0;j<words;++j) std::cout << (j?",":"") << result[j];
     std::cout << "]}\n";
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';

@@ -21,19 +21,31 @@ def schedule(reset):
 def workloads(a, b, edges, posted, replace):
     if replace is None:
         return [(a,b)]
-    policy, mask, rest = replace
+    policy, mask, rest = replace[:3]
     if (not posted or policy not in ('drain','overlap') or len(rest)!=len(edges)
             or len(mask)>32 or '1' not in mask or set(mask)-set('01')):
         raise ValueError('invalid replacement schedule')
     jobs = [(a,b), *rest]
+    if len(replace) not in (3,4) or (len(replace)==4 and len(replace[3])!=len(edges)):
+        raise ValueError('expected one depth per replacement')
     for left,right in jobs:
-        if (len(left)!=len(a) or len(right)!=len(b) or
-                any(len(row)!=len(b) for row in left) or
-                any(len(row)!=len(b[0]) for row in right) or
+        if (not left or not right or not right[0] or
+                (len(replace)==3 and (len(left),len(right),len(right[0]))!=(len(a),len(b),len(b[0]))) or
+                any(len(row)!=len(right) for row in left) or
+                any(len(row)!=len(right[0]) for row in right) or
                 any(type(x) is not int or not -128<=x<=127
                     for matrix in (left,right) for row in matrix for x in row)):
-            raise ValueError('expected fixed-shape signed byte operands')
+            raise ValueError('expected compatible signed byte operands')
     return jobs
+
+
+def dimensions(jobs, depth, replace):
+    depths = [depth,*replace[3]] if replace and len(replace)==4 else [depth]*len(jobs)
+    for (left,right),d in zip(jobs,depths):
+        m,k,n = len(left),len(right),len(right[0])
+        if not (m<=16 and k<=4096 and n<=16 and type(d) is int and 1<=d<=min(128,k)):
+            raise ValueError('invalid job dimensions')
+        yield m,k,n,d
 
 
 def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None):
@@ -41,7 +53,11 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
     edges = schedule(reset)
     clocks = ','.join(map(str,edges)) or '-1'
     tokens = [*shape, depth, budget, *masks, clocks, int(trace)]
-    for pair in workloads(a,b,edges,posted,replace):
+    jobs = workloads(a,b,edges,posted,replace)
+    reshape = replace and len(replace)==4
+    for i,(pair,dims) in enumerate(zip(jobs,dimensions(jobs,depth,replace))):
+        if reshape and i:
+            tokens.extend(dims)
         tokens.extend(x for matrix in pair for row in matrix for x in row)
     args = [binary] + (['--refill',refill] if refill else [])
     if queue:
@@ -56,7 +72,7 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
     if lane is not None:
         args += ['--lane',lane]
     if replace is not None:
-        args += ['--replace',*replace[:2]]
+        args += ['--reshape' if reshape else '--replace',*replace[:2]]
     raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
@@ -70,31 +86,30 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         i = bisect_left(edges,t)
         return edges[i] if i<len(edges) else float('inf')
 
-    m, k, n = len(a), len(b), len(b[0])
-    pairs = list(range(0, m*n, 2))
-    space = depth*(m+n)
-    if refill=='ping' and k>depth:
-        space *= 2
     if queue:
         from verify.panel_queue import transfers
-        space += 8*queue[0]
     if lane is not None and (lane not in ('panel','spill','rr') or not queue or
                              not posted or queue[-1]!=posted[-1] or spill):
         raise ValueError('invalid shared lane')
     if posted:
         from verify.posted import Calendar
         port = Calendar(posted, edges, trace, lane)
-        space += 8*port.slots
-    if space>budget:
-        raise ValueError('insufficient scratch')
-    kept = 0
-    if k > depth:
-        for j in pairs:
-            width = min(m*n-j, 2)
-            if space + width*4 > budget:
-                break
-            space += width*4
-            kept += width
+    layouts = []
+    for m,k,n,d in dimensions(jobs,depth,replace):
+        space = d*(m+n)*(2 if refill=='ping' and k>d else 1)
+        space += 8*((queue[0] if queue else 0)+(port.slots if posted else 0))
+        if space>budget:
+            raise ValueError('insufficient scratch')
+        kept = 0
+        pairs = range(0,m*n,2)
+        if k>d:
+            for j in pairs:
+                width = min(m*n-j,2)
+                if space + width*4 > budget:
+                    break
+                space += width*4
+                kept += width
+        layouts.append((m,k,n,d,space,kept,pairs))
 
     # No PE state, spilled data or sign decoding in the reference.
     def dot(end):
@@ -182,6 +197,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         # Select by absolute reset history, including pulses inside a drain.
         owner = bisect_left(edges,now) if replace else 0
         a,b = jobs[owner]
+        m,k,n,depth,space,kept,pairs = layouts[owner]
         columns = list(zip(*b))
         for op, base, pos, amount, x, y in commands():
             if op=='Q':
@@ -319,6 +335,9 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
             break
     extra = dict(stale_completion=stale) if spill else {}
     if replace:
+        if len(replace)==4:
+            extra.update(peak_scratch=max(x[4] for x in layouts),
+                         staging=max(4*x[0]*x[2] for x in layouts))
         extra.update(commit=[owner,now-1],discarded_bytes=traffic['C']-4*m*n)
     if posted:
         extra.update(port.report())

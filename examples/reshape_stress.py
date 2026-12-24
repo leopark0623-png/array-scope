@@ -1,0 +1,63 @@
+"""Seeded, mixed-shape schedules. Each run checks a fresh C++ process."""
+from argparse import ArgumentParser
+from pathlib import Path
+from random import Random
+import sys
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from examples.reshape import BINARY, checked
+
+
+def stress(binary, seed):
+    rng = Random(seed)
+    count = clocks = switches = old = staged = collisions = 0
+    longest = (0,0)
+
+    def workload():
+        m,n,d = rng.randint(1,5),rng.randint(1,6),rng.randint(1,8)
+        k = rng.randint(d,4*d)
+        def matrix(rows,cols):
+            return [[rng.randint(-128,127) for _ in range(cols)] for _ in range(rows)]
+        return (matrix(m,k),matrix(k,n)),d
+
+    for case in range(256):
+        jobs,depths = zip(*(workload() for _ in range(5)))
+        masks = tuple('0'*rng.randrange(4)+'1'+'0'*rng.randrange(3) for _ in range(5))
+        delays = tuple(rng.randint(1,64) for _ in range(9))
+        q,s = rng.randint(1,6),rng.randint(1,6)
+        queued = case%4!=0
+        refill = rng.choice(('dual','shared') if queued else ('ping',None,'a-first','dual'))
+        queue = (q,delays,masks[3]) if queued else None
+        lane = rng.choice(('rr','spill','panel',None)) if queued else None
+        panels = max(d*(len(a)+len(b[0]))*(2 if refill=='ping' and len(b)>d else 1)
+                     for (a,b),d in zip(jobs,depths))
+        budget = panels+8*(s+(q if queued else 0))+rng.randrange(8)
+        args = (*jobs[0],depths[0],budget,masks[:3])
+        t = rng.randint(0,55)
+        u = t+rng.randint(2,160)
+        edges = (t,t+1,u,u+rng.randint(1,100))
+        for policy in ('address','global','forward','retain'):
+            for mode in ('drain','overlap'):
+                opts = dict(reset=edges,posted=(policy,s,delays,masks[3]),lane=lane,
+                            queue=queue,refill=refill,replace=(mode,masks[4],jobs[1:],depths[1:]))
+                try:
+                    j,span,limit = checked(args,opts,binary)
+                except Exception:
+                    print('seed, case, arguments, options',seed,case,args,opts)
+                    raise
+                count += 1
+                switches += j['resets']
+                clocks += j['cycles']
+                old += j['stale']
+                staged += j['discarded_bytes']
+                collisions += j.get('contests',0)
+                longest = max(longest,(span,limit))
+    print(count,'runs',clocks,'clocks',switches,'switches',old,'stale returns',
+          staged,'discarded bytes',collisions,'contests, longest and bound',longest)
+
+
+if __name__=='__main__':
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--binary',type=Path,default=BINARY)
+    parser.add_argument('--seed',type=int,default=109)
+    stress(**vars(parser.parse_args()))

@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a narrower write corrupt a matrix?
+
+An 8-byte store is still in flight when a new job writes 4 bytes to the same address. A faulty controller publishes **8** four clocks before the correct result **10**. [Follow the counterexample](docs/RESHAPE.md) or extract the ZIP and open [reshape.html](reshape.html) to step through both traces. The reverse case shows exactly which word survives.
+
 ## Should a replacement job start immediately?
 
 Overlapping new inputs with old writes cuts **136 clocks to 120** after one reset. With two more resets, it takes **192 clocks instead of 184**. [Trace the missed ready slot](docs/JOB_SWITCH.md) or [compare 103 reset schedules](examples/job_switch.svg). The C++ model stages each tile so a cancelled job cannot publish partial results.
@@ -686,6 +690,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Two-credit tests](tests/test_credits.py) check physical reads, in-order collection and replacement at 160 reset positions per policy plus 96 seeded cases. The [viewer checks](tests/credits.cjs) compare eight captures with 3,165 simulated clocks.
 - [Deadline checks](tests/test_robust.py) compare every one of the 57,600 demo combinations with C++ and with the browser table. [Viewer tests](tests/uncertainty.cjs) check all four buffer sizes at 30 deadlines and 20 offsets.
 - [Phase checks](tests/test_phase.py) compare the resumable scheduler with 43,920 compiled C++ permutations and 48 randomized CLI replays. The [four-run viewer](tests/phase.cjs) covers all 54 offsets.
+- Run `make reshape-check` to [replay width conflicts](examples/reshape.py) and check the offline captures. Run [mixed-shape stress](examples/reshape_stress.py) to test the [recovery budget](verify/restart_bound.py).
 - Run `make switch-check` to [replace signed operands](examples/job_switch.py), check [atomic publication](verify/publication.py) and reproduce the reset-priority fault.
 - Run `make reset-check` to [replay two resets](examples/reset_train.py), verify the [response diagram](examples/reset_order.svg) and check [address ownership](verify/recovery_history.py) across cancelled attempts.
 - Run `make lane-check` for [response arbitration](examples/return_lane.py), a [temporary C++ mutation](examples/lane_mutation.py) and the offline replay. [Protocol tests](tests/test_return_lane.py) also run with `make test`.

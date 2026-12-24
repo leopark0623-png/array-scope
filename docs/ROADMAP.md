@@ -406,7 +406,11 @@ The [posted port](POSTED.md) orders writes by output pair and handles out-of-ord
 
 [Fixed-shape replacement](JOB_SWITCH.md) now changes operands during recovery. The consumer monitor catches a reset and ready collision at clock 87. Overlap loses in 26 of 103 three-reset schedules despite no losses in 416 single-reset pairs. Keep both sweeps in `make switch-check`.
 
-Next, vary dimensions between jobs, test overlapping word addresses at odd tile boundaries and bound the time to publication after the last pulse under explicit service assumptions.
+## Changing dimensions at reset
+
+[Mixed-shape recovery](RESHAPE.md) now switches M, K, N and D. Keep the 4-byte and 8-byte collision replays, the word-two tail test and the periodic-service budget. The longest observed span in the seeded study was 3,249 clocks under a 6,408-clock envelope.
+
+Next, tighten the envelope using actual carried requests and mask phase. Check it exhaustively on small cases and include descriptor loading costs before interpreting it as a system deadline.
 
 ## Next experiment — hardware comparison and capture quality
 

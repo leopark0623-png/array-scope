@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope | The late write</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4f0;color:#152d39;font:16px/1.45 system-ui,sans-serif}
+main{max-width:990px;margin:auto;padding:28px 22px}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header,b,small{font:700 12px/1.5 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}header{color:#176158}
+h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.04em;line-height:1.1;margin:24px 0 10px}
+p{margin:6px 0 18px}select,button{background:white;border:1px solid #a5b6b5;color:inherit;font:600 14px system-ui;padding:9px 12px;border-radius:7px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#173644;color:white}section{background:#fff;border:1px solid #cbd6d4;border-radius:14px;padding:20px;margin:14px 0}
+output{font:700 22px monospace}input{width:100%;accent-color:#195b59;cursor:pointer;margin:15px 0}
+#lanes{display:grid;grid-template-columns:1fr 1fr;gap:16px}article{min-width:0;padding:16px;background:#fff;border-radius:12px;border-top:5px solid var(--ink);color:#263a43}
+h2{margin:0 0 12px;color:var(--ink);font-size:19px}strong{font:700 19px monospace}dl{margin:12px 0 0;display:grid;grid-template-columns:auto 1fr;gap:10px;font-size:14px}dd{margin:0;text-align:right;font-family:monospace;overflow-wrap:anywhere}
+.trace{display:flex;height:34px;gap:1px;margin:14px 0 8px}.trace i{flex:1;background:#c7d4d7;border-radius:2px}.trace .wait{background:#e4e9eb}.trace .fire{background:var(--ink)}.trace .reset{background:#d5951b}.trace .off{background:transparent}.trace .here{outline:2px solid #142d3a;outline-offset:1px;transform:scaleY(1.15)}
+#note{padding:14px;background:#e1eeeb;margin:15px 0 0;border-radius:8px;min-height:74px}footer{font-size:14px;color:#465d67;margin:15px 0}nav{justify-content:flex-start}
+@media(max-width:670px){#lanes{grid-template-columns:1fr}main{padding:16px 12px}section{padding:13px}button{padding:9px}#note{min-height:0}}
+</style>
+<main>
+<header>ArrayScope / 01 &nbsp; Memory ordering
+<select id="shape" aria-label="Store width change"><option value="2">Shrink · 8 B → 4 B</option><option value="1">Grow · 4 B → 8 B</option></select></header>
+<h1>What can a late write undo?</h1>
+<p>At clock 6 a new matrix takes over word 0. Its first partial sum is 12. Follow the old write of 10 through both controllers.</p>
+<section>
+<div class="line"><output id="clock" for="at"></output><div><button id="back" aria-label="Previous clock">−1</button> <button id="next" aria-label="Next clock">+1</button></div></div>
+<input id="at" type="range" min="0" max="49" value="23" aria-label="Clock">
+<nav aria-label="Key edges"></nav>
+<div id="note" aria-live="polite"></div>
+</section>
+<div id="lanes"></div>
+<footer>Each strip covers 50 clocks. Gold marks reset, dark bars mark spill requests, responses or publication, and pale bars mark waits. The outlined column shows the selected edge. Memory values are shown after the edge. A dash means no observed value.</footer>
+<footer>Recorded C++ simulations · Synthetic INT8 inputs · 20 B scratch budget · 8 B external staging capacity · No physical timing measurements</footer>
+</main>
+<script id="captures" type="application/json">{"2":[{"events":[["A",0,0,1,1,0,0],["B",0,0,2,1,0,0],["T",0,0,0,1,0,0],["T",0,1,0,1,0,0],["M",0,0,2,1,10,12],["W",0,0,8,1,10,12],["X",0,0,0,1,0,0],["A",0,0,1,1,0,0],["B",0,0,1,1,0,0],["T",0,0,0,1,0,0],["M",0,0,1,1,12,0],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["H",0,0,4,0,2,1],["W",0,0,4,1,12,0],["A",1,0,1,1,0,0],["B",1,0,1,1,0,0],["T",1,0,0,1,0,0],["R",1,0,4,1,0,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["M",1,0,1,1,10,0],["C",1,0,4,1,10,0],["V",1,0,4,1,0,0]],"returns":[[23,0,"W",0,1,10,12],[25,1,"W",0,0,12,0],[46,2,"R",0,0,12,0]],"commit":[1,49],"c":[10]},{"events":[["A",0,0,1,1,0,0],["B",0,0,2,1,0,0],["T",0,0,0,1,0,0],["T",0,1,0,1,0,0],["M",0,0,2,1,10,12],["W",0,0,8,1,10,12],["X",0,0,0,1,0,0],["A",0,0,1,1,0,0],["B",0,0,1,1,0,0],["T",0,0,0,1,0,0],["M",0,0,1,1,12,0],["W",0,0,4,1,12,0],["A",1,0,1,1,0,0],["B",1,0,1,1,0,0],["T",1,0,0,1,0,0],["H",1,0,4,0,2,1],["H",1,0,4,0,2,1],["H",1,0,4,0,2,1],["H",1,0,4,0,2,1],["H",1,0,4,0,2,1],["H",1,0,4,0,2,1],["H",1,0,4,0,2,1],["H",1,0,4,0,2,1],["H",1,0,4,0,2,1],["R",1,0,4,1,0,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["J",1,0,4,0,2,0],["M",1,0,1,1,8,0],["C",1,0,4,1,8,0],["V",1,0,4,1,0,0]],"returns":[[12,1,"W",0,0,12,0],[23,0,"W",0,1,10,12],[42,2,"R",0,0,10,0]],"commit":[1,45],"c":[8]}],"1":[{"events":[["A",0,0,1,1,0,0],["B",0,0,1,1,0,0],["T",0,0,0,1,0,0],["M",0,0,1,1,10,0],["W",0,0,4,1,10,0],["A",1,0,1,1,0,0],["X",0,0,0,1,0,0],["A",0,0,1,1,0,0],["B",0,0,2,1,0,0],["T",0,0,0,1,0,0],["T",0,1,0,1,0,0],["M",0,0,2,1,12,32],["H",0,0,8,0,2,1],["H",0,0,8,0,2,1],["H",0,0,8,0,2,1],["H",0,0,8,0,2,1],["H",0,0,8,0,2,1],["H",0,0,8,0,2,1],["H",0,0,8,0,2,1],["H",0,0,8,0,2,1],["H",0,0,8,0,2,1],["H",0,0,8,0,2,1],["H",0,0,8,0,2,1],["W",0,0,8,1,12,32],["A",1,0,1,1,0,0],["B",1,0,2,1,0,0],["T",1,0,0,1,0,0],["T",1,1,0,1,0,0],["R",1,0,8,1,0,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["M",1,0,2,1,10,28],["C",1,0,8,1,10,28],["V",1,0,8,1,0,0]],"returns":[[22,0,"W",0,1,10,0],[24,1,"W",0,0,12,32],[46,2,"R",0,0,12,32]],"commit":[1,49],"c":[10,28]},{"events":[["A",0,0,1,1,0,0],["B",0,0,1,1,0,0],["T",0,0,0,1,0,0],["M",0,0,1,1,10,0],["W",0,0,4,1,10,0],["A",1,0,1,1,0,0],["X",0,0,0,1,0,0],["A",0,0,1,1,0,0],["B",0,0,2,1,0,0],["T",0,0,0,1,0,0],["T",0,1,0,1,0,0],["M",0,0,2,1,12,32],["W",0,0,8,1,12,32],["A",1,0,1,1,0,0],["B",1,0,2,1,0,0],["T",1,0,0,1,0,0],["T",1,1,0,1,0,0],["H",1,0,8,0,2,1],["H",1,0,8,0,2,1],["H",1,0,8,0,2,1],["H",1,0,8,0,2,1],["H",1,0,8,0,2,1],["H",1,0,8,0,2,1],["R",1,0,8,1,0,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["J",1,0,8,0,2,0],["M",1,0,2,1,8,28],["C",1,0,8,1,8,28],["V",1,0,8,1,0,0]],"returns":[[13,1,"W",0,0,12,32],[22,0,"W",0,1,10,0],[41,2,"R",0,0,10,32]],"commit":[1,44],"c":[8,28]}]}</script>
+<script>
+const data=JSON.parse(document.getElementById('captures').textContent);
+const el=id=>document.getElementById(id);
+const names={A:'Load A',B:'Load B',T:'Mesh step',X:'Cancel job',M:'Merge',W:'Issue write',R:'Issue read',H:'Wait for address',J:'Wait for read',C:'Stage result',V:'Publish'};
+function render(){
+ const n=Number(el('shape').value), t=Number(el('at').value), conflict=13-n, late=21+n;
+ const keys=[['Reset',6],['Conflict',conflict],['Early return',conflict+1],['Late write',late],['Correct write',late+2],['Result',49]];
+ el('clock').textContent='Clock '+String(t).padStart(2,'0')+' / 49';
+ el('back').disabled=t===0; el('next').disabled=t===49;
+ for(const [i,button] of [...document.querySelectorAll('nav button')].entries()){
+   button.textContent=keys[i][0]+' · '+keys[i][1];
+   button.setAttribute('aria-pressed',String(t===keys[i][1]));
+   button.onclick=()=>seek(keys[i][1]);
+ }
+ el('note').textContent=t<6?'The old job computes 2 × 5 = 10 for word 0. Its first store has an 18-clock delay.':
+ t<conflict?'Reset cancels the old computation. The memory system still owes a write completion.':
+ t===conflict?'First divergence. The faulty controller treats a different width as a different address. Both writes cover word 0.':
+ t<late?'The new store completes in one clock on the faulty path. Word 0 now holds 12, but the old write is still pending.':
+ t===late?'The old store lands. It overwrites 12 on the faulty path. The correct controller has kept the new store waiting.':
+ t<late+2?'The correct controller can issue the new write now. The faulty path requests the overwritten value.':
+ 'After the correct store lands, the paths diverge in memory. The correct calculation is 12 − 2, while the faulty one is 10 − 2.'+(n===1?' Word 1 survives because the old store covers only word 0.':'');
+ el('lanes').innerHTML=data[n].map((j,index)=>{
+   const r=j.returns.filter(row=>row[0]<=t), e=j.events[t];
+   let mem=['–','–'];
+   const requests=j.events.filter(x=>["W","R"].includes(x[0]) && x[4]);
+   for(const row of r) if(row[2]==='W'){
+     for(let i=0;i<requests[row[1]][3]/4;i++)mem[i]=row[5+i];
+   }
+   const hit=r.find(x=>x[0]===t);
+   const strip=Array.from({length:50},(_,i)=>{
+     const op=j.events[i]?.[0], kind=!op?'off':op==='X'?'reset':('WRV'.includes(op)||j.returns.some(x=>x[0]===i))?'fire':'HJ'.includes(op)?'wait':'';
+     return '<i class="'+kind+(i===t?' here':'')+'"></i>';
+   }).join('');
+   const rows=[['Command',e?names[e[0]]:'Complete'],['Response (word 0)',hit?(hit[4]?'Old ':'New ')+(hit[2]==='W'?'write':'read')+' · '+hit[5]:'–'],['Memory [0, 1]',mem.join(' , ')],['Published',t>=j.commit[1]?'['+j.c.join(', ')+'] @ '+j.commit[1]:'–']];
+   return '<article style="--ink:'+(index?'#b04329':'#006b60')+'"><h2>'+(index?'Fault · address and width':'Correct · address overlap')+'</h2><div class="trace" aria-hidden="true">'+strip+'</div><dl>'+rows.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl></article>';
+ }).join('');
+}
+function seek(t){el('at').value=t;render()}
+for(let i=0;i<6;i++)document.querySelector('nav').append(document.createElement('button'));
+el('back').onclick=()=>seek(+el('at').value-1);
+el('next').onclick=()=>seek(+el('at').value+1);
+el('at').oninput=render;
+el('shape').onchange=()=>seek(21+Number(el('shape').value));
+render();
+</script></html>

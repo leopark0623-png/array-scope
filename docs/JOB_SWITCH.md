@@ -8,6 +8,8 @@ With one reset at clock 15, overlapping the restart saves **16 clocks**. Add res
 
 ![Clocks saved by overlapping recovery for 103 reset sequences. Bars below zero show slower completion.](../examples/job_switch.svg)
 
+For changes to M, K, N or D, see [variable-width conflicts and recovery bounds](RESHAPE.md).
+
 ## Reproduce the comparison
 
 Run from the project root with a C++17 compiler, Make and Python 3.

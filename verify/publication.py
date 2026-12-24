@@ -7,7 +7,6 @@ def publication(job, operands, resets, ready):
     if not events or len(events)!=job['cycles']:
         raise ValueError('full trace required')
     edges = set(resets)
-    size = len(operands[0][0])*len(operands[0][1][0])
     staged = []
     generation = discarded = 0
     waiting = False
@@ -24,6 +23,8 @@ def publication(job, operands, resets, ready):
             generation += 1
             waiting = False
             continue
+        a,b = operands[generation]
+        size = len(a)*len(b[0])
         if waiting and e[0]!='V':
             raise ValueError(f'clock {t} publication withdrawn')
         if e[0] in ('R','W') and e[4]:
@@ -39,7 +40,6 @@ def publication(job, operands, resets, ready):
             if lanes<=0 or e[2:4]!=[pos,lanes*4]:
                 raise ValueError(f'clock {t} output coverage')
             # Check the offered payload even while the staging port is stalled.
-            a,b = operands[generation]
             values = [0,0]
             for i in range(lanes):
                 row,col = divmod(pos+i,len(b[0]))
