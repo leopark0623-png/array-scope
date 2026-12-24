@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/split-k'
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None):
     shape = (len(a), len(b), len(b[0]))
     tokens = [*shape, depth, budget, *masks, reset, int(trace)]
     tokens.extend(x for row in a + b for x in row)
@@ -21,11 +21,13 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
     if posted:
         policy, slots, latency, ack = posted
         args += ['--posted',policy,str(slots),','.join(map(str,latency)),ack]
+    if lane is not None:
+        args += ['--lane',lane]
     raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None):
     m, k, n = len(a), len(b), len(b[0])
     pairs = list(range(0, m*n, 2))
     space = depth*(m+n)
@@ -34,9 +36,12 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
     if queue:
         from verify.panel_queue import transfers
         space += 8*queue[0]
+    if lane is not None and (lane not in ('panel','spill','rr') or not queue or
+                             not posted or queue[-1]!=posted[-1] or spill):
+        raise ValueError('invalid shared lane')
     if posted:
         from verify.posted import Calendar
-        port = Calendar(posted, reset, trace)
+        port = Calendar(posted, reset, trace, lane)
         space += 8*port.slots
     if space>budget:
         raise ValueError('insufficient scratch')
@@ -108,7 +113,8 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         for op, base, pos, amount, x, y in commands():
             if op=='Q':
                 interrupted = False
-                for event,side in transfers(a,b,base,amount,pos,masks,refill,queue,now,reset):
+                for event,side in transfers(a,b,base,amount,pos,masks,refill,queue,now,reset,
+                                           port.reserve if lane else None):
                     now += 1
                     if trace:
                         events.append(event)

@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a broken bus still finish on time?
+
+[Replay a stalled response](return-lane.html) at clock 37. Removing the lock changes the bus owner while the final matrix and the 157-clock runtime stay identical. [Compare four return policies](docs/RETURN_LANE.md) and see how the order of acknowledgements changes partial-sum reuse.
+
 ## Can a faster store slow down the job?
 
 A write that finishes one clock earlier can turn a local hit into an external reload. [Move the acknowledgement by one edge](posted.html) and see why the same multiply takes **55 or 43 clocks**. Retaining a completed pair in an idle slot removes the difference. On a larger synthetic case, three slots outperform sixteen under the same 256-byte data budget.
@@ -674,6 +678,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Two-credit tests](tests/test_credits.py) check physical reads, in-order collection and replacement at 160 reset positions per policy plus 96 seeded cases. The [viewer checks](tests/credits.cjs) compare eight captures with 3,165 simulated clocks.
 - [Deadline checks](tests/test_robust.py) compare every one of the 57,600 demo combinations with C++ and with the browser table. [Viewer tests](tests/uncertainty.cjs) check all four buffer sizes at 30 deadlines and 20 offsets.
 - [Phase checks](tests/test_phase.py) compare the resumable scheduler with 43,920 compiled C++ permutations and 48 randomized CLI replays. The [four-run viewer](tests/phase.cjs) covers all 54 offsets.
+- Run `make lane-check` for [response arbitration](examples/return_lane.py), a [temporary C++ mutation](examples/lane_mutation.py) and the offline replay. [Protocol tests](tests/test_return_lane.py) also run with `make test`.
 - Run `make posted-check` to audit [out-of-order spill responses](examples/posted_study.py), reset replays and the [interactive comparison](tests/posted.cjs). [Protocol tests](tests/test_posted.py) run with `make test`.
 - Run `make spill-check` to rebuild the [late write fault](examples/spill_study.py), audit all 498 restarts and check the replay controls. [Spill port tests](tests/test_spill_port.py) run with `make test`.
 - Run `make queue-check` to audit the [bounded search](examples/queue_design.py) by exhaustive simulation and check the offline explorer. [Delayed return tests](tests/test_panel_queue.py) run with `make test`.

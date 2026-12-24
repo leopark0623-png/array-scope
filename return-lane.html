@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One return lane · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ed;color:#122f37;font:16px/1.5 Arial,sans-serif}
+main{max-width:970px;margin:auto;padding:24px 18px 46px}
+header,.row,.tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header{font:700 13px monospace;letter-spacing:1px}
+a{color:#00605e}
+h1{font-size:clamp(32px,5vw,48px);letter-spacing:-.045em;margin:22px 0 0;line-height:1.15}
+h2{font-size:22px;letter-spacing:-.03em;margin:0}
+p{margin:9px 0 16px;max-width:79ch}
+section{border:1px solid #bbc8bf;border-radius:16px;background:white;padding:20px;margin:19px 0}
+button,select{font:600 14px Arial,sans-serif;color:inherit;border:1px solid #afc3c4;border-radius:7px;padding:9px 12px;background:white;cursor:pointer}
+button:hover,button:focus-visible{background:#dcedeb}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #008b79}
+.tools{justify-content:flex-start}
+input{flex:1;min-width:120px;accent-color:#007566}
+small,.key{font-size:14px;color:#425e65}
+#scope{background:#102e37;border-radius:10px;padding:14px 8px;color:#fff;margin:16px 0}
+.track{display:grid;grid-template-columns:84px repeat(9,minmax(0,1fr));text-align:center;gap:3px;align-items:center;margin:4px 0;font:600 14px/34px monospace}
+.track b{text-align:left;padding-left:4px}
+.track span{border-radius:5px;background:#24424b}
+.track .p{background:#74e0c6;color:#07332d}
+.track .s{background:#ffc37b;color:#402701}
+.track .hot{outline:2px solid white;outline-offset:-2px}
+.track .fault{background:#fbaeb3;color:#461d22}
+#explain{background:#edf5ef;border-radius:8px;padding:10px 14px;min-height:64px;margin-bottom:8px}
+#loads{font:600 14px/1.8 monospace;overflow-wrap:anywhere}
+#chart{margin-top:20px}
+.bar{display:grid;grid-template-columns:118px 1fr 148px;align-items:center;margin-bottom:12px;gap:10px;font-size:14px}
+.bar i{height:16px;border-radius:3px;background:#427783}
+.bar:nth-child(3) i{background:#007865}
+.bar strong{text-align:right;font-variant-numeric:tabular-nums}
+#delta{font-weight:700}
+@media(max-width:600px){
+main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px repeat(9,minmax(0,1fr));gap:2px;font-size:11px;line-height:30px}
+#scope{padding:8px 4px}.bar{grid-template-columns:1fr auto;gap:3px}.bar i{grid-area:2/1/3/3;height:10px}
+}
+</style></head><body><main>
+<header>ARRAYSCOPE / BUS LAB <a href="docs/RETURN_LANE.md">Model &amp; tests</a></header>
+<h1>Who owns the next response?</h1>
+<p>A panel beat is waiting. A store acknowledgement arrives. The receiver is stalled. Follow the selection through the next ready edge, then see how it changes the cost of a multiply.</p>
+<section>
+<div class="row"><h2>01 / Replay the collision</h2>
+<select id="policy" aria-label="Arbitration policy"><option value="3">Spill first</option><option value="2">Round robin</option><option value="1">Panel first</option></select></div>
+<p class="key">3 × 12 × 2 · 140 B · 11-clock spill delay · ready every fourth clock</p>
+<div class="tools"><button id="prev" aria-label="Previous clock">-</button><input type="range" min="35" max="51" value="37" id="clock" aria-label="Clock"><button id="next" aria-label="Next clock">+</button><strong id="at"></strong></div>
+<div id="scope"></div>
+<div class="key">P = panel · S = spill · number = request ID · outlines mark the selected clock. Only accepted spills appear outside panel windows. Spill first also shows the unlocked mux at clocks 36–39.</div>
+<p id="explain" aria-live="polite"></p>
+<div class="tools"><button id="fault">First fault · 37</button><button id="fire">First disputed grant · 39</button><button id="turn">Rotate · 43</button></div>
+<p><strong id="total"></strong><br><span id="loads"></span><br><small>Partial sums in access order. K uses a retained pair, Y forwards an outstanding write and R reloads memory.</small></p>
+</section>
+<section>
+<h2>02 / Does sharing always help?</h2>
+<p>Compare four policies on identical inputs. These controls affect the chart only. The replay above stays at the original timing.</p>
+<div class="tools"><label for="delay">Spill delay <strong id="delayValue"></strong></label><input type="range" min="1" max="64" value="11" id="delay">
+<label for="phase">Ready</label><select id="phase"><option value="0">0001</option><option value="1">0010</option><option value="2">0100</option><option value="3">1000</option></select></div>
+<div id="chart"></div>
+<div class="tools"><button id="win">Fewer clocks</button><button id="loss">More clocks</button><button id="tie">Tie</button></div>
+<p id="delta" aria-live="polite"></p>
+<small>Bar length measures total modeled clocks. Bytes count partial-sum reloads. Round robin beat separate lanes in 16 of 256 timing combinations, tied in 192 and lost in 48. Synthetic C++ traces checked against Python. No hardware measurements.</small>
+</section>
+<a href="README.md">ArrayScope documentation</a>
+<script src="examples/return_lane.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const names=['Separate lanes','Panel first','Round robin','Spill first'];
+function replay(){
+  const i=+el('policy').value,t=+el('clock').value;
+  const job=laneData.detail[i], rows=job.lane;
+  const ticks=Array.from({length:9},(_,j)=>t+j-4);
+  const at=x=>rows.find(r=>r[0]===x);
+  const source=r=>r?(r[3]?'P'+r[1]:'S'+r[2]):'·';
+  function track(name,cell){
+    return '<div class="track"><b>'+name+'</b>'+ticks.map(x=>{
+      const v=cell(x,at(x));
+      const color=name==='Fault'&&v==='S0'?'fault':v[0]==='P'?'p':v[0]==='S'?'s':'';
+      return '<span class="'+color+(x===t?' hot':'')+'">'+v+'</span>';
+    }).join('')+'</div>';
+  }
+  el('at').textContent='Clock '+t;
+  el('scope').innerHTML=track('Clock',x=>String(x))+track('Ready',x=>String(+(x%4===3)))+
+    track('Panel',(x,r)=>r&&r[1]>=0?'P'+r[1]:'·')+
+    track('Spill',(x,r)=>r&&r[2]>=0?'S'+r[2]:'·')+
+    track('Select',(x,r)=>source(r))+track('Accept',(x,r)=>r&&r[4]?source(r):job.spills.includes(x)?'S':'·')+
+    (i===3?track('Fault',x=>x===36?'P1':x>=37&&x<=39?'S0':'·'):'');
+  const r=at(t);
+  let note=!r?'Panel window closed. Later spill completions use the lane alone.':
+    source(r)+(r[4]?' transfers.':' is held until the receiver is ready.');
+  if(i===3&&t>=37&&t<=39) note+=' S0 arrived after P1 was selected at 36. The unlocked mux switches too early. Both builds finish in 157 clocks with equal matrices.';
+  if(i===2&&t===43) note+=' P1 won at 39, so S0 wins over P2 here. The pair is still available locally at 49.';
+  el('explain').textContent=note;
+  el('total').textContent=names[i]+' · '+laneData.grid[0][10][i][0]+' clocks';
+  el('loads').textContent=job.loads.map(r=>r[0]+' '+r[1]).join('  /  ');
+}
+function plot(){
+  const d=+el('delay').value, row=laneData.grid[+el('phase').value][d-1];
+  const max=Math.max(...row.map(r=>r[0]));
+  el('delayValue').textContent=d+' clocks';
+  el('chart').innerHTML=row.map(([c,b],i)=>'<div class="bar">'+names[i]+
+    '<i style="width:'+100*c/max+'%"></i><strong>'+c+' clocks · '+b+' B</strong></div>').join('');
+  const diff=row[2][0]-row[0][0];
+  el('delta').textContent=diff?'Round robin takes '+Math.abs(diff)+(diff<0?' fewer':' more')+
+    ' clocks than separate lanes.':'Round robin and separate lanes tie.';
+}
+el('clock').oninput=el('policy').onchange=replay;
+el('delay').oninput=el('phase').onchange=plot;
+for(const [id,i,t] of [['fault',3,37],['fire',3,39],['turn',2,43]])
+  el(id).onclick=()=>{el('policy').value=i;el('clock').value=t;replay()};
+for(const [id,d] of [['prev',-1],['next',1]])
+  el(id).onclick=()=>{el('clock').value=Math.min(51,Math.max(35,+el('clock').value+d));replay()};
+for(const [id,d] of [['win',11],['loss',9],['tie',32]])
+  el(id).onclick=()=>{el('phase').value=0;el('delay').value=d;plot()};
+replay();plot();
+</script></main></body></html>

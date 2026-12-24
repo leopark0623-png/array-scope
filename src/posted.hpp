@@ -27,6 +27,18 @@ class Posted {
     std::array<int,2> response{};
     int serial=0, peak=0, last_read=-1, completed=0, stale_count=0;
 
+    enum class Owner { idle, panel, spill };
+    Owner priority=Owner::idle, held=Owner::idle;
+    bool rotate=false;
+    int reserved=-1, contests=0;
+    std::vector<std::array<int,5>> decisions;
+
+    auto earliest() {
+        return std::min_element(pending.begin(),pending.end(),[](const Entry& a,const Entry& b) {
+            return std::tie(a.due,a.id)<std::tie(b.due,b.id);
+        });
+    }
+
     int hazard(char op, int pos) const {
         if (int(pending.size())==cfg.slots) return 1;
         for (const auto& e:pending) {
@@ -50,20 +62,52 @@ public:
         pending.reserve(cfg.slots);
     }
 
+    void share(std::string policy, const QueueConfig& panel) {
+        if (!cfg.slots || !panel.slots || panel.ready!=cfg.ready)
+            throw std::invalid_argument("--lane requires --queue and --posted with identical masks");
+        if (policy!="rr" && policy!="panel" && policy!="spill")
+            throw std::invalid_argument("expected rr, panel or spill");
+        rotate=policy=="rr";
+        priority=policy=="spill" ? Owner::spill : Owner::panel;
+    }
+
+    // Called before tick on every queue and drain edge. The earliest (due,id)
+    // in each bank cannot change while stalled since all new delays are positive.
+    bool panel_grant(int t, int panel, bool ready) {
+        if (priority==Owner::idle) return panel>=0 && ready;
+        auto it=earliest();
+        int spill=it!=pending.end() && it->due<=t ? it->id : -1;
+        if (panel<0 && spill<0) return false;
+        bool both=panel>=0 && spill>=0;
+        Owner winner=held;
+        if (winner==Owner::idle)
+            winner=both ? priority : (panel>=0 ? Owner::panel : Owner::spill);
+        bool input=winner==Owner::panel;
+        if (trace) decisions.push_back({t,panel,spill,int(input),int(ready)});
+        held=ready ? Owner::idle : winner;
+        if (both && ready) {
+            ++contests;
+            if (rotate) priority=input ? Owner::spill : Owner::panel;
+        }
+        if (ready && input) reserved=t;
+        return ready && input;
+    }
+
     void capture(bool value) { trace=value; }
     int bytes() const { return 8*cfg.slots; }
 
     void cancel() {
+        held=Owner::idle;
+        if (rotate) priority=Owner::panel;
         resident.reset();
         for (auto& e:pending) e.stale=true;
     }
 
     void tick(int t) {
-        if (pending.empty() || cfg.ready[t%cfg.ready.size()]!='1') return;
-        auto it=std::min_element(pending.begin(),pending.end(),[](const Entry& a,const Entry& b) {
-            return std::tie(a.due,a.id)<std::tie(b.due,b.id);
-        });
+        if (reserved==t || pending.empty() || cfg.ready[t%cfg.ready.size()]!='1') return;
+        auto it=earliest();
         if (it->due>t) return;
+        held=Owner::idle;  // A stalled spill can retire outside the panel window.
         if (it->store) {
             std::copy_n(it->data.begin(),it->lanes,memory.begin()+it->pos);
             if (retain && !it->stale) resident=*it;
@@ -133,6 +177,17 @@ public:
     }
 
     void report() const {
+        if (priority!=Owner::idle) {
+            std::cout << ",\"contests\":" << contests << ",\"lane\":[";
+            bool first=true;
+            for (const auto& d:decisions) {
+                if (!first) std::cout << ',';
+                first=false;
+                std::cout << '[' << d[0] << ',' << d[1] << ',' << d[2]
+                          << ',' << d[3] << ',' << d[4] << ']';
+            }
+            std::cout << ']';
+        }
         std::cout << ",\"peak\":" << peak << ",\"completed\":" << completed
                   << ",\"stale\":" << stale_count << ",\"returns\":[";
         bool first=true;

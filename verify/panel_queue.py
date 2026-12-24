@@ -2,7 +2,7 @@
 import heapq
 
 
-def transfers(a, b, target, width, depth, masks, mode, queue, clock, reset):
+def transfers(a, b, target, width, depth, masks, mode, queue, clock, reset, reserve=None):
     slots, delays, ready = queue
     read, _, enable = masks
     m, n = len(a), len(b[0])
@@ -51,6 +51,8 @@ def transfers(a, b, target, width, depth, masks, mode, queue, clock, reset):
         grant = int(request>=0 and read[clock%len(read)]=='1')
         response = pending[0][1] if pending and pending[0][0]<=clock else -1
         accept = int(response>=0 and ready[clock%len(ready)]=='1')
+        if reserve:
+            accept = reserve(clock, response)
         busy = ingress.get(clock,()) if mode=='shared' else ()
         install = min((j for j in buffered if beats[j][2]<clock and beats[j][0] not in busy),
                       default=-1)

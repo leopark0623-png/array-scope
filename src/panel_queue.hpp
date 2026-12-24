@@ -123,7 +123,8 @@ public:
             const int put=drain ? -1 : installable(step,shared && advance,depth,p);
             const int offer=(!drain && issued<total && free>=0) ? issued : -1;
             const bool send=offer>=0 && clk.read[now%clk.read.size()]=='1';
-            const bool accept=resp>=0 && cfg.ready[now%cfg.ready.size()]=='1';
+            const bool accept=clk.port.posted.panel_grant(
+                now,resp<0 ? -1 : slots[resp].id,cfg.ready[now%cfg.ready.size()]=='1');
             if (clk.trace) {
                 std::cout << (now?",[":"[") << (drain?"\"D\",":"\"Q\",") << target << ','
                           << step << ',' << advance << ',' << offer << ',' << send << ','

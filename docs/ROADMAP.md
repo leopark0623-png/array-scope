@@ -392,7 +392,11 @@ The [spill port](SPILL.md) preserves accepted writes across a reset. Keep the [7
 
 ## Verified milestone — overlapping partial-sum stores
 
-The [posted port](POSTED.md) orders writes by output pair and handles out-of-order completions. Keep the [14 versus 15 clock boundary](../posted.html) and all 754 reset replays. Repeated resets and a shared return path between panel and spill traffic remain open.
+The [posted port](POSTED.md) orders writes by output pair and handles out-of-order completions. Keep the [14 versus 15 clock boundary](../posted.html) and all 754 reset replays.
+
+## Verified milestone — a shared response lane
+
+[Replay the ownership failure](../return-lane.html) and keep [clocks 37 and 39](RETURN_LANE.md) as separate detection points. The shared path covers input beats and posted completions through backpressure and one reset. Next, permit repeated resets during drains and distinguish responses from multiple cancelled jobs.
 
 ## Next experiment — hardware comparison and capture quality
 

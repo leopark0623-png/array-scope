@@ -199,6 +199,8 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 } // namespace
 
 int main(int argc, char** argv) try {
+    const bool lane=argc>=3 && std::string(argv[argc-2])=="--lane";
+    if (lane) argc-=2;
     const bool posted=argc>=6 && std::string(argv[argc-5])=="--posted";
     const bool delayed=!posted && argc>=5 && std::string(argv[argc-4])=="--spill";
     const int options=argc-(posted?5:delayed?4:0);
@@ -223,6 +225,7 @@ int main(int argc, char** argv) try {
     int d=number(1,std::min(k,128));
     Posted buffer;
     if (posted) buffer.configure(argv[options+1],argv[options+2],argv[options+3],argv[options+4]);
+    if (lane) buffer.share(argv[argc+1],cfg);
     const int reservation=buffer.bytes()+8*cfg.slots+d*(m+n)*(mode==Mode::ping && k>d ? 2 : 1);
     int budget=number(reservation,65536);
     Clock clk{mask(),mask(),mask(),number(-1,100000000),bool(number(0,1))};

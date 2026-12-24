@@ -3,7 +3,7 @@ from heapq import heappush, heappop
 
 
 class Calendar:
-    def __init__(self, config, reset, trace):
+    def __init__(self, config, reset, trace, arbitration=None):
         self.policy, self.slots, self.latencies, mask = config
         self.phase = [(mask+mask).index('1', i)-i for i in range(len(mask))]
         self.reset = reset
@@ -15,6 +15,41 @@ class Calendar:
         self.count = self.stale = self.peak = 0
         self.receipts = []
         self.saved = None
+        self.arbitration = arbitration
+        self.decisions = []
+        self.contests = 0
+        self.last_contest = (-1, 0)
+        self.offer = (-1, None)
+
+    def reserve(self, now, panel):
+        """Book panel edges in the spill calendar. Only consecutive offers
+        within a queue window need tracking, as its first panel is never due
+        on entry. A gap or reset therefore breaks the offer chain.
+        """
+        self.before(now)
+        spill = self.due[0][1] if self.due and self.due[0][0]<=now else -1
+        if panel<0 and spill<0:
+            return 0
+        previous, owner = self.offer
+        if previous != now-1 or owner is None:
+            if min(panel,spill)<0:
+                owner = int(panel>=0)
+            elif self.arbitration=='rr':
+                last, winner = self.last_contest
+                owner = 1 if last<=self.reset<now else 1-winner
+            else:
+                owner = int(self.arbitration=='panel')
+        ready = int(self.phase[now % len(self.phase)]==0)
+        if self.trace:
+            self.decisions.append([now,panel,spill,owner,ready])
+        self.offer = (now,None if ready else owner)
+        if ready and min(panel,spill)>=0:
+            self.contests += 1
+            self.last_contest = (now,owner)
+        if ready and owner:
+            self.lane = now+1
+            return 1
+        return 0
 
     def before(self, end):
         """Allocate the next available return edge strictly before end."""
@@ -71,5 +106,6 @@ class Calendar:
     def report(self):
         if self.due or len(self.completed) != self.count:
             raise ValueError('incomplete response calendar')
-        return dict(returns=self.receipts, peak=self.peak, stale=self.stale,
+        extra = {} if not self.arbitration else dict(lane=self.decisions,contests=self.contests)
+        return dict(**extra, returns=self.receipts, peak=self.peak, stale=self.stale,
                     completed=self.count)
