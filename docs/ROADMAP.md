@@ -370,6 +370,10 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 The [VCD importer](WAVE.md) aligns two synthetic C++ traces to rising edges and rejects ambiguous input timing. The [viewer](../wave.html) shows the same one-edge sum error at local clocks 50 and 1. The output sweep localized 13,400 single-bit changes. Keep the 65-edge replay, the two-edge prefix and their clean controls for external comparison.
 
+## Verified milestone — exact 22-bit partial sums
+
+The [range study](ACCUMULATOR.md) bounds every signed INT8 prefix through depth 128 and constructs a collision at 129. Keep both C++ builds and the [endpoint explorer](../accumulator.html) in regression. Compare the extra readout logic against a conventional 23-bit design before drawing hardware conclusions.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

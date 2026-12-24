@@ -36,6 +36,15 @@ build/probe: src/probe.cpp src/model.hpp
 build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/main.cpp -o $@
+build/probe22: src/probe.cpp src/model.hpp src/residue22.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_RESIDUE22 src/probe.cpp -o $@
+build/arrayscope22: src/main.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp src/residue22.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_RESIDUE22 src/main.cpp -o $@
+build/residue-test: tests/residue.cpp src/model.hpp src/residue22.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_RESIDUE22 $< -o $@
 build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/sink.cpp -o $@
@@ -84,7 +93,8 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	./build/residue-test
 	./build/flight-range
 	./build/lend-test
 	./build/reserve-test
@@ -220,7 +230,12 @@ wave-check: build/arrayscope build/probe
 	$(PYTHON) -B examples/pin_study.py "$$folder/replay"; \
 	$(PYTHON) -B -m examples.wave_study "$$folder/replay" --check
 	node tests/wave.cjs
-check: test wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: accumulator-check
+accumulator-check: build/arrayscope build/arrayscope22 build/probe build/probe22 build/residue-test
+	./build/residue-test
+	$(PYTHON) -B examples/accumulator.py --check
+	node tests/accumulator.cjs
+check: test accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py
@@ -237,4 +252,4 @@ check: test wave-check viewer parity read-delay replay-size rolling lend elastic
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

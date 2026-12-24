@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · The last positive sum</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5ef;color:#122d34;font:16px/1.46 Arial,sans-serif}
+main{width:min(100%,1090px);margin:auto;padding:28px 30px}
+header,.line,nav,.row{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+header,.line,.row{justify-content:space-between}
+header,small,.tag{color:#00685f;font:600 13px/1.4 monospace;text-transform:uppercase;letter-spacing:1px}
+h1{font-size:clamp(31px,5vw,50px);line-height:1.05;margin:20px 0 9px;letter-spacing:-.04em}
+h2{font-size:21px;margin:0}
+p{margin:6px 0 14px;max-width:850px}
+button,select{border:1px solid #a0b3af;background:white;color:inherit;font:600 14px Arial,sans-serif;border-radius:7px;padding:9px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#00685f}
+button[aria-pressed=true]{background:#123b40;color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ed9a57;outline-offset:2px}
+section{background:white;padding:20px;border:1px solid #cfdad6;border-radius:14px;min-width:0}
+.panels{display:grid;grid-template-columns:1.32fr 1fr;gap:14px;margin:16px 0}
+#scope{background:#12343b;color:white;border:0}
+#scope small{color:#84e3ce}
+#word{display:grid;grid-template-columns:repeat(22,1fr);gap:3px;margin:23px 0 8px}
+#word span{font:600 16px/2.3 monospace;background:#26525a;color:#bbd4d9;border-radius:3px;text-align:center}
+#word .on{color:#062d33;background:#74ddc1}
+#word .high{background:#ffbb83;color:#312418}
+#expr,#code,.number,#counter{font-family:monospace}
+#expr{color:#d2e7e9;font-size:15px;margin-top:9px}
+#code{font-size:14px;color:#c2dfe1}
+#scope .row{padding:10px 0;border-bottom:1px solid #40646a}
+.number{font-size:21px;font-weight:bold}
+#note{margin:12px 0 0;color:#b2ebdf;min-height:3em}
+#note.bad,#signed.bad{color:#ffbe8c}
+#compare{margin-top:22px}
+.label{display:flex;justify-content:space-between;gap:5px;align-items:center}
+.bar{height:12px;background:#edf2ef;border-radius:3px;margin:6px 0 16px}
+.bar i{display:block;height:100%;background:#779ba1;border-radius:3px}
+#bar23{background:#50808c}
+#bar22{background:#00806d}
+#delta{font-size:15px;margin:1em 0 0}
+#seek{flex:1;min-width:140px;accent-color:#00685f;cursor:pointer}
+#track{display:flex;gap:1px;margin:18px 0 10px;height:52px;align-items:end;background:#edf3f0;cursor:pointer}
+#track i{flex:1;min-width:0;height:60%;background:#77b9ab}
+#track .hold{height:23%;background:#657785}
+#track .idle{height:10%;background:#899998}
+#track .here{height:100%;background:#cc5411;box-shadow:0 0 0 1px #cc5411}
+#counter{font-size:17px;font-weight:bold}
+.sub,footer{font-size:14px;color:#465d61}
+footer{margin-top:15px}
+a{color:#00685f}
+@media(max-width:800px){main{padding:15px}.panels{grid-template-columns:1fr}section{padding:14px}#word{gap:2px}#word span{font-size:13px}#track{gap:0}button,select{padding:9px}nav{gap:5px}#seek{order:5;min-width:100%}.number{font-size:17px}#expr{font-size:13px}}
+</style>
+<main>
+<header>ArrayScope / Arithmetic <span>Signed INT8 · 128 terms</span></header>
+<h1>The last positive sum</h1>
+<p>One bit pattern can mean two different numbers. Watch what happens when the last product pushes a sum past the usual signed limit. Then try <b>Cross zero</b> to see which register bits switch.</p>
+<nav id="cases" aria-label="Synthetic operands"></nav>
+<div class="panels">
+<section id="scope">
+<div class="line"><small>4 × 4 replay · PE (0,0)</small><small id="phase"></small></div>
+<div id="expr"></div>
+<div id="word" aria-label="22 stored bits, most significant first"></div>
+<div class="line"><span id="code"></span><small>22 bits stored</small></div>
+<div id="compare">
+<div class="row">Signed 32-bit reference <span class="number" id="reference"></span></div>
+<div class="row">Ordinary signed 22-bit <span class="number" id="signed"></span></div>
+<div class="row">Range-aware 22-bit <span class="number" id="exact"></span></div>
+</div>
+<p id="note"></p>
+</section>
+<section>
+<div class="line"><h2>Whole tile</h2><select aria-label="Tile size for totals" id="size"><option value="1">1 × 1</option><option selected value="4">4 × 4</option><option value="16">16 × 16</option></select></div>
+<p class="sub" id="totals"></p>
+<small>Accumulator bit transitions</small>
+<div id="bars"></div>
+<p id="delta"></p>
+</section>
+</div>
+<section>
+<div class="line"><h2>4 × 4 mesh clocks</h2><span id="counter"></span></div>
+<div id="track" aria-hidden="true"></div>
+<nav><button id="back">Previous</button><button id="next">Next</button><input type="range" id="seek" aria-label="Mesh sample" min="0"><button id="last">Last product</button><button id="hold">First hold</button></nav>
+<p class="sub">Tall green marks show updates to PE (0,0). Blue marks are holds. Orange marks the selected clock. The totals cover the complete tile from zero, excluding the final clear.</p>
+</section>
+<footer>These are synthetic C++ traces. Transition counts describe stored bits only. Hardware area, timing and energy remain unmeasured. <a href="docs/ACCUMULATOR.md">Proof and reproduction</a> · <a href="README.md">ArrayScope</a></footer>
+</main>
+<script src="examples/accumulator.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const put=(id,x)=>{el(id).textContent=x;};
+const fmt=n=>n.toLocaleString('en-US');
+const keys=Object.keys(study.tracks);
+let name,track,cursor,last;
+for(const key of keys){
+  const b=document.createElement('button');
+  b.textContent=key;
+  b.onclick=()=>choose(key);
+  el('cases').appendChild(b);
+}
+for(const width of study.widths){
+  const div=document.createElement('div');
+  div.innerHTML='<div class="label"><b>'+width+' bits</b><span id="count'+width+'"></span></div><div class="bar"><i id="bar'+width+'"></i></div>';
+  el('bars').appendChild(div);
+}
+function totals(){
+  const p=Number(el('size').value);
+  const row=study.rows.find(x=>x.kind===name&&x.p===p);
+  put('totals',fmt(row.macs)+' MACs · '+fmt(row.clocks)+' stream clocks · '+row.holds+' mesh holds');
+  study.widths.forEach((width,i)=>{
+    put('count'+width,fmt(row.flips[i]));
+    el('bar'+width).style.width=100*row.flips[i]/row.flips[0]+'%';
+  });
+  const drop=row.flips[0]-row.flips[2];
+  put('delta','From 32 to 22 bits, storage falls from '+fmt(32*p*p)+' to '+fmt(22*p*p)+' bits (31.25%). '+
+    (drop?'Transitions fall by '+(100*drop/row.flips[0]).toFixed(2)+'% for these inputs.':'The transition count stays the same for these inputs.'));
+}
+function draw(index){
+  cursor=Math.max(0,Math.min(track.length-1,index));
+  const [clk,hold,v,a,,b,sum]=track[cursor];
+  const raw=sum&0x3fffff, signed=raw>=0x200000?raw-0x400000:raw;
+  const decoded=raw===0x200000?raw:signed;
+  const error=signed!==sum;
+  put('phase',hold?'Hold':v?'Accumulate':'No operands');
+  put('expr',hold?'Paused · registers retain their values':v?
+    fmt(sum-a*b)+' + ('+a+' × '+b+') = '+fmt(sum):'No new product · sum unchanged');
+  el('word').innerHTML=raw.toString(2).padStart(22,'0').split('').map((bit,i)=>
+    '<span class="'+(bit==='1'?(i===0?'high':'on'):'')+'">'+bit+'</span>').join('');
+  put('code','0x'+raw.toString(16).toUpperCase().padStart(6,'0'));
+  put('reference',fmt(sum));put('signed',fmt(signed));put('exact',fmt(decoded));
+  el('note').className=el('signed').className=error?'bad':'';
+  put('note',error?'The negative endpoint is unreachable in 128 products. Decode this one pattern as +2,097,152.':
+    'The ordinary sign rule works here. Only 0x200000 needs a different interpretation.');
+  put('counter','Clock '+clk+' / '+track[track.length-1][0]);
+  el('back').disabled=!cursor;
+  el('next').disabled=cursor===track.length-1;
+  el('seek').value=cursor;
+  el('track').innerHTML=track.map((r,i)=>'<i class="'+(i===cursor?'here':r[1]?'hold':r[2]?'':'idle')+'"></i>').join('');
+}
+function choose(key){
+  name=key;track=study.tracks[key];
+  Array.from(el('cases').children).forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===name)));
+  last=track.reduce((n,row,i)=>row[2]&&!row[1]?i:n,0);
+  el('seek').max=track.length-1;
+  totals();draw(key==='Cross zero'?1:last);
+}
+el('size').onchange=totals;
+el('back').onclick=()=>draw(cursor-1);
+el('next').onclick=()=>draw(cursor+1);
+el('hold').onclick=()=>draw(track.findIndex(row=>row[1]));
+el('last').onclick=()=>draw(last);
+el('seek').oninput=e=>draw(Number(e.target.value));
+el('track').onclick=e=>{
+  const rect=el('track').getBoundingClientRect();
+  draw(Math.floor((e.clientX-rect.left)*track.length/rect.width));
+};
+choose(keys[0]);
+</script>
+</html>

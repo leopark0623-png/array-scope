@@ -1,4 +1,7 @@
 #pragma once
+#ifdef ARRAYSCOPE_RESIDUE22
+#include "residue22.hpp"
+#endif
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -234,7 +237,11 @@ struct Token {
 };
 struct PE {
     Token east, south;
+#ifdef ARRAYSCOPE_RESIDUE22
+    Residue22 sum{};
+#else
     std::int32_t sum = 0;
+#endif
     int count = 0;
 };
 
@@ -297,6 +304,9 @@ private:
                 if (pe.east.q != pe.south.q) throw std::logic_error("unpaired operands");
                 if (pe.east.q < 0) continue;
                 if (pe.count != pe.east.q) throw std::logic_error("skipped or replayed product");
+#ifdef ARRAYSCOPE_RESIDUE22
+                if (pe.count >= 128) throw std::logic_error("22-bit accumulator depth exceeded");
+#endif
                 pe.sum += pe.east.value * pe.south.value;
                 ++pe.count;
                 ++active;
