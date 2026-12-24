@@ -226,7 +226,10 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 } // namespace
 
 int main(int argc, char** argv) try {
+    const bool descriptor=argc>=2 && std::string(argv[argc-1])=="--descriptor";
+    if (descriptor) --argc;
     const bool reshape=argc>=4 && std::string(argv[argc-3])=="--reshape";
+    if (descriptor && !reshape) throw std::invalid_argument("--descriptor requires --reshape");
     const bool replace=reshape || (argc>=4 && std::string(argv[argc-3])=="--replace");
     bool drain=false;
     std::string publish;
@@ -275,6 +278,15 @@ int main(int argc, char** argv) try {
     if (delayed) clk.port.configure(argv[options+1],argv[options+2],argv[options+3]);
     // Validate even records whose reset edge may occur after publication.
     struct Layout { int depth, kept, scratch; };
+    // Validate every record up front, but derive the live layout only from
+    // accepted fields in descriptor mode. Queue reservations never move.
+    auto plan=[&](int rows, int inner, int cols, int depth) {
+        int reservation=buffers+depth*(rows+cols)*(mode==Mode::ping && inner>depth ? 2 : 1);
+        if (reservation>budget) throw std::invalid_argument("insufficient scratch for job");
+        int room=(budget-reservation)/4;
+        int keep=depth==inner ? 0 : room>=rows*cols ? rows*cols : 2*(room/2);
+        return Layout{depth,keep,reservation+4*keep};
+    };
     std::vector<Layout> layouts;
     int staging=0, peak_scratch=0;
     std::vector<Problem> jobs;
@@ -287,12 +299,7 @@ int main(int argc, char** argv) try {
             n=number(1,16);
             d=number(1,std::min(k,128));
         }
-        // The response queues keep their reservations across every switch.
-        int reservation=buffers+d*(m+n)*(mode==Mode::ping && k>d ? 2 : 1);
-        if (reservation>budget) throw std::invalid_argument("insufficient scratch for job");
-        int room=(budget-reservation)/4;
-        int keep=d==k ? 0 : room>=m*n ? m*n : 2*(room/2);
-        layouts.push_back({d,keep,reservation+4*keep});
+        layouts.push_back(plan(m,k,n,d));
         staging=std::max(staging,4*m*n);
         peak_scratch=std::max(peak_scratch,layouts.back().scratch);
         Problem p{m,k,n,Matrix(m,std::vector<int>(k)),Matrix(k,std::vector<int>(n))};
@@ -305,14 +312,33 @@ int main(int argc, char** argv) try {
     if (std::cin>>extra) throw std::invalid_argument("unexpected input");
     std::cout << "{\"events\":[";
     std::vector<int> result;
+    struct Active { int generation; Layout layout; };
+    Active active{-1,{}};
+    int activations=0;
     for (;;) {
         try {
             // Draining a blocking request can itself be interrupted.
             clk.port.begin(clk);
             if (drain) clk.port.posted.finish(clk);
             const int owner=replace ? clk.restarts : 0;
-            const auto& job=jobs.at(owner);
-            const auto& layout=layouts.at(owner);
+            if (descriptor) {
+                // No panel requests until both beats and an activation edge.
+                // Restart unwinds the shadow, leaving the old selection idle.
+                const auto& record=jobs.at(owner);
+                const int depth=layouts.at(owner).depth;
+                clk.issue('L',owner,0,8,record.m,record.k);
+                const int rows=record.m, inner=record.k;
+                clk.issue('L',owner,8,8,record.n,depth);
+                const Layout shadow=plan(rows,inner,record.n,depth);
+                clk.check_reset();
+                clk.log('I',owner,active.generation,0,true,shadow.kept,shadow.scratch);
+                active={owner,shadow};
+                ++activations;
+            } else {
+                active={owner,layouts.at(owner)};
+            }
+            const auto& job=jobs.at(active.generation);
+            const auto& layout=active.layout;
             auto staged=execute_tile(job,layout.depth,layout.kept,clk,mode,cfg);
             if (replace) {
                 // Only a V handshake makes the entire staged vector visible.
@@ -332,7 +358,11 @@ int main(int argc, char** argv) try {
         }
     }
     std::cout << ']';
-    const auto& final_layout=layouts.at(replace ? clk.restarts : 0);
+    const auto& final_layout=active.layout;
+    if (descriptor)
+        std::cout << ",\"descriptor_bytes\":" << clk.bytes['L']
+                  << ",\"aborted_bytes\":" << clk.bytes['L']-16*activations
+                  << ",\"activations\":" << activations;
     const int words=static_cast<int>(result.size());
     if (reshape)
         std::cout << ",\"peak_scratch\":" << peak_scratch << ",\"staging\":" << staging;

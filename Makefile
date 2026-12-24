@@ -283,7 +283,13 @@ deadline-check: build/split-k
 deadline-sweep: build/split-k
 	$(PYTHON) -B examples/deadline.py --sweep
 
-check: test deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: descriptor-check
+descriptor-check: build/split-k
+	$(PYTHON) -B examples/descriptor.py
+	$(PYTHON) -B -m unittest discover -s tests -p test_descriptor.py
+	node tests/descriptor.cjs
+
+check: test descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

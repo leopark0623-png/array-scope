@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="450" viewBox="0 0 960 450" role="img" aria-labelledby="title desc">
+<title id="title">Three setup clocks can cost a full receiver period</title>
+<desc id="desc">After reset at zero, both jobs produce minus 16256. Loading the descriptor moves the first offer from clock 6 to 9. It misses clock 8 and waits for 16.</desc>
+<rect width="960" height="450" rx="14" fill="#102036"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f3f7ff">
+<text x="36" y="46" font-size="26" font-weight="bold">Three setup clocks, eight extra clocks to finish</text>
+<text x="37" y="79" font-size="16" fill="#b9cce4">Reset at 0   /   Read port always ready   /   Both results equal −128 × 127 = −16,256</text>
+<g font-size="15">
+<text x="36" y="137" fill="#b9cce4">Clock after reset</text>
+<text x="204" y="137" text-anchor="middle">1</text>
+<text x="250" y="137" text-anchor="middle">2</text>
+<text x="296" y="137" text-anchor="middle">3</text>
+<text x="342" y="137" text-anchor="middle">4</text>
+<text x="388" y="137" text-anchor="middle">5</text>
+<text x="434" y="137" text-anchor="middle">6</text>
+<text x="480" y="137" text-anchor="middle">7</text>
+<rect x="504" y="108" width="44" height="182" rx="5" fill="#3c3940" stroke="#ffcc61"/>
+<text x="526" y="137" text-anchor="middle">8</text>
+<text x="572" y="137" text-anchor="middle">9</text>
+<text x="618" y="137" text-anchor="middle">10</text>
+<text x="664" y="137" text-anchor="middle">11</text>
+<text x="710" y="137" text-anchor="middle">12</text>
+<text x="756" y="137" text-anchor="middle">13</text>
+<text x="802" y="137" text-anchor="middle">14</text>
+<text x="848" y="137" text-anchor="middle">15</text>
+<rect x="872" y="108" width="44" height="182" rx="5" fill="#3c3940" stroke="#ffcc61"/>
+<text x="894" y="137" text-anchor="middle">16</text>
+<text x="36" y="173" font-weight="bold">Preloaded</text>
+<text x="36" y="195" fill="#b9cce4">8 clocks</text>
+<rect x="184" y="155" width="40" height="48" rx="5" fill="#95bdf9"/>
+<text x="204" y="185" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">A</text>
+<rect x="230" y="155" width="40" height="48" rx="5" fill="#95bdf9"/>
+<text x="250" y="185" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">B</text>
+<rect x="276" y="155" width="40" height="48" rx="5" fill="#95bdf9"/>
+<text x="296" y="185" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">T</text>
+<rect x="322" y="155" width="40" height="48" rx="5" fill="#95bdf9"/>
+<text x="342" y="185" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">M</text>
+<rect x="368" y="155" width="40" height="48" rx="5" fill="#95bdf9"/>
+<text x="388" y="185" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">C</text>
+<rect x="414" y="155" width="40" height="48" rx="5" fill="#364f6b"/>
+<text x="434" y="185" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="bold">v</text>
+<rect x="460" y="155" width="40" height="48" rx="5" fill="#364f6b"/>
+<text x="480" y="185" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="bold">v</text>
+<rect x="506" y="155" width="40" height="48" rx="5" fill="#ffcc61"/>
+<text x="526" y="185" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">V</text>
+<text x="36" y="243" font-weight="bold">Explicit setup</text>
+<text x="36" y="265" fill="#b9cce4">16 clocks</text>
+<rect x="184" y="225" width="40" height="48" rx="5" fill="#56d6c4"/>
+<text x="204" y="255" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">L</text>
+<rect x="230" y="225" width="40" height="48" rx="5" fill="#56d6c4"/>
+<text x="250" y="255" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">L</text>
+<rect x="276" y="225" width="40" height="48" rx="5" fill="#56d6c4"/>
+<text x="296" y="255" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">I</text>
+<rect x="322" y="225" width="40" height="48" rx="5" fill="#95bdf9"/>
+<text x="342" y="255" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">A</text>
+<rect x="368" y="225" width="40" height="48" rx="5" fill="#95bdf9"/>
+<text x="388" y="255" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">B</text>
+<rect x="414" y="225" width="40" height="48" rx="5" fill="#95bdf9"/>
+<text x="434" y="255" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">T</text>
+<rect x="460" y="225" width="40" height="48" rx="5" fill="#95bdf9"/>
+<text x="480" y="255" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">M</text>
+<rect x="506" y="225" width="40" height="48" rx="5" fill="#95bdf9"/>
+<text x="526" y="255" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">C</text>
+<rect x="552" y="225" width="40" height="48" rx="5" fill="#364f6b"/>
+<text x="572" y="255" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="bold">v</text>
+<rect x="598" y="225" width="40" height="48" rx="5" fill="#364f6b"/>
+<text x="618" y="255" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="bold">v</text>
+<rect x="644" y="225" width="40" height="48" rx="5" fill="#364f6b"/>
+<text x="664" y="255" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="bold">v</text>
+<rect x="690" y="225" width="40" height="48" rx="5" fill="#364f6b"/>
+<text x="710" y="255" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="bold">v</text>
+<rect x="736" y="225" width="40" height="48" rx="5" fill="#364f6b"/>
+<text x="756" y="255" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="bold">v</text>
+<rect x="782" y="225" width="40" height="48" rx="5" fill="#364f6b"/>
+<text x="802" y="255" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="bold">v</text>
+<rect x="828" y="225" width="40" height="48" rx="5" fill="#364f6b"/>
+<text x="848" y="255" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="bold">v</text>
+<rect x="874" y="225" width="40" height="48" rx="5" fill="#ffcc61"/>
+<text x="894" y="255" text-anchor="middle" fill="#102036" font-size="18" font-weight="bold">V</text>
+<text x="36" y="330" fill="#56d6c4">L load  ·  I activate</text>
+<text x="211" y="330" fill="#95bdf9">A B inputs  ·  T step  ·  M merge  ·  C stage</text>
+<text x="581" y="330">v wait</text><text x="668" y="330" fill="#ffcc61">V publish on a receiver grant</text>
+<path d="M36 356H924" stroke="#475b73"/>
+<text x="36" y="389" font-size="18">The first offer moves from clock 6 to 9, just past the grant at 8.</text>
+<text x="36" y="421" fill="#b9cce4">Move the receiver grant to clock 9 and both finish together. Synthetic C++ traces.</text>
+</g></g></svg>

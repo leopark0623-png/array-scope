@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## What do three setup clocks cost?
+
+In the [descriptor timing lab](docs/DESCRIPTOR.md), two configuration reads and one activation push the first offer from clock 6 to 9. A periodic receiver then publishes at **16 instead of 8**. Shift its grant by one clock and both paths finish at 9. Open [descriptor.html](descriptor.html) from the ZIP to change the reset, read and receiver phases. Run `make descriptor-check` to verify the 64 pairs.
+
+![Effect of configuration on the publication clock](examples/descriptor.svg)
+
 ## Can an empty queue miss a 20-clock deadline?
 
 The same replacement job takes **13 or 76 clocks** with an empty queue at reset. The next memory delay depends on how many requests have already issued. [See the timing argument](docs/DEADLINE.md) and run `make deadline-check` to regenerate the comparison in memory. The new predictor budgets 14 and 77 clocks, down from 272 for both. This changes the estimate only.

@@ -8,7 +8,7 @@ def gap(mask):
     return 1+max(map(len,(mask+mask).split('1')))
 
 
-def restart_bound(shape, masks, posted, ready, queue=None):
+def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False):
     """Clocks strictly after the last sampled X through V, both policies.
 
     Assume every partial sum spills, no forwarding and no concurrency credit.
@@ -32,6 +32,8 @@ def restart_bound(shape, masks, posted, ready, queue=None):
         slots,delays,ack = queue
         cost['panel_returns'] = (slots+beats)*(max(delays)+gap(ack))
         cost['install'] = beats
+    if descriptor:
+        cost['descriptor'] = 2*read+1
     return cost
 
 
@@ -86,7 +88,7 @@ def _carry(events, returns, spill, panel):
 
 
 def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None,
-                lane=None, events=(), returns=()):
+                lane=None, events=(), returns=(), descriptor=False):
     """Bound clocks from immediately after X through V, or from power-on.
 
     Provide only the audited prefix (including X), its spill receipts, the
@@ -119,6 +121,11 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
     end = drain(old_s + old_p if lane else old_s, spill[2])
     if panel and not lane:
         end = max(end, drain(old_p, panel[2]))
+
+    if descriptor:
+        # Postpone setup until all residual traffic retires. A later start
+        # cannot move either grant or the activation edge earlier.
+        end = read(read(end)) + 1
 
     slots = spill[0] + (panel[0] if panel else 0)
     room = scratch - 8*slots - d*(m+n)*(2 if refill == 'ping' and d < k else 1)

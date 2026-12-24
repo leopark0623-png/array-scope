@@ -414,7 +414,9 @@ The [posted port](POSTED.md) orders writes by output pair and handles out-of-ord
 
 The [phase-aware bound](DEADLINE.md) now uses outstanding response deadlines, absolute mask phase, scratch capacity and the running spill ordinal. The 7,776-case sweep and two 2,048-run seeds found no underestimates. The new budget for the same 3,249-clock recovery is 4,473 clocks. Keep the 13 versus 76 clock empty-queue example to catch accidental ordinal resets.
 
-Next, model explicit descriptor transfer and activation costs. Specify whether another reset can interrupt a partially loaded descriptor, how one port arbitrates with panel reads, and when a new scratch layout may become visible. Extend the calendar and the bound before using it for system deadlines.
+[Descriptor timing](DESCRIPTOR.md) covers two read grants and atomic activation, including cancellation of a fully loaded shadow. Keep the 8 versus 16 example, all 64 paired captures and the interrupt tests. Both recovery bounds include explicit setup when selected.
+
+Next, separate descriptor requests from their responses. Start with one outstanding beat, specify how late configuration data is discarded on repeated resets and compare draining with tagged delivery. Check for contention on the shared response lane and update both bounds before claiming recovery guarantees for this extension.
 
 ## Next experiment — hardware comparison and capture quality
 

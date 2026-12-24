@@ -8,7 +8,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from examples.reshape import BINARY, checked_bounds
 
 
-def stress(binary, seed):
+def stress(binary, seed, descriptor=False):
+    loaded = aborted = activated = 0
     rng = Random(seed)
     count = clocks = switches = old = staged = collisions = 0
     longest = (0,0,0)
@@ -39,13 +40,16 @@ def stress(binary, seed):
         edges = (t,t+1,u,u+rng.randint(1,100))
         for policy in ('address','global','forward','retain'):
             for mode in ('drain','overlap'):
-                opts = dict(reset=edges,posted=(policy,s,delays,masks[3]),lane=lane,
+                opts = dict(descriptor=descriptor,reset=edges,posted=(policy,s,delays,masks[3]),lane=lane,
                             queue=queue,refill=refill,replace=(mode,masks[4],jobs[1:],depths[1:]))
                 try:
                     j,result = checked_bounds(args,opts,binary)
                 except Exception:
                     print('seed, case, arguments, options',seed,case,args,opts)
                     raise
+                loaded += j.get('descriptor_bytes',0)
+                aborted += j.get('aborted_bytes',0)
+                activated += j.get('activations',0)
                 count += 1
                 switches += j['resets']
                 clocks += j['cycles']
@@ -56,6 +60,8 @@ def stress(binary, seed):
                 tight += result.observed == result.phase
                 phase_sum += result.phase
                 coarse_sum += result.coarse
+    if descriptor:
+        print(loaded,'descriptor bytes',aborted,'aborted bytes',activated,'activations')
     print(count,'runs',clocks,'clocks',switches,'switches',old,'stale returns',
           staged,'discarded bytes',collisions,'contests, longest',longest)
     print('exact',tight,'sum of phase bounds',phase_sum,'sum of coarse bounds',coarse_sum)
@@ -65,4 +71,5 @@ if __name__=='__main__':
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--binary',type=Path,default=BINARY)
     parser.add_argument('--seed',type=int,default=109)
+    parser.add_argument("--descriptor",action="store_true")
     stress(**vars(parser.parse_args()))

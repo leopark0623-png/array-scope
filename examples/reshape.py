@@ -36,10 +36,15 @@ def checked_bounds(args, opts, binary=BINARY):
         audit(job,opts['queue'],opts['posted'],opts['lane'])
     a,b = jobs[generation]
     shape = len(a),len(b),len(b[0]),[args[2],*depths][generation]
-    budget = restart_bound(shape,args[4],opts['posted'],ready,opts.get('queue'))
+    descriptor = opts.get('descriptor',False)
+    if descriptor:
+        from verify.descriptor import audit_setup
+        audit_setup(job,args,opts)
+    budget = restart_bound(shape,args[4],opts['posted'],ready,opts.get('queue'),
+                           descriptor=descriptor)
     span = t-(edges[generation-1] if generation else -1)
     start = t-span+1
-    phase = phase_bound(shape,args[4],opts['posted'],ready,scratch=args[3],
+    phase = phase_bound(shape,args[4],opts['posted'],ready,scratch=args[3],descriptor=descriptor,
                         refill=opts.get('refill'),queue=opts.get('queue'),lane=opts.get('lane'),
                         events=job['events'][:start],returns=[r for r in job['returns'] if r[0]<start])
     result = Recovery(span, phase, sum(budget.values()))

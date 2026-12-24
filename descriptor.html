@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Descriptor timing lab · ArrayScope</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1929;color:#f2f5ff;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:4vh 4vw}header,section,.settings,.key{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{font:600 13px monospace;letter-spacing:.12em;color:#73dcca}a{color:#c8dbf4;letter-spacing:0}
+h1{font-size:clamp(27px,4vw,44px);letter-spacing:-.04em;line-height:1.14;margin:32px 0 10px}p{color:#c4d1e3;margin:8px 0}
+.settings{margin:26px 0 18px;justify-content:start;gap:12px 26px}
+label{display:grid;gap:6px;font-size:14px;color:#d2deed;flex:1;min-width:135px}
+select{color:white;background:#1c3049;border:1px solid #58708f;padding:9px;border-radius:6px;font:inherit}
+article{background:#15263c;padding:clamp(14px,3vw,28px);border-radius:12px;border:1px solid #314762}
+h2{margin:0;font-size:19px}strong{color:#ffcf75;font-size:21px}small{color:#bdcfe4}
+#scroll{overflow:auto;margin:16px 0;padding:0 0 10px}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(29px,1fr);gap:3px;text-align:center;margin:4px 0;font:600 14px/32px monospace}
+.row span{border-radius:4px}.ticks{font:13px/24px monospace;color:#aec1da}.grant{color:#ffd47c;border:1px solid}
+b{display:block;font-size:14px;margin-top:13px}.run{background:#95bdf9;color:#102341}.load{background:#66d7be;color:#0e2933}.reset{background:#ff968b;color:#261c2c}.wait{background:#324961;color:#e4ebf8}.done{background:#ffd47c;color:#241c13}
+.key{justify-content:start;gap:6px 18px;font-size:13px;color:#d0dff3}.key i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
+#why{margin:18px 0 2px;color:#f3f6fe}footer{font-size:14px;margin:20px 0;color:#a9bdd4}
+</style>
+<main>
+<header><span>ARRAYSCOPE / TIMING LAB</span><a href="docs/DESCRIPTOR.md">Experiment notes</a></header>
+<h1>What do three setup clocks cost?</h1>
+<p>Reset cancels the old job. Both paths must publish −128 × 127 = −16,256. The receiver opens once every eight clocks.</p>
+<div class="settings">
+<label>Reset clock<select id="edge"><option value="0">0 · Before setup</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+<label>Receiver phase<select id="phase"><option value="0">0 · Clocks 0, 8, 16…</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+<label>Read grants<select id="read"><option value="1">Every clock</option><option value="001">Clocks 2, 5, 8…</option></select></label>
+</div>
+<article aria-live="polite">
+<section><h2>Reset to publication</h2><strong id="cost"></strong></section>
+<small>Counts start after X and include the accepting clock. Outlined clocks mark receiver grants.</small>
+<div id="scroll" tabindex="0" aria-label="Clock timeline">
+<div id="ticks" class="row ticks"></div>
+<b id="base"></b><div class="row" id="pre"></div>
+<b id="setup"></b><div class="row" id="post"></div>
+</div>
+<div class="key"><span><i class="reset"></i>X reset</span><span><i class="load"></i>L load · I activate</span><span><i class="run"></i>A B inputs · T step · M merge · C stage</span><span><i class="wait"></i>lowercase waits</span><span><i class="done"></i>V publish</span></div>
+<p id="why"></p>
+</article>
+<footer>64 paired C++ traces · Synthetic INT8 inputs · Each trace checked against a separate Python calendar. No hardware measurements.</footer>
+</main>
+<script id="records" type="application/json">{"0-0-1":[["XABTMCvvV",8,0],["XLLIABTMCvvvvvvvV",16,0]],"0-0-001":[["XaAbbBTMCvvvvvvvV",16,0],["XlLllLIaAbbBTMCvV",16,0]],"0-1-1":[["XABTMCvvvV",9,0],["XLLIABTMCV",9,0]],"0-1-001":[["XaAbbBTMCV",9,0],["XlLllLIaAbbBTMCvvV",17,0]],"0-2-1":[["XABTMCvvvvV",10,0],["XLLIABTMCvV",10,0]],"0-2-001":[["XaAbbBTMCvV",10,0],["XlLllLIaAbbBTMCvvvV",18,0]],"0-3-1":[["XABTMCvvvvvV",11,0],["XLLIABTMCvvV",11,0]],"0-3-001":[["XaAbbBTMCvvV",11,0],["XlLllLIaAbbBTMCvvvvV",19,0]],"0-4-1":[["XABTMCvvvvvvV",12,0],["XLLIABTMCvvvV",12,0]],"0-4-001":[["XaAbbBTMCvvvV",12,0],["XlLllLIaAbbBTMCvvvvvV",20,0]],"0-5-1":[["XABTMCvvvvvvvV",13,0],["XLLIABTMCvvvvV",13,0]],"0-5-001":[["XaAbbBTMCvvvvV",13,0],["XlLllLIaAbbBTMCvvvvvvV",21,0]],"0-6-1":[["XABTMCV",6,0],["XLLIABTMCvvvvvV",14,0]],"0-6-001":[["XaAbbBTMCvvvvvV",14,0],["XlLllLIaAbbBTMCvvvvvvvV",22,0]],"0-7-1":[["XABTMCvV",7,0],["XLLIABTMCvvvvvvV",15,0]],"0-7-001":[["XaAbbBTMCvvvvvvV",15,0],["XlLllLIaAbbBTMCV",15,0]],"1-0-1":[["AXABTMCvV",7,0],["LXLLIABTMCvvvvvvV",15,8]],"1-0-001":[["aXAbbBTMCvvvvvvvV",15,0],["lXLllLIaAbbBTMCvV",15,0]],"1-1-1":[["AXABTMCvvV",8,0],["LXLLIABTMCvvvvvvvV",16,8]],"1-1-001":[["aXAbbBTMCV",8,0],["lXLllLIaAbbBTMCvvV",16,0]],"1-2-1":[["AXABTMCvvvV",9,0],["LXLLIABTMCV",9,8]],"1-2-001":[["aXAbbBTMCvV",9,0],["lXLllLIaAbbBTMCvvvV",17,0]],"1-3-1":[["AXABTMCvvvvV",10,0],["LXLLIABTMCvV",10,8]],"1-3-001":[["aXAbbBTMCvvV",10,0],["lXLllLIaAbbBTMCvvvvV",18,0]],"1-4-1":[["AXABTMCvvvvvV",11,0],["LXLLIABTMCvvV",11,8]],"1-4-001":[["aXAbbBTMCvvvV",11,0],["lXLllLIaAbbBTMCvvvvvV",19,0]],"1-5-1":[["AXABTMCvvvvvvV",12,0],["LXLLIABTMCvvvV",12,8]],"1-5-001":[["aXAbbBTMCvvvvV",12,0],["lXLllLIaAbbBTMCvvvvvvV",20,0]],"1-6-1":[["AXABTMCvvvvvvvV",13,0],["LXLLIABTMCvvvvV",13,8]],"1-6-001":[["aXAbbBTMCvvvvvV",13,0],["lXLllLIaAbbBTMCvvvvvvvV",21,0]],"1-7-1":[["AXABTMCV",6,0],["LXLLIABTMCvvvvvV",14,8]],"1-7-001":[["aXAbbBTMCvvvvvvV",14,0],["lXLllLIaAbbBTMCV",14,0]],"2-0-1":[["ABXABTMCV",6,0],["LLXLLIABTMCvvvvvV",14,16]],"2-0-001":[["aaXaaAbbBTMCvvvvV",14,0],["llXllLllLIaAbbBTMCvvvvvvV",22,0]],"2-1-1":[["ABXABTMCvV",7,0],["LLXLLIABTMCvvvvvvV",15,16]],"2-1-001":[["aaXaaAbbBTMCvvvvvV",15,0],["llXllLllLIaAbbBTMCvvvvvvvV",23,0]],"2-2-1":[["ABXABTMCvvV",8,0],["LLXLLIABTMCvvvvvvvV",16,16]],"2-2-001":[["aaXaaAbbBTMCvvvvvvV",16,0],["llXllLllLIaAbbBTMCV",16,0]],"2-3-1":[["ABXABTMCvvvV",9,0],["LLXLLIABTMCV",9,16]],"2-3-001":[["aaXaaAbbBTMCvvvvvvvV",17,0],["llXllLllLIaAbbBTMCvV",17,0]],"2-4-1":[["ABXABTMCvvvvV",10,0],["LLXLLIABTMCvV",10,16]],"2-4-001":[["aaXaaAbbBTMCV",10,0],["llXllLllLIaAbbBTMCvvV",18,0]],"2-5-1":[["ABXABTMCvvvvvV",11,0],["LLXLLIABTMCvvV",11,16]],"2-5-001":[["aaXaaAbbBTMCvV",11,0],["llXllLllLIaAbbBTMCvvvV",19,0]],"2-6-1":[["ABXABTMCvvvvvvV",12,0],["LLXLLIABTMCvvvV",12,16]],"2-6-001":[["aaXaaAbbBTMCvvV",12,0],["llXllLllLIaAbbBTMCvvvvV",20,0]],"2-7-1":[["ABXABTMCvvvvvvvV",13,0],["LLXLLIABTMCvvvvV",13,16]],"2-7-001":[["aaXaaAbbBTMCvvvV",13,0],["llXllLllLIaAbbBTMCvvvvvV",21,0]],"3-0-1":[["ABTXABTMCvvvvvvvV",13,0],["LLIXLLIABTMCvvvvV",13,0]],"3-0-001":[["aaAXaAbbBTMCvvvvV",13,0],["llLXlLllLIaAbbBTMCvvvvvvV",21,8]],"3-1-1":[["ABTXABTMCV",6,0],["LLIXLLIABTMCvvvvvV",14,0]],"3-1-001":[["aaAXaAbbBTMCvvvvvV",14,0],["llLXlLllLIaAbbBTMCvvvvvvvV",22,8]],"3-2-1":[["ABTXABTMCvV",7,0],["LLIXLLIABTMCvvvvvvV",15,0]],"3-2-001":[["aaAXaAbbBTMCvvvvvvV",15,0],["llLXlLllLIaAbbBTMCV",15,8]],"3-3-1":[["ABTXABTMCvvV",8,0],["LLIXLLIABTMCvvvvvvvV",16,0]],"3-3-001":[["aaAXaAbbBTMCvvvvvvvV",16,0],["llLXlLllLIaAbbBTMCvV",16,8]],"3-4-1":[["ABTXABTMCvvvV",9,0],["LLIXLLIABTMCV",9,0]],"3-4-001":[["aaAXaAbbBTMCV",9,0],["llLXlLllLIaAbbBTMCvvV",17,8]],"3-5-1":[["ABTXABTMCvvvvV",10,0],["LLIXLLIABTMCvV",10,0]],"3-5-001":[["aaAXaAbbBTMCvV",10,0],["llLXlLllLIaAbbBTMCvvvV",18,8]],"3-6-1":[["ABTXABTMCvvvvvV",11,0],["LLIXLLIABTMCvvV",11,0]],"3-6-001":[["aaAXaAbbBTMCvvV",11,0],["llLXlLllLIaAbbBTMCvvvvV",19,8]],"3-7-1":[["ABTXABTMCvvvvvvV",12,0],["LLIXLLIABTMCvvvV",12,0]],"3-7-001":[["aaAXaAbbBTMCvvvV",12,0],["llLXlLllLIaAbbBTMCvvvvvV",20,8]]}</script>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const records = JSON.parse(el('records').textContent);
+function draw(){
+  const [edge,phase,read] = ['edge','phase','read'].map(id=>el(id).value);
+  const [a,b] = records[[edge,phase,read].join('-')];
+  const delta = b[1]-a[1];
+  el('cost').textContent = delta ? '+'+delta+' clocks' : 'Same finish';
+  el('base').textContent = 'Preloaded · '+a[1]+' clocks';
+  el('setup').textContent = 'Explicit · '+b[1]+' clocks';
+  const ticks = Array.from({length:b[0].length},(_,i)=>i);
+  el('ticks').innerHTML = ticks.map(i=>'<span class="'+(i%8===Number(phase)?'grant':'')+'">'+i+'</span>').join('');
+  function row(codes){
+    return ticks.map(i=>{
+      const c = codes[i] || '';
+      const color = !c?'':c==='X'?'reset':c==='V'?'done':c===c.toLowerCase()?'wait':'LI'.includes(c)?'load':'run';
+      return '<span class="'+color+'">'+c+'</span>';
+    }).join('');
+  }
+  el('pre').innerHTML = row(a[0]);
+  el('post').innerHTML = row(b[0]);
+  const offer = r=>r[0].toUpperCase().indexOf('V');
+  const finish = r=>r[0].length-1;
+  el('why').textContent = 'First offer moves from clock '+offer(a)+' to '+offer(b)+'. '+
+    (delta?'The explicit path misses clock '+finish(a)+' and publishes at '+finish(b)+'.':
+      'Both offers catch clock '+finish(a)+'.')+
+    ' Reset discarded '+b[2]+' configuration bytes.';
+}
+for(const id of ['edge','phase','read']) el(id).onchange=draw;
+draw();
+</script>
+</html>

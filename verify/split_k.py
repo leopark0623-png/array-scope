@@ -48,7 +48,7 @@ def dimensions(jobs, depth, replace):
         yield m,k,n,d
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False):
     shape = (len(a), len(b), len(b[0]))
     edges = schedule(reset)
     clocks = ','.join(map(str,edges)) or '-1'
@@ -73,13 +73,17 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args += ['--lane',lane]
     if replace is not None:
         args += ['--reshape' if reshape else '--replace',*replace[:2]]
+    if descriptor:
+        args.append('--descriptor')
     raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False):
     edges = schedule(reset)
     jobs = workloads(a,b,edges,posted,replace)
+    if descriptor and (not replace or len(replace)!=4):
+        raise ValueError('descriptor needs reshape records')
     blocked = frozenset(edges)
 
     def next_reset(t):
@@ -188,6 +192,8 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         resets += 1
         return True
 
+    active = -1
+    transferred = activated = 0
     traffic = dict.fromkeys('ABRWC', 0)
     while True:
         if spill and policy=='drain' and barrier():
@@ -198,6 +204,29 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         owner = bisect_left(edges,now) if replace else 0
         a,b = jobs[owner]
         m,k,n,depth,space,kept,pairs = layouts[owner]
+        if descriptor:
+            # Compute both grant dates before clipping the interval at X.
+            first = now + delays['A'][now % len(read)]
+            second = first+1 + delays['A'][(first+1) % len(read)]
+            pulse = next_reset(now)
+            stop = min(second+1,pulse)
+            grants = int(first < pulse) + int(second < pulse)
+            transferred += 8*grants
+            waits += stop-now-grants
+            if trace:
+                for tick in range(now,stop):
+                    pos,x,y = (0,m,k) if tick<=first else (8,n,depth)
+                    events.append(['L',owner,pos,8,int(tick in (first,second)),x,y])
+            now = stop+1
+            if stop == pulse:
+                if trace:
+                    events.append(['X',0,0,0,1,0,0])
+                resets += 1
+                continue
+            if trace:
+                events.append(['I',owner,active,0,1,kept,space])
+            active = owner
+            activated += 1
         columns = list(zip(*b))
         for op, base, pos, amount, x, y in commands():
             if op=='Q':
@@ -339,6 +368,9 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
             extra.update(peak_scratch=max(x[4] for x in layouts),
                          staging=max(4*x[0]*x[2] for x in layouts))
         extra.update(commit=[owner,now-1],discarded_bytes=traffic['C']-4*m*n)
+    if descriptor:
+        extra.update(descriptor_bytes=transferred, activations=activated,
+                     aborted_bytes=transferred-16*activated)
     if posted:
         extra.update(port.report())
     return dict(**extra, c=dot(k), cycles=now, waits=waits, resets=resets, events=events,
