@@ -380,7 +380,11 @@ The [depth sweep](SPLIT_K.md) compares 736 single-tile schedules against direct 
 
 ## Verified milestone — in-place panel refill
 
-The [refill controller](REFILL.md) overlaps split-K arithmetic and packed reads under shared or separate ports. The [replay](../refill.html) exposes a premature overwrite on clock 3. Keep the 31 versus 35 counterexample and the fixed-budget comparison. A future memory interface should separate request issue from response delivery and track outstanding fills across reset.
+The [refill controller](REFILL.md) overlaps split-K arithmetic and packed reads under shared or separate ports. The [replay](../refill.html) exposes a premature overwrite on clock 3. Keep the 31 versus 35 counterexample and the fixed-budget comparison.
+
+## Verified milestone — delayed operand reads
+
+The [queue model](PANEL_QUEUE.md) separates request, return and installation. Keep the [reset replay](../queue.html) and both 1,049-clock minima as regressions. The exhaustive sweep checks the search bound for fixed latency. Future experiments should cover late partial-sum traffic and distinguish the cost of draining from useful work after restart.
 
 ## Next experiment — hardware comparison and capture quality
 

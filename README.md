@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## How many reads should be in flight?
+
+With an eight-clock response delay, 11 slots cut a synthetic multiply from 1,232 clocks at eight slots to **1,049**. Reserving 32 slots displaces partial sums and raises the cost to 1,168. [Vary the queue and replay a reset](queue.html) or [see why ten simulations locate both minima among 3,824 designs](docs/PANEL_QUEUE.md).
+
 ## When is an input byte safe to overwrite?
 
 A stalled mesh can still need an operand after its scheduled read time. [Replay two 11-clock executions](refill.html) that move the same bytes but return 31 and 35. Then compare five ways to load the next pass. At depth 101, refilling B first through a separate write port cuts **1,368 modeled clocks to 1,047** with the same 2 KiB budget and traffic.
@@ -658,6 +662,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Two-credit tests](tests/test_credits.py) check physical reads, in-order collection and replacement at 160 reset positions per policy plus 96 seeded cases. The [viewer checks](tests/credits.cjs) compare eight captures with 3,165 simulated clocks.
 - [Deadline checks](tests/test_robust.py) compare every one of the 57,600 demo combinations with C++ and with the browser table. [Viewer tests](tests/uncertainty.cjs) check all four buffer sizes at 30 deadlines and 20 offsets.
 - [Phase checks](tests/test_phase.py) compare the resumable scheduler with 43,920 compiled C++ permutations and 48 randomized CLI replays. The [four-run viewer](tests/phase.cjs) covers all 54 offsets.
+- Run `make queue-check` to audit the [bounded search](examples/queue_design.py) by exhaustive simulation and check the offline explorer. [Delayed return tests](tests/test_panel_queue.py) run with `make test`.
 - Run `make refill-check` to recompile the [fault example and sweep](examples/refill_study.py), audit all overlapping passes and exercise the [viewer](tests/refill.cjs). [Reset and port checks](tests/test_refill.py) run with `make test`.
 - Run `make split-check` to compare [long reductions](src/split_k.cpp) with [direct prefix dots](verify/split_k.py) and exercise the [offline explorer](split-k.html). [Reset and boundary tests](tests/test_split_k.py) run in `make test`.
 - Run `make accumulator-check` for the [22-bit range tests](tests/residue.cpp), [matched stream data](examples/accumulator.py) and [explorer controls](tests/accumulator.cjs). The [reset and depth cases](tests/test_residue.py) run with `make test`.

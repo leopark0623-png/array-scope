@@ -1,5 +1,6 @@
 // A single output tile. Keep the existing mesh's depth contract on every pass.
 #include "model.hpp"
+#include "panel_queue.hpp"
 #include <array>
 #include <iostream>
 #include <limits>
@@ -25,6 +26,7 @@ std::string mask() {
 
 struct Restart {};
 struct Clock {
+    using Cancellation=Restart;
     std::string read, write, enable;
     int reset;
     bool trace;
@@ -111,7 +113,7 @@ void refill(const Problem& p, int base, int d, const Tile& tile, Mesh& mesh,
     current.b.resize(p.n*width);
 }
 
-std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk, Mode mode) {
+std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk, Mode mode, const QueueConfig& cfg) {
     const int count=p.m*p.n, size=std::max(p.m,p.n);
     Mesh mesh(size);
     Tile tile{};
@@ -123,7 +125,11 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
     for (int base=0; base<p.k; base+=depth) {
         int d=std::min(depth,p.k-base);
         bool last=base+d==p.k;
-        if (mode==Mode::serial || !base) {
+        if (cfg.slots && !base) {
+            panels.a.resize(p.m*d);
+            panels.b.resize(p.n*d);
+            PanelQueue(cfg).run(p,0,d,d,tile,mesh,panels,clk,false);
+        } else if (mode==Mode::serial || !base) {
             panels=Panels{};
             // Packed source panels in backing memory. Only accepted bytes enter SRAM.
             Problem part{p.m,d,p.n,{},Matrix(p.b.begin()+base,p.b.begin()+base+d)};
@@ -138,7 +144,10 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
             panels.ready(part,tile);
         }
         mesh.clear();
-        if (mode!=Mode::serial && !last) {
+        if (cfg.slots && !last) {
+            PanelQueue(cfg).run(p,base+d,std::min(d,p.k-base-d),d,tile,mesh,panels,clk,
+                                mode==Mode::shared);
+        } else if (mode!=Mode::serial && !last) {
             refill(p,base,d,tile,mesh,panels,clk,mode);
         } else {
             for (int t=0; t<d+p.m+p.n-2; ++t) {
@@ -178,7 +187,7 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 int main(int argc, char** argv) try {
     Mode mode=Mode::serial;
     if (argc!=1) {
-        if (argc!=3 || std::string(argv[1])!="--refill")
+        if ((argc!=3 && argc!=7) || std::string(argv[1])!="--refill")
             throw std::invalid_argument("expected --refill shared|dual|a-first|ping");
         const std::string name=argv[2];
         if (name=="shared") mode=Mode::shared;
@@ -187,9 +196,15 @@ int main(int argc, char** argv) try {
         else if (name=="ping") mode=Mode::ping;
         else throw std::invalid_argument("unknown refill mode");
     }
+    QueueConfig cfg;
+    if (argc==7) {
+        if (std::string(argv[3])!="--queue" || (mode!=Mode::shared && mode!=Mode::dual))
+            throw std::invalid_argument("expected --refill shared|dual --queue slots delays ready");
+        cfg.parse(argv[4],argv[5],argv[6]);
+    }
     int m=number(1,16), k=number(1,4096), n=number(1,16);
     int d=number(1,std::min(k,128));
-    const int reservation=d*(m+n)*(mode==Mode::ping && k>d ? 2 : 1);
+    const int reservation=8*cfg.slots+d*(m+n)*(mode==Mode::ping && k>d ? 2 : 1);
     int budget=number(reservation,65536);
     Clock clk{mask(),mask(),mask(),number(-1,100000000),bool(number(0,1))};
     Problem p{m,k,n,Matrix(m,std::vector<int>(k)),Matrix(k,std::vector<int>(n))};
@@ -203,7 +218,7 @@ int main(int argc, char** argv) try {
     std::cout << "{\"events\":[";
     std::vector<int> result;
     for (;;) {
-        try { result=execute_tile(p,d,kept,clk,mode); break; }
+        try { result=execute_tile(p,d,kept,clk,mode,cfg); break; }
         catch (Restart&) {} // Drop tentative output and replay from immutable operands.
     }
     std::cout << "],\"cycles\":" << clk.cycle << ",\"waits\":" << clk.waits

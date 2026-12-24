@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope | Queue and scratch budget</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ed;color:#122e36;font:16px/1.45 Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:890px;margin:auto;padding:24px 4%}header,.line,.legend{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,.tag{font:bold 12px monospace;letter-spacing:1px;color:#116a5a}h1{font-size:clamp(30px,5vw,46px);line-height:1.04;letter-spacing:-1.5px;margin:22px 0 10px}p{margin:8px 0 16px}
+article,section{padding:20px;border-radius:16px;margin:14px 0}article{background:#10323a;color:white}section{background:white;border:1px solid #ccd7d5}
+h2{font-size:21px;margin:0;letter-spacing:-.6px}button{cursor:pointer;border:1px solid #abc3be;padding:7px 10px;border-radius:7px;background:#f8fffb;color:#15353b;font-size:14px}
+input{width:100%;margin:10px 0;accent-color:#147561;cursor:pointer}article input{accent-color:#ffbb7e}
+output{font:bold 18px monospace}article output{color:#ffcf9f}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0 8px}
+#cost{font-size:28px;color:#a7f2d9}#memory{display:flex;height:18px;background:#3b555c;border-radius:5px;overflow:hidden;margin:10px 0}
+.panels{background:#87dac7}.slots{background:#ffbd7d}.sums{background:#a8b2ff}
+.legend{font-size:14px;justify-content:flex-start;gap:15px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+#bars{display:flex;align-items:flex-end;gap:2px;height:92px;margin-top:12px;border-bottom:1px solid #afc4bf}
+#bars i{flex:1;background:#9bd2c3;border-radius:3px 3px 0 0}#bars .picked{background:#bb4b12}#bars .unused{background:#dce4e4;height:4%}
+small,footer,a{font-size:14px;color:#24555e}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.metrics div{padding:10px;background:#eef4f1;border-radius:8px;font-size:13px}.metrics b{display:block;font-size:17px}#explain{color:#c3ebe2;margin:14px 0 0;font-size:15px}
+#step{margin-bottom:0}#summary{margin-bottom:0;font-size:14px}
+@media(max-width:530px){main{padding:15px 10px}section,article{padding:14px}header{font-size:10px}.grid{gap:10px;font-size:14px}.legend{gap:8px;font-size:12px}.metrics b{font-size:14px}.metrics div{padding:6px;font-size:12px}h2{font-size:18px}}
+</style>
+<main>
+<header><span>ARRAYSCOPE / MEMORY</span><span>2 KiB · 8 × 384 × 8</span></header>
+<h1>How many reads should be in flight?</h1>
+<p>Every response needs eight bytes of reserved space. A deeper queue can hide latency, but it can also push partial sums out of memory.</p>
+<article>
+<div class="line"><strong id="cost" aria-live="polite"></strong><button id="best">Best design</button></div>
+<div class="grid">
+<label>Pass depth <output id="d" for="depth"></output><input id="depth" type="range" min="1" max="127" value="106"></label>
+<label>Slots <output id="q" for="slots"></output><input id="slots" type="range" min="1" max="32" value="11"></label>
+</div>
+<div id="memory"></div>
+<div class="legend"><span><i class="panels"></i>Panels <b id="panel"></b></span><span><i class="slots"></i>Queue <b id="buffer"></b></span><span><i class="sums"></i>Sums <b id="local"></b></span><span>Free <b id="free"></b></span></div>
+<p id="explain"></p>
+</article>
+<section>
+<div class="line"><h2>Throughput at this depth</h2><span class="tag">8-CLOCK LATENCY</span></div>
+<div id="bars" aria-label="Useful multiply-accumulates per clock by queue depth"></div>
+<div class="line"><small>1 slot</small><small id="rate"></small><small>32 slots</small></div>
+<p id="summary"></p>
+</section>
+<section>
+<div class="line"><h2>Reset with reads in flight</h2><button id="reset">Jump to reset</button></div>
+<p>A separate 10-term example uses four slots. Watch the response IDs before and after the reset.</p>
+<label for="seek">Clock <output id="clock" for="seek"></output></label>
+<input type="range" id="seek" min="0" max="12" value="6">
+<div class="metrics"><div>Request<b id="request"></b></div><div>Response<b id="response"></b></div><div>Panel write<b id="put"></b></div></div>
+<p id="step"></p>
+</section>
+<footer>Synthetic C++ model · <a href="docs/PANEL_QUEUE.md">Protocol and proof</a> · <a href="refill.html">Immediate reads</a> · <a href="README.md">ArrayScope</a></footer>
+</main>
+<script src="examples/queue_design.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const num=n=>n.toLocaleString('en-US');
+function draw(){
+  const d=+el('depth').value, costs=design.grid[d-1], slider=el('slots');
+  slider.max=costs.length;
+  const q=Math.min(+slider.value,costs.length);
+  slider.value=q;
+  const cycles=costs[q-1], panels=16*d, buffer=8*q, sums=Math.min(256,2048-panels-buffer);
+  const spill=2*(256-sums)*(Math.ceil(384/d)-1);
+  el('d').textContent=d;
+  el('q').textContent=q+' / '+costs.length;
+  el('cost').textContent=num(cycles)+' clocks';
+  const sizes=[panels,buffer,sums,2048-panels-buffer-sums];
+  ['panel','buffer','local','free'].forEach((id,i)=>el(id).textContent=num(sizes[i])+' B');
+  el('memory').innerHTML=['panels','slots','sums'].map((cls,i)=>'<i class="'+cls+'" style="width:'+100*sizes[i]/2048+'%"></i>').join('');
+  const diff=cycles-design.search.best;
+  el('explain').textContent=(diff?num(diff)+' clocks above the minimum. ':'Joint minimum across 3,824 designs. ')+
+    (spill?num(spill)+' extra bytes for partial sums.':'All 64 running sums fit.');
+  el('bars').innerHTML=Array.from({length:32},(_,i)=>i>=costs.length?'<i class="unused"></i>':
+    '<i title="'+(i+1)+' slots · '+num(costs[i])+' clocks" class="'+(i+1===q?'picked':'')+'" style="height:'+100*design.search.best/costs[i]+'%"></i>').join('');
+  el('rate').textContent=(24576/cycles).toFixed(2)+' MAC/clock';
+  const best=Math.min(...costs);
+  el('summary').textContent='First optimum here at '+(costs.indexOf(best)+1)+' slots. Orange marks the selection. Taller bars mean more work per clock.'+
+    (costs.length<32?' Gray marks exceed the budget.':'');
+}
+function replay(){
+  const t=+el('seek').value,e=design.witness.events[t],x=e[0]==='X',drain=e[0]==='D';
+  el('clock').textContent=t+' / 12';
+  el('request').textContent=x||e[4]<0?'—':'#'+e[4];
+  el('response').textContent=x||e[6]<0?'—':'#'+e[6]+(!e[7]?' held':drain?' drop':' in');
+  el('put').textContent=x||e[8]<0?'—':'#'+e[8];
+  el('step').textContent=x?'Reset discards buffered #3. Requests #2 and #0 are still outstanding.':
+    drain?'No panel writes or new requests. Old responses drain on clocks 8 and 11.':
+    t===12?'All old responses are gone. The tile restarts and eventually returns 440.':
+    'The second request returns before the first. A received beat must wait at least one clock before installation.';
+}
+el('best').onclick=()=>{el('depth').value=106;draw();el('slots').value=11;draw();};
+el('reset').onclick=()=>{el('seek').value=6;replay();};
+el('depth').oninput=el('slots').oninput=draw;
+el('seek').oninput=replay;
+draw();replay();
+</script>
+</html>

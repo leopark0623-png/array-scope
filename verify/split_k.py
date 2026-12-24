@@ -7,20 +7,27 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/split-k'
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None):
     shape = (len(a), len(b), len(b[0]))
     tokens = [*shape, depth, budget, *masks, reset, int(trace)]
     tokens.extend(x for row in a + b for x in row)
-    raw = subprocess.check_output([binary] + (['--refill',refill] if refill else []), input=' '.join(map(str, tokens)), text=True, timeout=30)
+    args = [binary] + (['--refill',refill] if refill else [])
+    if queue:
+        slots, delays, ready = queue
+        args += ['--queue',str(slots),','.join(map(str,delays)),ready]
+    raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None):
     m, k, n = len(a), len(b), len(b[0])
     pairs = list(range(0, m*n, 2))
     space = depth*(m+n)
     if refill=='ping' and k>depth:
         space *= 2
+    if queue:
+        from verify.panel_queue import transfers
+        space += 8*queue[0]
     if space>budget:
         raise ValueError('insufficient scratch')
     kept = 0
@@ -43,12 +50,14 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         for start in range(0, k, depth):
             end = min(start+depth, k)
             size = end-start
-            if not start or not refill:
+            if queue and not start:
+                yield 'Q', 0, size, size, 0, 0
+            elif not start or not refill:
                 for op, length in [('A', size*m), ('B', size*n)]:
                     for index in range(0, length, 8):
                         yield op, start, index, min(length-index, 8), 0, 0
             if refill and end<k:
-                yield 'P', start, size, min(depth,k-end), 0, 0
+                yield ('Q' if queue else 'P'), (end if queue else start), size, min(depth,k-end), 0, 0
             else:
                 for step in range(size + m + n - 2):
                     yield 'T', start, step, 0, 0, 0
@@ -70,6 +79,23 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
     traffic = dict.fromkeys('ABRWC', 0)
     while True:
         for op, base, pos, amount, x, y in commands():
+            if op=='Q':
+                interrupted = False
+                for event,side in transfers(a,b,base,amount,pos,masks,refill,queue,now,reset):
+                    now += 1
+                    if trace:
+                        events.append(event)
+                    if event[0]=='X':
+                        interrupted = True
+                        resets += 1
+                        continue
+                    if event[7]:
+                        traffic[side] += len(event[10])
+                    if not (event[3] or event[5] or event[7] or event[8]>=0):
+                        waits += 1
+                if interrupted:
+                    break
+                continue
             if op=='P':
                 for event in window(m, n, base, pos, amount, refill, masks, now):
                     if now==reset:
