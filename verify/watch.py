@@ -39,6 +39,7 @@ class Case:
     combined: bool = False
     alternate_tags: bool = False
     feedback: int = -1
+    sink: tuple = ()  # pending capacity, service width, periodic enable
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
@@ -81,6 +82,12 @@ class Case:
         require(type(self.combined) is bool and type(self.alternate_tags) is bool,
                 'expected boolean admission options')
         require(not self.combined or self.sharing.endswith('_buf'), 'cap requires stage')
+        require(type(self.sink) is tuple and (not self.sink or (
+                self.feedback==1 and len(self.sink)==3 and
+                all(type(n) is int for n in self.sink[:2]) and
+                1<=self.sink[1]<=self.sink[0]<=self.depth and
+                type(self.sink[2]) is str and len(self.sink[2])<=64 and
+                '1' in self.sink[2] and not set(self.sink[2])-set('01'))), 'invalid credit sink')
         require(type(self.feedback) is int and self.feedback in (-1,0,1), 'invalid feedback')
         require((not self.alternate_tags and self.feedback<0) or (self.shape and self.depth and
                 self.sharing in ('rolling','lend','rolling_buf','lend_buf')),
@@ -131,6 +138,8 @@ class Case:
             suffix += f' {order} {self.depth} {self.width}'
         if self.shape:
             suffix += ' shape '+' '.join(map(str,(*self.shape,self.skew)))
+        if self.sink:
+            suffix += ' sink '+' '.join(map(str,self.sink))
         if self.data:
             suffix += ' data '+' '.join(str(v) for block in self.data for v in block)
         return f'{self.tags} {self.delay} {self.mask} {self.first} {self.second}{suffix}\n'
@@ -233,9 +242,14 @@ def predict(case, *, packed=False, slow_read=None):
     def charged_count():
         return len(pending) - int(parked is not None and not case.combined)
 
+    limit,width,enable = case.sink or (1,1,'1')
     transit = 0
     for t in range(65536 if case.shape else 4096):
         opening = charged_count()
+        arrived = min(width,transit) if enable[t%len(enable)]=='1' else 0
+        retained = transit-arrived
+        # A privately staged response may have paid its credit already.
+        can_offer = retained<limit or (parked is not None and not case.combined)
         # The register holds an unfinished request, not a new queue slot.
         first = booked is not None
         if first:
@@ -280,8 +294,8 @@ def predict(case, *, packed=False, slow_read=None):
             bound = None
             fifo.clear()
             if case.feedback>=0:
-                yield f'balance {opening} {case.depth-opening} 0 {transit}'
-                transit = 0
+                yield f'balance {opening} {case.depth-opening-retained} {retained} {arrived}'
+                transit = retained
             yield f'reset {t}'
             continue
 
@@ -293,7 +307,7 @@ def predict(case, *, packed=False, slow_read=None):
 
         ready = case.mask[t % len(case.mask)] == '1'
         handoff = None
-        if case.sharing.endswith('_buf'):
+        if case.sharing.endswith('_buf') and (case.combined or retained<limit):
             incoming = min((k for k in pending if k!=parked and pending[k][0]<=t),
                            key=lambda k:(pending[k][0],k), default=None)
             if incoming is not None:
@@ -302,7 +316,7 @@ def predict(case, *, packed=False, slow_read=None):
         borrow = False
         turn = min(pair) if pair and min(pair)<=t else None
         if shared and pair:
-            due = any(p[0]<=t for p in pending.values())
+            due = can_offer and any(p[0]<=t for p in pending.values())
             if due and case.sharing=='credit':
                 winner = min(pending,key=lambda i:(pending[i][0],i))
                 occupied = {a for _,a in fifo} | {a for _,a,_ in pending.values()}
@@ -321,7 +335,7 @@ def predict(case, *, packed=False, slow_read=None):
             yield f'{name} {tag} {slot} {serial[stamp]} {data}'
             if ready:
                 del pair[turn]
-        elif pending and (not pair or borrow or (case.stalls<0 and ready)):
+        elif can_offer and pending and (not pair or borrow or (case.stalls<0 and ready)):
             key = min(pending, key=lambda i: (pending[i][0], i))
             due, addr, data = pending[key]
             tag, slot = divmod(addr,2)
@@ -392,8 +406,11 @@ def predict(case, *, packed=False, slow_read=None):
         # Infer releases from occupancy before granting this edge's request.
         charged = charged_count()
         returned_now = opening-charged
-        arrived = transit if case.feedback==1 else returned_now
-        transit = returned_now if case.feedback==1 else 0
+        if case.feedback==1:
+            transit = retained+returned_now
+            require(0<=transit<=limit, 'overflow in reference credit channel')
+        else:
+            arrived = returned_now
         if request and len(fifo)<2 and case.depth and charged+transit>=case.depth:
             yield 'wait queue'
             request = False

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Credit return lab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#081724;color:#eff7fc;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1050px;padding:28px;margin:auto}
+header,h3,small{font:600 13px/1.5 monospace;letter-spacing:.07em;color:#85dfcc}
+h1{font-size:clamp(28px,4vw,39px);letter-spacing:-.03em;margin:10px 0 18px}
+h2{margin:0;font-size:19px}h3{margin:2px 0 10px}
+button{background:#172e43;color:inherit;border:1px solid #45627c;border-radius:8px;padding:9px;font:600 15px system-ui,sans-serif;cursor:pointer}
+button[aria-pressed=true]{background:#87e8ce;color:#071f2c;border-color:#87e8ce}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:3px solid #ffbf75;outline-offset:2px}
+nav,#cards,.scrub{display:grid;gap:8px}nav{grid-template-columns:repeat(6,1fr)}
+#story{min-height:3em;color:#ccdeed;margin:15px 0}
+.scrub{grid-template-columns:auto 1fr auto auto;align-items:center}
+input{width:100%;min-width:0;accent-color:#87e8ce;margin:0}
+output{font:bold 16px monospace;min-width:104px;text-align:center}
+#jumps{margin:8px 0 12px}#jumps button{margin:3px 6px 0 0;font:14px monospace;color:#ffcb8b}
+#cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+article{padding:17px;background:#10283b;border:1px solid #375773;border-radius:13px}
+article+article{border-color:#76d3bb}
+p{margin:9px 0;color:#bed3e4}b{color:#91f0d6}
+.track{height:56px;display:flex;align-items:end;border-bottom:1px solid #587389;background:#081c2b;cursor:crosshair;margin:10px 0;position:relative;align-items:flex-end}
+.track i{flex:1;height:5%;background:#42647a}
+.track i.one{height:47%;background:#82d7c9}.track i.two{height:90%;background:#ffbc77}
+.track i.selected{background:white;height:100%;outline:1px solid white}
+.track i.done{background:#233b4e}
+.status{font:15px/1.6 monospace;color:#ffcb8b}
+pre{font:14px/1.45 monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
+article pre{min-height:8em;border-top:1px solid #39536b;padding-top:10px}
+details{margin:15px 0}summary,a{color:#87e8ce;cursor:pointer}
+img{width:100%}footer{font-size:14px}
+@media(max-width:780px){main{padding:16px}nav{grid-template-columns:repeat(3,1fr)}#cards{grid-template-columns:1fr}button{font-size:14px;padding:8px 5px}output{min-width:78px;font-size:14px}article pre{min-height:0}.scrub{gap:6px}}
+</style>
+<main>
+<header>ARRAYSCOPE &nbsp; / &nbsp; MEMORY INTERFACE &nbsp; / &nbsp; OFFLINE REPLAY</header>
+<h1>When credit returns stall</h1>
+<nav id="choices" aria-label="Experiment"></nav>
+<p id="story"></p>
+<div class="scrub">
+<button id="prev" aria-label="Previous clock">−1</button>
+<input id="clock" aria-label="Clock" type="range" min="0" value="0">
+<button id="next" aria-label="Next clock">+1</button>
+<output id="position" for="clock"></output>
+</div>
+<div id="jumps"></div>
+<div id="cards" aria-live="polite"></div>
+<p>Click either timeline to move both cursors. Height shows queued returns after each edge. Mint means one, amber means two. White marks the selected clock.</p>
+<details><summary>How to read the trace</summary>
+<p>Each issued read spends one of three credits. Used + free + pending always equals three. The sink can take old credits on enabled edges, even during reset. The receiver has a separate READY signal. Each row lists the status after service and issue.</p>
+<p>Packet events show tag, slot and sequence, followed by lane and signed byte pairs. A queue wait means no visible memory credit. A credit wait means both receiver slots are busy. Reuse waits protect recently retired IDs.</p></details>
+<details><summary>Reproduce this pair and check the product</summary><pre id="commands"></pre></details>
+<details><summary>Compare all four grant phases</summary><img src="examples/credit_sink.svg" alt="Doubling width at two pending credits reduced aggregate publication clocks by 15.21 percent."></details>
+<footer>Synthetic C++ traces · <a href="docs/CREDIT_SINK.md">Experiment notes</a> · <a href="elastic.html#credits">Single-clock returns</a></footer>
+</main>
+<script src="examples/sink_cases.js"></script>
+<script>
+'use strict';
+const info=[
+ ['Batching','At clock 30 both paths issue. Returning two credits leaves one free for clock 31. Step forward to see the extra issue and compare the time to idle.',[30,31,33,109,110,166]],
+ ['Storage','Only the pending limit changes. At 48 the left path has no space to return a credit. The right path accepts the reply before READY falls at 49.',[48,49,50,165,169,181]],
+ ['Two resets','At 7 the sink drains and memory refills on one edge. Resets at 8 and 9 preserve the debt. Watch the cancelled reply drain at 10 or 15.',[7,8,9,10,15,39,79]],
+ ['ID conflict','At 185 the wider path has free credits but waits for an ID. It issues the last read at 191 instead of 188. The result slips by one clock while idle time ties.',[185,188,190,191,195]],
+ ['Timed delay','Only the wider path issues at 20, inside the synthetic slow window. Its packet returns at 54. Compare Fixed read to hold the identity of the delayed read constant.',[20,16,17,25,54,67,82]],
+ ['Fixed read','Both sides delay logical read 6 by the same 34-clock service latency. The narrower path issues it at 25. The wider path issues it at 20 and now finishes sooner.',[25,20,54,60,82,91]]
+];
+const get=id=>document.getElementById(id);
+function add(parent,tag,text,cls=''){
+ const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.appendChild(e);return e;
+}
+let current=0;
+function draw(t){
+ const slider=get('clock'),max=Number(slider.max);
+ t=Math.max(0,Math.min(max,+t));slider.value=String(t);
+ get('position').textContent=t+' / '+max;
+ get('prev').disabled=t===0;get('next').disabled=t===max;
+ const cards=get('cards');cards.textContent='';
+ runs[current].forEach(run=>{
+  const card=add(cards,'article',''),[limit,width,mask]=run.sink;
+  const row=run.frames[t];
+  add(card,'h3','LIMIT '+limit+'   /   WIDTH '+width+'   /   '+(row?row[0].toUpperCase():'IDLE'));
+  add(card,'h2','Result '+run.result+' · Idle '+run.frames.length+' clocks');
+  add(card,'p','Longest return '+run.maxAge+' clocks · Sink '+mask);
+  const bar=add(card,'div','','track');
+  for(let i=0;i<=max;i++){
+   const frame=run.frames[i];
+   add(bar,'i','',i===t?'selected':frame?['','one','two'][frame[3]]:'done');
+  }
+  bar.onclick=e=>draw(Math.floor((e.clientX-bar.getBoundingClientRect().left)*(max+1)/bar.getBoundingClientRect().width));
+  add(card,'div',row?'READY '+run.ready[t%run.ready.length]+' · Sink '+(mask[t%mask.length]==='1'?'open':'closed')+' · Arrived '+row[4]:'Trace complete','status');
+  add(card,'b',row?'Used '+row[1]+' · Free '+row[2]+' · Pending '+row[3]:'All credits returned');
+  add(card,'pre',row?row[5].join('\n')||'No packet events':'Port idle');
+ });
+}
+function select(i){
+ current=i;
+ const [name,story,marks]=info[i],pair=runs[i];
+ Array.from(get('choices').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ get('story').textContent=story;
+ get('jumps').textContent='';
+ for(const t of marks)add(get('jumps'),'button','Clock '+t).onclick=()=>draw(t);
+ get('clock').max=String(Math.max(...pair.map(r=>r.frames.length))-1);
+ get('commands').textContent='make build/watch\n'+pair.map(r=>r.command).join('\n')+'\n\nBoth products in row order\n'+pair[0].product.join(' ');
+ draw(marks[0]);
+}
+info.forEach(([name],i)=>add(get('choices'),'button',name).onclick=()=>select(i));
+get('prev').onclick=()=>draw(+get('clock').value-1);
+get('next').onclick=()=>draw(+get('clock').value+1);
+get('clock').oninput=e=>draw(e.target.value);
+select(0);
+</script>
+</html>

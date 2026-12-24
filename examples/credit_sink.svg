@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" role="img" aria-labelledby="title">
+<title id="title">Return storage versus service width in the direct queue</title>
+<rect width="920" height="460" rx="18" fill="#0a1d2d"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#f1f6fa">
+<text x="36" y="51" font-size="31" font-weight="700" fill="#f1f6fa">How fast can the issuer recover its credits?</text>
+<text x="36" y="85" font-size="17" font-weight="400" fill="#b1c9da">3,072 matched cases   /   Three read entries   /   One service opportunity every four clocks</text>
+<text x="36" y="141" font-size="16" font-weight="400" fill="#b1c9da">Pending limit × width</text>
+<text x="268" y="141" font-size="16" font-weight="400" fill="#67e1c2">Total clocks to result</text>
+<text x="645" y="141" font-size="16" font-weight="400" fill="#ffbc77">To idle</text>
+<text x="773" y="141" font-size="16" font-weight="400" fill="#b1c9da">Max age</text>
+<text x="36" y="184" font-size="21" font-weight="700" fill="#f1f6fa">1   ×   1</text>
+<rect x="222" y="169" width="302.89" height="16" fill="#ffbc77"/>
+<rect x="222" y="169" width="300.44" height="16" fill="#67e1c2"/>
+<text x="540" y="184" font-size="19" font-weight="400" fill="#67e1c2">330,488</text>
+<text x="645" y="184" font-size="19" font-weight="400" fill="#ffbc77">333,184</text>
+<text x="773" y="184" font-size="18" font-weight="400" fill="#f1f6fa">4 clocks</text>
+<text x="36" y="247" font-size="21" font-weight="700" fill="#f1f6fa">2   ×   1</text>
+<rect x="222" y="232" width="292.15" height="16" fill="#ffbc77"/>
+<rect x="222" y="232" width="284.36" height="16" fill="#67e1c2"/>
+<text x="540" y="247" font-size="19" font-weight="400" fill="#67e1c2">312,800</text>
+<text x="645" y="247" font-size="19" font-weight="400" fill="#ffbc77">321,360</text>
+<text x="773" y="247" font-size="18" font-weight="400" fill="#f1f6fa">8 clocks</text>
+<text x="36" y="310" font-size="21" font-weight="700" fill="#f1f6fa">2   ×   2</text>
+<rect x="222" y="295" width="243.05" height="16" fill="#ffbc77"/>
+<rect x="222" y="295" width="241.10" height="16" fill="#67e1c2"/>
+<text x="540" y="310" font-size="19" font-weight="400" fill="#67e1c2">265,212</text>
+<text x="645" y="310" font-size="19" font-weight="400" fill="#ffbc77">267,360</text>
+<text x="773" y="310" font-size="18" font-weight="400" fill="#f1f6fa">4 clocks</text>
+<text x="36" y="377" font-size="21" font-weight="700" fill="#67e1c2">At limit two, doubling return width cut result clocks by 15.21%.</text>
+<text x="36" y="418" font-size="16" font-weight="400" fill="#b1c9da">Bars start at zero. Amber marks the drain after publication. Synthetic C++ simulation.</text>
+</g></svg>

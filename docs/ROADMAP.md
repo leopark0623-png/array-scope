@@ -354,7 +354,11 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Registered issue credits](RETURN_CREDITS.md) add 16.82% to total result cycles with one queue entry and 0.48% with two in the matched grid. The [viewer](../elastic.html#credits) shows a reset crossing, a reversal and the last credit arriving after publication.
 
-Next, decouple the return path from receiver READY. Model finite return storage and a temporarily blocked credit sink. Specify when the memory port must stop releasing entries. Verify simultaneous dequeue and refill, two consecutive resets, long stalls and recovery. Compare credit batching against one return per edge at equal storage. Track peak debt, first progress and final drain under an explicit fairness bound.
+## Verified milestone — bounded credit returns
+
+[Return backpressure](CREDIT_SINK.md) separates storage from service width. Two credits per grant at fixed capacity saved 15.21% of aggregate result clocks in the direct queue. Preserve the [six trace pairs](../credit-sink.html), especially the 195-to-196 ID conflict and the reversal under a fixed slow read.
+
+Next, minimize the ID conflict while preserving the first differing issue, valid reset and stall constraints, equal products and the delayed result. Replay each candidate with a fixed delay window and a fixed read ordinal. Keep both original traces for comparison.
 
 ## Next experiment — hardware comparison and capture quality
 

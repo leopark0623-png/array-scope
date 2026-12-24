@@ -372,6 +372,10 @@ class Stream {
     // Memory survives a consumer reset. A completed request keeps its
     // entry until its original reply transfers, even if it was cancelled.
     int return_delay=-1, available_credits=0, returning=0, arrived=0;
+    // The sink samples an accumulated count on enabled edges. New
+    // releases cannot spend bandwidth until the following clock.
+    int debt_limit=1, refund_width=1;
+    std::string refund_enable="1";
     int charged_entries() const {
         return int(memory.size()) + int(combined_limit && parked.valid());
     }
@@ -382,8 +386,8 @@ class Stream {
     void release_credit() {
         if (return_delay<0) return;
         if (return_delay) {
-            if (returning) throw std::logic_error("duplicate credit release");
-            returning=1;
+            if (returning>=debt_limit) throw std::logic_error("credit return overflow");
+            ++returning;
         } else {
             ++available_credits;
             ++arrived;
@@ -392,7 +396,7 @@ class Stream {
     void report_balance() const {
         if (return_delay<0) return;
         const int used=charged_entries();
-        if (available_credits<0 || arrived>1 || used+available_credits+returning!=queue_depth)
+        if (available_credits<0 || arrived>refund_width || used+available_credits+returning!=queue_depth)
             throw std::logic_error("issue credit imbalance");
         if (observer) observer->balance(used,available_credits,returning,arrived);
     }
@@ -426,9 +430,10 @@ class Stream {
     void advance_link(int now) {
         if (!queue_depth) return;
         // A consumer reset cannot cancel an in-flight memory credit.
-        arrived=returning;
-        available_credits+=returning;
-        returning=0;
+        arrived=returning && refund_enable[now%refund_enable.size()]=='1'
+                ? std::min(returning,refund_width) : 0;
+        available_credits+=arrived;
+        returning-=arrived;
         // Overlap can book tomorrow's link on the final beat of today's
         // packet. Serial waits for a completely idle edge before granting.
         const int available=now+(timing==LinkTiming::overlap);
@@ -560,14 +565,21 @@ class Stream {
         const bool full=parked.valid();
         // A full stage drives the port for the entire edge. A replacement
         // can enter on the drain edge but cannot also reach the receiver.
-        const bool consumed=arbitrate_wire(now,draining,full ? &parked :
-                                                      (available ? &*it : nullptr));
+        // Reserve space before offering a packet that could release a
+        // credit. A held offer cannot lose its space to another original.
+        // An uncapped parked packet paid on entry and can drain freely.
+        const bool room=returning<debt_limit;
+        const Packet* offer=full ? &parked : (available ? &*it : nullptr);
+        if (!room && (!full || combined_limit)) offer=nullptr;
+        const bool consumed=arbitrate_wire(now,draining,offer);
         // A charged stage keeps its credit until the receiver takes
         // the original. A simultaneous refill already owns its credit.
         if (combined_limit && consumed) release_credit();
         if (full && !consumed) return;
         if (full) parked=Packet{};
         if (!available || (!elastic && !consumed)) return;
+        // A capped stage can accept privately even while its output is gated.
+        if (!room && !combined_limit) return;
         if (elastic) {
             if (observer) {
                 Reply handoff{it->tag,it->slot,{},it->sequence};
@@ -1549,10 +1561,17 @@ public:
         timing=mode;
     }
 
-    void feedback(int latency) {
+    void feedback(int latency, int capacity=1, int width=1, const std::string& enable="1") {
         if (s.cycles || return_delay>=0 || !queue_depth || latency<0 || latency>1 ||
+            capacity<1 || capacity>queue_depth || width<1 || width>capacity ||
+            enable.size()>64 || enable.find_first_not_of("01")!=std::string::npos ||
+            enable.find('1')==std::string::npos ||
+            (!latency && (capacity!=1 || enable!="1")) ||
             !arms_on_transfer(pair_replay.sharing))
             throw std::invalid_argument("invalid issue credit feedback");
+        debt_limit=capacity;
+        refund_width=width;
+        refund_enable=enable;
         return_delay=latency;
         available_credits=queue_depth;
     }

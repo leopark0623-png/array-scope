@@ -11,6 +11,11 @@ def check_returns(case, events):
                    else ('take','drop'))
     owners = set()
     available = case.depth
+    # Reserve the earliest future sink slot for each individual release.
+    # This predicts arrivals without stepping a hardware debt counter.
+    limit,width,enable = case.sink or (1,1,'1')
+    bookings = Counter()
+    bound = len(enable)*((limit+width-1)//width)
     due = 0
     stats = Counter()
     issue = release = sample = None
@@ -46,12 +51,30 @@ def check_returns(case, events):
                 need(release in owners, 'unowned release')
                 owners.remove(release)
                 stats['releases'] += 1
-            arrived = due + int(bool(release) and not case.feedback)
-            due = int(bool(release) and case.feedback)
+            arrived = bookings.pop(t,0)
+            if release and case.feedback:
+                need(due-arrived<limit, f'credit storage overflow at {t}')
+                slot = t+1
+                while enable[slot%len(enable)]!='1' or bookings[slot]>=width:
+                    slot += 1
+                    need(slot-t<=bound, 'credit fairness bound exceeded')
+                bookings[slot] += 1
+                if case.sink:
+                    stats['max_age'] = max(stats['max_age'],slot-t)
+                    stats['refill'] += int(due==limit and arrived>0)
+                    stats['first_delay'] = stats.get('first_delay',slot-t)
+            elif release:
+                arrived = 1
+            due = sum(bookings.values())
+            if case.sink:
+                stats['peak'] = max(stats['peak'],due)
+                stats['batches'] += int(arrived>1)
+                stats['full'] += int(due==limit)
+                stats['debt_edges'] += due
             available += arrived
             if blocked:
                 need(not available and not issue, 'false queue stall')
-                stats['hidden_wait'] += due
+                stats['hidden_wait'] += int(due>0)
             if issue:
                 need(available>0 and issue not in owners, 'invalid reservation')
                 available -= 1
@@ -60,7 +83,7 @@ def check_returns(case, events):
             need(sum(sample[:3])==case.depth, f'credit conservation at {t}')
             need(sample==(len(owners),available,due,arrived), f'credit timing at {t}')
             stats['reset_arrival'] += arrived * (op=='reset')
-            stats['overlap'] += arrived * due
+            stats['overlap'] += int(bool(arrived and release and case.feedback))
             stats['tail_arrival'] += arrived * (op=='tail')
             stats['arrivals'] += arrived
             issue = release = sample = None

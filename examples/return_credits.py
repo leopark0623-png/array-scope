@@ -25,8 +25,9 @@ def variants(c):
                 yield ('capped',d,delay),replace(stage,combined=True)
 
 
-def run_group(c,packed,binary=WATCH):
-    jobs = dict(variants(c))
+def run_group(c,packed,binary=WATCH,jobs=None):
+    if jobs is None:
+        jobs = dict(variants(c))
     cmd = '--packed' if packed else '--sideband'
     out,pins = batch_run(binary,list(jobs.values()),cmd,'--slow-read','0')
     empty,*samples = pins.split(HEADER+'\n')
@@ -46,9 +47,9 @@ def run_group(c,packed,binary=WATCH):
         metrics[key] = dict(clocks=report['publication'],tail=counts['tail'],
                             reuse=events.count('wait reuse'),queue=events.count('wait queue'),
                             edges=report['edges'],**check_returns(job,events))
-    for d in range(1,4):
-        for delay in (0,1):
-            compare_cap(traces['queue',d,delay],traces['capped',d,delay])
+    for kind,d,setting in jobs:
+        if kind=='capped':
+            compare_cap(traces['queue',d,setting],traces['capped',d,setting])
     return metrics
 
 

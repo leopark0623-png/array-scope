@@ -241,12 +241,23 @@ int main(int argc, char** argv) {
             }
             auto first=job(0,mesh,shape);
             std::vector<Problem> retries{job(1,mesh,shape),job(2,mesh,shape)};
+            int capacity=1, refunds=1;
+            std::string enable="1";
             if (shaped && !in.eof()) {
                 std::string key;
-                require(bool(in>>key) && key=="data");
-                read_problem(in,first);
-                for (auto& p : retries) read_problem(in,p);
-                in>>std::ws;
+                require(bool(in>>key));
+                if (key=="sink") {
+                    require(feedback==1 && bool(in>>capacity>>refunds>>enable));
+                    in>>std::ws;
+                    key.clear();
+                    if (!in.eof()) require(bool(in>>key));
+                }
+                if (!key.empty()) {
+                    require(key=="data");
+                    read_problem(in,first);
+                    for (auto& p : retries) read_problem(in,p);
+                    in>>std::ws;
+                }
             }
             require(policy=="cyclic" || policy=="whole" || policy=="pool");
             require(pattern=="single" || pattern=="double");
@@ -307,8 +318,8 @@ int main(int argc, char** argv) {
             }
             if (feedback>=0) {
                 require(shaped);
-                watched.feedback(feedback);
-                bare.feedback(feedback);
+                watched.feedback(feedback,capacity,refunds,enable);
+                bare.feedback(feedback,capacity,refunds,enable);
             }
             watched.observe_wire(writer);
             Matrix out;

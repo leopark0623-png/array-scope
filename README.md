@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can faster credit returns delay a result?
+
+With two pending credits and one grant every four clocks, accepting two credits per grant cut total result clocks by **15.21%** across 3,072 matched simulations. A separate busy-ID case slipped from **195 to 196** clocks. Both versions became idle at 196. Step through the last read to see why.
+
+[Read the experiment](docs/CREDIT_SINK.md) · [Replay six pairs offline](credit-sink.html) · [See the comparison](examples/credit_sink.svg)
+
 ## When can the next read start?
 
 An empty queue entry can still look busy to the issuer. Registering the return signal added **16.82%** to total simulated result clocks with one read entry and **0.48%** with two, across 768 matched inputs per depth. The model keeps the matrix result and the time to drain the port separate.
@@ -563,6 +569,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Return stalls](tests/test_credit_sink.py) cover grant phase, finite storage, consecutive resets and lost credits. Run `make credit-sink` to reproduce the [sweep](examples/credit_sink.py) and check the offline replay.
 - [Credit returns](tests/test_return_credits.py) exercise reset crossings, duplicate releases, same-edge reservations and delayed quiescence. Run `make return-credits` to check the [matched sweep](examples/return_credits.py) and playback.
 - [Capacity controls](tests/test_capacity.py) isolate admission and tag priority. Run `make capacity` to check the [matched grid](examples/capacity.py), chart and extended playback.
 - [Response stage tests](tests/test_elastic.py) exercise reset retention, drain and replacement, signed bytes and ID lifetime. Run `make elastic` for the [matched sweep](examples/elastic.py) and [viewer checks](tests/elastic.cjs).
