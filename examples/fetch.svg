@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" role="img" aria-labelledby="title desc">
+<title id="title">A later memory reply can let the next job finish earlier</title>
+<desc id="desc">At delays 6 and 11, a spill takes a descriptor return slot. Recovery takes 18 clocks there and 17 elsewhere across the first 16 delays. Waiting for the spill before setup takes 18 to 32 clocks.</desc>
+<rect width="960" height="470" rx="14" fill="#102036"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f2f6fc">
+<text x="36" y="45" font-size="25" font-weight="bold">A later reply can let the next job finish earlier</text>
+<text x="37" y="77" font-size="16" fill="#becde1">Reset at clock 17   /   4-clock configuration latency   /   One shared response port</text>
+<g font-size="15"><text x="38" y="123">Recovery clocks</text>
+<path d="M290 118h30" stroke="#9dbbf9" stroke-width="4"/><text x="332" y="123">Drain first</text>
+<path d="M471 118h30" stroke="#59dfc3" stroke-width="4"/><text x="513" y="123">Overlap</text>
+<circle cx="667" cy="118" r="6" fill="#ffce75"/><text x="683" y="123">Contested response</text>
+<path d="M75 350H914" stroke="#415873"/><text x="60" y="355" text-anchor="end">17</text>
+<path d="M75 314H914" stroke="#415873"/><text x="60" y="319" text-anchor="end">20</text>
+<path d="M75 266H914" stroke="#415873"/><text x="60" y="271" text-anchor="end">24</text>
+<path d="M75 218H914" stroke="#415873"/><text x="60" y="223" text-anchor="end">28</text>
+<path d="M75 170H914" stroke="#415873"/><text x="60" y="175" text-anchor="end">32</text>
+<polyline points="92,338 145,338 198,326 251,314 304,302 357,290 410,278 463,266 516,254 569,242 622,230 675,218 728,206 781,194 834,182 887,170" fill="none" stroke="#9dbbf9" stroke-width="3"/>
+<circle cx="92" cy="338" r="4" fill="#9dbbf9"/>
+<circle cx="145" cy="338" r="4" fill="#9dbbf9"/>
+<circle cx="198" cy="326" r="4" fill="#9dbbf9"/>
+<circle cx="251" cy="314" r="4" fill="#9dbbf9"/>
+<circle cx="304" cy="302" r="4" fill="#9dbbf9"/>
+<circle cx="357" cy="290" r="4" fill="#9dbbf9"/>
+<circle cx="410" cy="278" r="4" fill="#9dbbf9"/>
+<circle cx="463" cy="266" r="4" fill="#9dbbf9"/>
+<circle cx="516" cy="254" r="4" fill="#9dbbf9"/>
+<circle cx="569" cy="242" r="4" fill="#9dbbf9"/>
+<circle cx="622" cy="230" r="4" fill="#9dbbf9"/>
+<circle cx="675" cy="218" r="4" fill="#9dbbf9"/>
+<circle cx="728" cy="206" r="4" fill="#9dbbf9"/>
+<circle cx="781" cy="194" r="4" fill="#9dbbf9"/>
+<circle cx="834" cy="182" r="4" fill="#9dbbf9"/>
+<circle cx="887" cy="170" r="4" fill="#9dbbf9"/>
+<polyline points="92,350 145,350 198,350 251,350 304,350 357,338 410,350 463,350 516,350 569,350 622,338 675,350 728,350 781,350 834,350 887,350" fill="none" stroke="#59dfc3" stroke-width="3"/>
+<circle cx="92" cy="350" r="4" fill="#59dfc3"/>
+<text x="92" y="384" text-anchor="middle" fill="#59dfc3">1</text>
+<circle cx="145" cy="350" r="4" fill="#59dfc3"/>
+<text x="145" y="384" text-anchor="middle" fill="#59dfc3">2</text>
+<circle cx="198" cy="350" r="4" fill="#59dfc3"/>
+<text x="198" y="384" text-anchor="middle" fill="#59dfc3">3</text>
+<circle cx="251" cy="350" r="4" fill="#59dfc3"/>
+<text x="251" y="384" text-anchor="middle" fill="#59dfc3">4</text>
+<circle cx="304" cy="350" r="4" fill="#59dfc3"/>
+<text x="304" y="384" text-anchor="middle" fill="#59dfc3">5</text>
+<circle cx="357" cy="338" r="7" fill="#ffce75"/>
+<text x="357" y="384" text-anchor="middle" fill="#ffce75">6</text>
+<text x="357" y="318" text-anchor="middle" fill="#ffce75">18</text>
+<circle cx="410" cy="350" r="4" fill="#59dfc3"/>
+<text x="410" y="384" text-anchor="middle" fill="#59dfc3">7</text>
+<circle cx="463" cy="350" r="4" fill="#59dfc3"/>
+<text x="463" y="384" text-anchor="middle" fill="#59dfc3">8</text>
+<circle cx="516" cy="350" r="4" fill="#59dfc3"/>
+<text x="516" y="384" text-anchor="middle" fill="#59dfc3">9</text>
+<circle cx="569" cy="350" r="4" fill="#59dfc3"/>
+<text x="569" y="384" text-anchor="middle" fill="#59dfc3">10</text>
+<circle cx="622" cy="338" r="7" fill="#ffce75"/>
+<text x="622" y="384" text-anchor="middle" fill="#ffce75">11</text>
+<text x="622" y="318" text-anchor="middle" fill="#ffce75">18</text>
+<circle cx="675" cy="350" r="4" fill="#59dfc3"/>
+<text x="675" y="384" text-anchor="middle" fill="#59dfc3">12</text>
+<circle cx="728" cy="350" r="4" fill="#59dfc3"/>
+<text x="728" y="384" text-anchor="middle" fill="#59dfc3">13</text>
+<circle cx="781" cy="350" r="4" fill="#59dfc3"/>
+<text x="781" y="384" text-anchor="middle" fill="#59dfc3">14</text>
+<circle cx="834" cy="350" r="4" fill="#59dfc3"/>
+<text x="834" y="384" text-anchor="middle" fill="#59dfc3">15</text>
+<circle cx="887" cy="350" r="4" fill="#59dfc3"/>
+<text x="887" y="384" text-anchor="middle" fill="#59dfc3">16</text>
+<text x="490" y="417" text-anchor="middle">Old write latency (clocks)</text>
+<text x="37" y="451" fill="#becde1">Synthetic C++ traces   /   At delays 5, 6 and 7 the overlap path takes 17, 18 and 17 clocks.</text>
+</g></g></svg>

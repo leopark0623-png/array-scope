@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a later memory reply help?
+
+The [shared response experiment](docs/FETCH.md) shows why a 17-clock deadline holds at write delays of 5 and 7 but fails at 6. A faulty controller returns the correct product one clock early by accepting two responses on one port. Run `make fetch-check` to reproduce the failure and [compare both scheduling policies](examples/fetch.svg).
+
 ## What do three setup clocks cost?
 
 In the [descriptor timing lab](docs/DESCRIPTOR.md), two configuration reads and one activation push the first offer from clock 6 to 9. A periodic receiver then publishes at **16 instead of 8**. Shift its grant by one clock and both paths finish at 9. Open [descriptor.html](descriptor.html) from the ZIP to change the reset, read and receiver phases. Run `make descriptor-check` to verify the 64 pairs.

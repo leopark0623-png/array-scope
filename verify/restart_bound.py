@@ -8,7 +8,7 @@ def gap(mask):
     return 1+max(map(len,(mask+mask).split('1')))
 
 
-def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False):
+def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, fetch=None):
     """Clocks strictly after the last sampled X through V, both policies.
 
     Assume every partial sum spills, no forwarding and no concurrency credit.
@@ -34,6 +34,10 @@ def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False):
         cost['install'] = beats
     if descriptor:
         cost['descriptor'] = 2*read+1
+    if fetch is not None:
+        if not descriptor or type(fetch) is not int or not 1<=fetch<=64:
+            raise ValueError('invalid descriptor delay')
+        cost['fetch_returns'] = 3*(fetch+gap(ack)-1)
     return cost
 
 
@@ -88,7 +92,7 @@ def _carry(events, returns, spill, panel):
 
 
 def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None,
-                lane=None, events=(), returns=(), descriptor=False):
+                lane=None, events=(), returns=(), descriptor=False, fetch=None, overlap=False):
     """Bound clocks from immediately after X through V, or from power-on.
 
     Provide only the audited prefix (including X), its spill receipts, the
@@ -118,14 +122,56 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
             t = ack(max(t, release))
         return t
 
-    end = drain(old_s + old_p if lane else old_s, spill[2])
-    if panel and not lane:
-        end = max(end, drain(old_p, panel[2]))
+    reserved = set()
+    fence = start
+    if fetch is not None:
+        if not descriptor or type(fetch) is not int or not 1<=fetch<=64:
+            raise ValueError('invalid descriptor delay')
+        # A reset cannot erase the physical request. A discarded return
+        # consumes the same service slot as a live one.
+        due = None
+        for t,e in enumerate(events):
+            if e[0]=='L' and e[4]:
+                if due is not None:
+                    raise ValueError('descriptor slot reused')
+                due = t+fetch
+            if e[0] in ('U','O') and e[4]:
+                if due is None or t<due:
+                    raise ValueError('unexpected descriptor return')
+                due = None
+    def reply(release):
+        t = spill[2](release)
+        while t-1 in reserved:
+            t = spill[2](t)
+        return t
+
+    if fetch is not None and overlap and not old_p:
+        # With no residual panel, only old spills can take a slot away
+        # from a descriptor. Reserve them at their absolute grant dates.
+        cursor = start
+        for release in sorted(old_s):
+            cursor = spill[2](max(cursor, release))
+            reserved.add(cursor-1)
+        end = start if due is None else reply(max(start,due))
+    else:
+        if fetch is not None and due is not None:
+            old_s.append(due)
+        end = drain(old_s + old_p if lane else old_s, spill[2])
+        if panel and not lane:
+            end = max(end, drain(old_p, panel[2]))
 
     if descriptor:
-        # Postpone setup until all residual traffic retires. A later start
-        # cannot move either grant or the activation edge earlier.
-        end = read(read(end)) + 1
+        for _ in range(2):
+            end = read(end)
+            if fetch is not None:
+                end = reply(end-1+fetch)
+        end += 1
+        if reserved:
+            fence = max(reserved)+1
+            # A single pass with direct reads cannot use the response
+            # lane again before publication. Only that fence needs to wait.
+            if panel or d<k:
+                end = max(end,fence)
 
     slots = spill[0] + (panel[0] if panel else 0)
     room = scratch - 8*slots - d*(m+n)*(2 if refill == 'ping' and d < k else 1)
@@ -180,4 +226,4 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
                           for i,t in states.items()}
             else:
                 states = {i: t+1 for i,t in states.items()}
-    return publish(max(states.values())) - start
+    return publish(max(fence,max(states.values()))) - start

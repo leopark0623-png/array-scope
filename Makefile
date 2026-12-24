@@ -289,7 +289,12 @@ descriptor-check: build/split-k
 	$(PYTHON) -B -m unittest discover -s tests -p test_descriptor.py
 	node tests/descriptor.cjs
 
-check: test descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: fetch-check
+fetch-check: build/split-k
+	$(PYTHON) -B examples/fetch.py --check
+	$(PYTHON) -B -m unittest discover -s tests -p test_fetch.py
+
+check: test fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

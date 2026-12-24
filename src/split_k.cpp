@@ -95,6 +95,40 @@ struct Clock {
     }
 };
 
+// One descriptor request slot, external to matrix scratch. The slot
+// survives Restart. Its caller's local shadow does not.
+struct Fetch {
+    int delay, owner=-1, pos=0, due=0, dropped=0;
+    std::array<int,2> data{};
+
+    void receive(Clock& clk) {
+        while (owner>=0) {
+            clk.check_reset();
+            const bool stale=owner!=clk.restarts;
+            const bool valid=clk.cycle>=due;
+            const bool take=valid && clk.port.posted.descriptor_grant(clk.cycle);
+            clk.log(stale?'O':'U',owner,pos,8,take,valid?data[0]:0,valid?data[1]:0);
+            if (take) {
+                dropped+=stale;
+                owner=-1;
+            } else ++clk.waits;
+        }
+    }
+
+    std::array<int,2> read(Clock& clk, int offset, int x, int y) {
+        if (owner>=0) throw std::logic_error("descriptor slot still occupied");
+        clk.issue('L',clk.restarts,offset,8,delay?0:x,delay?0:y);
+        data={x,y};
+        if (delay) {
+            owner=clk.restarts;
+            pos=offset;
+            due=clk.cycle-1+delay;
+            receive(clk);
+        }
+        return data;
+    }
+};
+
 // The next pass may have a shorter row stride. Use the old stride for
 // liveness and the new stride only to address immutable backing memory.
 enum class Mode { serial, shared, dual, a_first, ping };
@@ -226,7 +260,11 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 } // namespace
 
 int main(int argc, char** argv) try {
+    const bool timed=argc>=3 && std::string(argv[argc-2])=="--fetch";
+    Fetch fetch{timed ? QueueConfig::positive(argv[argc-1],64) : 0};
+    if (timed) argc-=2;
     const bool descriptor=argc>=2 && std::string(argv[argc-1])=="--descriptor";
+    if (timed && !descriptor) throw std::invalid_argument("--fetch requires --descriptor");
     if (descriptor) --argc;
     const bool reshape=argc>=4 && std::string(argv[argc-3])=="--reshape";
     if (descriptor && !reshape) throw std::invalid_argument("--descriptor requires --reshape");
@@ -319,6 +357,7 @@ int main(int argc, char** argv) try {
         try {
             // Draining a blocking request can itself be interrupted.
             clk.port.begin(clk);
+            fetch.receive(clk);  // discard any cancelled response before slot reuse
             if (drain) clk.port.posted.finish(clk);
             const int owner=replace ? clk.restarts : 0;
             if (descriptor) {
@@ -326,10 +365,9 @@ int main(int argc, char** argv) try {
                 // Restart unwinds the shadow, leaving the old selection idle.
                 const auto& record=jobs.at(owner);
                 const int depth=layouts.at(owner).depth;
-                clk.issue('L',owner,0,8,record.m,record.k);
-                const int rows=record.m, inner=record.k;
-                clk.issue('L',owner,8,8,record.n,depth);
-                const Layout shadow=plan(rows,inner,record.n,depth);
+                const auto [rows,inner]=fetch.read(clk,0,record.m,record.k);
+                const auto [cols,pass]=fetch.read(clk,8,record.n,depth);
+                const Layout shadow=plan(rows,inner,cols,pass);
                 clk.check_reset();
                 clk.log('I',owner,active.generation,0,true,shadow.kept,shadow.scratch);
                 active={owner,shadow};
@@ -359,6 +397,7 @@ int main(int argc, char** argv) try {
     }
     std::cout << ']';
     const auto& final_layout=active.layout;
+    if (timed) std::cout << ",\"stale_fetch\":" << fetch.dropped;
     if (descriptor)
         std::cout << ",\"descriptor_bytes\":" << clk.bytes['L']
                   << ",\"aborted_bytes\":" << clk.bytes['L']-16*activations

@@ -56,14 +56,14 @@ def chart(rows):
     return '\n'.join(parts)+'\n'
 
 
-def sweep(binary=BINARY, descriptor=False):
+def sweep(binary=BINARY, descriptor=False, fetch=None):
     """Exhaust all serving 2-bit masks on five ports within a small domain."""
     total = exact = stale = mixed = hits = 0
     for read, write, step, ack, ready in product(('01','10','11'), repeat=5):
         for queued in (False, True):
             args = ([[2,3,1]], [[5,6],[7,8],[1,1]], 1,
                     35 if queued else 19, (read,write,step))
-            opts = dict(descriptor=descriptor,reset=(999,), posted=('address',2,(9,1,4),ack),
+            opts = dict(descriptor=descriptor,fetch=fetch,reset=(999,), posted=('address',2,(9,1,4),ack),
                         replace=('overlap',ready,[([[4,-1,2]], [[3],[2],[5]])],[1]))
             if queued:
                 opts.update(queue=(2,(4,2),ack), refill='shared', lane='rr')
@@ -95,6 +95,7 @@ if __name__ == '__main__':
     parser.add_argument('--binary', type=Path, default=BINARY)
     parser.add_argument('--sweep', action='store_true')
     parser.add_argument('--descriptor', action='store_true', help='charge setup in the sweep only')
+    parser.add_argument('--fetch', type=int, help='descriptor response delay in the sweep')
     parser.add_argument('--refresh', action='store_true', help='rewrite the tracked figure')
     args = parser.parse_args()
     rows = list(empty_queue(args.binary))
@@ -107,4 +108,4 @@ if __name__ == '__main__':
     for edge, carried, naive, row in rows:
         print(f'{edge:5} {carried:8} {naive:6} {row.observed:9} {row.phase:6} {row.coarse:7}')
     if args.sweep:
-        sweep(args.binary,args.descriptor)
+        sweep(args.binary,args.descriptor,args.fetch)

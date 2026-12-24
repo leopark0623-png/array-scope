@@ -8,7 +8,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from examples.reshape import BINARY, checked_bounds
 
 
-def stress(binary, seed, descriptor=False):
+def stress(binary, seed, descriptor=False, fetch=None):
+    stale_fetch = conflicts = 0
     loaded = aborted = activated = 0
     rng = Random(seed)
     count = clocks = switches = old = staged = collisions = 0
@@ -40,13 +41,17 @@ def stress(binary, seed, descriptor=False):
         edges = (t,t+1,u,u+rng.randint(1,100))
         for policy in ('address','global','forward','retain'):
             for mode in ('drain','overlap'):
-                opts = dict(descriptor=descriptor,reset=edges,posted=(policy,s,delays,masks[3]),lane=lane,
+                opts = dict(descriptor=descriptor,fetch=fetch,reset=edges,posted=(policy,s,delays,masks[3]),lane=lane,
                             queue=queue,refill=refill,replace=(mode,masks[4],jobs[1:],depths[1:]))
                 try:
                     j,result = checked_bounds(args,opts,binary)
                 except Exception:
                     print('seed, case, arguments, options',seed,case,args,opts)
                     raise
+                if fetch:
+                    stale_fetch += j['stale_fetch']
+                    conflicts += sum(j['events'][r[0]][0] in ('U','O') and
+                                     j['events'][r[0]][5]>0 for r in j['returns'])
                 loaded += j.get('descriptor_bytes',0)
                 aborted += j.get('aborted_bytes',0)
                 activated += j.get('activations',0)
@@ -60,6 +65,8 @@ def stress(binary, seed, descriptor=False):
                 tight += result.observed == result.phase
                 phase_sum += result.phase
                 coarse_sum += result.coarse
+    if fetch:
+        print(stale_fetch,'discarded responses',conflicts,'spill wins against valid descriptors')
     if descriptor:
         print(loaded,'descriptor bytes',aborted,'aborted bytes',activated,'activations')
     print(count,'runs',clocks,'clocks',switches,'switches',old,'stale returns',
@@ -72,4 +79,5 @@ if __name__=='__main__':
     parser.add_argument('--binary',type=Path,default=BINARY)
     parser.add_argument('--seed',type=int,default=109)
     parser.add_argument("--descriptor",action="store_true")
+    parser.add_argument('--fetch',type=int,choices=range(1,65))
     stress(**vars(parser.parse_args()))

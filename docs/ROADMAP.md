@@ -416,7 +416,9 @@ The [phase-aware bound](DEADLINE.md) now uses outstanding response deadlines, ab
 
 [Descriptor timing](DESCRIPTOR.md) covers two read grants and atomic activation, including cancellation of a fully loaded shadow. Keep the 8 versus 16 example, all 64 paired captures and the interrupt tests. Both recovery bounds include explicit setup when selected.
 
-Next, separate descriptor requests from their responses. Start with one outstanding beat, specify how late configuration data is discarded on repeated resets and compare draining with tagged delivery. Check for contention on the shared response lane and update both bounds before claiming recovery guarantees for this extension.
+[Delayed descriptor replies](FETCH.md) share a response port with posted spills. Preserve the 5/6/7 latency inversion, the double-grant mutation at clock 22 and the 256-reset slot lifetime. The one-entry controller drains cancelled replies before reuse. The phase bound can reserve spill slots during setup.
+
+Next, compare this one-entry design with two physical tags. Permit a replacement request while the cancelled tag is live. Forbid tag reuse through its retirement edge, check reordered replies across repeated resets and quantify when added storage saves time. Revisit arbitration and the bound if a late reply can reach the panel window.
 
 ## Next experiment — hardware comparison and capture quality
 

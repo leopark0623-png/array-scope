@@ -54,4 +54,4 @@ The first command checks the embedded traces, SVG, boundary cases and viewer log
 | 111 | 2,048 | 1,291,899 | 6,709 | 2,584 | 172 |
 | 112 | 2,048 | 1,464,797 | 6,744 | 2,792 | 228 |
 
-These are finite software checks with synthetic data. Descriptor payload storage is 16 bytes per record outside matrix scratch. The model omits physical register cost, addresses, delayed descriptor responses, host transport and clock frequency. It does not establish RTL equivalence, area or hardware performance.
+These are finite software checks with synthetic data. Descriptor payload storage is 16 bytes per record outside matrix scratch. These examples use same-edge responses. The [delayed response experiment](FETCH.md) adds a shared return port. Physical register cost, addresses, host transport and clock frequency remain outside the model. It does not establish RTL equivalence, area or hardware performance.

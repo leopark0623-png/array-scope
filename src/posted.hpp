@@ -93,6 +93,14 @@ public:
         return ready && input;
     }
 
+    // Setup runs outside panel windows. An already due spill has
+    // priority on each enabled edge, even if its owner was cancelled.
+    bool descriptor_grant(int t) {
+        auto it=earliest();
+        return cfg.ready.at(t%cfg.ready.size())=='1' &&
+               (it==pending.end() || it->due>t);
+    }
+
     void capture(bool value) { trace=value; }
     int bytes() const { return 8*cfg.slots; }
 

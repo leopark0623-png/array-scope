@@ -48,7 +48,7 @@ def dimensions(jobs, depth, replace):
         yield m,k,n,d
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None):
     shape = (len(a), len(b), len(b[0]))
     edges = schedule(reset)
     clocks = ','.join(map(str,edges)) or '-1'
@@ -75,15 +75,19 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args += ['--reshape' if reshape else '--replace',*replace[:2]]
     if descriptor:
         args.append('--descriptor')
+    if fetch is not None:
+        args.extend(['--fetch',str(fetch)])
     raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None):
     edges = schedule(reset)
     jobs = workloads(a,b,edges,posted,replace)
     if descriptor and (not replace or len(replace)!=4):
         raise ValueError('descriptor needs reshape records')
+    if fetch is not None and (not descriptor or type(fetch) is not int or not 1<=fetch<=64):
+        raise ValueError('invalid descriptor delay')
     blocked = frozenset(edges)
 
     def next_reset(t):
@@ -192,11 +196,47 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         resets += 1
         return True
 
+    outstanding = None
+    dropped = 0
+
+    def deliver(stale):
+        # Find the first enabled slot not already allocated by the spill
+        # calendar. A reset clips this search without deleting the request.
+        nonlocal now, waits, resets, outstanding, dropped
+        source,pos,due,x,y = outstanding
+        pulse = next_reset(now)
+        candidate = max(now,due)
+        while candidate<pulse:
+            candidate += port.phase[candidate%len(port.phase)]
+            if candidate>=pulse:
+                break
+            port.before(candidate+1)
+            if port.lane<=candidate:
+                break
+            candidate += 1
+        stop = min(candidate,pulse)
+        waits += stop-now
+        if trace:
+            events.extend(['O' if stale else 'U',source,pos,8,int(t==candidate),
+                           x if t>=due else 0,y if t>=due else 0]
+                          for t in range(now,stop+int(stop<pulse)))
+        now = stop+1
+        if stop==pulse:
+            if trace:
+                events.append(['X',0,0,0,1,0,0])
+            resets += 1
+            return False
+        dropped += stale
+        outstanding = None
+        return True
+
     active = -1
     transferred = activated = 0
     traffic = dict.fromkeys('ABRWC', 0)
     while True:
         if spill and policy=='drain' and barrier():
+            continue
+        if outstanding and not deliver(True):
             continue
         if replace and replace[0]=='drain' and drain_posted():
             continue
@@ -204,7 +244,35 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         owner = bisect_left(edges,now) if replace else 0
         a,b = jobs[owner]
         m,k,n,depth,space,kept,pairs = layouts[owner]
-        if descriptor:
+        if fetch is not None:
+            for pos,x,y in ((0,m,k),(8,n,depth)):
+                grant = now + delays['A'][now%len(read)]
+                pulse = next_reset(now)
+                stop = min(grant,pulse)
+                waits += stop-now
+                if trace:
+                    events.extend(['L',owner,pos,8,int(t==grant),0,0]
+                                  for t in range(now,stop+int(stop<pulse)))
+                now = stop+1
+                if stop==pulse:
+                    if trace:
+                        events.append(['X',0,0,0,1,0,0])
+                    resets += 1
+                    break
+                transferred += 8
+                outstanding = owner,pos,grant+fetch,x,y
+                if not deliver(False):
+                    break
+            if resets!=owner:
+                continue
+            if now in blocked:
+                if trace:
+                    events.append(['X',0,0,0,1,0,0])
+                now += 1
+                resets += 1
+                continue
+            now += 1
+        elif descriptor:
             # Compute both grant dates before clipping the interval at X.
             first = now + delays['A'][now % len(read)]
             second = first+1 + delays['A'][(first+1) % len(read)]
@@ -223,6 +291,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                     events.append(['X',0,0,0,1,0,0])
                 resets += 1
                 continue
+        if descriptor:
             if trace:
                 events.append(['I',owner,active,0,1,kept,space])
             active = owner
@@ -368,6 +437,8 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
             extra.update(peak_scratch=max(x[4] for x in layouts),
                          staging=max(4*x[0]*x[2] for x in layouts))
         extra.update(commit=[owner,now-1],discarded_bytes=traffic['C']-4*m*n)
+    if fetch is not None:
+        extra.update(stale_fetch=dropped)
     if descriptor:
         extra.update(descriptor_bytes=transferred, activations=activated,
                      aborted_bytes=transferred-16*activated)
