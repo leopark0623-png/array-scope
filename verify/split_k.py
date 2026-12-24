@@ -7,18 +7,22 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/split-k'
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None):
     shape = (len(a), len(b), len(b[0]))
     tokens = [*shape, depth, budget, *masks, reset, int(trace)]
     tokens.extend(x for row in a + b for x in row)
-    raw = subprocess.check_output([binary], input=' '.join(map(str, tokens)), text=True, timeout=30)
+    raw = subprocess.check_output([binary] + (['--refill',refill] if refill else []), input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None):
     m, k, n = len(a), len(b), len(b[0])
     pairs = list(range(0, m*n, 2))
     space = depth*(m+n)
+    if refill=='ping' and k>depth:
+        space *= 2
+    if space>budget:
+        raise ValueError('insufficient scratch')
     kept = 0
     if k > depth:
         for j in pairs:
@@ -39,11 +43,15 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True):
         for start in range(0, k, depth):
             end = min(start+depth, k)
             size = end-start
-            for op, length in [('A', size*m), ('B', size*n)]:
-                for index in range(0, length, 8):
-                    yield op, start, index, min(length-index, 8), 0, 0
-            for step in range(size + m + n - 2):
-                yield 'T', start, step, 0, 0, 0
+            if not start or not refill:
+                for op, length in [('A', size*m), ('B', size*n)]:
+                    for index in range(0, length, 8):
+                        yield op, start, index, min(length-index, 8), 0, 0
+            if refill and end<k:
+                yield 'P', start, size, min(depth,k-end), 0, 0
+            else:
+                for step in range(size + m + n - 2):
+                    yield 'T', start, step, 0, 0, 0
             merged = dot(end)+[0] if trace else [0]*(m*n+1)
             for j in pairs:
                 width = min(m*n-j, 2)
@@ -62,6 +70,24 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True):
     traffic = dict.fromkeys('ABRWC', 0)
     while True:
         for op, base, pos, amount, x, y in commands():
+            if op=='P':
+                for event in window(m, n, base, pos, amount, refill, masks, now):
+                    if now==reset:
+                        if trace:
+                            events.append(['X',0,0,0,1,0,0])
+                        now += 1
+                        resets += 1
+                        break
+                    if trace:
+                        events.append(event)
+                    if event[-1]=='take':
+                        traffic[event[3]] += event[5]
+                    elif not event[6]:
+                        waits += 1
+                    now += 1
+                else:
+                    continue
+                break
             table = delays[op]
             grant = now + table[now % len(table)]
             restart = now <= reset <= grant
@@ -91,3 +117,44 @@ def compare(actual, reference):
     for key, value in reference.items():
         if actual[key] != value:
             raise ValueError(f'{key} differs')
+
+
+def window(m, n, base, depth, tail, mode, masks, clock):
+    """Consume physical bytes on the edges that inject them into the mesh."""
+    from collections import deque
+    read, _, enable = masks
+    pending = deque()
+    for side in ('AB' if mode=='a-first' else 'BA'):
+        length = tail*(m if side=='A' else n)
+        for pos in range(0,length,8):
+            pending.append((side,pos,min(8,length-pos)))
+    used = {'A':set(), 'B':set()}
+    steps = depth+m+n-2
+    step = 0
+    while pending or step<steps:
+        advance = step<steps and enable[clock%len(enable)]=='1'
+        ingress = {'A':[], 'B':[]}
+        if advance:
+            for row in range(m):
+                if 0<=step-row<depth:
+                    ingress['A'].append(row*depth+step-row)
+            for col in range(n):
+                if 0<=step-col<depth:
+                    ingress['B'].append((step-col)*n+col)
+        side, pos, count = pending[0] if pending else ('-',0,0)
+        if not pending:
+            state = 'done'
+        elif mode!='ping' and not used[side].issuperset(range(pos,pos+count)):
+            state = 'live'
+        elif mode=='shared' and ingress[side]:
+            state = 'port'
+        elif read[clock%len(read)]=='0':
+            state = 'wait'
+        else:
+            state = 'take'
+            pending.popleft()
+        yield ['P',base,step,side,pos,count,int(advance),state]
+        for key in used:
+            used[key].update(ingress[key])
+        clock += 1
+        step += int(advance)

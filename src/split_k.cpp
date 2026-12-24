@@ -37,15 +37,18 @@ struct Clock {
         ++cycle;
     }
 
+    void check_reset() {
+        if (cycle!=reset) return;
+        log('X',0,0,0,true,0,0);
+        ++restarts;
+        throw Restart{};
+    }
+
     // A transfer occupies the same slot with stable payload until accepted.
     void issue(char op, int offset, int pos, int amount, int x=0, int y=0) {
         const auto& ready = op=='T' ? enable : (op=='W'||op=='C') ? write : read;
         for (;;) {
-            if (cycle==reset) {
-                log('X',0,0,0,true,0,0);
-                ++restarts;
-                throw Restart{};
-            }
+            check_reset();
             bool fire = op=='M' || ready[cycle%ready.size()]=='1';
             log(op,offset,pos,amount,fire,x,y);
             if (fire) break;
@@ -55,7 +58,60 @@ struct Clock {
     }
 };
 
-std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk) {
+// The next pass may have a shorter row stride. Use the old stride for
+// liveness and the new stride only to address immutable backing memory.
+enum class Mode { serial, shared, dual, a_first, ping };
+
+void refill(const Problem& p, int base, int d, const Tile& tile, Mesh& mesh,
+            Panels& current, Clock& clk, Mode mode) {
+    const int next=base+d, width=std::min(d,p.k-next);
+    const int steps=d+p.m+p.n-2;
+    Panels spare;
+    if (mode==Mode::ping) {
+        spare.a.resize(p.m*width);
+        spare.b.resize(p.n*width);
+    }
+    Panels& dst=mode==Mode::ping ? spare : current;
+    int a=0, b=0, t=0;
+    while (t<steps || a<p.m*width || b<p.n*width) {
+        clk.check_reset();
+        const bool advance=t<steps && clk.enable[clk.cycle%clk.enable.size()]=='1';
+        const bool left=mode==Mode::a_first ? a<p.m*width : b==p.n*width;
+        int& pos=left ? a : b;
+        const int lanes=left ? p.m : p.n;
+        const int amount=std::min(8,lanes*width-pos);
+        const char op=amount ? (left?'A':'B') : '-';
+        const int stride=left ? d : p.n;
+        int last=-1;
+        if (mode!=Mode::ping)
+            for (int i=pos;i<pos+amount;++i) last=std::max(last,i/stride+i%stride);
+        // Even dual ports may not overwrite a byte on its last read edge.
+        const bool busy=mode==Mode::shared && advance && t<d+lanes-1;
+        const bool take=amount && last<t && !busy && clk.read[clk.cycle%clk.read.size()]=='1';
+        const char* status=!amount ? "done" : last>=t ? "live" : busy ? "port" :
+                           take ? "take" : "wait";
+        if (clk.trace)
+            std::cout << ",[\"P\"," << base << ',' << t << ",\"" << op << "\","
+                      << (amount?pos:0) << ',' << amount << ',' << advance
+                      << ",\"" << status << "\"]";
+        ++clk.cycle;
+        if (!advance && !take) ++clk.waits;
+        if (advance) mesh.tick_cached(d,tile,t++,current);
+        if (take) {
+            for (int i=pos;i<pos+amount;++i) {
+                if (left) dst.a[i]=p.a[i/width][next+i%width];
+                else dst.b[i]=p.b[next+i/p.n][i%p.n];
+            }
+            pos+=amount;
+            clk.bytes[op]+=amount;
+        }
+    }
+    if (mode==Mode::ping) current=std::move(spare);
+    current.a.resize(p.m*width);
+    current.b.resize(p.n*width);
+}
+
+std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk, Mode mode) {
     const int count=p.m*p.n, size=std::max(p.m,p.n);
     Mesh mesh(size);
     Tile tile{};
@@ -63,25 +119,32 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk)
     tile.w=p.n;
     tile.early_a=tile.early_b=true;
     std::vector<int> local(kept), external(count-kept), output(count);
+    Panels panels;
     for (int base=0; base<p.k; base+=depth) {
         int d=std::min(depth,p.k-base);
         bool last=base+d==p.k;
-        // Packed source panels in backing memory. Only accepted bytes enter SRAM.
-        Problem part{p.m,d,p.n,{},Matrix(p.b.begin()+base,p.b.begin()+base+d)};
-        for (const auto& row:p.a) part.a.emplace_back(row.begin()+base,row.begin()+base+d);
-        Panels panels;
-        for (char op : {'A','B'}) {
-            int bytes=(op=='A'?p.m:p.n)*d;
-            for (int pos=0; pos<bytes; pos+=8) {
-                clk.issue(op,base,pos,std::min(8,bytes-pos));
-                panels.beat(part,tile,8);
+        if (mode==Mode::serial || !base) {
+            panels=Panels{};
+            // Packed source panels in backing memory. Only accepted bytes enter SRAM.
+            Problem part{p.m,d,p.n,{},Matrix(p.b.begin()+base,p.b.begin()+base+d)};
+            for (const auto& row:p.a) part.a.emplace_back(row.begin()+base,row.begin()+base+d);
+            for (char op : {'A','B'}) {
+                int bytes=(op=='A'?p.m:p.n)*d;
+                for (int pos=0; pos<bytes; pos+=8) {
+                    clk.issue(op,base,pos,std::min(8,bytes-pos));
+                    panels.beat(part,tile,8);
+                }
             }
+            panels.ready(part,tile);
         }
-        panels.ready(part,tile);
         mesh.clear();
-        for (int t=0; t<d+p.m+p.n-2; ++t) {
-            clk.issue('T',base,t,0);
-            mesh.tick_cached(d,tile,t,panels);
+        if (mode!=Mode::serial && !last) {
+            refill(p,base,d,tile,mesh,panels,clk,mode);
+        } else {
+            for (int t=0; t<d+p.m+p.n-2; ++t) {
+                clk.issue('T',base,t,0);
+                mesh.tick_cached(d,tile,t,panels);
+            }
         }
         // One pair of signed 32-bit staging registers. First pass ignores stale SRAM.
         for (int j=0; j<count; j+=2) {
@@ -112,9 +175,22 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk)
 }
 } // namespace
 
-int main() try {
+int main(int argc, char** argv) try {
+    Mode mode=Mode::serial;
+    if (argc!=1) {
+        if (argc!=3 || std::string(argv[1])!="--refill")
+            throw std::invalid_argument("expected --refill shared|dual|a-first|ping");
+        const std::string name=argv[2];
+        if (name=="shared") mode=Mode::shared;
+        else if (name=="dual") mode=Mode::dual;
+        else if (name=="a-first") mode=Mode::a_first;
+        else if (name=="ping") mode=Mode::ping;
+        else throw std::invalid_argument("unknown refill mode");
+    }
     int m=number(1,16), k=number(1,4096), n=number(1,16);
-    int d=number(1,std::min(k,128)), budget=number(d*(m+n),65536);
+    int d=number(1,std::min(k,128));
+    const int reservation=d*(m+n)*(mode==Mode::ping && k>d ? 2 : 1);
+    int budget=number(reservation,65536);
     Clock clk{mask(),mask(),mask(),number(-1,100000000),bool(number(0,1))};
     Problem p{m,k,n,Matrix(m,std::vector<int>(k)),Matrix(k,std::vector<int>(n))};
     for (auto* matrix : {&p.a,&p.b})
@@ -122,17 +198,17 @@ int main() try {
             for (int& x : row) x=number(-128,127);
     std::string extra;
     if (std::cin>>extra) throw std::invalid_argument("unexpected input");
-    int room=(budget-d*(m+n))/4;
+    int room=(budget-reservation)/4;
     int kept=d==k ? 0 : room>=m*n ? m*n : 2*(room/2);
     std::cout << "{\"events\":[";
     std::vector<int> result;
     for (;;) {
-        try { result=execute_tile(p,d,kept,clk); break; }
+        try { result=execute_tile(p,d,kept,clk,mode); break; }
         catch (Restart&) {} // Drop tentative output and replay from immutable operands.
     }
     std::cout << "],\"cycles\":" << clk.cycle << ",\"waits\":" << clk.waits
         << ",\"resets\":" << clk.restarts << ",\"kept\":" << kept
-        << ",\"scratch\":" << d*(m+n)+4*kept << ",\"bytes\":{";
+        << ",\"scratch\":" << reservation+4*kept << ",\"bytes\":{";
     for (char op : std::string("ABRWC"))
         std::cout << (op=='A'?"":",") << '"' << op << "\":" << clk.bytes[op];
     std::cout << "},\"c\":[";

@@ -242,7 +242,11 @@ build/split-k: src/split_k.cpp src/model.hpp src/residue22.hpp
 split-check: build/split-k
 	$(PYTHON) -B examples/split_k.py --check
 	node tests/split_k.cjs
-check: test split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: refill-check
+refill-check: build/split-k
+	$(PYTHON) -B examples/refill_study.py --check
+	node tests/refill.cjs
+check: test refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

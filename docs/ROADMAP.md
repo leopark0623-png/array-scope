@@ -376,7 +376,11 @@ The [range study](ACCUMULATOR.md) bounds every signed INT8 prefix through depth 
 
 ## Verified milestone — split-K under a shared memory budget
 
-The [depth sweep](SPLIT_K.md) compares 736 single-tile schedules against direct prefix arithmetic. The [explorer](../split-k.html) shows when an extra pass avoids partial-sum traffic. Retain the 2,048 and 2,304 byte crossover. A future controller could overlap transfers with computation and account for contested memory ports.
+The [depth sweep](SPLIT_K.md) compares 736 single-tile schedules against direct prefix arithmetic. The [explorer](../split-k.html) shows when an extra pass avoids partial-sum traffic. Retain the 2,048 and 2,304 byte crossover. Use this serial model as the baseline for contested memory ports.
+
+## Verified milestone — in-place panel refill
+
+The [refill controller](REFILL.md) overlaps split-K arithmetic and packed reads under shared or separate ports. The [replay](../refill.html) exposes a premature overwrite on clock 3. Keep the 31 versus 35 counterexample and the fixed-budget comparison. A future memory interface should separate request issue from response delivery and track outstanding fills across reset.
 
 ## Next experiment — hardware comparison and capture quality
 

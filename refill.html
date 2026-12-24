@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope | Overwrite timing</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ed;color:#122e36;font:16px/1.42 Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:920px;margin:auto;padding:24px 4%}header,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,.tag{font:bold 12px monospace;letter-spacing:1px;color:#116a5a}h1{font-size:clamp(30px,5vw,46px);line-height:1.04;letter-spacing:-1.5px;margin:22px 0 10px}p{margin:8px 0 16px}section,article{padding:20px;border-radius:16px;margin:16px 0}
+article{background:#10323a;color:white}section{background:white;border:1px solid #ccd7d5}h2{font-size:21px;margin:0;letter-spacing:-.6px}
+button,select{font:inherit;cursor:pointer;border:1px solid #abc3be;padding:7px 10px;border-radius:7px;background:#f8fffb;color:#15353b;font-size:14px}
+input[type=range]{width:100%;margin:16px 0;accent-color:#0d7966;cursor:pointer}
+article input[type=range]{accent-color:#ffbb7e}output{font:bold 18px monospace}article output{color:#ffcf9f}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.box{background:#1c454a;padding:14px;border-radius:10px;border-top:3px solid #8aebc7}.box+div{border-color:#ffbb7e}
+.box small{color:#acf3da}.box+div small{color:#ffcf9f}.event{font:bold 18px monospace;margin:7px 0;min-height:2.4em;line-height:1.2}
+#note{min-height:2.8em;color:#d9ebe9;margin:12px 0 0}.controls{font-size:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.track{height:8px;background:#e5efec;border-radius:5px;margin-top:4px}.track i{display:block;background:#157964;height:100%;border-radius:5px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:right;padding:9px 3px;border-bottom:1px solid #dae3e0}td:first-child,th:first-child{text-align:left;width:34%}th{font-weight:500}
+#explain{font-size:14px;margin-bottom:0;color:#20524b}footer,a{font-size:14px;color:#24555e}
+@media(max-width:530px){main{padding:15px 10px}section,article{padding:12px}table{font-size:12px}.event{font-size:15px;min-height:3.6em}.box{padding:10px;font-size:14px}.grid{gap:6px}header{font-size:10px}td,th{padding:9px 1px}#note{min-height:4.3em;font-size:14px}}
+</style>
+<main>
+<header><span>ARRAYSCOPE / MEMORY</span><span>01 · REPLAY &nbsp; 02 · COST</span></header>
+<h1>Is it safe to overwrite this byte?</h1>
+<p>Two C++ runs take 11 clocks and move eight bytes each. Only one computes 2 × 5 + 3 × 7 correctly. Follow the first byte that changes too soon.</p>
+<article>
+<div class="line"><label for="tick">Clock <output id="clock" for="tick"></output></label><button id="first">First difference</button></div>
+<input id="tick" type="range" min="0" max="10" value="3" aria-label="Replay clock">
+<div class="grid">
+<div class="box"><small>Mesh progress</small><div class="event" id="good"></div><div id="goodb"></div></div>
+<div class="box"><small>Elapsed time · fault</small><div class="event" id="bad"></div><div id="badb"></div></div>
+</div>
+<p id="note" aria-live="polite"></p>
+</article>
+<section>
+<div class="line"><h2>Which refill wins?</h2><span class="tag">2 KiB · 8 × 384 × 8</span></div>
+<p>Compare the same 24,576 products. A shorter panel can free space for more running sums.</p>
+<div class="controls">
+<label for="depth">Depth <output id="d" for="depth"></output></label>
+<select aria-label="Service" id="service"><option value="open">Always ready</option><option value="paced">Periodic stalls</option></select>
+<label><input id="opt" type="checkbox"> Best depth per design</label>
+</div>
+<input id="depth" type="range" min="1" max="128" value="64" aria-label="Products per pass">
+<table><thead><tr><th>Design</th><th>Depth</th><th>Overlap</th><th>Spill B</th><th>Clocks</th></tr></thead>
+<tbody id="rows"></tbody></table>
+<p id="explain"></p>
+</section>
+<footer>Overlap counts simultaneous mesh and refill advances. Spill includes reloads. The two in-place orders use separate read and write ports. Shared uses one port per side. Ping-pong reserves two panel sets. All results are synthetic simulations. <a href="docs/REFILL.md">Method and limits</a> · <a href="README.md">ArrayScope</a></footer>
+</main>
+<script src="examples/refill_study.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const fmt=x=>x.toLocaleString('en-US');
+const names={serial:'Serial',shared:'Shared B first','a-first':'In-place A first',dual:'In-place B first',ping:'Ping-pong'};
+function replay(){
+  const t=+el('tick').value;
+  el('clock').textContent=t+' / 10';
+  refillData.witness.forEach((job,i)=>{
+    const id=i?'bad':'good',e=job.events[t],op=e[0];
+    const b=job.events.slice(0,t+1).some(r=>r[0]==='P'&&r[3]==='B'&&r[7]==='take')?7:t>=1?5:'—';
+    let label={A:'Load A = 2',B:'Load B = 5',M:'Merge '+e[5],C:'Output '+e[5],T:e[4]?'3 × 7':'Mesh held'}[op];
+    if(op==='P')label=(e[6]?'2 × '+(i?7:5)+' · ':'')+(e[7]==='take'?'Write '+e[3]:'Protect B');
+    el(id).textContent=label;
+    el(id+'b').textContent='B after edge = '+b;
+  });
+  el('note').textContent=t<2?'The first pair loads into two bytes of scratch.':
+    t<4?'The mesh is held on clocks 2 and 3. The faulty timer frees B at clock 3 before the first product.':
+    t===4?'The mesh advances. The faulty run reads 7 where the original 5 should still be.':
+    t<8?'The first partial sum should be 10. The early overwrite changed it to 14.':
+    'Both paths add 21. The same end time hides a four-unit arithmetic error.';
+}
+function draw(){
+  const best=el('opt').checked, depth=+el('depth').value, data=refillData.cases[el('service').value];
+  el('depth').disabled=best;
+  el('d').textContent=best?'auto':String(depth);
+  const rows=Object.keys(names).map(key=>{
+    const points=data[key], costs=points.map(p=>p[0]);
+    const d=best?costs.indexOf(Math.min(...costs))+1:depth;
+    return {d,key,row:points[d-1]};
+  });
+  const valid=rows.filter(r=>r.row);
+  const max=Math.max(...valid.map(r=>r.row[0]));
+  el('rows').innerHTML=rows.map(({key,d,row})=>{
+    if(!row)return '<tr><td>Ping-pong</td><td colspan="4">Exceeds 2 KiB</td></tr>';
+    const [cost,both,,,spill]=row;
+    return '<tr><td>'+names[key]+'<div class="track"><i style="width:'+100*cost/max+'%"></i></div></td><td>'+d+'</td><td>'+fmt(both)+'</td><td>'+fmt(spill)+'</td><td><b>'+fmt(cost)+'</b></td></tr>';
+  }).join('');
+  const min=Math.min(...valid.map(r=>r.row[0]));
+  const winners=valid.filter(r=>r.row[0]===min).map(r=>names[r.key]);
+  el('explain').textContent='Fastest at '+fmt(min)+' clocks · '+winners.join(', ')+'. '+
+    (best?'Each row uses its smallest winning depth.':depth===64?'Ping-pong spends the entire budget on inputs. All 64 sums spill at each boundary.':'Shorter bars mean fewer clocks.');
+}
+el('first').onclick=()=>{el('tick').value=3;replay();};
+el('tick').oninput=replay;
+el('depth').oninput=el('opt').onchange=el('service').onchange=draw;
+replay();draw();
+</script>
+</html>
