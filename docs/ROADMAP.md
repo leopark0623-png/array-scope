@@ -374,6 +374,10 @@ The [VCD importer](WAVE.md) aligns two synthetic C++ traces to rising edges and 
 
 The [range study](ACCUMULATOR.md) bounds every signed INT8 prefix through depth 128 and constructs a collision at 129. Keep both C++ builds and the [endpoint explorer](../accumulator.html) in regression. Compare the extra readout logic against a conventional 23-bit design before drawing hardware conclusions.
 
+## Verified milestone — split-K under a shared memory budget
+
+The [depth sweep](SPLIT_K.md) compares 736 single-tile schedules against direct prefix arithmetic. The [explorer](../split-k.html) shows when an extra pass avoids partial-sum traffic. Retain the 2,048 and 2,304 byte crossover. A future controller could overlap transfers with computation and account for contested memory ports.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

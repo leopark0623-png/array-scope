@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Why can four passes beat three?
+
+The split-K executable extends a single tile to **4,096 terms** while keeping each mesh pass within 128. For an 8 × 384 by 384 × 8 multiply with 2 KiB of scratch, a fourth pass frees enough space to eliminate 1,024 bytes of intermediate transfers. The always-ready model drops from 1,450 to **1,368 clocks**. Add 256 bytes and three passes win again.
+
+[Change the scratch budget offline](split-k.html) · [Reproduce the 736 cases](docs/SPLIT_K.md)
+
 ## Can 22 bits hold a sum of +2,097,152?
 
 Yes, for up to 128 signed INT8 products starting at zero. One otherwise unreachable negative code represents the positive endpoint. Across 15 synthetic runs the compact C++ build matched the 32-bit trace at **256,850 PE samples**. A 16 × 16 array needs **5,632 instead of 8,192 logical accumulator bits**. The output bus stays unchanged.
@@ -646,6 +652,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Two-credit tests](tests/test_credits.py) check physical reads, in-order collection and replacement at 160 reset positions per policy plus 96 seeded cases. The [viewer checks](tests/credits.cjs) compare eight captures with 3,165 simulated clocks.
 - [Deadline checks](tests/test_robust.py) compare every one of the 57,600 demo combinations with C++ and with the browser table. [Viewer tests](tests/uncertainty.cjs) check all four buffer sizes at 30 deadlines and 20 offsets.
 - [Phase checks](tests/test_phase.py) compare the resumable scheduler with 43,920 compiled C++ permutations and 48 randomized CLI replays. The [four-run viewer](tests/phase.cjs) covers all 54 offsets.
+- Run `make split-check` to compare [long reductions](src/split_k.cpp) with [direct prefix dots](verify/split_k.py) and exercise the [offline explorer](split-k.html). [Reset and boundary tests](tests/test_split_k.py) run in `make test`.
 - Run `make accumulator-check` for the [22-bit range tests](tests/residue.cpp), [matched stream data](examples/accumulator.py) and [explorer controls](tests/accumulator.cjs). The [reset and depth cases](tests/test_residue.py) run with `make test`.
 - [Waveform tests](tests/test_wave.py) challenge clock alignment, unknown values and signed lanes. Run `make wave-check` to regenerate the [offline comparison](wave.html) and exercise its controls.
 - [Edge checks](tests/test_edges.py) verify the standalone probe across 128 seeded epochs and exercise ordered CSV import and failure reporting. [Viewer tests](tests/divergence.cjs) compare 504 cell selections. The example generator recompiles three independent C++ mutations and replays each failing prefix.

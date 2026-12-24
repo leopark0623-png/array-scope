@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope | Split-K explorer</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f4ed;color:#142f36;margin:0;font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:940px;margin:auto;padding:26px 4%}header{display:flex;justify-content:space-between;gap:10px;color:#016357;font:700 12px monospace;letter-spacing:1px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.07;letter-spacing:-1.6px;margin:24px 0 10px}p{margin:8px 0 16px}
+article,section{border-radius:17px;padding:20px}article{background:#11333a;color:white}
+.controls,.legend,.labels,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.controls{justify-content:space-between}select,button{background:#fff;border:1px solid #acbfbe;padding:8px 10px;border-radius:7px;font:inherit;color:#12323b;cursor:pointer}label{font-size:14px}select{margin-left:5px}
+input{width:100%;accent-color:#ffc78d;margin:8px 0 15px;cursor:pointer}
+.labels{justify-content:space-between;margin-top:18px}output{font-size:24px;color:#ffce99;font-weight:750}
+button{background:#25474e;color:white;border-color:#588086;font-size:14px}button:first-child{background:#a7f2d9;color:#133239}
+section{background:white;border:1px solid #d3dcd9;margin:14px 0}h2{font-size:20px;letter-spacing:-.6px;margin:0 0 12px}
+.track{display:flex;overflow:hidden;border-radius:5px;background:#ecefe9;height:21px;margin:5px 0 16px}
+.track span{border-right:1px solid #fff5}.base{background:#197365}.passes{background:#7b84bd}.spill{background:#db7637}.wait{background:#958775}
+.legend{font-size:13px;color:#3c555a}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px}
+.row{justify-content:space-between;font-size:14px}.row b{font-size:18px}#note{margin:14px 0 0;color:#bdeade;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #e6ebe6;text-align:right;padding:6px 2px}th:first-child{text-align:left;font-weight:500}
+#why{margin-bottom:0;font-size:15px}footer,a{color:#23535a;font-size:14px}
+@media(max-width:530px){main{padding:18px 12px}article,section{padding:14px}.row,.legend,.controls{gap:6px}select{padding:5px}table{font-size:13px}.labels{margin-top:10px}header{font-size:10px}}
+</style>
+<main>
+<header><span>ARRAYSCOPE / SPLIT-K</span><span>INT8 · 8 × 384 × 8</span></header>
+<h1>When does an extra pass help?</h1>
+<p>All 24,576 multiplies stay the same. Shorter passes leave more room to keep partial sums on chip. Try changing the scratch memory or slowing the bus.</p>
+<article>
+<div class="controls">
+<label>Scratch <select id="capacity"><option>1792</option><option selected>2048</option><option>2304</option></select> B</label>
+<label>Service <select id="mode"><option value="open">Always ready</option><option value="paced">Periodic stalls</option></select></label>
+</div>
+<div class="labels"><label for="depth">Products per pass</label><output id="d" for="depth"></output></div>
+<input type="range" min="1" max="128" value="96" id="depth">
+<div class="controls"><button id="best">Fastest</button><button id="wide">Widest</button><button id="fit">Largest without spills</button></div>
+<p id="note" aria-live="polite"></p>
+</article>
+<section>
+<h2 id="difference"></h2>
+<div class="row"><span id="choice"></span><b id="cost"></b></div>
+<div id="bar" class="track"></div>
+<div class="row"><span id="reference"></span><b id="baseline"></b></div>
+<div id="other" class="track"></div>
+<div class="legend"><span><i class="base"></i>Fixed work</span><span><i class="passes"></i>Fill, drain &amp; merge</span><span><i class="spill"></i>Spill &amp; reload</span><span><i class="wait"></i>Waits</span></div>
+<table>
+<thead><tr><th>Tile accounting</th><th>Selected</th><th>Widest</th></tr></thead>
+<tbody id="details"></tbody></table>
+<p id="why"></p>
+</section>
+<footer>736 synthetic C++ runs. Times are modeled clocks. Fixed work includes panel reads, 384 mesh steps and final writes. <a href="docs/SPLIT_K.md">Experiment notes</a> · <a href="README.md">ArrayScope</a></footer>
+</main>
+<script src="examples/split_k.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const fmt=x=>x.toLocaleString('en-US');
+function draw(){
+  const rows=sweep[el('capacity').value][el('mode').value], max=rows.length;
+  const slider=el('depth');
+  slider.max=max;
+  const d=Math.min(+slider.value,max);
+  slider.value=d;
+  const best=Math.min(...rows.map(r=>r[0]));
+  const winners=[],fit=[];
+  rows.forEach(([cycles,,kept],i)=>{
+    if(cycles===best)winners.push(i+1);
+    if(kept===64)fit.push(i+1);
+  });
+  const choose=n=>{slider.value=n;draw();};
+  el('best').onclick=()=>choose(winners[0]);
+  el('wide').onclick=()=>choose(max);
+  el('fit').onclick=()=>choose(fit[fit.length-1]);
+  const label=winners.length>2?winners[0]+'–'+winners[winners.length-1]:winners.join(' or ');
+  el('note').textContent='Fastest at '+label+' products per pass · '+fmt(best)+' clocks';
+  el('d').textContent=d+' / '+max;
+  const a=rows[d-1], b=rows[max-1], delta=a[0]-b[0];
+  const ceiling=Math.max(a[0],b[0]);
+  el('difference').textContent=delta===0?'Same time as the widest pass':
+    fmt(Math.abs(delta))+(Math.abs(delta)===1?' clock ':' clocks ')+(delta<0?'saved':'added')+' vs. widest';
+  function measure(n,row,name,labelId,costId,barId){
+    const [total,wait,kept,spill]=row;
+    const passes=Math.ceil(384/n);
+    el(labelId).textContent=name+' · '+n+' terms';
+    el(costId).textContent=fmt(total)+' clocks';
+    const values=[1184,46*passes,spill/8,wait];
+    el(barId).innerHTML=['base','passes','spill','wait'].map((cls,i)=>
+      values[i]?'<span class="'+cls+'" style="width:'+100*values[i]/ceiling+'%"></span>':'').join('');
+    return [passes,n*16,kept,spill,6400+spill,46*passes,spill/8,wait];
+  }
+  const left=measure(d,a,'Selected','choice','cost','bar');
+  const right=measure(max,b,'Widest','reference','baseline','other');
+  el('details').innerHTML=['Passes','Input reservation (B)','Local sums / 64','Spill + reload (B)','All traffic (B)','Pass overhead (clocks)','Spill cost (clocks)','Waits (clocks)'].map((name,i)=>
+    '<tr><th scope="row">'+name+'</th><td>'+fmt(left[i])+'</td><td>'+fmt(right[i])+'</td></tr>').join('');
+  el('why').textContent='Each pass adds 14 wavefront steps and 32 merge clocks. '+
+    (a[2]===64?'All partial sums fit.':(64-a[2])+' sums go out and back at each boundary.')+
+    (el('mode').value==='paced'?' Read 101, write 001 and mesh enable 1110 repeat from clock zero.':'');
+}
+el('depth').oninput=el('capacity').onchange=el('mode').onchange=draw;
+draw();
+</script>
+</html>
