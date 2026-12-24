@@ -388,7 +388,11 @@ The [queue model](PANEL_QUEUE.md) separates request, return and installation. Ke
 
 ## Verified milestone — reset during a partial-sum transfer
 
-The [spill port](SPILL.md) preserves accepted writes across a reset. Keep the [75 versus 96 replay](../spill.html) and 249 reset positions as regressions. Multiple outstanding stores and repeated resets would require additional ordering checks before spill addresses can be reused.
+The [spill port](SPILL.md) preserves accepted writes across a reset. Keep the [75 versus 96 replay](../spill.html) and 249 reset positions as regressions.
+
+## Verified milestone — overlapping partial-sum stores
+
+The [posted port](POSTED.md) orders writes by output pair and handles out-of-order completions. Keep the [14 versus 15 clock boundary](../posted.html) and all 754 reset replays. Repeated resets and a shared return path between panel and spill traffic remain open.
 
 ## Next experiment — hardware comparison and capture quality
 

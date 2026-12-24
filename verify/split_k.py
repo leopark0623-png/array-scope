@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/split-k'
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None):
     shape = (len(a), len(b), len(b[0]))
     tokens = [*shape, depth, budget, *masks, reset, int(trace)]
     tokens.extend(x for row in a + b for x in row)
@@ -18,11 +18,14 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
     if spill:
         policy, latency, ack = spill
         args += ['--spill',policy,','.join(map(str,latency)),ack]
+    if posted:
+        policy, slots, latency, ack = posted
+        args += ['--posted',policy,str(slots),','.join(map(str,latency)),ack]
     raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None):
     m, k, n = len(a), len(b), len(b[0])
     pairs = list(range(0, m*n, 2))
     space = depth*(m+n)
@@ -31,6 +34,10 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
     if queue:
         from verify.panel_queue import transfers
         space += 8*queue[0]
+    if posted:
+        from verify.posted import Calendar
+        port = Calendar(posted, reset, trace)
+        space += 8*port.slots
     if space>budget:
         raise ValueError('insufficient scratch')
     kept = 0
@@ -134,6 +141,26 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                 else:
                     continue
                 break
+            asynchronous = posted and op in ('W','R')
+            if asynchronous:
+                port.before(now)
+                src = port.source(pos,now)
+                if op=='R' and src and now!=reset:
+                    if trace:
+                        events.append([src,base,pos,amount,1,x,y])
+                    now += 1
+                    continue
+                payload = (x,y)
+                if op=='R':
+                    x = y = 0
+                while now != reset:
+                    reason = port.reason(op,pos,now)
+                    if not reason:
+                        break
+                    if trace:
+                        events.append(['H',base,pos,amount,0,reason,len(port.due)])
+                    waits += 1
+                    now += 1
             delayed = spill and op in ('W','R')
             if delayed:
                 resume = barrier(now)
@@ -156,6 +183,23 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                 break
             if op in traffic:
                 traffic[op] += amount
+            if asynchronous:
+                tag = port.grant(grant,op,pos,*payload)
+                if op=='R':
+                    while now != reset:
+                        if trace:
+                            events.append(['J',base,pos,amount,0,tag,0])
+                        now += 1
+                        port.before(now)
+                        if tag in port.completed:
+                            break
+                        waits += 1
+                    else:
+                        if trace:
+                            events.append(['X',0,0,0,1,0,0])
+                        resets += 1
+                        now += 1
+                        break
             if delayed:
                 due = grant + latency[sequence % len(latency)]
                 sequence += 1
@@ -177,8 +221,24 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                         now = barrier(now)
                     break
         else:
+            if posted:
+                port.before(now)
+                while port.due and now!=reset:
+                    if trace:
+                        events.append(['Z',0,0,0,0,0,len(port.due)])
+                    now += 1
+                    waits += 1
+                    port.before(now)
+                if port.due:
+                    if trace:
+                        events.append(['X',0,0,0,1,0,0])
+                    now += 1
+                    resets += 1
+                    continue
             break
     extra = dict(stale_completion=stale) if spill else {}
+    if posted:
+        extra.update(port.report())
     return dict(**extra, c=dot(k), cycles=now, waits=waits, resets=resets, events=events,
                 bytes=traffic, scratch=space, kept=kept)
 

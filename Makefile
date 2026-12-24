@@ -235,7 +235,7 @@ accumulator-check: build/arrayscope build/arrayscope22 build/probe build/probe22
 	./build/residue-test
 	$(PYTHON) -B examples/accumulator.py --check
 	node tests/accumulator.cjs
-build/split-k: src/split_k.cpp src/spill_port.hpp src/panel_queue.hpp src/model.hpp src/residue22.hpp
+build/split-k: src/split_k.cpp src/posted.hpp src/spill_port.hpp src/panel_queue.hpp src/model.hpp src/residue22.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_RESIDUE22 $< -o $@
 .PHONY: split-check
@@ -254,7 +254,11 @@ queue-check: build/split-k
 spill-check: build/split-k
 	$(PYTHON) -B examples/spill_study.py --check
 	node tests/spill.cjs
-check: test spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: posted-check
+posted-check: build/split-k
+	$(PYTHON) -B examples/posted_study.py --check
+	node tests/posted.cjs
+check: test posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

@@ -1,5 +1,5 @@
 #pragma once
-#include "panel_queue.hpp"
+#include "posted.hpp"
 
 namespace arrayscope {
 
@@ -27,6 +27,7 @@ class SpillPort {
     }
 
 public:
+    Posted posted;
     void configure(std::string policy, const char* delays, const char* ready) {
         if (policy!="drain" && policy!="fence")
             throw std::invalid_argument("expected drain or fence");
@@ -34,10 +35,11 @@ public:
         service.parse("1",delays,ready);
     }
 
-    bool enabled() const { return !service.delays.empty(); }
+    bool enabled() const { return posted.bytes() || !service.delays.empty(); }
     int stale_completion() const { return retired; }
 
     void tick(int t) {
+        posted.tick(t);
         if (available(abandoned,t)) {
             commit(abandoned);
             retired=t;
@@ -63,6 +65,7 @@ public:
 
     template<class Timer>
     void transfer(Timer& clk, char op, int base, int pos, int lanes, int (&pair)[2]) {
+        if (posted.bytes()) return posted.transfer(clk,op,base,pos,lanes,pair);
         fence(clk);
         if (op=='R') std::copy_n(memory.begin()+pos,lanes,pair);
         clk.issue(op,base,pos,4*lanes,op=='W'?pair[0]:0,op=='W'?pair[1]:0);

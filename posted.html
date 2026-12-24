@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope | Store forwarding</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4f1;color:#142e36;font:16px/1.45 Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:935px;margin:auto;padding:28px 4%}header,.line,nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:9px}
+header,.tag{font:bold 12px monospace;letter-spacing:1px;color:#126656;text-transform:uppercase}
+a{color:#146653}h1{font-size:clamp(32px,5vw,48px);letter-spacing:-1.7px;line-height:1.07;margin:28px 0 14px}
+h2{font-size:21px;margin:0}p{margin:8px 0 15px}section{background:white;border:1px solid #cddad6;padding:21px;border-radius:16px;margin:20px 0}
+button,select{cursor:pointer;border:1px solid #a5bbb7;background:#fafcf9;color:#123a41;padding:8px 12px;border-radius:8px;font:inherit;font-size:14px}
+button:hover{background:#bef1dd}input{width:100%;accent-color:#14806b;margin:14px 0}output{font:bold 18px monospace;color:#096554}
+.dark{background:#132f38;color:white}.dark output{color:#ffc398}.dark input{accent-color:#ffc398}.dark .tag{color:#8bd9c6}
+.chart{display:grid;grid-template-columns:108px 1fr 88px;gap:9px;align-items:center;margin:22px 0 14px}
+.track{background:#254751;border-radius:2px}.track i{display:block;height:19px;background:#8cb7be;border-radius:2px}.track:nth-child(8) i{background:#ffbc87}.track:nth-child(11) i{background:#62ddbd}
+.chart strong{text-align:right}.note{padding-top:12px;border-top:1px solid #53757a;margin-bottom:0}
+#plot{display:block;width:100%;margin-top:14px}.legend{display:flex;gap:18px;color:#476161;font-size:14px;flex-wrap:wrap}.legend b{color:#0c7561}
+#metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0}
+#metrics div{background:#edf5f1;border-radius:8px;padding:12px}#metrics b{display:block;font-size:22px;color:#116456}
+footer,small{font-size:14px}
+@media(max-width:570px){section{padding:15px}.chart{grid-template-columns:76px 1fr 70px;font-size:14px;gap:6px}#metrics{grid-template-columns:1fr}#metrics div{display:flex;align-items:center;justify-content:space-between}#metrics b{font-size:18px}nav{gap:5px}button{padding:8px}}
+</style>
+<main>
+<header><a href="README.md">ArrayScope</a><span>Memory ordering / Split-K</span></header>
+<h1>Can a slower write finish the job sooner?</h1>
+<p>One multiply, two buffer slots, five outputs. At clock 25 the controller needs the pair [6, 8]. If its store just finished, the controller may have thrown away the only local copy.</p>
+<section class="dark">
+<div class="line"><label for="delay" class="tag">Second store latency</label><output id="latency"></output></div>
+<input id="delay" type="range" min="1" max="64" value="14">
+<nav><button id="early">14 · Just before</button><button id="edge">15 · Same edge</button><button id="long">64 · Long tail</button></nav>
+<div class="chart" id="chart"></div>
+<small>Modeled clocks to completion, including the final drain. Shorter is faster.</small>
+<p id="explain" class="note" aria-live="polite"></p>
+</section>
+<p><b>Global</b> waits for all stores before a reload. <b>Address</b> waits for a matching store. <b>Forward</b> uses the pending value. <b>Retain</b> can also use the latest completed store while a slot is free.</p>
+<section>
+<div class="line"><h2>Spend 256 bytes</h2><select id="service" aria-label="Fixed response latency"><option value="8">8-clock delay</option><option value="32" selected>32-clock delay</option></select></div>
+<p>A larger 8 × 24 by 24 × 8 multiply uses 128 bytes for operands. Each extra slot takes eight bytes away from local partial sums.</p>
+<div class="legend"><b>● Retain</b><span>– – Blocking reference</span><span>Lower is faster</span></div>
+<svg id="plot" viewBox="0 0 680 176" role="img" aria-label="Completion clocks across one to sixteen slots"></svg>
+<div class="line"><label for="slots" class="tag">Posted slots</label><output id="capacity"></output><button id="best">Smallest optimum</button></div>
+<input type="range" id="slots" min="1" max="16" value="3">
+<div id="metrics"><div>Retain clocks<b id="cost"></b></div><div>Blocking clocks<b id="baseline"></b></div><div>Spill traffic<b id="traffic"></b></div></div>
+<p id="result" aria-live="polite"></p>
+<small>Synthetic inputs. Payload budget excludes tags, comparators and routing. The blocking reference uses all 128 remaining bytes for partial sums.</small>
+</section>
+<footer><a href="docs/POSTED.md">Reproduce both studies</a> · <a href="spill.html">Trace a late write across reset</a></footer>
+</main>
+<script src="examples/posted_study.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+function replay(){
+  const d=Number(el('delay').value),rows=posted.sweep[d-1];
+  el('latency').textContent=d+' clocks';
+  el('chart').innerHTML=rows.map(([cycles],i)=>'<span>'+['Global','Address','Forward','Retain'][i]+'</span><div class="track"><i style="width:'+100*cycles/110+'%"></i></div><strong>'+cycles+' clocks</strong>').join('');
+  const story=d===14?'The store retires at 24. Forward pays for a reload at 25. Retain still has the pair.':
+              d===15?'The store retires at 25. Forward and Retain both sample the pair before the slot clears.':
+              d===64?'Forward saves a reload, but the output still waits for the final store acknowledgement.':
+              'Responses can arrive out of order. A local hit saves an external read.';
+  el('explain').textContent=story+' Reload traffic is '+rows[2][1]+' B for Forward and '+rows[3][1]+' B for Retain.';
+}
+function plot(){
+  const d=posted.grid[el('service').value],q=Number(el('slots').value);
+  const costs=d.rows.map(r=>r[3][0]),point=d.rows[q-1][3],min=Math.min(...costs);
+  const max=Math.max(d.blocking,...costs),y=v=>130-106*(v-min)/(max-min),x=i=>25+i*42;
+  const base=y(d.blocking);
+  el('plot').innerHTML='<path stroke="#55737a" stroke-dasharray="7 5" stroke-width="2" d="M25 '+base+' H655"/>'+
+    '<polyline fill="none" stroke="#0c7561" stroke-width="3" points="'+costs.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>'+
+    costs.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(i+1===q?9:4)+'" fill="'+(i+1===q?'#bf4918':'#0c7561')+'"/><text x="'+x(i)+'" y="165" text-anchor="middle" fill="#305860" font-size="19">'+(i+1)+'</text>').join('');
+  el('capacity').textContent=q+' / 16';
+  el('cost').textContent=point[0];
+  el('baseline').textContent=d.blocking;
+  el('traffic').textContent=(point[1]+point[2])+' B';
+  const delta=d.blocking-point[0];
+  el('result').textContent=(8*q)+' B in slots, '+(128-8*q)+' B in partial sums. '+Math.abs(delta)+(delta>0?' fewer':delta<0?' more':' difference in')+' clocks than blocking. The lowest cost is '+min+' at '+(costs.indexOf(min)+1)+' slots.';
+}
+el('delay').oninput=replay;
+for(const [id,d] of Object.entries({early:14,edge:15,long:64}))el(id).onclick=()=>{el('delay').value=d;replay()};
+el('service').onchange=el('slots').oninput=plot;
+el('best').onclick=()=>{
+ const costs=posted.grid[el('service').value].rows.map(r=>r[3][0]);
+ el('slots').value=costs.indexOf(Math.min(...costs))+1;
+ plot();
+};
+replay();plot();
+</script>
+</html>

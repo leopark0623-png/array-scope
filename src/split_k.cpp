@@ -36,7 +36,8 @@ struct Clock {
     SpillPort port{};
 
     void tick() {
-        port.tick(cycle);
+        if (cycle==reset) port.posted.cancel();
+        else port.tick(cycle);
         ++cycle;
     }
 
@@ -192,13 +193,15 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
             }
         }
     }
+    clk.port.posted.finish(clk);
     return output;
 }
 } // namespace
 
 int main(int argc, char** argv) try {
-    const bool delayed=argc>=5 && std::string(argv[argc-4])=="--spill";
-    const int options=argc-(delayed?4:0);
+    const bool posted=argc>=6 && std::string(argv[argc-5])=="--posted";
+    const bool delayed=!posted && argc>=5 && std::string(argv[argc-4])=="--spill";
+    const int options=argc-(posted?5:delayed?4:0);
     Mode mode=Mode::serial;
     if (options!=1) {
         if ((options!=3 && options!=7) || std::string(argv[1])!="--refill")
@@ -218,9 +221,13 @@ int main(int argc, char** argv) try {
     }
     int m=number(1,16), k=number(1,4096), n=number(1,16);
     int d=number(1,std::min(k,128));
-    const int reservation=8*cfg.slots+d*(m+n)*(mode==Mode::ping && k>d ? 2 : 1);
+    Posted buffer;
+    if (posted) buffer.configure(argv[options+1],argv[options+2],argv[options+3],argv[options+4]);
+    const int reservation=buffer.bytes()+8*cfg.slots+d*(m+n)*(mode==Mode::ping && k>d ? 2 : 1);
     int budget=number(reservation,65536);
     Clock clk{mask(),mask(),mask(),number(-1,100000000),bool(number(0,1))};
+    if (posted) clk.port.posted=std::move(buffer);
+    clk.port.posted.capture(clk.trace);
     if (delayed) clk.port.configure(argv[options+1],argv[options+2],argv[options+3]);
     Problem p{m,k,n,Matrix(m,std::vector<int>(k)),Matrix(k,std::vector<int>(n))};
     for (auto* matrix : {&p.a,&p.b})
@@ -237,6 +244,7 @@ int main(int argc, char** argv) try {
         catch (Restart&) { clk.port.restart(clk); } // Drop tentative output and replay from immutable operands.
     }
     std::cout << ']';
+    if (posted) clk.port.posted.report();
     if (delayed) std::cout << ",\"stale_completion\":" << clk.port.stale_completion();
     std::cout << ",\"cycles\":" << clk.cycle << ",\"waits\":" << clk.waits
         << ",\"resets\":" << clk.restarts << ",\"kept\":" << kept
