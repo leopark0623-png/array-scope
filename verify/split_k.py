@@ -48,7 +48,7 @@ def dimensions(jobs, depth, replace):
         yield m,k,n,d
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False):
     shape = (len(a), len(b), len(b[0]))
     edges = schedule(reset)
     clocks = ','.join(map(str,edges)) or '-1'
@@ -79,21 +79,25 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args.extend(['--fetch',str(fetch)])
     if tags is not None:
         args.extend(['--tags',*map(str,tags)])
+    if defer:
+        args.append("--defer")
     raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False):
     edges = schedule(reset)
     jobs = workloads(a,b,edges,posted,replace)
     if descriptor and (not replace or len(replace)!=4):
         raise ValueError('descriptor needs reshape records')
     if fetch is not None and (not descriptor or type(fetch) is not int or not 1<=fetch<=64):
         raise ValueError('invalid descriptor delay')
+    if defer and (not tags or tags[0]!=2):
+        raise ValueError("deferred reads require two tags")
     if tags is not None:
         from verify.tagged import validate, Bookings
         validate(tags,descriptor,fetch)
-        bank = Bookings(tags)
+        bank = Bookings(tags,defer)
     blocked = frozenset(edges)
 
     def next_reset(t):

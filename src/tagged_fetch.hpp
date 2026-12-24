@@ -3,6 +3,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <tuple>
+#include <string>
 
 namespace arrayscope {
 // Requests own a physical tag until the response handshake. Reset only
@@ -15,6 +16,23 @@ class TaggedFetch {
     std::array<Slot,2> slots{};
     int capacity=0, live=0;
     std::array<int,2> delay{};
+
+    bool defer=false;
+
+    // Use only programmed masks. Keep both nominal return dates even
+    // when the second word can arrive first. Actual spills may steal grants.
+    int second_offer(int issued, const std::string& read, const std::string& ack) const {
+        auto grant=[](int t, const std::string& mask) {
+            while (mask[t%mask.size()]!='1') ++t;
+            return t;
+        };
+        int first=grant(issued+delay[0],ack);
+        int second=grant(grant(issued+1,read)+delay[1],ack);
+        if (first==second) second=grant(second+1,ack);
+        int last=second-delay[1];
+        while (read[last%read.size()]!='1') --last;
+        return last;
+    }
 
     int candidate(int now) const {
         int best=-1;
@@ -29,7 +47,9 @@ class TaggedFetch {
 
 public:
     int peak=0, dropped=0;
-    void configure(int count, int first, int second) {
+    void configure(int count, int first, int second, bool postpone=false) {
+        if (postpone && count!=2) throw std::invalid_argument("--defer requires two tags");
+        defer=postpone;
         if (count<1 || count>2 || first<1 || first>64 || second<1 || second>64)
             throw std::invalid_argument("invalid tag count or latency");
         capacity=count;
@@ -39,12 +59,12 @@ public:
     template<class Timer>
     std::array<int,4> load(Timer& clk, const std::array<int,4>& record) {
         std::array<int,4> shadow{};
-        int next=0, offered=-1, filled=0;
+        int next=0, offered=-1, filled=0, release=0;
         while (next<2 || live) {
             clk.check_reset();
             const int t=clk.cycle, owner=clk.restarts;
             // Allocate from the pre-edge free set. Pin the tag on a stall.
-            if (next<2 && offered<0) {
+            if (next<2 && offered<0 && t>=release) {
                 for (int i=0;i<capacity;++i)
                     if (slots[i].owner<0) { offered=i; break; }
             }
@@ -72,6 +92,8 @@ public:
                 --live;
             }
             if (send) {
+                if (defer && next==0)
+                    release=second_offer(t,clk.read,clk.port.posted.return_mask());
                 slots[offered]={owner,next,t+delay[next],t,{record[2*next],record[2*next+1]}};
                 ++next;
                 offered=-1;

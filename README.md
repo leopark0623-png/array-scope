@@ -6,6 +6,8 @@
 
 ## Should the second read start now?
 
+[Replay a second reset](defer.html) locally to see why postponing one read saves **five clocks** with a single reset and costs **four clocks** when another reset follows. The [controller study](docs/DEFER.md) compares three issue policies, including a case that the 1,080-configuration grid missed. Run `make defer-check`.
+
 With a return grant every clock, a second request tag cuts recovery from **19 to 15 clocks**. With a grant every eighth clock, it increases recovery from **28 to 36**. A cancelled read still consumes a return slot. [See the timing table](docs/TAGGED.md), open the [offline replay](tagged.html) locally or run `make tagged-check`.
 
 ![One versus two descriptor slots under periodic return grants](examples/tagged.svg)

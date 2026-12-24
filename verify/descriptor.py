@@ -11,6 +11,7 @@ def audit_setup(job, args, opts):
     receipts = {r[0]:r[1] for r in job['returns']}
     tags = opts.get('tags')
     live = {}
+    release = 0
     held = None
     peak = 0
     delay = opts.get('fetch')
@@ -29,6 +30,7 @@ def audit_setup(job, args, opts):
             raise ValueError(f'clock {t} reset priority')
         if op=='X':
             held = None
+            release = 0
             lost += offset
             offset = 0
             owner += 1
@@ -62,7 +64,7 @@ def audit_setup(job, args, opts):
                 if op!='G' or len(e)!=11 or e[1]!=owner:
                     raise ValueError(f'clock {t} missing tag transaction')
                 free = set(range(tags[0]))-live.keys()
-                if held is None and free and offset<16:
+                if held is None and free and offset<16 and t>=release:
                     held = min(free)
                 send = int(held is not None and read[t%len(read)]=='1')
                 request = [-1,-1,0] if held is None else [offset,held,send]
@@ -85,6 +87,14 @@ def audit_setup(job, args, opts):
                     raise ValueError(f'clock {t} tag response')
                 if send:
                     payload = [rows,inner] if offset==0 else [cols,depth]
+                    if offset==0 and opts.get('defer'):
+                        def grant(start,mask):
+                            return next(i for i in range(start,start+len(mask)) if mask[i%len(mask)]=='1')
+                        left = grant(t+tags[1],ack)
+                        right = grant(grant(t+1,read)+tags[2],ack)
+                        if left==right:
+                            right = grant(left+1,ack)
+                        release = max(i for i in range(t+1,right-tags[2]+1) if read[i%len(read)]=='1')
                     live[held] = (t+tags[1+offset//8],t,owner,offset,payload)
                     peak = max(peak,len(live))
                     offset += 8

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" role="img" aria-labelledby="title desc">
+<title id="title">A second reset reverses the benefit of deferring a read</title>
+<desc id="desc">One reset saves five clocks with deferred reads. With a second reset the same policy loses four clocks against eager issue.</desc>
+<rect width="960" height="470" rx="16" fill="#102036"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f5f8ff">
+<text x="35" y="48" font-size="26" font-weight="bold">A second reset reverses the timing gain</text>
+<text x="35" y="82" font-size="16" fill="#c0cee2">Clocks after the last reset through publication   /   Shorter bars mean faster recovery</text>
+<text x="35" y="130" font-size="18" font-weight="bold">Reset at 6</text>
+<text x="35" y="161" font-size="16">One tag</text>
+<rect x="220" y="143" width="644" height="24" rx="4" fill="#9eafc8"/>
+<text x="876" y="161" font-size="17" font-weight="bold">46</text>
+<text x="35" y="196" font-size="16">Two tags, eager</text>
+<rect x="220" y="178" width="504" height="24" rx="4" fill="#96baff"/>
+<text x="736" y="196" font-size="17" font-weight="bold">36</text>
+<text x="35" y="231" font-size="16">Two tags, deferred</text>
+<rect x="220" y="213" width="434" height="24" rx="4" fill="#60e2c3"/>
+<text x="666" y="231" font-size="17" font-weight="bold">31</text>
+<text x="35" y="285" font-size="18" font-weight="bold">Reset at 6 and 10</text>
+<text x="35" y="316" font-size="16">One tag</text>
+<rect x="220" y="298" width="588" height="24" rx="4" fill="#9eafc8"/>
+<text x="820" y="316" font-size="17" font-weight="bold">42</text>
+<text x="35" y="351" font-size="16">Two tags, eager</text>
+<rect x="220" y="333" width="448" height="24" rx="4" fill="#96baff"/>
+<text x="680" y="351" font-size="17" font-weight="bold">32</text>
+<text x="35" y="386" font-size="16">Two tags, deferred</text>
+<rect x="220" y="368" width="504" height="24" rx="4" fill="#60e2c3"/>
+<text x="736" y="386" font-size="17" font-weight="bold">36</text>
+<text x="35" y="444" fill="#c0cee2" font-size="15">Synthetic C++ traces   /   Read mask 101   /   Return mask 00001   /   Both read latencies are 12 clocks</text>
+</g></svg>

@@ -262,11 +262,14 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 
 int main(int argc, char** argv) try {
     TaggedFetch bank;
+    const bool defer=argc>=2 && std::string(argv[argc-1])=="--defer";
+    if (defer) --argc;
     const bool tagged=argc>=5 && std::string(argv[argc-4])=="--tags";
+    if (defer && !tagged) throw std::invalid_argument("--defer requires --tags 2");
     if (tagged) {
         bank.configure(QueueConfig::positive(argv[argc-3],2),
                        QueueConfig::positive(argv[argc-2],64),
-                       QueueConfig::positive(argv[argc-1],64));
+                       QueueConfig::positive(argv[argc-1],64),defer);
         argc-=4;
     }
     const bool timed=argc>=3 && std::string(argv[argc-2])=="--fetch";

@@ -420,7 +420,9 @@ The [phase-aware bound](DEADLINE.md) now uses outstanding response deadlines, ab
 
 [Tagged reads](TAGGED.md) now overlap replacement work with cancelled replies. Preserve the 19 → 15 and 28 → 36 reversals, pre-edge ownership, reordered responses and 256-reset regression. Activation waits for every live tag. The comparison uses a fixed issue policy.
 
-Next, test a controller that can defer the second read using only information available at issue time. Compare against both fixed policies on held-out grant phases, including uninterrupted jobs and late resets. Report the worst penalty and extra state. Keep the activation barrier until arbitration and the bound cover late panel conflicts.
+[Deferred issue](DEFER.md) preserves the nominal reply pair with programmed masks. Keep the two-reset reversal and the separate service calendars in regression. The offline replay compares all three policies. Eager issue remains the default.
+
+Next, remove perfect knowledge of future grants. Drive an independent, bounded service trace with unexpected lost grants, compare the predictive policy with a controller limited to observed handshakes and preserve the first violated nominal deadline. Distinguish the guaranteed maximum service gap from the nominal mask. Keep the activation barrier.
 
 ## Next experiment — hardware comparison and capture quality
 

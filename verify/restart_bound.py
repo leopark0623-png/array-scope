@@ -29,8 +29,8 @@ def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, 
     _,slots,delays,ack = posted
     cost['spill_returns'] = (slots+2*spills)*(max(delays)+gap(ack))
     if queue:
-        slots,delays,ack = queue
-        cost['panel_returns'] = (slots+beats)*(max(delays)+gap(ack))
+        slots,delays,panel_ack = queue
+        cost['panel_returns'] = (slots+beats)*(max(delays)+gap(panel_ack))
         cost['install'] = beats
     if descriptor:
         cost['descriptor'] = 2*read+1

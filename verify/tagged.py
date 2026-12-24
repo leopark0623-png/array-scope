@@ -1,5 +1,6 @@
 """Schedule whole descriptor transactions, independent of the C++ slot machine."""
 from typing import NamedTuple
+from itertools import count
 
 
 def validate(tags, descriptor, fetch):
@@ -20,7 +21,8 @@ class Request(NamedTuple):
 
 
 class Bookings:
-    def __init__(self,tags):
+    def __init__(self,tags,defer=False):
+        self.defer = defer
         self.capacity,*self.delays = tags
         self.old = []
         self.peak = self.dropped = self.count = self.waits = 0
@@ -68,6 +70,23 @@ class Bookings:
             requests.append(Request(issue+delay,issue,tag,owner,8*index,*fields[2*index:2*index+2]))
             self.count += 1
             cursor = issue+1
+            if self.defer and index==0:
+                # Enumerate read opportunities until either nominal transfer
+                # moves. Compare sorted service dates, independent of tag ID.
+                def dates_for(second):
+                    a,b = sorted((issue+delay,second+self.delays[1]))
+                    a += port.phase[a%len(port.phase)]
+                    b = max(a+1,b)
+                    return a,b+port.phase[b%len(port.phase)]
+                baseline = None
+                for edge in count(issue+1):
+                    if read[edge%len(read)]=='0':
+                        continue
+                    pair = dates_for(edge)
+                    if baseline is not None and pair!=baseline:
+                        break
+                    baseline = pair
+                    cursor = edge
 
         dates = schedule()
         complete = len(requests)-len(self.old)==2
