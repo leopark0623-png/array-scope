@@ -66,4 +66,4 @@ The sweep checks 7,776 cases including 1,944 mixed drains. The original calibrat
 | 113 | 2,048 | 1,371,710 | 753 | 32 | 188 |
 | 114 | 2,048 | 1,492,461 | 346 | 116 | 228 |
 
-A single outstanding request, fixed fetch latency and periodic service limit the scope. This experiment uses software traces and synthetic inputs. Tagged concurrent configuration, physical area, RTL equivalence and measured throughput remain open.
+A single outstanding request, fixed fetch latency and periodic service limit the scope. This experiment uses software traces and synthetic inputs. The [two-tag experiment](TAGGED.md) allows concurrent reads. Physical area, RTL equivalence and measured throughput remain open.

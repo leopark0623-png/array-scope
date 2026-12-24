@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" role="img" aria-labelledby="title desc">
+<title id="title">A second tag can slow recovery on a busy return port</title>
+<desc id="desc">Two tags save four clocks at period one. At period eight they cost eight extra clocks. Reset is at two, both reads have delay four and the receiver opens on the last clock of each period.</desc>
+<rect width="960" height="470" rx="14" fill="#102036"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f2f6fc">
+<text x="36" y="45" font-size="26" font-weight="bold">When does a second request slot pay off?</text>
+<text x="36" y="77" font-size="16" fill="#becde1">Reset at 2   /   Both reads take 4 clocks   /   One return grant on the last edge of each period</text>
+<g font-size="15"><text x="36" y="121">Recovery clocks</text>
+<rect x="276" y="107" width="21" height="15" fill="#9dbbf9"/><text x="307" y="121">One tag · 8 B</text>
+<rect x="477" y="107" width="21" height="15" fill="#5edbc4"/><text x="508" y="121">Two tags · 16 B</text>
+<text x="919" y="121" text-anchor="end" fill="#becde1">Payload storage only</text>
+<path d="M75 363H915" stroke="#405771"/><text x="60" y="368" text-anchor="end">0</text>
+<path d="M75 313H915" stroke="#405771"/><text x="60" y="318" text-anchor="end">10</text>
+<path d="M75 263H915" stroke="#405771"/><text x="60" y="268" text-anchor="end">20</text>
+<path d="M75 213H915" stroke="#405771"/><text x="60" y="218" text-anchor="end">30</text>
+<path d="M75 163H915" stroke="#405771"/><text x="60" y="168" text-anchor="end">40</text>
+<rect x="93" y="268" width="32" height="95" rx="3" fill="#9dbbf9"/>
+<text x="109" y="261" text-anchor="middle">19</text>
+<rect x="129" y="288" width="32" height="75" rx="3" fill="#5edbc4"/>
+<text x="145" y="281" text-anchor="middle">15</text>
+<text x="127" y="387" text-anchor="middle">1</text>
+<rect x="197" y="253" width="32" height="110" rx="3" fill="#9dbbf9"/>
+<text x="213" y="246" text-anchor="middle">22</text>
+<rect x="233" y="273" width="32" height="90" rx="3" fill="#5edbc4"/>
+<text x="249" y="266" text-anchor="middle">18</text>
+<text x="231" y="387" text-anchor="middle">2</text>
+<rect x="301" y="253" width="32" height="110" rx="3" fill="#9dbbf9"/>
+<text x="317" y="246" text-anchor="middle">22</text>
+<rect x="337" y="268" width="32" height="95" rx="3" fill="#5edbc4"/>
+<text x="353" y="261" text-anchor="middle">19</text>
+<text x="335" y="387" text-anchor="middle">3</text>
+<rect x="405" y="223" width="32" height="140" rx="3" fill="#9dbbf9"/>
+<text x="421" y="216" text-anchor="middle">28</text>
+<rect x="441" y="243" width="32" height="120" rx="3" fill="#5edbc4"/>
+<text x="457" y="236" text-anchor="middle">24</text>
+<text x="439" y="387" text-anchor="middle">4</text>
+<rect x="509" y="268" width="32" height="95" rx="3" fill="#9dbbf9"/>
+<text x="525" y="261" text-anchor="middle">19</text>
+<rect x="545" y="243" width="32" height="120" rx="3" fill="#5edbc4"/>
+<text x="561" y="236" text-anchor="middle">24</text>
+<text x="543" y="387" text-anchor="middle">5</text>
+<rect x="613" y="253" width="32" height="110" rx="3" fill="#9dbbf9"/>
+<text x="629" y="246" text-anchor="middle">22</text>
+<rect x="649" y="223" width="32" height="140" rx="3" fill="#5edbc4"/>
+<text x="665" y="216" text-anchor="middle">28</text>
+<text x="647" y="387" text-anchor="middle">6</text>
+<rect x="717" y="238" width="32" height="125" rx="3" fill="#9dbbf9"/>
+<text x="733" y="231" text-anchor="middle">25</text>
+<rect x="753" y="203" width="32" height="160" rx="3" fill="#5edbc4"/>
+<text x="769" y="196" text-anchor="middle">32</text>
+<text x="751" y="387" text-anchor="middle">7</text>
+<rect x="821" y="223" width="32" height="140" rx="3" fill="#9dbbf9"/>
+<text x="837" y="216" text-anchor="middle">28</text>
+<rect x="857" y="183" width="32" height="180" rx="3" fill="#5edbc4"/>
+<text x="873" y="176" text-anchor="middle">36</text>
+<text x="855" y="387" text-anchor="middle">8</text>
+<text x="490" y="419" text-anchor="middle">Return period (clocks)</text>
+<text x="36" y="452" fill="#becde1">Synthetic C++ traces   /   Two tags send an extra request before reset. Its reply still needs a grant.</text>
+</g></g></svg>

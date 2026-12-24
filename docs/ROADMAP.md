@@ -418,7 +418,9 @@ The [phase-aware bound](DEADLINE.md) now uses outstanding response deadlines, ab
 
 [Delayed descriptor replies](FETCH.md) share a response port with posted spills. Preserve the 5/6/7 latency inversion, the double-grant mutation at clock 22 and the 256-reset slot lifetime. The one-entry controller drains cancelled replies before reuse. The phase bound can reserve spill slots during setup.
 
-Next, compare this one-entry design with two physical tags. Permit a replacement request while the cancelled tag is live. Forbid tag reuse through its retirement edge, check reordered replies across repeated resets and quantify when added storage saves time. Revisit arbitration and the bound if a late reply can reach the panel window.
+[Tagged reads](TAGGED.md) now overlap replacement work with cancelled replies. Preserve the 19 → 15 and 28 → 36 reversals, pre-edge ownership, reordered responses and 256-reset regression. Activation waits for every live tag. The comparison uses a fixed issue policy.
+
+Next, test a controller that can defer the second read using only information available at issue time. Compare against both fixed policies on held-out grant phases, including uninterrupted jobs and late resets. Report the worst penalty and extra state. Keep the activation barrier until arbitration and the bound cover late panel conflicts.
 
 ## Next experiment — hardware comparison and capture quality
 

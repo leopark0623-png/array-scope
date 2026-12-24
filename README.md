@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Should the second read start now?
+
+With a return grant every clock, a second request tag cuts recovery from **19 to 15 clocks**. With a grant every eighth clock, it increases recovery from **28 to 36**. A cancelled read still consumes a return slot. [See the timing table](docs/TAGGED.md), open the [offline replay](tagged.html) locally or run `make tagged-check`.
+
+![One versus two descriptor slots under periodic return grants](examples/tagged.svg)
+
 ## Can a later memory reply help?
 
 The [shared response experiment](docs/FETCH.md) shows why a 17-clock deadline holds at write delays of 5 and 7 but fails at 6. A faulty controller returns the correct product one clock early by accepting two responses on one port. Run `make fetch-check` to reproduce the failure and [compare both scheduling policies](examples/fetch.svg).

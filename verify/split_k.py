@@ -48,7 +48,7 @@ def dimensions(jobs, depth, replace):
         yield m,k,n,d
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None):
     shape = (len(a), len(b), len(b[0]))
     edges = schedule(reset)
     clocks = ','.join(map(str,edges)) or '-1'
@@ -77,17 +77,23 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args.append('--descriptor')
     if fetch is not None:
         args.extend(['--fetch',str(fetch)])
+    if tags is not None:
+        args.extend(['--tags',*map(str,tags)])
     raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None):
     edges = schedule(reset)
     jobs = workloads(a,b,edges,posted,replace)
     if descriptor and (not replace or len(replace)!=4):
         raise ValueError('descriptor needs reshape records')
     if fetch is not None and (not descriptor or type(fetch) is not int or not 1<=fetch<=64):
         raise ValueError('invalid descriptor delay')
+    if tags is not None:
+        from verify.tagged import validate, Bookings
+        validate(tags,descriptor,fetch)
+        bank = Bookings(tags)
     blocked = frozenset(edges)
 
     def next_reset(t):
@@ -244,7 +250,17 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         owner = bisect_left(edges,now) if replace else 0
         a,b = jobs[owner]
         m,k,n,depth,space,kept,pairs = layouts[owner]
-        if fetch is not None:
+        if tags is not None:
+            pulse = next_reset(now)
+            now = bank.plan(now,pulse,owner,(m,k,n,depth),read,port,events,trace)
+            if now==pulse:
+                if trace:
+                    events.append(['X',0,0,0,1,0,0])
+                resets += 1
+                now += 1
+                continue
+            now += 1  # activation
+        elif fetch is not None:
             for pos,x,y in ((0,m,k),(8,n,depth)):
                 grant = now + delays['A'][now%len(read)]
                 pulse = next_reset(now)
@@ -437,6 +453,10 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
             extra.update(peak_scratch=max(x[4] for x in layouts),
                          staging=max(4*x[0]*x[2] for x in layouts))
         extra.update(commit=[owner,now-1],discarded_bytes=traffic['C']-4*m*n)
+    if tags is not None:
+        extra.update(stale_fetch=bank.dropped,fetch_peak=bank.peak)
+        transferred = bank.count*8
+        waits += bank.waits
     if fetch is not None:
         extra.update(stale_fetch=dropped)
     if descriptor:

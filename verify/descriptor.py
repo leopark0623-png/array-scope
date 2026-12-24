@@ -9,6 +9,10 @@ def audit_setup(job, args, opts):
     slots = opts['posted'][1] + (opts['queue'][0] if opts.get('queue') else 0)
     resets = set(opts['reset'])
     receipts = {r[0]:r[1] for r in job['returns']}
+    tags = opts.get('tags')
+    live = {}
+    held = None
+    peak = 0
     delay = opts.get('fetch')
     _,_,latencies,ack = opts['posted']
     spills = {}
@@ -24,6 +28,7 @@ def audit_setup(job, args, opts):
         if (op=='X') != (t in resets):
             raise ValueError(f'clock {t} reset priority')
         if op=='X':
+            held = None
             lost += offset
             offset = 0
             owner += 1
@@ -53,6 +58,38 @@ def audit_setup(job, args, opts):
             elif pending and mode=='drain':
                 if op!='Z':
                     raise ValueError(f'clock {t} spill drain required')
+            elif tags and (offset<16 or live):
+                if op!='G' or len(e)!=11 or e[1]!=owner:
+                    raise ValueError(f'clock {t} missing tag transaction')
+                free = set(range(tags[0]))-live.keys()
+                if held is None and free and offset<16:
+                    held = min(free)
+                send = int(held is not None and read[t%len(read)]=='1')
+                request = [-1,-1,0] if held is None else [offset,held,send]
+                if e[2:5]!=request:
+                    raise ValueError(f'clock {t} tag offer or premature reuse')
+                due = sorted((r,i) for i,r in live.items() if r[0]<=t)
+                enabled = ack[t%len(ack)]=='1'
+                winner = min(((v,k) for k,v in spills.items() if v<=t),default=None)
+                if receipts.get(t)!=(winner[1] if enabled and winner else None):
+                    raise ValueError(f'clock {t} spill priority')
+                expected = [-1,0,-1,-1,0,0]
+                if due:
+                    (_,_,source,pos,payload),tag = due[0]
+                    take = int(enabled and winner is None)
+                    expected = [tag,take,source,pos,*payload]
+                    if take:
+                        del live[tag]
+                        dropped += source!=owner
+                if e[5:]!=expected:
+                    raise ValueError(f'clock {t} tag response')
+                if send:
+                    payload = [rows,inner] if offset==0 else [cols,depth]
+                    live[held] = (t+tags[1+offset//8],t,owner,offset,payload)
+                    peak = max(peak,len(live))
+                    offset += 8
+                    accepted += 8
+                    held = None
             elif offset<16:
                 pair = [rows,inner] if not offset else [cols,depth]
                 take = int(read[t%len(read)])
@@ -74,7 +111,7 @@ def audit_setup(job, args, opts):
                 active = owner
                 offset = 0
                 installs += 1
-        elif op in ('L','I','D','U','O'):
+        elif op in ('L','I','D','U','O','G'):
             raise ValueError(f'clock {t} unexpected setup operation')
         # A receipt cannot make its slot available on the same edge.
         if op in ('Q','D'):
@@ -89,6 +126,8 @@ def audit_setup(job, args, opts):
             pending -= 1
         if min(pending,panels)<0:
             raise ValueError(f'clock {t} unsolicited response')
+    if tags and (live or peak!=job['fetch_peak'] or dropped!=job['stale_fetch']):
+        raise ValueError('tag accounting')
     if slot or (delay and dropped!=job['stale_fetch']):
         raise ValueError('missing descriptor retirement')
     if pending or panels or active!=owner or events[-1][:2]!=['V',owner] or not events[-1][4]:

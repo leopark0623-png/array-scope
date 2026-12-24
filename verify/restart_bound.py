@@ -8,7 +8,7 @@ def gap(mask):
     return 1+max(map(len,(mask+mask).split('1')))
 
 
-def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, fetch=None):
+def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, fetch=None, tags=None):
     """Clocks strictly after the last sampled X through V, both policies.
 
     Assume every partial sum spills, no forwarding and no concurrency credit.
@@ -38,6 +38,11 @@ def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, 
         if not descriptor or type(fetch) is not int or not 1<=fetch<=64:
             raise ValueError('invalid descriptor delay')
         cost['fetch_returns'] = 3*(fetch+gap(ack)-1)
+    if tags is not None:
+        from verify.tagged import validate
+        validate(tags,descriptor,fetch)
+        count,first,second = tags
+        cost['tag_returns'] = count*max(first,second)+first+second+(count+2)*(gap(ack)-1)
     return cost
 
 
@@ -92,7 +97,7 @@ def _carry(events, returns, spill, panel):
 
 
 def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None,
-                lane=None, events=(), returns=(), descriptor=False, fetch=None, overlap=False):
+                lane=None, events=(), returns=(), descriptor=False, fetch=None, overlap=False, tags=None):
     """Bound clocks from immediately after X through V, or from power-on.
 
     Provide only the audited prefix (including X), its spill receipts, the
@@ -122,6 +127,22 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
             t = ack(max(t, release))
         return t
 
+    outstanding = {}
+    if tags is not None:
+        from verify.tagged import validate
+        validate(tags,descriptor,fetch)
+        for t,e in enumerate(events):
+            if e[0]!='G':
+                continue
+            if e[4]:
+                if e[3] in outstanding or not 0<=e[3]<tags[0] or e[2] not in (0,8):
+                    raise ValueError('invalid live tag')
+                outstanding[e[3]] = t+tags[1+e[2]//8]
+            if e[6] and (e[5] not in outstanding or outstanding.pop(e[5])>t):
+                raise ValueError('invalid tag return')
+        if outstanding and (old_p or (old_s and not overlap)):
+            raise ValueError('incompatible residuals')
+
     reserved = set()
     fence = start
     if fetch is not None:
@@ -145,14 +166,14 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
             t = spill[2](t)
         return t
 
-    if fetch is not None and overlap and not old_p:
+    if (fetch is not None or tags is not None) and overlap and not old_p:
         # With no residual panel, only old spills can take a slot away
         # from a descriptor. Reserve them at their absolute grant dates.
         cursor = start
         for release in sorted(old_s):
             cursor = spill[2](max(cursor, release))
             reserved.add(cursor-1)
-        end = start if due is None else reply(max(start,due))
+        end = start if tags is not None or due is None else reply(max(start,due))
     else:
         if fetch is not None and due is not None:
             old_s.append(due)
@@ -161,10 +182,28 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
             end = max(end, drain(old_p, panel[2]))
 
     if descriptor:
-        for _ in range(2):
-            end = read(end)
-            if fetch is not None:
-                end = reply(end-1+fetch)
+        if tags is not None:
+            # Only the count and release dates affect capacity. A response
+            # on the issue edge can release credit for the following edge.
+            pending = sorted(outstanding.values())
+            cursor = end
+            for latency in tags[1:]:
+                if len(pending)==tags[0]:
+                    cursor = reply(max(cursor,pending.pop(0)))
+                    end = max(end,cursor)
+                end = read(end)
+                while pending and reply(max(cursor,pending[0]))<=end:
+                    cursor = reply(max(cursor,pending.pop(0)))
+                pending.append(end-1+latency)
+                pending.sort()
+            for release in pending:
+                cursor = reply(max(cursor,release))
+            end = max(end,cursor)
+        else:
+            for _ in range(2):
+                end = read(end)
+                if fetch is not None:
+                    end = reply(end-1+fetch)
         end += 1
         if reserved:
             fence = max(reserved)+1

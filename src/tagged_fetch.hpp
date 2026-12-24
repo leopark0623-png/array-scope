@@ -1,0 +1,86 @@
+#pragma once
+#include <array>
+#include <iostream>
+#include <stdexcept>
+#include <tuple>
+
+namespace arrayscope {
+// Requests own a physical tag until the response handshake. Reset only
+// unwinds the caller's shadow and the offered but unaccepted request.
+class TaggedFetch {
+    struct Slot {
+        int owner=-1, word=0, due=0, issued=0;
+        std::array<int,2> data{};
+    };
+    std::array<Slot,2> slots{};
+    int capacity=0, live=0;
+    std::array<int,2> delay{};
+
+    int candidate(int now) const {
+        int best=-1;
+        for (int i=0;i<capacity;++i) {
+            const auto& s=slots[i];
+            if (s.owner<0 || s.due>now) continue;
+            if (best<0 || std::tie(s.due,s.issued)<std::tie(slots[best].due,slots[best].issued))
+                best=i;
+        }
+        return best;
+    }
+
+public:
+    int peak=0, dropped=0;
+    void configure(int count, int first, int second) {
+        if (count<1 || count>2 || first<1 || first>64 || second<1 || second>64)
+            throw std::invalid_argument("invalid tag count or latency");
+        capacity=count;
+        delay={first,second};
+    }
+
+    template<class Timer>
+    std::array<int,4> load(Timer& clk, const std::array<int,4>& record) {
+        std::array<int,4> shadow{};
+        int next=0, offered=-1, filled=0;
+        while (next<2 || live) {
+            clk.check_reset();
+            const int t=clk.cycle, owner=clk.restarts;
+            // Allocate from the pre-edge free set. Pin the tag on a stall.
+            if (next<2 && offered<0) {
+                for (int i=0;i<capacity;++i)
+                    if (slots[i].owner<0) { offered=i; break; }
+            }
+            const bool send=offered>=0 && clk.read[t%clk.read.size()]=='1';
+            const int tag=candidate(t);
+            const Slot response=tag<0 ? Slot{} : slots[tag];
+            const bool take=tag>=0 && clk.port.posted.descriptor_grant(t);
+            if (clk.trace) {
+                std::cout << (t?",[":"[") << "\"G\"," << owner << ','
+                          << (offered<0?-1:8*next) << ',' << offered << ',' << send
+                          << ',' << tag << ',' << take << ',' << response.owner
+                          << ',' << (tag<0?-1:8*response.word) << ',' << response.data[0]
+                          << ',' << response.data[1] << ']';
+            }
+            clk.tick();
+            if (!send && !take) ++clk.waits;
+            if (take) {
+                if (response.owner==owner) {
+                    const int i=2*response.word;
+                    shadow[i]=response.data[0];
+                    shadow[i+1]=response.data[1];
+                    filled |= 1<<response.word;
+                } else ++dropped;
+                slots[tag]=Slot{};
+                --live;
+            }
+            if (send) {
+                slots[offered]={owner,next,t+delay[next],t,{record[2*next],record[2*next+1]}};
+                ++next;
+                offered=-1;
+                clk.bytes['L']+=8;
+                if (++live>peak) peak=live;
+            }
+        }
+        if (filled!=3) throw std::logic_error("incomplete descriptor");
+        return shadow;
+    }
+};
+} // namespace arrayscope

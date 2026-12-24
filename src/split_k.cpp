@@ -1,6 +1,7 @@
 // A single output tile. Keep the existing mesh's depth contract on every pass.
 #include "model.hpp"
 #include "spill_port.hpp"
+#include "tagged_fetch.hpp"
 #include <array>
 #include <charconv>
 #include <iostream>
@@ -260,10 +261,20 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 } // namespace
 
 int main(int argc, char** argv) try {
+    TaggedFetch bank;
+    const bool tagged=argc>=5 && std::string(argv[argc-4])=="--tags";
+    if (tagged) {
+        bank.configure(QueueConfig::positive(argv[argc-3],2),
+                       QueueConfig::positive(argv[argc-2],64),
+                       QueueConfig::positive(argv[argc-1],64));
+        argc-=4;
+    }
     const bool timed=argc>=3 && std::string(argv[argc-2])=="--fetch";
     Fetch fetch{timed ? QueueConfig::positive(argv[argc-1],64) : 0};
     if (timed) argc-=2;
     const bool descriptor=argc>=2 && std::string(argv[argc-1])=="--descriptor";
+    if (tagged && (!descriptor || timed))
+        throw std::invalid_argument("--tags requires --descriptor without --fetch");
     if (timed && !descriptor) throw std::invalid_argument("--fetch requires --descriptor");
     if (descriptor) --argc;
     const bool reshape=argc>=4 && std::string(argv[argc-3])=="--reshape";
@@ -365,8 +376,17 @@ int main(int argc, char** argv) try {
                 // Restart unwinds the shadow, leaving the old selection idle.
                 const auto& record=jobs.at(owner);
                 const int depth=layouts.at(owner).depth;
-                const auto [rows,inner]=fetch.read(clk,0,record.m,record.k);
-                const auto [cols,pass]=fetch.read(clk,8,record.n,depth);
+                std::array<int,4> fields{};
+                if (tagged) {
+                    fields=bank.load(clk,{record.m,record.k,record.n,depth});
+                } else {
+                    const auto first=fetch.read(clk,0,record.m,record.k);
+                    const auto second=fetch.read(clk,8,record.n,depth);
+                    fields={first[0],first[1],second[0],second[1]};
+                }
+                const auto [rows,inner,cols,pass]=fields;
+                if (rows!=record.m || inner!=record.k || cols!=record.n || pass!=depth)
+                    throw std::logic_error("misrouted descriptor");
                 const Layout shadow=plan(rows,inner,cols,pass);
                 clk.check_reset();
                 clk.log('I',owner,active.generation,0,true,shadow.kept,shadow.scratch);
@@ -397,6 +417,8 @@ int main(int argc, char** argv) try {
     }
     std::cout << ']';
     const auto& final_layout=active.layout;
+    if (tagged) std::cout << ",\"stale_fetch\":" << bank.dropped
+                          << ",\"fetch_peak\":" << bank.peak;
     if (timed) std::cout << ",\"stale_fetch\":" << fetch.dropped;
     if (descriptor)
         std::cout << ",\"descriptor_bytes\":" << clk.bytes['L']

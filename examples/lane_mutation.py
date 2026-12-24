@@ -18,7 +18,7 @@ def mutation():
         src = Path(folder)/'src'
         src.mkdir()
         for name in ('split_k.cpp','posted.hpp','panel_queue.hpp','model.hpp',
-                     'residue22.hpp','spill_port.hpp'):
+                     'residue22.hpp','spill_port.hpp','tagged_fetch.hpp'):
             shutil.copyfile(ROOT/'src'/name,src/name)
         header = src/'posted.hpp'
         text = header.read_text()
