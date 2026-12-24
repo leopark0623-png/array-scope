@@ -1,6 +1,6 @@
 # A fourth pass can save 82 clocks
 
-[ArrayScope](../README.md) · [Interactive comparison](../split-k.html) · [Download ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip)
+[ArrayScope](../README.md) · [Job replacement](JOB_SWITCH.md) · [Interactive comparison](../split-k.html) · [Download ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip)
 
 An 8 × 384 by 384 × 8 INT8 multiply needs 24,576 products. The [22-bit mesh](ACCUMULATOR.md) can accumulate at most 128 terms at once. With 2,048 bytes of shared scratch memory, using the full depth leaves no space for the running totals. **Four 96-term passes finish in 1,368 modeled clocks. Three 128-term passes take 1,450.**
 

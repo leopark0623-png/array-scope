@@ -18,11 +18,31 @@ def schedule(reset):
     return edges
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None):
+def workloads(a, b, edges, posted, replace):
+    if replace is None:
+        return [(a,b)]
+    policy, mask, rest = replace
+    if (not posted or policy not in ('drain','overlap') or len(rest)!=len(edges)
+            or len(mask)>32 or '1' not in mask or set(mask)-set('01')):
+        raise ValueError('invalid replacement schedule')
+    jobs = [(a,b), *rest]
+    for left,right in jobs:
+        if (len(left)!=len(a) or len(right)!=len(b) or
+                any(len(row)!=len(b) for row in left) or
+                any(len(row)!=len(b[0]) for row in right) or
+                any(type(x) is not int or not -128<=x<=127
+                    for matrix in (left,right) for row in matrix for x in row)):
+            raise ValueError('expected fixed-shape signed byte operands')
+    return jobs
+
+
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None):
     shape = (len(a), len(b), len(b[0]))
-    clocks = ','.join(map(str,schedule(reset))) or '-1'
+    edges = schedule(reset)
+    clocks = ','.join(map(str,edges)) or '-1'
     tokens = [*shape, depth, budget, *masks, clocks, int(trace)]
-    tokens.extend(x for row in a + b for x in row)
+    for pair in workloads(a,b,edges,posted,replace):
+        tokens.extend(x for matrix in pair for row in matrix for x in row)
     args = [binary] + (['--refill',refill] if refill else [])
     if queue:
         slots, delays, ready = queue
@@ -35,12 +55,15 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args += ['--posted',policy,str(slots),','.join(map(str,latency)),ack]
     if lane is not None:
         args += ['--lane',lane]
+    if replace is not None:
+        args += ['--replace',*replace[:2]]
     raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None):
     edges = schedule(reset)
+    jobs = workloads(a,b,edges,posted,replace)
     blocked = frozenset(edges)
 
     def next_reset(t):
@@ -74,8 +97,6 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
             kept += width
 
     # No PE state, spilled data or sign decoding in the reference.
-    columns = list(zip(*b))
-
     def dot(end):
         return [sum(x*y for x, y in zip(row[:end], col)) for row in a for col in columns]
 
@@ -135,10 +156,33 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         resets += int(stop<stale)
         return stop<stale
 
+    def drain_posted():
+        nonlocal now, waits, resets
+        port.before(now)
+        while port.due and now not in blocked:
+            if trace:
+                events.append(['Z',0,0,0,0,0,len(port.due)])
+            now += 1
+            waits += 1
+            port.before(now)
+        if not port.due:
+            return False
+        if trace:
+            events.append(['X',0,0,0,1,0,0])
+        now += 1
+        resets += 1
+        return True
+
     traffic = dict.fromkeys('ABRWC', 0)
     while True:
         if spill and policy=='drain' and barrier():
             continue
+        if replace and replace[0]=='drain' and drain_posted():
+            continue
+        # Select by absolute reset history, including pulses inside a drain.
+        owner = bisect_left(edges,now) if replace else 0
+        a,b = jobs[owner]
+        columns = list(zip(*b))
         for op, base, pos, amount, x, y in commands():
             if op=='Q':
                 interrupted = False
@@ -256,22 +300,26 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                     resets += 1
                     break
         else:
-            if posted:
-                port.before(now)
-                while port.due and now not in blocked:
-                    if trace:
-                        events.append(['Z',0,0,0,0,0,len(port.due)])
-                    now += 1
-                    waits += 1
-                    port.before(now)
-                if port.due:
-                    if trace:
-                        events.append(['X',0,0,0,1,0,0])
-                    now += 1
+            if posted and drain_posted():
+                continue
+            if replace:
+                mask = replace[1]
+                phase = now % len(mask)
+                accept = now + (mask+mask).index('1',phase)-phase
+                stop = min(accept,next_reset(now))
+                waits += stop-now
+                if trace:
+                    events.extend(['V',owner,0,4*m*n,0,0,0] for _ in range(stop-now))
+                    events.append(['X',0,0,0,1,0,0] if stop in blocked
+                                  else ['V',owner,0,4*m*n,1,0,0])
+                now = stop+1
+                if stop in blocked:
                     resets += 1
                     continue
             break
     extra = dict(stale_completion=stale) if spill else {}
+    if replace:
+        extra.update(commit=[owner,now-1],discarded_bytes=traffic['C']-4*m*n)
     if posted:
         extra.update(port.report())
     return dict(**extra, c=dot(k), cycles=now, waits=waits, resets=resets, events=events,

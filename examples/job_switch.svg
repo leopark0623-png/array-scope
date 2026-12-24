@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="450" viewBox="0 0 940 450" role="img">
+<title>Clock savings from overlapping job replacement with outstanding writes</title>
+<rect width="940" height="450" rx="14" fill="#f7f9f7"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#132e3b">
+<text x="32" y="34" font-size="14" font-weight="700" text-anchor="start">ARRAYSCOPE    /    JOB REPLACEMENT</text>
+<text x="32" y="72" font-size="29" font-weight="700" text-anchor="start">Starting sooner can delay the final result</text>
+<text x="32" y="101" font-size="16" font-weight="400" text-anchor="start">Clocks saved by overlap compared with a full drain. Each bar moves the last two resets by one clock.</text>
+<path d="M60 339h824" stroke="#cfdbd9"/>
+<text x="51" y="344" font-size="14" font-weight="400" text-anchor="end">-16</text>
+<path d="M60 307h824" stroke="#cfdbd9"/>
+<text x="51" y="312" font-size="14" font-weight="400" text-anchor="end">-8</text>
+<path d="M60 275h824" stroke="#4b6368"/>
+<text x="51" y="280" font-size="14" font-weight="400" text-anchor="end">0</text>
+<path d="M60 243h824" stroke="#cfdbd9"/>
+<text x="51" y="248" font-size="14" font-weight="400" text-anchor="end">+8</text>
+<path d="M60 211h824" stroke="#cfdbd9"/>
+<text x="51" y="216" font-size="14" font-weight="400" text-anchor="end">+16</text>
+<path d="M60 179h824" stroke="#cfdbd9"/>
+<text x="51" y="184" font-size="14" font-weight="400" text-anchor="end">+24</text>
+<path d="M60 147h824" stroke="#cfdbd9"/>
+<text x="51" y="152" font-size="14" font-weight="400" text-anchor="end">+32</text>
+<rect x="60" y="211" width="7" height="64" fill="#007566"><title>t = 16, drain 136, overlap 120</title></rect>
+<text x="63" y="367" font-size="14" font-weight="400" text-anchor="middle">16</text>
+<rect x="68" y="211" width="7" height="64" fill="#007566"><title>t = 17, drain 136, overlap 120</title></rect>
+<rect x="76" y="211" width="7" height="64" fill="#007566"><title>t = 18, drain 136, overlap 120</title></rect>
+<rect x="84" y="211" width="7" height="64" fill="#007566"><title>t = 19, drain 136, overlap 120</title></rect>
+<rect x="92" y="211" width="7" height="64" fill="#007566"><title>t = 20, drain 136, overlap 120</title></rect>
+<rect x="100" y="211" width="7" height="64" fill="#007566"><title>t = 21, drain 136, overlap 120</title></rect>
+<rect x="108" y="211" width="7" height="64" fill="#007566"><title>t = 22, drain 136, overlap 120</title></rect>
+<rect x="116" y="211" width="7" height="64" fill="#007566"><title>t = 23, drain 136, overlap 120</title></rect>
+<rect x="124" y="211" width="7" height="64" fill="#007566"><title>t = 24, drain 136, overlap 120</title></rect>
+<rect x="132" y="211" width="7" height="64" fill="#007566"><title>t = 25, drain 136, overlap 120</title></rect>
+<rect x="140" y="211" width="7" height="64" fill="#007566"><title>t = 26, drain 136, overlap 120</title></rect>
+<rect x="148" y="211" width="7" height="64" fill="#007566"><title>t = 27, drain 136, overlap 120</title></rect>
+<rect x="156" y="211" width="7" height="64" fill="#007566"><title>t = 28, drain 136, overlap 120</title></rect>
+<rect x="164" y="211" width="7" height="64" fill="#007566"><title>t = 29, drain 136, overlap 120</title></rect>
+<rect x="172" y="211" width="7" height="64" fill="#007566"><title>t = 30, drain 136, overlap 120</title></rect>
+<text x="175" y="367" font-size="14" font-weight="400" text-anchor="middle">30</text>
+<rect x="180" y="211" width="7" height="64" fill="#007566"><title>t = 31, drain 136, overlap 120</title></rect>
+<rect x="188" y="211" width="7" height="64" fill="#007566"><title>t = 32, drain 136, overlap 120</title></rect>
+<rect x="196" y="211" width="7" height="64" fill="#007566"><title>t = 33, drain 136, overlap 120</title></rect>
+<rect x="204" y="211" width="7" height="64" fill="#007566"><title>t = 34, drain 136, overlap 120</title></rect>
+<rect x="212" y="243" width="7" height="32" fill="#007566"><title>t = 35, drain 136, overlap 128</title></rect>
+<rect x="220" y="243" width="7" height="32" fill="#007566"><title>t = 36, drain 136, overlap 128</title></rect>
+<rect x="228" y="243" width="7" height="32" fill="#007566"><title>t = 37, drain 136, overlap 128</title></rect>
+<rect x="236" y="243" width="7" height="32" fill="#007566"><title>t = 38, drain 136, overlap 128</title></rect>
+<rect x="244" y="243" width="7" height="32" fill="#007566"><title>t = 39, drain 136, overlap 128</title></rect>
+<rect x="252" y="243" width="7" height="32" fill="#007566"><title>t = 40, drain 136, overlap 128</title></rect>
+<rect x="260" y="275" width="7" height="2" fill="#52646b"><title>t = 41, drain 136, overlap 136</title></rect>
+<rect x="268" y="275" width="7" height="2" fill="#52646b"><title>t = 42, drain 136, overlap 136</title></rect>
+<rect x="276" y="275" width="7" height="2" fill="#52646b"><title>t = 43, drain 136, overlap 136</title></rect>
+<rect x="284" y="275" width="7" height="2" fill="#52646b"><title>t = 44, drain 136, overlap 136</title></rect>
+<rect x="292" y="275" width="7" height="2" fill="#52646b"><title>t = 45, drain 136, overlap 136</title></rect>
+<text x="295" y="367" font-size="14" font-weight="400" text-anchor="middle">45</text>
+<rect x="300" y="275" width="7" height="2" fill="#52646b"><title>t = 46, drain 136, overlap 136</title></rect>
+<rect x="308" y="275" width="7" height="64" fill="#b34529"><title>t = 47, drain 136, overlap 152</title></rect>
+<rect x="316" y="275" width="7" height="64" fill="#b34529"><title>t = 48, drain 136, overlap 152</title></rect>
+<rect x="324" y="275" width="7" height="64" fill="#b34529"><title>t = 49, drain 136, overlap 152</title></rect>
+<rect x="332" y="275" width="7" height="32" fill="#b34529"><title>t = 50, drain 144, overlap 152</title></rect>
+<rect x="340" y="275" width="7" height="32" fill="#b34529"><title>t = 51, drain 144, overlap 152</title></rect>
+<rect x="348" y="275" width="7" height="32" fill="#b34529"><title>t = 52, drain 144, overlap 152</title></rect>
+<rect x="356" y="275" width="7" height="32" fill="#b34529"><title>t = 53, drain 144, overlap 152</title></rect>
+<rect x="364" y="275" width="7" height="32" fill="#b34529"><title>t = 54, drain 144, overlap 152</title></rect>
+<rect x="372" y="275" width="7" height="32" fill="#b34529"><title>t = 55, drain 144, overlap 152</title></rect>
+<rect x="380" y="275" width="7" height="32" fill="#b34529"><title>t = 56, drain 144, overlap 152</title></rect>
+<rect x="388" y="275" width="7" height="32" fill="#b34529"><title>t = 57, drain 144, overlap 152</title></rect>
+<rect x="396" y="275" width="7" height="32" fill="#b34529"><title>t = 58, drain 144, overlap 152</title></rect>
+<rect x="404" y="275" width="7" height="2" fill="#52646b"><title>t = 59, drain 152, overlap 152</title></rect>
+<rect x="412" y="275" width="7" height="2" fill="#52646b"><title>t = 60, drain 152, overlap 152</title></rect>
+<text x="415" y="367" font-size="14" font-weight="400" text-anchor="middle">60</text>
+<rect x="420" y="147" width="7" height="128" fill="#007566"><title>t = 61, drain 184, overlap 152</title></rect>
+<rect x="428" y="147" width="7" height="128" fill="#007566"><title>t = 62, drain 184, overlap 152</title></rect>
+<rect x="436" y="147" width="7" height="128" fill="#007566"><title>t = 63, drain 184, overlap 152</title></rect>
+<rect x="444" y="147" width="7" height="128" fill="#007566"><title>t = 64, drain 184, overlap 152</title></rect>
+<rect x="452" y="147" width="7" height="128" fill="#007566"><title>t = 65, drain 184, overlap 152</title></rect>
+<rect x="460" y="147" width="7" height="128" fill="#007566"><title>t = 66, drain 184, overlap 152</title></rect>
+<rect x="468" y="179" width="7" height="96" fill="#007566"><title>t = 67, drain 184, overlap 160</title></rect>
+<rect x="476" y="179" width="7" height="96" fill="#007566"><title>t = 68, drain 184, overlap 160</title></rect>
+<rect x="484" y="179" width="7" height="96" fill="#007566"><title>t = 69, drain 184, overlap 160</title></rect>
+<rect x="492" y="179" width="7" height="96" fill="#007566"><title>t = 70, drain 184, overlap 160</title></rect>
+<rect x="500" y="179" width="7" height="96" fill="#007566"><title>t = 71, drain 184, overlap 160</title></rect>
+<rect x="508" y="179" width="7" height="96" fill="#007566"><title>t = 72, drain 184, overlap 160</title></rect>
+<rect x="516" y="211" width="7" height="64" fill="#007566"><title>t = 73, drain 184, overlap 168</title></rect>
+<rect x="524" y="211" width="7" height="64" fill="#007566"><title>t = 74, drain 184, overlap 168</title></rect>
+<rect x="532" y="211" width="7" height="64" fill="#007566"><title>t = 75, drain 184, overlap 168</title></rect>
+<text x="535" y="367" font-size="14" font-weight="400" text-anchor="middle">75</text>
+<rect x="540" y="211" width="7" height="64" fill="#007566"><title>t = 76, drain 184, overlap 168</title></rect>
+<rect x="548" y="211" width="7" height="64" fill="#007566"><title>t = 77, drain 184, overlap 168</title></rect>
+<rect x="556" y="211" width="7" height="64" fill="#007566"><title>t = 78, drain 184, overlap 168</title></rect>
+<rect x="564" y="211" width="7" height="64" fill="#007566"><title>t = 79, drain 184, overlap 168</title></rect>
+<rect x="572" y="211" width="7" height="64" fill="#007566"><title>t = 80, drain 184, overlap 168</title></rect>
+<rect x="580" y="275" width="7" height="32" fill="#b34529"><title>t = 81, drain 184, overlap 192</title></rect>
+<rect x="588" y="275" width="7" height="32" fill="#b34529"><title>t = 82, drain 184, overlap 192</title></rect>
+<rect x="596" y="275" width="7" height="32" fill="#b34529"><title>t = 83, drain 184, overlap 192</title></rect>
+<rect x="604" y="275" width="7" height="32" fill="#b34529"><title>t = 84, drain 184, overlap 192</title></rect>
+<rect x="612" y="275" width="7" height="32" fill="#b34529"><title>t = 85, drain 184, overlap 192</title></rect>
+<rect x="620" y="275" width="7" height="32" fill="#b34529"><title>t = 86, drain 184, overlap 192</title></rect>
+<rect x="628" y="275" width="7" height="32" fill="#b34529"><title>t = 87, drain 184, overlap 192</title></rect>
+<rect x="636" y="275" width="7" height="32" fill="#b34529"><title>t = 88, drain 184, overlap 192</title></rect>
+<rect x="644" y="275" width="7" height="32" fill="#b34529"><title>t = 89, drain 184, overlap 192</title></rect>
+<rect x="652" y="275" width="7" height="32" fill="#b34529"><title>t = 90, drain 184, overlap 192</title></rect>
+<text x="655" y="367" font-size="14" font-weight="700" text-anchor="middle">90</text>
+<rect x="660" y="275" width="7" height="32" fill="#b34529"><title>t = 91, drain 184, overlap 192</title></rect>
+<rect x="668" y="275" width="7" height="32" fill="#b34529"><title>t = 92, drain 184, overlap 192</title></rect>
+<rect x="676" y="275" width="7" height="32" fill="#b34529"><title>t = 93, drain 184, overlap 192</title></rect>
+<rect x="684" y="275" width="7" height="32" fill="#b34529"><title>t = 94, drain 184, overlap 192</title></rect>
+<rect x="692" y="179" width="7" height="96" fill="#007566"><title>t = 95, drain 216, overlap 192</title></rect>
+<rect x="700" y="179" width="7" height="96" fill="#007566"><title>t = 96, drain 216, overlap 192</title></rect>
+<rect x="708" y="179" width="7" height="96" fill="#007566"><title>t = 97, drain 216, overlap 192</title></rect>
+<rect x="716" y="179" width="7" height="96" fill="#007566"><title>t = 98, drain 216, overlap 192</title></rect>
+<rect x="724" y="179" width="7" height="96" fill="#007566"><title>t = 99, drain 216, overlap 192</title></rect>
+<rect x="732" y="179" width="7" height="96" fill="#007566"><title>t = 100, drain 216, overlap 192</title></rect>
+<rect x="740" y="179" width="7" height="96" fill="#007566"><title>t = 101, drain 216, overlap 192</title></rect>
+<rect x="748" y="179" width="7" height="96" fill="#007566"><title>t = 102, drain 216, overlap 192</title></rect>
+<rect x="756" y="179" width="7" height="96" fill="#007566"><title>t = 103, drain 216, overlap 192</title></rect>
+<rect x="764" y="179" width="7" height="96" fill="#007566"><title>t = 104, drain 216, overlap 192</title></rect>
+<rect x="772" y="211" width="7" height="64" fill="#007566"><title>t = 105, drain 216, overlap 200</title></rect>
+<text x="775" y="367" font-size="14" font-weight="400" text-anchor="middle">105</text>
+<rect x="780" y="211" width="7" height="64" fill="#007566"><title>t = 106, drain 216, overlap 200</title></rect>
+<rect x="788" y="211" width="7" height="64" fill="#007566"><title>t = 107, drain 216, overlap 200</title></rect>
+<rect x="796" y="211" width="7" height="64" fill="#007566"><title>t = 108, drain 216, overlap 200</title></rect>
+<rect x="804" y="211" width="7" height="64" fill="#007566"><title>t = 109, drain 216, overlap 200</title></rect>
+<rect x="812" y="211" width="7" height="64" fill="#007566"><title>t = 110, drain 216, overlap 200</title></rect>
+<rect x="820" y="211" width="7" height="64" fill="#007566"><title>t = 111, drain 216, overlap 200</title></rect>
+<rect x="828" y="243" width="7" height="32" fill="#007566"><title>t = 112, drain 216, overlap 208</title></rect>
+<rect x="836" y="243" width="7" height="32" fill="#007566"><title>t = 113, drain 216, overlap 208</title></rect>
+<rect x="844" y="243" width="7" height="32" fill="#007566"><title>t = 114, drain 216, overlap 208</title></rect>
+<rect x="852" y="243" width="7" height="32" fill="#007566"><title>t = 115, drain 216, overlap 208</title></rect>
+<rect x="860" y="243" width="7" height="32" fill="#007566"><title>t = 116, drain 216, overlap 208</title></rect>
+<rect x="868" y="243" width="7" height="32" fill="#007566"><title>t = 117, drain 216, overlap 208</title></rect>
+<rect x="876" y="243" width="7" height="32" fill="#007566"><title>t = 118, drain 216, overlap 208</title></rect>
+<text x="879" y="367" font-size="14" font-weight="400" text-anchor="middle">118</text>
+<text x="470" y="395" font-size="16" font-weight="700" text-anchor="middle">Second reset clock t   /   Reset sequence (15, t, t+1)</text>
+<text x="470" y="428" font-size="14" font-weight="400" text-anchor="middle">Synthetic INT8 tile   ·   44 B scratch   ·   12 B output staging   ·   32-clock spill delay   ·   Modeled cycles</text>
+</g></svg>

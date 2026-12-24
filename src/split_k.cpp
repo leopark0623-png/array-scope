@@ -226,9 +226,22 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 } // namespace
 
 int main(int argc, char** argv) try {
+    const bool replace=argc>=4 && std::string(argv[argc-3])=="--replace";
+    bool drain=false;
+    std::string publish;
+    if (replace) {
+        std::string policy=argv[argc-2];
+        drain=policy=="drain";
+        publish=argv[argc-1];
+        if ((!drain && policy!="overlap") || publish.size()>32 ||
+            publish.find('1')==publish.npos || publish.find_first_not_of("01")!=publish.npos)
+            throw std::invalid_argument("expected --replace drain|overlap ready");
+        argc-=3;
+    }
     const bool lane=argc>=3 && std::string(argv[argc-2])=="--lane";
     if (lane) argc-=2;
     const bool posted=argc>=6 && std::string(argv[argc-5])=="--posted";
+    if (replace && !posted) throw std::invalid_argument("--replace requires --posted");
     const bool delayed=!posted && argc>=5 && std::string(argv[argc-4])=="--spill";
     const int options=argc-(posted?5:delayed?4:0);
     Mode mode=Mode::serial;
@@ -259,10 +272,17 @@ int main(int argc, char** argv) try {
     if (posted) clk.port.posted=std::move(buffer);
     clk.port.posted.capture(clk.trace);
     if (delayed) clk.port.configure(argv[options+1],argv[options+2],argv[options+3]);
-    Problem p{m,k,n,Matrix(m,std::vector<int>(k)),Matrix(k,std::vector<int>(n))};
-    for (auto* matrix : {&p.a,&p.b})
-        for (auto& row : *matrix)
-            for (int& x : row) x=number(-128,127);
+    // Validate even records whose reset edge may occur after publication.
+    std::vector<Problem> jobs;
+    const auto count=replace ? clk.resets.size()+1 : 1;
+    jobs.reserve(count);
+    while (jobs.size()<count) {
+        Problem p{m,k,n,Matrix(m,std::vector<int>(k)),Matrix(k,std::vector<int>(n))};
+        for (auto* matrix : {&p.a,&p.b})
+            for (auto& row : *matrix)
+                for (int& x : row) x=number(-128,127);
+        jobs.push_back(std::move(p));
+    }
     std::string extra;
     if (std::cin>>extra) throw std::invalid_argument("unexpected input");
     int room=(budget-reservation)/4;
@@ -273,13 +293,31 @@ int main(int argc, char** argv) try {
         try {
             // Draining a blocking request can itself be interrupted.
             clk.port.begin(clk);
-            result=execute_tile(p,d,kept,clk,mode,cfg);
+            if (drain) clk.port.posted.finish(clk);
+            const int owner=replace ? clk.restarts : 0;
+            auto staged=execute_tile(jobs.at(owner),d,kept,clk,mode,cfg);
+            if (replace) {
+                // Only a V handshake makes the entire staged vector visible.
+                // X unwinds this scope even on the first ready edge.
+                for (;;) {
+                    clk.check_reset();
+                    bool fire=publish[clk.cycle%publish.size()]=='1';
+                    clk.log('V',owner,0,4*m*n,fire,0,0);
+                    if (fire) break;
+                    ++clk.waits;
+                }
+            }
+            result=std::move(staged);
             break;
         } catch (Restart&) {
             clk.port.restart();
         }
     }
     std::cout << ']';
+    if (replace) {
+        std::cout << ",\"commit\":[" << clk.restarts << ',' << clk.cycle-1
+                  << "],\"discarded_bytes\":" << clk.bytes['C']-4*m*n;
+    }
     if (posted) clk.port.posted.report();
     if (delayed) std::cout << ",\"stale_completion\":" << clk.port.stale_completion();
     std::cout << ",\"cycles\":" << clk.cycle << ",\"waits\":" << clk.waits

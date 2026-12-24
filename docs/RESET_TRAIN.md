@@ -49,4 +49,4 @@ For every first pulse in the clean run, the driver places the second at every la
 | Blocking port with fence | 1,990 |
 | Blocking port with drain | 2,080 |
 
-All **6,048 pairs** passed across 474,332 modeled clocks. In 251 pairs the second pulse interrupts a panel drain or blocking fence. Coverage is exhaustive only for these four configurations and two sampled pulses on the stated dot product. Longer trains and other shapes have directed tests. Replays use the same operands. Switching to a different job with live memory traffic, RTL equivalence and physical timing remain open.
+All **6,048 pairs** passed across 474,332 modeled clocks. In 251 pairs the second pulse interrupts a panel drain or blocking fence. Coverage is exhaustive only for these four configurations and two sampled pulses on the stated dot product. Longer trains and other shapes have directed tests. Replays use the same operands. [Job replacement](JOB_SWITCH.md) changes operands while responses are pending. RTL equivalence and physical timing remain open.

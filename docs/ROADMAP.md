@@ -400,7 +400,13 @@ The [posted port](POSTED.md) orders writes by output pair and handles out-of-ord
 
 ## Verified milestone — repeated resets
 
-[Two resets](RESET_TRAIN.md) expose an unsafe one-bit generation comparison. Keep the grant at 18, the wrong result of 64 in the temporary build, and the 6,048 reset pairs as regressions. Next, replace replay operands with a distinct job while old responses are still draining. Check address reuse, output publication and progress after the final reset.
+[Two resets](RESET_TRAIN.md) expose an unsafe one-bit generation comparison. Keep the grant at 18, the wrong result of 64 in the temporary build, and the 6,048 reset pairs as regressions.
+
+## Job replacement under backpressure
+
+[Fixed-shape replacement](JOB_SWITCH.md) now changes operands during recovery. The consumer monitor catches a reset and ready collision at clock 87. Overlap loses in 26 of 103 three-reset schedules despite no losses in 416 single-reset pairs. Keep both sweeps in `make switch-check`.
+
+Next, vary dimensions between jobs, test overlapping word addresses at odd tile boundaries and bound the time to publication after the last pulse under explicit service assumptions.
 
 ## Next experiment — hardware comparison and capture quality
 
