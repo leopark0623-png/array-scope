@@ -18,7 +18,9 @@ def parse(line):
             'expected one watch stimulus')
     f = line.split()
     require(len(f)>=27,'missing shaped stimulus')
-    mode = f[11].removesuffix('_rr')
+    feedback = int(f[11][-1]) if f[11].endswith(('_fb0','_fb1')) else -1
+    base = f[11][:-4] if feedback>=0 else f[11]
+    mode = base.removesuffix('_rr')
     policy = mode.removesuffix('_cap')
     m,k,n = map(int,f[23:26])
     data = ()
@@ -33,7 +35,7 @@ def parse(line):
              timing='direct' if f[19] in ('fifo','oldest') else f[19],
              depth=int(f[20]),width=int(f[21]),shape=(m,k,n),
              skew='auto' if f[26]=='auto' else int(f[26]),data=data,
-             combined=mode!=policy,alternate_tags=mode!=f[11])
+             combined=mode!=policy,alternate_tags=mode!=base,feedback=feedback)
     require(c.depth and c.stalls>=0 and c.line().split()==f,'unsupported watch mode')
     return c
 

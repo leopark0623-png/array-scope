@@ -352,7 +352,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Queue capacity and tag priority](CAPACITY.md) isolate the stage from the outstanding limit. The receiver matched on all 4,608 capped comparisons. Rotation fixes the 124-to-126 reversal but introduces a separate 116-to-118 regression. The [viewer](../elastic.html) preserves both directions.
 
-Next, model the latency of returning an issue credit. Compare same-edge and registered feedback at equal capacity. Count occupied entries, available credits and credits in transit on every edge. Check simultaneous release and reservation, resets between release and visibility, and cancellation after a stalled offer. Reject double returns and lost credits. Measure publication and final quiescence independently.
+[Registered issue credits](RETURN_CREDITS.md) add 16.82% to total result cycles with one queue entry and 0.48% with two in the matched grid. The [viewer](../elastic.html#credits) shows a reset crossing, a reversal and the last credit arriving after publication.
+
+Next, decouple the return path from receiver READY. Model finite return storage and a temporarily blocked credit sink. Specify when the memory port must stop releasing entries. Verify simultaneous dequeue and refill, two consecutive resets, long stalls and recovery. Compare credit batching against one return per edge at equal storage. Track peak debt, first progress and final drain under an explicit fairness bound.
 
 ## Next experiment — hardware comparison and capture quality
 

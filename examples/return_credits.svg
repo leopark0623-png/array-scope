@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 414" role="img" aria-labelledby="title">
+<title id="title">Simulated publication clocks by queue depth and return latency</title>
+<rect width="920" height="414" rx="16" fill="#0e1e32"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#eff6ff">
+<text x="34" y="49" font-size="29" font-weight="700" fill="#eff6ff">What does one extra clock on credit return cost?</text>
+<text x="34" y="82" font-size="17" font-weight="400" fill="#bdd1e5">768 matched simulations per depth   /   Direct queue   /   Total clocks to result</text>
+<text x="34" y="133" font-size="16" font-weight="400" fill="#bdd1e5">Entries</text>
+<text x="144" y="133" font-size="16" font-weight="700" fill="#84e7ce">Same edge</text>
+<text x="289" y="133" font-size="16" font-weight="700" fill="#ffbe78">Registered</text>
+<text x="448" y="133" font-size="16" font-weight="400" fill="#bdd1e5">Extra clocks with registered feedback</text>
+<text x="54" y="178" font-size="21" font-weight="700" fill="#eff6ff">1</text>
+<text x="144" y="178" font-size="21" font-weight="400" fill="#84e7ce">73,612</text>
+<text x="289" y="178" font-size="21" font-weight="400" fill="#ffbe78">85,994</text>
+<text x="448" y="178" font-size="20" font-weight="400" fill="#eff6ff">+12,382</text>
+<rect x="550" y="164" width="210.000" height="13" rx="2" fill="#2b415b"/>
+<rect x="550" y="164" width="200.017" height="13" rx="2" fill="#ffbe78"/>
+<text x="785" y="178" font-size="20" font-weight="700" fill="#eff6ff">16.82%</text>
+<text x="54" y="226" font-size="21" font-weight="700" fill="#eff6ff">2</text>
+<text x="144" y="226" font-size="21" font-weight="400" fill="#84e7ce">66,142</text>
+<text x="289" y="226" font-size="21" font-weight="400" fill="#ffbe78">66,458</text>
+<text x="448" y="226" font-size="20" font-weight="400" fill="#eff6ff">+316</text>
+<rect x="550" y="212" width="210.000" height="13" rx="2" fill="#2b415b"/>
+<rect x="550" y="212" width="5.105" height="13" rx="2" fill="#ffbe78"/>
+<text x="785" y="226" font-size="20" font-weight="700" fill="#eff6ff">0.48%</text>
+<text x="54" y="274" font-size="21" font-weight="700" fill="#eff6ff">3</text>
+<text x="144" y="274" font-size="21" font-weight="400" fill="#84e7ce">65,317</text>
+<text x="289" y="274" font-size="21" font-weight="400" fill="#ffbe78">65,342</text>
+<text x="448" y="274" font-size="20" font-weight="400" fill="#eff6ff">+25</text>
+<rect x="550" y="260" width="210.000" height="13" rx="2" fill="#2b415b"/>
+<rect x="550" y="260" width="0.404" height="13" rx="2" fill="#ffbe78"/>
+<text x="785" y="274" font-size="20" font-weight="700" fill="#eff6ff">0.04%</text>
+<text x="54" y="322" font-size="21" font-weight="700" fill="#eff6ff">4</text>
+<text x="144" y="322" font-size="21" font-weight="400" fill="#84e7ce">65,232</text>
+<text x="289" y="322" font-size="21" font-weight="400" fill="#ffbe78">65,232</text>
+<text x="448" y="322" font-size="20" font-weight="400" fill="#eff6ff">0</text>
+<rect x="550" y="308" width="210.000" height="13" rx="2" fill="#2b415b"/>
+<rect x="550" y="308" width="0.000" height="13" rx="2" fill="#ffbe78"/>
+<text x="785" y="322" font-size="20" font-weight="700" fill="#eff6ff">0.00%</text>
+<text x="34" y="383" font-size="15" font-weight="400" fill="#bdd1e5">One delayed return can shift multiple handshakes. Clock frequency and silicon area are unmeasured.</text>
+</g></svg>

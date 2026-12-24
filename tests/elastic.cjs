@@ -13,7 +13,7 @@ const document = {createElement:element,getElementById:k=>ui[k]};
 const cases = require('node:vm').runInNewContext(
   source+'\n'+html.match(/<script>([\s\S]*?)<\/script>/)[1]+'\ncaptures',{document});
 let count=0;
-assert.equal(cases.length,8);
+assert.equal(cases.length,12);
 for(const [i,c] of cases.entries()){
   ui.tabs.children[i].onclick();
   assert.equal(ui.tabs.children[i]['aria-pressed'],'true');
@@ -31,6 +31,12 @@ for(const [i,c] of cases.entries()){
     for(const [j,run] of c.pair.entries()){
       const row=run.rows[t],card=ui.grid.children[j].children;
       assert.equal(card[3].textContent,row?row[2].join('\n')||'No transfers':'Trace complete');
+      if(c.depth && row){
+        const values=row[2].at(-1).split(' ').slice(1).map(Number);
+        assert.equal(values[0]+values[1]+values[2],c.depth);
+        assert.deepEqual(Array.from(card[4].children,x=>Number(x.textContent.split(' ')[0])),Array.from(values));
+        assert.equal(ui.explain.hidden,false);
+      }
       if(c.labels)assert.equal(card[0].textContent,c.labels[j]);
       const staged=c.lines?c.lines[j].includes('lend_buf'):j===1;
       assert.equal(card[2].textContent,staged?'Stage  |  '+(row&&row[1]||'empty'):'No response stage');
@@ -42,5 +48,5 @@ for(const [i,c] of cases.entries()){
   ui.prev.onclick();
   assert.equal(+ui.edge.value,+ui.edge.max-1);
 }
-assert.equal(count,893);
+assert.equal(count,1348);
 console.log(count,'paired response clocks');

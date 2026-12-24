@@ -16,6 +16,7 @@ enum class IssueBlock { Credit, Address, Quarantine, Queue };
 
 struct WireObserver {
     virtual ~WireObserver() = default;
+    virtual void balance(int,int,int,int) {}
     // Edge, reset, READY and a borrowed payload (nullptr when VALID is low).
     // Sample before the receiver can reject a packet or assign an event name.
     virtual void ingress(int, bool, bool, const Reply*) {}
@@ -370,9 +371,30 @@ class Stream {
 
     // Memory survives a consumer reset. A completed request keeps its
     // entry until its original reply transfers, even if it was cancelled.
+    int return_delay=-1, available_credits=0, returning=0, arrived=0;
+    int charged_entries() const {
+        return int(memory.size()) + int(combined_limit && parked.valid());
+    }
     bool queue_full() const {
-        const int charged=int(memory.size()) + int(combined_limit && parked.valid());
-        return queue_depth && charged>=queue_depth;
+        if (return_delay>=0) return available_credits==0;
+        return queue_depth && charged_entries()>=queue_depth;
+    }
+    void release_credit() {
+        if (return_delay<0) return;
+        if (return_delay) {
+            if (returning) throw std::logic_error("duplicate credit release");
+            returning=1;
+        } else {
+            ++available_credits;
+            ++arrived;
+        }
+    }
+    void report_balance() const {
+        if (return_delay<0) return;
+        const int used=charged_entries();
+        if (available_credits<0 || arrived>1 || used+available_credits+returning!=queue_depth)
+            throw std::logic_error("issue credit imbalance");
+        if (observer) observer->balance(used,available_credits,returning,arrived);
     }
 
     // Sideband adds one wire per byte of link width. Packed mode sends
@@ -403,6 +425,10 @@ class Stream {
 
     void advance_link(int now) {
         if (!queue_depth) return;
+        // A consumer reset cannot cancel an in-flight memory credit.
+        arrived=returning;
+        available_credits+=returning;
+        returning=0;
         // Overlap can book tomorrow's link on the final beat of today's
         // packet. Serial waits for a completely idle edge before granting.
         const int available=now+(timing==LinkTiming::overlap);
@@ -455,6 +481,7 @@ class Stream {
         p.sequence=receiver.sequence(p.tag,p.slot);
         if (cfg.sample_at=="range") ranges.issue(p.tag,p.slot,s.cycles);
         if (queue_full()) throw std::logic_error("memory queue overflow");
+        if (return_delay>=0) --available_credits;
         // Only accepted reservations advance the job's logical read index.
         if (slow_read>=0) {
             p.fixed_delay=next_read==slow_read ? read_delay : 1;
@@ -535,6 +562,9 @@ class Stream {
         // can enter on the drain edge but cannot also reach the receiver.
         const bool consumed=arbitrate_wire(now,draining,full ? &parked :
                                                       (available ? &*it : nullptr));
+        // A charged stage keeps its credit until the receiver takes
+        // the original. A simultaneous refill already owns its credit.
+        if (combined_limit && consumed) release_credit();
         if (full && !consumed) return;
         if (full) parked=Packet{};
         if (!available || (!elastic && !consumed)) return;
@@ -548,6 +578,7 @@ class Stream {
             if (full || !consumed) parked=std::move(*it);
         }
         memory.erase(it);
+        if (!combined_limit) release_credit();
     }
 
     // Only a receiver transfer releases the original ID and arms replay.
@@ -1128,6 +1159,7 @@ class Stream {
                        offer_slot==0 ? ReturnBeat::take0 : ReturnBeat::take1;
             monitor->edge(s.cycles, s.cycles==reset_clock, beat);
         }
+        report_balance();
         if (observer) observer->tick(s.cycles,s.cycles==reset_clock,false);
         ++s.cycles;
         if (port.valid() && !accepted) ++s.blocked;
@@ -1517,6 +1549,14 @@ public:
         timing=mode;
     }
 
+    void feedback(int latency) {
+        if (s.cycles || return_delay>=0 || !queue_depth || latency<0 || latency>1 ||
+            !arms_on_transfer(pair_replay.sharing))
+            throw std::invalid_argument("invalid issue credit feedback");
+        return_delay=latency;
+        available_credits=queue_depth;
+    }
+
     void alternate_tags() {
         if (s.cycles || preferred_tag>=0 || !queue_depth || cfg.tags!=2 ||
             allocation!=Allocation::pool || !arms_on_transfer(pair_replay.sharing))
@@ -1622,8 +1662,9 @@ public:
                 const auto& remaining=cfg.wire ? memory : obsolete;
                 for (const auto& packet : remaining) live_at_commit.push_back(packet.issued);
                 if (parked.valid()) live_at_commit.push_back(parked.issued);
-                for (int now=s.cycles;!remaining.empty() || parked.valid() || replay_pending();++now) {
+                for (int now=s.cycles;!remaining.empty() || parked.valid() || replay_pending() || returning;++now) {
                     service_pair(now,true);
+                    report_balance();
                     if (observer) observer->tick(now,false,true);
                 }
                 if (pair_replay.delay[0] && pair_replay.count<2)

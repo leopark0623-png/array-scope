@@ -1,0 +1,477 @@
+{
+  "edges": 1401181,
+  "inputs": 768,
+  "results": {
+    "capped1": {
+      "best": null,
+      "faster": 0,
+      "immediate": {
+        "arrivals": 14592,
+        "clocks": 73612,
+        "edges": 74452,
+        "hidden_wait": 0,
+        "overlap": 0,
+        "queue": 37940,
+        "releases": 14592,
+        "reset_arrival": 0,
+        "reuse": 520,
+        "simultaneous": 12364,
+        "tail": 840,
+        "tail_arrival": 0
+      },
+      "registered": {
+        "arrivals": 14592,
+        "clocks": 85994,
+        "edges": 86722,
+        "hidden_wait": 12672,
+        "overlap": 0,
+        "queue": 50874,
+        "releases": 14592,
+        "reset_arrival": 0,
+        "reuse": 0,
+        "simultaneous": 0,
+        "tail": 728,
+        "tail_arrival": 0
+      },
+      "same": 60,
+      "slower": 708,
+      "worst": {
+        "clocks": [
+          138,
+          200
+        ],
+        "lines": [
+          "2 17 10 9 13 pool double 20 1 11 1 lend_buf_cap_fb0 3 2 extra 9 mesh shift 0 serial 1 4 shape 3 8 3 0",
+          "2 17 10 9 13 pool double 20 1 11 1 lend_buf_cap_fb1 3 2 extra 9 mesh shift 0 serial 1 4 shape 3 8 3 0"
+        ],
+        "packed": false
+      }
+    },
+    "capped2": {
+      "best": {
+        "clocks": [
+          136,
+          135
+        ],
+        "lines": [
+          "2 17 1011 0 7 pool double 20 1 11 1 lend_buf_cap_fb0 3 2 extra 9 mesh shift 0 overlap 2 2 shape 3 8 3 0",
+          "2 17 1011 0 7 pool double 20 1 11 1 lend_buf_cap_fb1 3 2 extra 9 mesh shift 0 overlap 2 2 shape 3 8 3 0"
+        ],
+        "packed": true
+      },
+      "faster": 2,
+      "immediate": {
+        "arrivals": 14952,
+        "clocks": 66142,
+        "edges": 66365,
+        "hidden_wait": 0,
+        "overlap": 0,
+        "queue": 3392,
+        "releases": 14952,
+        "reset_arrival": 0,
+        "reuse": 1308,
+        "simultaneous": 10287,
+        "tail": 223,
+        "tail_arrival": 0
+      },
+      "registered": {
+        "arrivals": 14952,
+        "clocks": 66458,
+        "edges": 66681,
+        "hidden_wait": 8462,
+        "overlap": 1893,
+        "queue": 11737,
+        "releases": 14952,
+        "reset_arrival": 60,
+        "reuse": 918,
+        "simultaneous": 2163,
+        "tail": 223,
+        "tail_arrival": 0
+      },
+      "same": 609,
+      "slower": 157,
+      "worst": {
+        "clocks": [
+          111,
+          122
+        ],
+        "lines": [
+          "2 17 1011 0 7 pool double 20 1 11 1 lend_buf_cap_fb0 3 2 extra 9 mesh shift 0 overlap 2 4 shape 3 8 3 0",
+          "2 17 1011 0 7 pool double 20 1 11 1 lend_buf_cap_fb1 3 2 extra 9 mesh shift 0 overlap 2 4 shape 3 8 3 0"
+        ],
+        "packed": false
+      }
+    },
+    "capped3": {
+      "best": null,
+      "faster": 0,
+      "immediate": {
+        "arrivals": 14976,
+        "clocks": 65317,
+        "edges": 65616,
+        "hidden_wait": 0,
+        "overlap": 0,
+        "queue": 792,
+        "releases": 14976,
+        "reset_arrival": 0,
+        "reuse": 1296,
+        "simultaneous": 9944,
+        "tail": 299,
+        "tail_arrival": 0
+      },
+      "registered": {
+        "arrivals": 14976,
+        "clocks": 65342,
+        "edges": 65641,
+        "hidden_wait": 158,
+        "overlap": 2018,
+        "queue": 936,
+        "releases": 14976,
+        "reset_arrival": 60,
+        "reuse": 1296,
+        "simultaneous": 9803,
+        "tail": 299,
+        "tail_arrival": 0
+      },
+      "same": 749,
+      "slower": 19,
+      "worst": {
+        "clocks": [
+          43,
+          45
+        ],
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_cap_fb0 3 2 extra 9 mesh shift 0 fifo 3 1 shape 1 2 1 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_cap_fb1 3 2 extra 9 mesh shift 0 fifo 3 1 shape 1 2 1 0"
+        ],
+        "packed": false
+      }
+    },
+    "queue1": {
+      "best": null,
+      "faster": 0,
+      "immediate": {
+        "arrivals": 14592,
+        "clocks": 73612,
+        "edges": 74452,
+        "hidden_wait": 0,
+        "overlap": 0,
+        "queue": 37940,
+        "releases": 14592,
+        "reset_arrival": 0,
+        "reuse": 520,
+        "simultaneous": 12364,
+        "tail": 840,
+        "tail_arrival": 0
+      },
+      "registered": {
+        "arrivals": 14592,
+        "clocks": 85994,
+        "edges": 86722,
+        "hidden_wait": 12672,
+        "overlap": 0,
+        "queue": 50874,
+        "releases": 14592,
+        "reset_arrival": 0,
+        "reuse": 0,
+        "simultaneous": 0,
+        "tail": 728,
+        "tail_arrival": 0
+      },
+      "same": 60,
+      "slower": 708,
+      "worst": {
+        "clocks": [
+          138,
+          200
+        ],
+        "lines": [
+          "2 17 10 9 13 pool double 20 1 11 1 lend_fb0 3 2 extra 9 mesh shift 0 serial 1 4 shape 3 8 3 0",
+          "2 17 10 9 13 pool double 20 1 11 1 lend_fb1 3 2 extra 9 mesh shift 0 serial 1 4 shape 3 8 3 0"
+        ],
+        "packed": false
+      }
+    },
+    "queue2": {
+      "best": {
+        "clocks": [
+          136,
+          135
+        ],
+        "lines": [
+          "2 17 1011 0 7 pool double 20 1 11 1 lend_fb0 3 2 extra 9 mesh shift 0 overlap 2 2 shape 3 8 3 0",
+          "2 17 1011 0 7 pool double 20 1 11 1 lend_fb1 3 2 extra 9 mesh shift 0 overlap 2 2 shape 3 8 3 0"
+        ],
+        "packed": true
+      },
+      "faster": 2,
+      "immediate": {
+        "arrivals": 14952,
+        "clocks": 66142,
+        "edges": 66365,
+        "hidden_wait": 0,
+        "overlap": 0,
+        "queue": 3392,
+        "releases": 14952,
+        "reset_arrival": 0,
+        "reuse": 1308,
+        "simultaneous": 10287,
+        "tail": 223,
+        "tail_arrival": 0
+      },
+      "registered": {
+        "arrivals": 14952,
+        "clocks": 66458,
+        "edges": 66681,
+        "hidden_wait": 8462,
+        "overlap": 1893,
+        "queue": 11737,
+        "releases": 14952,
+        "reset_arrival": 60,
+        "reuse": 918,
+        "simultaneous": 2163,
+        "tail": 223,
+        "tail_arrival": 0
+      },
+      "same": 609,
+      "slower": 157,
+      "worst": {
+        "clocks": [
+          111,
+          122
+        ],
+        "lines": [
+          "2 17 1011 0 7 pool double 20 1 11 1 lend_fb0 3 2 extra 9 mesh shift 0 overlap 2 4 shape 3 8 3 0",
+          "2 17 1011 0 7 pool double 20 1 11 1 lend_fb1 3 2 extra 9 mesh shift 0 overlap 2 4 shape 3 8 3 0"
+        ],
+        "packed": false
+      }
+    },
+    "queue3": {
+      "best": null,
+      "faster": 0,
+      "immediate": {
+        "arrivals": 14976,
+        "clocks": 65317,
+        "edges": 65616,
+        "hidden_wait": 0,
+        "overlap": 0,
+        "queue": 792,
+        "releases": 14976,
+        "reset_arrival": 0,
+        "reuse": 1296,
+        "simultaneous": 9944,
+        "tail": 299,
+        "tail_arrival": 0
+      },
+      "registered": {
+        "arrivals": 14976,
+        "clocks": 65342,
+        "edges": 65641,
+        "hidden_wait": 158,
+        "overlap": 2018,
+        "queue": 936,
+        "releases": 14976,
+        "reset_arrival": 60,
+        "reuse": 1296,
+        "simultaneous": 9803,
+        "tail": 299,
+        "tail_arrival": 0
+      },
+      "same": 749,
+      "slower": 19,
+      "worst": {
+        "clocks": [
+          43,
+          45
+        ],
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_fb0 3 2 extra 9 mesh shift 0 fifo 3 1 shape 1 2 1 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_fb1 3 2 extra 9 mesh shift 0 fifo 3 1 shape 1 2 1 0"
+        ],
+        "packed": false
+      }
+    },
+    "queue4": {
+      "best": null,
+      "faster": 0,
+      "immediate": {
+        "arrivals": 14976,
+        "clocks": 65232,
+        "edges": 65531,
+        "hidden_wait": 0,
+        "overlap": 0,
+        "queue": 67,
+        "releases": 14976,
+        "reset_arrival": 0,
+        "reuse": 1296,
+        "simultaneous": 9800,
+        "tail": 299,
+        "tail_arrival": 0
+      },
+      "registered": {
+        "arrivals": 14976,
+        "clocks": 65232,
+        "edges": 65531,
+        "hidden_wait": 24,
+        "overlap": 2038,
+        "queue": 91,
+        "releases": 14976,
+        "reset_arrival": 60,
+        "reuse": 1296,
+        "simultaneous": 9786,
+        "tail": 299,
+        "tail_arrival": 0
+      },
+      "same": 768,
+      "slower": 0,
+      "worst": null
+    },
+    "stage1": {
+      "best": null,
+      "faster": 0,
+      "immediate": {
+        "arrivals": 14592,
+        "clocks": 71398,
+        "edges": 72250,
+        "hidden_wait": 0,
+        "overlap": 0,
+        "queue": 34164,
+        "releases": 14592,
+        "reset_arrival": 0,
+        "reuse": 806,
+        "simultaneous": 12144,
+        "tail": 852,
+        "tail_arrival": 0
+      },
+      "registered": {
+        "arrivals": 14592,
+        "clocks": 82076,
+        "edges": 82814,
+        "hidden_wait": 12672,
+        "overlap": 0,
+        "queue": 46968,
+        "releases": 14592,
+        "reset_arrival": 0,
+        "reuse": 12,
+        "simultaneous": 0,
+        "tail": 738,
+        "tail_arrival": 0
+      },
+      "same": 32,
+      "slower": 736,
+      "worst": {
+        "clocks": [
+          135,
+          168
+        ],
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_fb0 3 2 extra 9 mesh shift 0 serial 1 4 shape 3 8 3 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_fb1 3 2 extra 9 mesh shift 0 serial 1 4 shape 3 8 3 0"
+        ],
+        "packed": false
+      }
+    },
+    "stage2": {
+      "best": {
+        "clocks": [
+          126,
+          124
+        ],
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_fb0 3 2 extra 9 mesh shift 0 fifo 2 2 shape 3 8 3 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_fb1 3 2 extra 9 mesh shift 0 fifo 2 2 shape 3 8 3 0"
+        ],
+        "packed": false
+      },
+      "faster": 2,
+      "immediate": {
+        "arrivals": 14952,
+        "clocks": 66092,
+        "edges": 66315,
+        "hidden_wait": 0,
+        "overlap": 0,
+        "queue": 3252,
+        "releases": 14952,
+        "reset_arrival": 0,
+        "reuse": 1317,
+        "simultaneous": 8264,
+        "tail": 223,
+        "tail_arrival": 0
+      },
+      "registered": {
+        "arrivals": 14952,
+        "clocks": 66321,
+        "edges": 66544,
+        "hidden_wait": 5787,
+        "overlap": 1965,
+        "queue": 8940,
+        "releases": 14952,
+        "reset_arrival": 72,
+        "reuse": 1025,
+        "simultaneous": 2766,
+        "tail": 223,
+        "tail_arrival": 0
+      },
+      "same": 605,
+      "slower": 161,
+      "worst": {
+        "clocks": [
+          111,
+          114
+        ],
+        "lines": [
+          "2 17 1011 0 7 pool double 20 1 11 1 lend_buf_fb0 3 2 extra 9 mesh shift 0 overlap 2 4 shape 3 8 3 0",
+          "2 17 1011 0 7 pool double 20 1 11 1 lend_buf_fb1 3 2 extra 9 mesh shift 0 overlap 2 4 shape 3 8 3 0"
+        ],
+        "packed": false
+      }
+    },
+    "stage3": {
+      "best": null,
+      "faster": 0,
+      "immediate": {
+        "arrivals": 14976,
+        "clocks": 65306,
+        "edges": 65605,
+        "hidden_wait": 0,
+        "overlap": 0,
+        "queue": 756,
+        "releases": 14976,
+        "reset_arrival": 0,
+        "reuse": 1296,
+        "simultaneous": 7935,
+        "tail": 299,
+        "tail_arrival": 0
+      },
+      "registered": {
+        "arrivals": 14976,
+        "clocks": 65338,
+        "edges": 65637,
+        "hidden_wait": 153,
+        "overlap": 2101,
+        "queue": 900,
+        "releases": 14976,
+        "reset_arrival": 72,
+        "reuse": 1296,
+        "simultaneous": 7812,
+        "tail": 299,
+        "tail_arrival": 0
+      },
+      "same": 745,
+      "slower": 23,
+      "worst": {
+        "clocks": [
+          43,
+          45
+        ],
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_fb0 3 2 extra 9 mesh shift 0 fifo 3 1 shape 1 2 1 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_fb1 3 2 extra 9 mesh shift 0 fifo 3 1 shape 1 2 1 0"
+        ],
+        "packed": false
+      }
+    }
+  },
+  "runs": 15360
+}

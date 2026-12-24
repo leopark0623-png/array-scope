@@ -59,6 +59,9 @@ struct Writer final : WireObserver {
     void issue(int tag,int slot,int seq) override {
         std::cout<<"issue "<<tag<<' '<<slot<<' '<<seq<<'\n';
     }
+    void balance(int used,int free,int flight,int arrived) override {
+        std::cout<<"balance "<<used<<' '<<free<<' '<<flight<<' '<<arrived<<'\n';
+    }
     void tick(int clock,bool reset,bool tail) override {
         std::cout<<(reset ? "reset" : tail ? "tail" : "tick")<<' '<<clock<<'\n';
     }
@@ -137,6 +140,7 @@ int main(int argc, char** argv) {
             int shift=0,depth=0,width=0;
             int extra=0,cap_a=-1,cap_b=-1;
             bool elastic=false, combined=false, rotate=false;
+            int feedback=-1;
             int delay,second,lag_a=0,lag_b=0,stalls=-1,resets=0;
             require(bool(in>>c.tags>>delay>>c.response_ready>>c.reset_at>>second));
             in>>std::ws;
@@ -170,12 +174,14 @@ int main(int argc, char** argv) {
                     mode.resize(mode.size()-suffix.size());
                     return true;
                 };
+                if (strip("_fb0")) feedback=0;
+                else if (strip("_fb1")) feedback=1;
                 rotate=strip("_rr");
                 combined=strip("_cap");
                 elastic=mode=="rolling_buf" || mode=="lend_buf";
                 require(!combined || elastic);
                 if (elastic) mode.resize(mode.size()-4);
-                require(!rotate || mode=="rolling" || mode=="lend");
+                require((!rotate && feedback<0) || mode=="rolling" || mode=="lend");
                 require((mode=="bound" || mode=="early" ||
                         mode=="fill" || mode=="greedy" || mode=="credit" || mode=="rolling" || mode=="lend") &&
                         stalls>=0 && stalls<=64 && resets>=0 && resets<=64);
@@ -298,6 +304,11 @@ int main(int argc, char** argv) {
             if (rotate) {
                 watched.alternate_tags();
                 bare.alternate_tags();
+            }
+            if (feedback>=0) {
+                require(shaped);
+                watched.feedback(feedback);
+                bare.feedback(feedback);
             }
             watched.observe_wire(writer);
             Matrix out;

@@ -38,6 +38,7 @@ class Case:
     data: tuple = ()
     combined: bool = False
     alternate_tags: bool = False
+    feedback: int = -1
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
@@ -80,9 +81,10 @@ class Case:
         require(type(self.combined) is bool and type(self.alternate_tags) is bool,
                 'expected boolean admission options')
         require(not self.combined or self.sharing.endswith('_buf'), 'cap requires stage')
-        require(not self.alternate_tags or (self.shape and self.depth and
+        require(type(self.feedback) is int and self.feedback in (-1,0,1), 'invalid feedback')
+        require((not self.alternate_tags and self.feedback<0) or (self.shape and self.depth and
                 self.sharing in ('rolling','lend','rolling_buf','lend_buf')),
-                'rotation requires shaped rolling or lend')
+                'rotation and feedback require shaped rolling or lend')
         if self.sharing.endswith('_buf'):
             require(self.shape and self.depth, 'buffer requires a shaped memory link')
         require(type(self.data) is tuple,'expected generation tuple')
@@ -111,6 +113,8 @@ class Case:
         if self.stalls>=0:
             policy = self.sharing or ('early' if self.earliest else 'bound')
             policy += ('_cap' if self.combined else '') + ('_rr' if self.alternate_tags else '')
+            if self.feedback>=0:
+                policy += f'_fb{self.feedback}'
             suffix += f' {policy} {self.stalls} {self.resets}'
         if self.extra:
             suffix += f' extra {self.extra}'
@@ -226,7 +230,12 @@ def predict(case, *, packed=False, slow_read=None):
     gen = issued = start = tile = 0
     tiles,result = workload(case.mesh,gen,case.shape,case.skew,case.data)
     commit = None
+    def charged_count():
+        return len(pending) - int(parked is not None and not case.combined)
+
+    transit = 0
     for t in range(65536 if case.shape else 4096):
+        opening = charged_count()
         # The register holds an unfinished request, not a new queue slot.
         first = booked is not None
         if first:
@@ -270,11 +279,14 @@ def predict(case, *, packed=False, slow_read=None):
             tiles,result = workload(case.mesh,gen,case.shape,case.skew,case.data)
             bound = None
             fifo.clear()
+            if case.feedback>=0:
+                yield f'balance {opening} {case.depth-opening} 0 {transit}'
+                transit = 0
             yield f'reset {t}'
             continue
 
         tail = commit is not None and t >= commit
-        if tail and not pending and not pair:
+        if tail and not pending and not pair and not transit:
             require(gen == 2, "reset after publication")
             yield f'end {commit} {result}'
             return
@@ -377,8 +389,12 @@ def predict(case, *, packed=False, slow_read=None):
         request = t >= start+loads and issued < cap
         if request and len(fifo) == 2 and case.lifetime:
             yield 'wait credit'
-        charged = len(pending) - int(parked is not None and not case.combined)
-        if request and len(fifo)<2 and case.depth and charged>=case.depth:
+        # Infer releases from occupancy before granting this edge's request.
+        charged = charged_count()
+        returned_now = opening-charged
+        arrived = transit if case.feedback==1 else returned_now
+        transit = returned_now if case.feedback==1 else 0
+        if request and len(fifo)<2 and case.depth and charged+transit>=case.depth:
             yield 'wait queue'
             request = False
         if request and len(fifo) < 2:
@@ -426,6 +442,9 @@ def predict(case, *, packed=False, slow_read=None):
                 fifo.append((t,addr))
                 issued += 1
                 yield f'issue {tag} {slot} {serial[t]}'
+        if case.feedback>=0:
+            used = charged_count()
+            yield f'balance {used} {case.depth-used-transit} {transit} {arrived}'
         yield f'{"tail" if tail else "tick"} {t}'
     raise ValueError('bus failed to drain')
 

@@ -6,7 +6,7 @@ import sys
 
 HELD = {'hold': 'live', 'old': 'cancelled', 'hold-copy': 'copy'}
 READY = {'take': 'live', 'drop': 'cancelled', 'discard': 'copy'}
-OTHER = {'admit', 'latency', 'issue', 'collect', 'grant', 'select', 'beat', 'wait'}
+OTHER = {'balance', 'admit', 'latency', 'issue', 'collect', 'grant', 'select', 'beat', 'wait'}
 
 
 def need(ok, msg):

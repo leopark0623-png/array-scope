@@ -7,7 +7,8 @@
 *{box-sizing:border-box}body{margin:0;background:#0c192b;color:#eef6ff;font:16px/1.5 "DejaVu Sans",Arial,sans-serif}
 main{max-width:1000px;margin:auto;padding:24px}header,.controls,.tabs,.jumps{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 header{justify-content:space-between;color:#8ce8d4;text-transform:uppercase;font:600 13px monospace;letter-spacing:1px}
-.tabs button{flex:1 1 22%;font-size:15px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.tabs button{font-size:15px}.jumps{gap:0}.jumps button{margin:0 6px 5px 0}
 h1{font-size:clamp(25px,4vw,40px);line-height:1.1;margin:24px 0 16px}h2{font-size:18px;margin:0}
 button{border:1px solid #50627a;background:#152940;color:inherit;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer}
 button[aria-pressed=true]{background:#89eed4;color:#092439;border-color:#89eed4}button:disabled{opacity:.4;cursor:auto}
@@ -21,8 +22,13 @@ article{border:1px solid #3a506a;border-radius:12px;background:#13253b;padding:1
 article+article{border-color:#5cbfa8}article b{font:600 14px monospace;color:#89eed4}
 pre,code{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 monospace}
 pre{margin:8px 0 0;min-height:8em}article div{border-top:1px solid #37506b;margin-top:12px;padding-top:10px;color:#ffcb87}
+.credits{display:flex;flex-wrap:wrap;padding:10px 0 0;margin-top:auto}
+article{display:flex;flex-direction:column}
+.credits span{margin:3px 5px 0 0}
+.credits span{background:#314969;border-radius:6px;padding:5px 8px;font:600 14px monospace}
+.credits .free{background:#84e7ce;color:#092439}.credits .flight{background:#ffbe78;color:#172131}
 summary{cursor:pointer;color:#8ce8d4}details{margin:15px 0}img{width:100%;max-width:900px}a{color:#8ce8d4}
-@media(max-width:650px){main{padding:15px}.grid{grid-template-columns:1fr}pre{min-height:0}.tabs button{flex:1 1 43%;font-size:14px;padding:9px 5px}.controls{gap:5px}.controls button{padding:8px}output{min-width:82px;font-size:16px}}
+@media(max-width:650px){main{padding:15px}.grid{grid-template-columns:1fr}pre{min-height:0}.tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.tabs button{font-size:14px;padding:9px 5px}.controls{gap:5px}.controls button{padding:8px}output{min-width:82px;font-size:16px}}
 </style>
 <main>
 <header>ArrayScope / Return path <span>Offline · C++ traces</span></header>
@@ -37,14 +43,17 @@ summary{cursor:pointer;color:#8ce8d4}details{margin:15px 0}img{width:100%;max-wi
 </div>
 <div class="jumps" id="jumps"></div>
 <div class="grid" aria-live="polite" id="grid"></div>
-<p><strong>admit</strong> frees a queue entry. <strong>take / drop</strong> starts the ID timer. The first three packet fields are tag, slot and sequence. Remaining pairs give lane and signed byte. The stage shows its state after this edge.</p>
+<p id="explain" hidden>After each edge, <strong>used + free + returning</strong> equals queue depth. An arrival can fund a new issue immediately. It is already included in the balance. The last field on each balance line counts arrivals.</p>
+<p><strong>admit</strong> frees a physical queue entry. <strong>take / drop</strong> starts the ID timer. The first three packet fields are tag, slot and sequence. Remaining pairs give lane and signed byte. The stage shows its state after this edge.</p>
 <details><summary>Replay this pair and inspect the output</summary><pre id="command"></pre></details>
+<details><summary>How much does one clock of feedback cost?</summary><img src="examples/return_credits.svg" alt="Registered feedback adds 16.82 percent to publication cycles at one entry and 0.48 percent at two."></details>
 <details><summary>Where should the second packet go?</summary><img src="examples/capacity.svg" alt="Two read entries beat one read plus one response stage on 582 of 768 cases."></details>
 <details><summary>Compare four queue depths</summary><img src="examples/elastic.svg" alt="The reduction in simulated clocks peaks at queue depth one and vanishes at four."></details>
-<small>Synthetic operands · Deadline-aware lending · Two receiver credits · <a href="docs/ELASTIC.md">Buffer notes</a> · <a href="docs/CAPACITY.md">Capacity study</a></small>
+<small>Synthetic operands · Deadline-aware lending · Two receiver credits · <a href="docs/ELASTIC.md">Buffer notes</a> · <a href="docs/CAPACITY.md">Capacity study</a> · <a href="docs/RETURN_CREDITS.md">Credit returns</a></small>
 </main>
 <script src="examples/elastic_cases.js"></script>
 <script src="examples/capacity_cases.js"></script>
+<script src="examples/return_cases.js"></script>
 <script>
 'use strict';
 const get=id=>document.getElementById(id);
@@ -56,7 +65,11 @@ const examples=[
  ['Queue wins','At 22 the deeper queue can start a read while the first packet is unfinished. The stage needs a completed packet and waits until 28. The gap grows to 42 clocks across the job.',[22,28,34,191,233]],
  ['Stage wins','At 3 only the deeper queue issues another read. Resets 6 and 7 cancel it. The stage path starts the replacement job’s first read at 19, a clock earlier. Check both final transfers.',[3,6,19,20,38,40]],
  ['Rotation helps','Both paths have two read entries and one stage. Switching tag priority after each grant changes the ID at 22. Rotation avoids the reuse wait at 76 and saves two clocks.',[22,25,51,76,123]],
- ['Rotation hurts','With three read entries and a wider link, alternating tag priority adds a reuse wait at 84. The fixed path publishes in 116 clocks. The rotating path needs 118.',[84,22,85,115,117]]
+ ['Rotation hurts','With three read entries and a wider link, alternating tag priority adds a reuse wait at 84. The fixed path publishes in 116 clocks. The rotating path needs 118.',[84,22,85,115,117]],
+ ['One slot','At 26, dropping a cancelled read frees the only slot. The registered issuer waits until 27. At 45 its reply misses READY. Repeated stalls widen the gap from one clock to 62.',[26,27,44,45,137,199]],
+ ['Later wins','At 25 a stalled response enters the stage. Waiting until 26 changes which ID is free. At 77 the registered path issues while the other waits for reuse. Both compute the same matrix.',[25,26,76,77,123,125]],
+ ['Reset in flight','At 7 a stalled reply moves to the stage. The return reaches the issuer on reset 8. At 10 the cancelled packet drains without returning another credit.',[7,8,9,10]],
+ ['Final credit','Both products publish in 19 clocks. Cancelled reads drain at 69 and 70. The last registered credit is still on the way at 70, so the port needs one more clock.',[70,9,10,18,19,69,71]]
 ];
 let current=0;
 function button(container,text,fn){
@@ -77,12 +90,24 @@ function draw(t){
   add('b',run.end+' clocks · '+(run.rows.length-run.end)+' tail · '+(row?row[0]:'finished'));
   add('div',staged?'Stage  |  '+(row&&row[1]||'empty'):'No response stage');
   add('pre',row?row[2].join('\n')||'No transfers':'Trace complete');
+  if(c.depth && row){
+   const fields=row[2][row[2].length-1].split(' ').slice(1).map(Number);
+   const group=document.createElement('section');group.className='credits';
+   const labels=['used','free','returning','arrived'];
+   fields.forEach((n,k)=>{
+    const chip=document.createElement('span');
+    chip.className=n?['used','free','flight','arrival'][k]:'';
+    chip.textContent=n+' '+labels[k];group.appendChild(chip);
+   });
+   card.appendChild(group);
+  }
   get('grid').appendChild(card);
  });
 }
 function selectCase(i){
  current=i;const c=captures[i],info=examples[i];
  Array.from(get('tabs').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ get('explain').hidden=!c.depth;
  get('story').textContent=info[1];get('jumps').textContent='';
  get('edge').max=String(Math.max(...c.pair.map(x=>x.rows.length))-1);
  info[2].forEach(t=>button('jumps','Clock '+t,()=>draw(t)));
@@ -94,6 +119,6 @@ examples.forEach((x,i)=>button('tabs',x[0],()=>selectCase(i)));
 get('prev').onclick=()=>draw(Number(get('edge').value)-1);
 get('next').onclick=()=>draw(Number(get('edge').value)+1);
 get('edge').oninput=e=>draw(e.target.value);
-selectCase(0);
+selectCase(typeof location!=='undefined' && location.hash==='#credits'?8:0);
 </script>
 </html>
