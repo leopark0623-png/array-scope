@@ -1,6 +1,6 @@
 // A single output tile. Keep the existing mesh's depth contract on every pass.
 #include "model.hpp"
-#include "panel_queue.hpp"
+#include "spill_port.hpp"
 #include <array>
 #include <iostream>
 #include <limits>
@@ -33,10 +33,17 @@ struct Clock {
     int cycle=0, waits=0, restarts=0;
     std::array<int,256> bytes{};
 
+    SpillPort port{};
+
+    void tick() {
+        port.tick(cycle);
+        ++cycle;
+    }
+
     void log(char op, int offset, int pos, int amount, bool fire, int x, int y) {
         if (trace) std::cout << (cycle ? ",[" : "[") << '"' << op << "\"," << offset
             << ',' << pos << ',' << amount << ',' << fire << ',' << x << ',' << y << ']';
-        ++cycle;
+        tick();
     }
 
     void check_reset() {
@@ -96,7 +103,7 @@ void refill(const Problem& p, int base, int d, const Tile& tile, Mesh& mesh,
             std::cout << ",[\"P\"," << base << ',' << t << ",\"" << op << "\","
                       << (amount?pos:0) << ',' << amount << ',' << advance
                       << ",\"" << status << "\"]";
-        ++clk.cycle;
+        clk.tick();
         if (!advance && !take) ++clk.waits;
         if (advance) mesh.tick_cached(d,tile,t++,current);
         if (take) {
@@ -161,8 +168,11 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
             bool spill=j>=kept;
             int pair[2]{};
             if (base && spill) {
-                for (int i=0;i<lanes;++i) pair[i]=external[j+i-kept];
-                clk.issue('R',base,j,4*lanes,pair[0],pair[1]);
+                if (clk.port.enabled()) clk.port.transfer(clk,'R',base,j,lanes,pair);
+                else {
+                    for (int i=0;i<lanes;++i) pair[i]=external[j+i-kept];
+                    clk.issue('R',base,j,4*lanes,pair[0],pair[1]);
+                }
             }
             for (int i=0;i<lanes;++i) {
                 const int cell=j+i;
@@ -172,11 +182,13 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
                 pair[i]+=static_cast<int>(pe.sum);
             }
             clk.issue('M',base,j,lanes,pair[0],pair[1]);
-            if (last || spill) clk.issue(last?'C':'W',base,j,4*lanes,pair[0],pair[1]);
+            if (last) clk.issue('C',base,j,4*lanes,pair[0],pair[1]);
+            else if (spill && clk.port.enabled()) clk.port.transfer(clk,'W',base,j,lanes,pair);
+            else if (spill) clk.issue('W',base,j,4*lanes,pair[0],pair[1]);
             for (int i=0;i<lanes;++i) {
                 if (last) output[j+i]=pair[i];
-                else if (spill) external[j+i-kept]=pair[i];
-                else local[j+i]=pair[i];
+                else if (!spill) local[j+i]=pair[i];
+                else if (!clk.port.enabled()) external[j+i-kept]=pair[i];
             }
         }
     }
@@ -185,9 +197,11 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 } // namespace
 
 int main(int argc, char** argv) try {
+    const bool delayed=argc>=5 && std::string(argv[argc-4])=="--spill";
+    const int options=argc-(delayed?4:0);
     Mode mode=Mode::serial;
-    if (argc!=1) {
-        if ((argc!=3 && argc!=7) || std::string(argv[1])!="--refill")
+    if (options!=1) {
+        if ((options!=3 && options!=7) || std::string(argv[1])!="--refill")
             throw std::invalid_argument("expected --refill shared|dual|a-first|ping");
         const std::string name=argv[2];
         if (name=="shared") mode=Mode::shared;
@@ -197,7 +211,7 @@ int main(int argc, char** argv) try {
         else throw std::invalid_argument("unknown refill mode");
     }
     QueueConfig cfg;
-    if (argc==7) {
+    if (options==7) {
         if (std::string(argv[3])!="--queue" || (mode!=Mode::shared && mode!=Mode::dual))
             throw std::invalid_argument("expected --refill shared|dual --queue slots delays ready");
         cfg.parse(argv[4],argv[5],argv[6]);
@@ -207,6 +221,7 @@ int main(int argc, char** argv) try {
     const int reservation=8*cfg.slots+d*(m+n)*(mode==Mode::ping && k>d ? 2 : 1);
     int budget=number(reservation,65536);
     Clock clk{mask(),mask(),mask(),number(-1,100000000),bool(number(0,1))};
+    if (delayed) clk.port.configure(argv[options+1],argv[options+2],argv[options+3]);
     Problem p{m,k,n,Matrix(m,std::vector<int>(k)),Matrix(k,std::vector<int>(n))};
     for (auto* matrix : {&p.a,&p.b})
         for (auto& row : *matrix)
@@ -219,9 +234,11 @@ int main(int argc, char** argv) try {
     std::vector<int> result;
     for (;;) {
         try { result=execute_tile(p,d,kept,clk,mode,cfg); break; }
-        catch (Restart&) {} // Drop tentative output and replay from immutable operands.
+        catch (Restart&) { clk.port.restart(clk); } // Drop tentative output and replay from immutable operands.
     }
-    std::cout << "],\"cycles\":" << clk.cycle << ",\"waits\":" << clk.waits
+    std::cout << ']';
+    if (delayed) std::cout << ",\"stale_completion\":" << clk.port.stale_completion();
+    std::cout << ",\"cycles\":" << clk.cycle << ",\"waits\":" << clk.waits
         << ",\"resets\":" << clk.restarts << ",\"kept\":" << kept
         << ",\"scratch\":" << reservation+4*kept << ",\"bytes\":{";
     for (char op : std::string("ABRWC"))

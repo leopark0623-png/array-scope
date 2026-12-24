@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope | A write survives reset</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#142e36;font:16px/1.45 Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:920px;margin:auto;padding:28px 4%}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,.label{font: bold 12px monospace;letter-spacing:1px;color:#116959;text-transform:uppercase}
+a{color:#186052}h1{font-size:clamp(31px,5vw,48px);letter-spacing:-1.6px;line-height:1.06;margin:32px 0 16px}
+h2{font-size:21px;margin:0}p{margin:8px 0 16px}section{background:white;border:1px solid #ced8d4;padding:20px;border-radius:18px;margin:18px 0}
+.dark{background:#122f39;color:#fff}.dark .label{color:#85decc}
+button{cursor:pointer;background:#f7f7ee;color:#15343d;border:1px solid #a9c4c4;border-radius:8px;padding:8px 11px;font:inherit;font-size:14px}
+button:hover{background:#b3ecdf}input{width:100%;accent-color:#137668;margin:16px 0}.dark input{accent-color:#ffd094}
+output{font:bold 18px monospace}.dark output{color:#ffd094}
+.lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:18px 0}
+article{padding:13px;background:#204651;border-radius:10px}article b{font-size:26px;display:block;color:#8be4cc}article:last-child{background:#51373a}article:last-child b{color:#ffbf9d}
+article small{display:block;margin-top:6px;color:#e1e9e9}#note{padding:10px 0;border-top:1px solid #517078;margin:0}
+#bars{display:flex;height:92px;align-items:flex-end;background:repeating-linear-gradient(0deg,#edf3f3 0 1px,transparent 1px 20%);margin-top:14px}
+#bars i{flex:1;background:#228576;min-width:0}#bars i.selected{background:#ab3a17;outline:2px solid #ab3a17}
+small{font-size:13px}#stats{font-weight:bold;color:#116959}footer{font-size:14px}
+@media(max-width:650px){section{padding:14px}.lanes{grid-template-columns:1fr}article{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;padding:8px 12px}article small{margin:0}article b{font-size:21px}nav{gap:5px}button{padding:7px}}
+</style>
+<main>
+<header><a href="README.md">ArrayScope</a><span>Split-K / Memory ordering</span></header>
+<h1>A write survives reset</h1>
+<p>The dot product 2 × 5 + 3 × 7 + 4 × 11 should give <b>75</b>. Each pass reuses one external address. The second write carries 31. It leaves at clock 12 and arrives at 20, seven clocks after reset.</p>
+<section class="dark">
+<div class="row"><label for="seek" class="label">Memory after the edge</label><output id="clock"></output></div>
+<input id="seek" type="range" min="0" max="41" value="20">
+<nav><button id="reset">13 · Reset</button><button id="issue">18 · Conflict</button><button id="late">20 · Late write</button><button id="read">24 · Reload</button><button id="end">41 · Finish</button></nav>
+<div class="lanes">
+<article><strong>Drain first</strong><b id="m0"></b><span id="e0"></span><small id="r0"></small></article>
+<article><strong>Fence spills</strong><b id="m1"></b><span id="e1"></span><small id="r1"></small></article>
+<article><strong>Fault injection</strong><b id="m2"></b><span id="e2"></span><small id="r2"></small></article>
+</div>
+<p id="note" aria-live="polite"></p>
+</section>
+<p>Drain waits for the old response before restarting. Fence starts independent work immediately and blocks the next spill request until the old response retires. The temporary fault build removes that check.</p>
+<section>
+<div class="row"><h2>When does overlap help?</h2><button id="peak">First peak</button></div>
+<p>In a second experiment, reset a 3 × 7 by 7 × 3 multiply once at each possible clock. Bar height shows clocks saved by fencing instead of draining, from 0 to 30.</p>
+<div id="bars" aria-hidden="true"></div>
+<input id="edge" type="range" min="0" max="248" value="57" aria-label="Reset clock in the second experiment">
+<div class="row"><output id="position"></output><span id="stats"></span></div>
+<p id="detail"></p>
+<small>115 faster · 134 tied · 0 slower in this trace. All comparisons use equal traffic and the same matrix. No hardware measurements.</small>
+</section>
+<footer><a href="docs/SPILL.md">Reproduce the fault and check assumptions</a> · <a href="queue.html">Explore operand queues</a></footer>
+</main>
+<script src="examples/spill_study.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const jobs=['drain','fence','fault'].map(k=>spill.witness[k]);
+const actions={A:'Read A',B:'Read B',T:'Mesh advance',X:'Reset',R:'Request reload',F:'Wait for old write'};
+function replay(){
+  const t=Number(el('seek').value);
+  el('clock').textContent=t+' / 41';
+  jobs.forEach((job,i)=>{
+    let memory='—',pending=null,action='Finished',old=null;
+    for(let j=0;j<=Math.min(t,job.cycles-1);j++){
+      const [op,,,,fire,x]=job.events[j];
+      action=actions[op];
+      if(op==='W'){pending=x;action='Send '+x}
+      if(op==='X'){old=pending;pending=null}
+      if(op==='M')action='Merge → '+x;
+      if(op==='C')action='Output '+x;
+      if(op==='S' && fire){
+        if(pending===null)action='Reload '+x;
+        else{memory=pending;action='Store '+pending;pending=null}
+      }
+      if(j===job.stale_completion){memory=old;action='Old write → '+old}
+    }
+    el('m'+i).textContent='RAM '+memory;
+    el('e'+i).textContent=t>=job.cycles?'Finished':action;
+    el('r'+i).textContent=job.cycles+' clocks · result '+job.c[0];
+  });
+  el('note').textContent=t<12?'All three runs follow the same prefix.':
+    t<14?'The accepted store of 31 cannot be recalled.':
+    t<18?'The fence allows new operands and a merge while the old write travels.':
+    t<20?'The fault issues 10 too soon. It reaches memory at clock 19.':
+    t===20?'All three runs show 31. In the fault, the late store has just overwritten the new 10.':
+    t<24?'The fenced run restores 10 at clock 22. The fault reads the old prefix.':
+    'The fault reloads 31 instead of 10 and adds 21 twice. The final error is +21.';
+}
+const names={S:'Spill response',Q:'Panel queue',M:'Merge',W:'Spill write',R:'Spill read',C:'Output',T:'Mesh step'};
+function plot(){
+  const t=Number(el('edge').value),[op,old,d,f]=spill.rows[t];
+  el('bars').innerHTML=spill.rows.map((r,j)=>'<i class="'+(j===t?'selected':'')+'" style="height:'+Math.max(j===t?2:0,100*(r[2]-r[3])/30)+'%"></i>').join('');
+  el('position').textContent='Reset '+t+' / 248';
+  el('stats').textContent=(d-f)+' clocks saved';
+  el('detail').textContent=names[op]+(old<0?' · No spill pending':' · Old response at '+old)+' · Drain '+d+' clocks · Fence '+f+' clocks';
+}
+el('seek').oninput=replay;
+el('edge').oninput=plot;
+for(const [key,t] of Object.entries({reset:13,issue:18,late:20,read:24,end:41})){
+  el(key).onclick=()=>{el('seek').value=t;replay()};
+}
+el('peak').onclick=()=>{el('edge').value=57;plot()};
+replay();plot();
+</script>
+</html>

@@ -1,0 +1,83 @@
+#pragma once
+#include "panel_queue.hpp"
+
+namespace arrayscope {
+
+// One external transaction at a time. A controller reset cannot revoke it.
+// Use absolute output indices for the backing store, including a possible odd tail.
+class SpillPort {
+    struct Beat {
+        char op=0;
+        int base=0, pos=0, size=0, due=0;
+        std::array<int,2> data{};
+    };
+    Beat current, abandoned;
+    std::array<int,256> memory{};
+    QueueConfig service;
+    unsigned sequence=0;
+    bool eager=false;
+    int retired=-1;
+
+    bool available(const Beat& b, int t) const {
+        return b.op && t>=b.due && service.ready[t%service.ready.size()]=='1';
+    }
+
+    void commit(const Beat& b) {
+        if (b.op=='W') std::copy_n(b.data.begin(),b.size,memory.begin()+b.pos);
+    }
+
+public:
+    void configure(std::string policy, const char* delays, const char* ready) {
+        if (policy!="drain" && policy!="fence")
+            throw std::invalid_argument("expected drain or fence");
+        eager=policy=="fence";
+        service.parse("1",delays,ready);
+    }
+
+    bool enabled() const { return !service.delays.empty(); }
+    int stale_completion() const { return retired; }
+
+    void tick(int t) {
+        if (available(abandoned,t)) {
+            commit(abandoned);
+            retired=t;
+            abandoned={};
+        }
+    }
+
+    template<class Timer>
+    void fence(Timer& clk) {
+        while (abandoned.op) {
+            bool done=available(abandoned,clk.cycle);
+            clk.log('F',abandoned.base,abandoned.pos,4*abandoned.size,done,0,0);
+            if (!done) ++clk.waits;
+        }
+    }
+
+    template<class Timer>
+    void restart(Timer& clk) {
+        abandoned=current;
+        current={};
+        if (!eager) fence(clk);
+    }
+
+    template<class Timer>
+    void transfer(Timer& clk, char op, int base, int pos, int lanes, int (&pair)[2]) {
+        fence(clk);
+        if (op=='R') std::copy_n(memory.begin()+pos,lanes,pair);
+        clk.issue(op,base,pos,4*lanes,op=='W'?pair[0]:0,op=='W'?pair[1]:0);
+        int delay=service.delays[sequence++%service.delays.size()];
+        current={op,base,pos,lanes,clk.cycle-1+delay,{pair[0],pair[1]}};
+        for (;;) {
+            clk.check_reset();
+            bool done=available(current,clk.cycle);
+            bool data=done && op=='R';
+            clk.log('S',base,pos,4*lanes,done,data?pair[0]:0,data?pair[1]:0);
+            if (done) break;
+            ++clk.waits;
+        }
+        commit(current);
+        current={};
+    }
+};
+} // namespace arrayscope

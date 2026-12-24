@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/split-k'
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None):
     shape = (len(a), len(b), len(b[0]))
     tokens = [*shape, depth, budget, *masks, reset, int(trace)]
     tokens.extend(x for row in a + b for x in row)
@@ -15,11 +15,14 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
     if queue:
         slots, delays, ready = queue
         args += ['--queue',str(slots),','.join(map(str,delays)),ready]
+    if spill:
+        policy, latency, ack = spill
+        args += ['--spill',policy,','.join(map(str,latency)),ack]
     raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None):
     m, k, n = len(a), len(b), len(b[0])
     pairs = list(range(0, m*n, 2))
     space = depth*(m+n)
@@ -76,6 +79,23 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
     delays = {op: [(s+s).index('1', i)-i for i in range(len(s))] for op, s in ready.items()}
     events = []
     now = waits = resets = 0
+    # A response calendar independent of the C++ backing memory and tick loop.
+    stale = -1
+    sequence = 0
+    if spill:
+        policy, latency, ack = spill
+        phase = [(ack+ack).index('1', i)-i for i in range(len(ack))]
+
+    def completion(t):
+        return t + phase[t % len(ack)]
+
+    def barrier(t):
+        if t > stale:
+            return t
+        if trace:
+            events.extend(['F', *aborted, int(i==stale), 0, 0] for i in range(t, stale+1))
+        return stale+1
+
     traffic = dict.fromkeys('ABRWC', 0)
     while True:
         for op, base, pos, amount, x, y in commands():
@@ -114,6 +134,14 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                 else:
                     continue
                 break
+            delayed = spill and op in ('W','R')
+            if delayed:
+                resume = barrier(now)
+                waits += max(0,resume-now-1)
+                now = resume
+                data = (x,y) if op=='R' else (0,0)
+                if op=='R':
+                    x = y = 0
             table = delays[op]
             grant = now + table[now % len(table)]
             restart = now <= reset <= grant
@@ -128,9 +156,30 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                 break
             if op in traffic:
                 traffic[op] += amount
+            if delayed:
+                due = grant + latency[sequence % len(latency)]
+                sequence += 1
+                end = completion(due)
+                cancelled = now <= reset <= end
+                stop = reset if cancelled else end
+                waits += stop-now
+                if trace:
+                    events.extend(['S',base,pos,amount,0,0,0] for _ in range(now,stop))
+                    events.append(['X',0,0,0,1,0,0] if cancelled else
+                                  ['S',base,pos,amount,1,*data])
+                now = stop+1
+                if cancelled:
+                    aborted = (base,pos,amount)
+                    stale = completion(max(now,due))
+                    resets += 1
+                    if policy=='drain':
+                        waits += stale-now
+                        now = barrier(now)
+                    break
         else:
             break
-    return dict(c=dot(k), cycles=now, waits=waits, resets=resets, events=events,
+    extra = dict(stale_completion=stale) if spill else {}
+    return dict(**extra, c=dot(k), cycles=now, waits=waits, resets=resets, events=events,
                 bytes=traffic, scratch=space, kept=kept)
 
 

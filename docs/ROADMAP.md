@@ -384,7 +384,11 @@ The [refill controller](REFILL.md) overlaps split-K arithmetic and packed reads 
 
 ## Verified milestone — delayed operand reads
 
-The [queue model](PANEL_QUEUE.md) separates request, return and installation. Keep the [reset replay](../queue.html) and both 1,049-clock minima as regressions. The exhaustive sweep checks the search bound for fixed latency. Future experiments should cover late partial-sum traffic and distinguish the cost of draining from useful work after restart.
+The [queue model](PANEL_QUEUE.md) separates request, return and installation. Keep the [reset replay](../queue.html) and both 1,049-clock minima as regressions. The exhaustive sweep checks the search bound for fixed latency.
+
+## Verified milestone — reset during a partial-sum transfer
+
+The [spill port](SPILL.md) preserves accepted writes across a reset. Keep the [75 versus 96 replay](../spill.html) and 249 reset positions as regressions. Multiple outstanding stores and repeated resets would require additional ordering checks before spill addresses can be reused.
 
 ## Next experiment — hardware comparison and capture quality
 

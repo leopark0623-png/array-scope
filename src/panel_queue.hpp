@@ -134,7 +134,7 @@ public:
                 std::cout << "]]";
             }
             if (!advance && !send && !accept && put<0) ++clk.waits;
-            ++clk.cycle;
+            clk.tick();
             if (advance) mesh.tick_cached(depth,tile,step++,panel);
             if (put>=0) {
                 auto& s=slots[put];
