@@ -350,7 +350,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [One response slot](ELASTIC.md) decouples queue admission from receiver delivery. The [offline viewer](../elastic.html) shows the reset and ID timing hazards. In 12,288 simulations the extra 45 logical bits helped mostly at depth one. The depth-two slowdown remains a regression.
 
-Next, isolate the value of earlier admission from extra capacity. Compare a queue of depth D+1 to depth D with one stage, then constrain combined occupancy to D. Account for payload and metadata separately. Replay the depth-two ID reversal and test whether a different free-slot selection removes it without violating copy deadlines or increasing tail time.
+[Queue capacity and tag priority](CAPACITY.md) isolate the stage from the outstanding limit. The receiver matched on all 4,608 capped comparisons. Rotation fixes the 124-to-126 reversal but introduces a separate 116-to-118 regression. The [viewer](../elastic.html) preserves both directions.
+
+Next, model the latency of returning an issue credit. Compare same-edge and registered feedback at equal capacity. Count occupied entries, available credits and credits in transit on every edge. Check simultaneous release and reservation, resets between release and visibility, and cancellation after a stalled offer. Reject double returns and lost credits. Measure publication and final quiescence independently.
 
 ## Next experiment — hardware comparison and capture quality
 

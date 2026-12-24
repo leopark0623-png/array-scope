@@ -11,6 +11,7 @@ def ledger(c, lines):
     need(stability(lines)['first'] is None, 'unstable receiver')
     waiting, filled, released = {}, {}, {}
     uses = Counter()
+    priority = [0,1]
     sources, arrivals, deliveries = [], [], []
     data = Counter()
     parked = incoming = original = issue = collect = None
@@ -98,9 +99,26 @@ def ledger(c, lines):
             need(0<=tag<c.tags and index in (0,1), 'invalid physical slot')
             codes = (1<<c.bits) + ((c.extra>>(2*tag+index))&1)
             need(issue[2]==uses[slot]%codes, 'wrong sequence')
+            # Reconstruct eligibility from logged ownership and retirements.
+            # Check the priority order even when a lower-ranked ID is legal.
+            if c.alternate_tags:
+                def eligible(pair):
+                    if pair in waiting or pair in filled:
+                        return False
+                    pos = 2*pair[0]+pair[1]
+                    size = (1<<c.bits)+bool(c.extra & (1<<pos))
+                    key = (*pair,uses[pair]%size)
+                    return key not in released or released[key]+c.lifetime<=t
+                winner = next(pair for tag_id in priority for pair in
+                              ((tag_id,0),(tag_id,1)) if eligible(pair))
+                need(slot==winner, 'wrong rotating grant')
+                priority.remove(tag)
+                priority.append(tag)
             uses[slot] += 1
             waiting[slot] = issue[2],generation
         need(len(waiting)-int(parked is not None)<=c.depth, 'queue overflow')
+        if c.combined:
+            need(len(waiting)<=c.depth, 'combined capacity exceeded')
         incoming = original = issue = collect = None
         t += 1
     raise ValueError('missing end')

@@ -18,6 +18,8 @@ def parse(line):
             'expected one watch stimulus')
     f = line.split()
     require(len(f)>=27,'missing shaped stimulus')
+    mode = f[11].removesuffix('_rr')
+    policy = mode.removesuffix('_cap')
     m,k,n = map(int,f[23:26])
     data = ()
     if len(f)>27:
@@ -26,11 +28,12 @@ def parse(line):
         data = tuple(tuple(map(int,f[i:i+size])) for i in range(28,len(f),size))
     c = Case(int(f[0]),int(f[1]),f[2],int(f[3]),int(f[4]),f[5],f[6],
              *map(int,f[7:11]),int(f[12]),int(f[13]),True,
-             '' if f[11]=='early' else f[11],int(f[15]),mesh=True,
+             '' if policy=='early' else policy,int(f[15]),mesh=True,
              shift=int(f[18]),oldest=f[19]!='fifo',
              timing='direct' if f[19] in ('fifo','oldest') else f[19],
              depth=int(f[20]),width=int(f[21]),shape=(m,k,n),
-             skew='auto' if f[26]=='auto' else int(f[26]),data=data)
+             skew='auto' if f[26]=='auto' else int(f[26]),data=data,
+             combined=mode!=policy,alternate_tags=mode!=f[11])
     require(c.depth and c.stalls>=0 and c.line().split()==f,'unsupported watch mode')
     return c
 

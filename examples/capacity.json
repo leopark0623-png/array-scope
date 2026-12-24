@@ -1,0 +1,704 @@
+{
+  "changes": {
+    "queue1_to_rr": {
+      "best": null,
+      "delta": 0,
+      "faster": 0,
+      "longer_tail": 0,
+      "same": 768,
+      "slower": 0,
+      "worst": null
+    },
+    "queue2_to_rr": {
+      "best": {
+        "after": {
+          "ahead": 0,
+          "clocks": 134,
+          "edges": 134,
+          "queue": 3,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 136,
+          "edges": 136,
+          "queue": 3,
+          "reuse": 2,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 10 9 13 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 overlap 2 2 shape 3 8 3 0",
+          "2 17 10 9 13 pool double 20 1 11 1 lend_rr 3 2 extra 9 mesh shift 0 overlap 2 2 shape 3 8 3 0"
+        ],
+        "packed": false
+      },
+      "delta": -7,
+      "faster": 5,
+      "longer_tail": 0,
+      "same": 763,
+      "slower": 0,
+      "worst": null
+    },
+    "queue3_to_rr": {
+      "best": {
+        "after": {
+          "ahead": 0,
+          "clocks": 124,
+          "edges": 124,
+          "queue": 0,
+          "reuse": 5,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 126,
+          "edges": 126,
+          "queue": 0,
+          "reuse": 11,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 fifo 3 2 shape 3 8 3 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_rr 3 2 extra 9 mesh shift 0 fifo 3 2 shape 3 8 3 0"
+        ],
+        "packed": false
+      },
+      "delta": -4,
+      "faster": 4,
+      "longer_tail": 0,
+      "same": 763,
+      "slower": 1,
+      "worst": {
+        "after": {
+          "ahead": 0,
+          "clocks": 118,
+          "edges": 118,
+          "queue": 0,
+          "reuse": 10,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 116,
+          "edges": 116,
+          "queue": 0,
+          "reuse": 9,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 overlap 3 4 shape 3 8 3 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_rr 3 2 extra 9 mesh shift 0 overlap 3 4 shape 3 8 3 0"
+        ],
+        "packed": false
+      }
+    },
+    "queue4_to_rr": {
+      "best": {
+        "after": {
+          "ahead": 0,
+          "clocks": 124,
+          "edges": 124,
+          "queue": 0,
+          "reuse": 5,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 126,
+          "edges": 126,
+          "queue": 0,
+          "reuse": 11,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 fifo 4 2 shape 3 8 3 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_rr 3 2 extra 9 mesh shift 0 fifo 4 2 shape 3 8 3 0"
+        ],
+        "packed": false
+      },
+      "delta": -4,
+      "faster": 4,
+      "longer_tail": 0,
+      "same": 763,
+      "slower": 1,
+      "worst": {
+        "after": {
+          "ahead": 0,
+          "clocks": 118,
+          "edges": 118,
+          "queue": 0,
+          "reuse": 10,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 116,
+          "edges": 116,
+          "queue": 0,
+          "reuse": 9,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 overlap 4 4 shape 3 8 3 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_rr 3 2 extra 9 mesh shift 0 overlap 4 4 shape 3 8 3 0"
+        ],
+        "packed": false
+      }
+    },
+    "stage1_rr_vs_deeper": {
+      "best": {
+        "after": {
+          "ahead": 2,
+          "clocks": 41,
+          "edges": 41,
+          "queue": 28,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 43,
+          "edges": 43,
+          "queue": 11,
+          "reuse": 0,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 10 6 7 pool double 20 1 11 1 lend_rr 3 2 extra 9 mesh shift 0 fifo 2 2 shape 1 2 1 0",
+          "2 17 10 6 7 pool double 20 1 11 1 lend_buf_rr 3 2 extra 9 mesh shift 0 fifo 1 2 shape 1 2 1 0"
+        ],
+        "packed": false
+      },
+      "delta": 5249,
+      "faster": 17,
+      "longer_tail": 72,
+      "same": 171,
+      "slower": 580,
+      "worst": {
+        "after": {
+          "ahead": 12,
+          "clocks": 234,
+          "edges": 234,
+          "queue": 143,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 192,
+          "edges": 192,
+          "queue": 5,
+          "reuse": 0,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_rr 3 2 extra 9 mesh shift 0 overlap 2 1 shape 3 8 3 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_rr 3 2 extra 9 mesh shift 0 overlap 1 1 shape 3 8 3 0"
+        ],
+        "packed": true
+      }
+    },
+    "stage1_to_rr": {
+      "best": {
+        "after": {
+          "ahead": 9,
+          "clocks": 119,
+          "edges": 119,
+          "queue": 47,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 6,
+          "clocks": 122,
+          "edges": 122,
+          "queue": 47,
+          "reuse": 1,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1011 0 1 pool double 20 1 11 1 lend_buf 3 2 extra 9 mesh shift 0 serial 1 4 shape 3 8 3 0",
+          "2 17 1011 0 1 pool double 20 1 11 1 lend_buf_rr 3 2 extra 9 mesh shift 0 serial 1 4 shape 3 8 3 0"
+        ],
+        "packed": false
+      },
+      "delta": -14,
+      "faster": 6,
+      "longer_tail": 0,
+      "same": 762,
+      "slower": 0,
+      "worst": null
+    },
+    "stage1_vs_deeper": {
+      "best": {
+        "after": {
+          "ahead": 2,
+          "clocks": 41,
+          "edges": 41,
+          "queue": 28,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 43,
+          "edges": 43,
+          "queue": 11,
+          "reuse": 0,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 10 6 7 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 fifo 2 2 shape 1 2 1 0",
+          "2 17 10 6 7 pool double 20 1 11 1 lend_buf 3 2 extra 9 mesh shift 0 fifo 1 2 shape 1 2 1 0"
+        ],
+        "packed": false
+      },
+      "delta": 5256,
+      "faster": 17,
+      "longer_tail": 72,
+      "same": 169,
+      "slower": 582,
+      "worst": {
+        "after": {
+          "ahead": 12,
+          "clocks": 234,
+          "edges": 234,
+          "queue": 143,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 192,
+          "edges": 192,
+          "queue": 5,
+          "reuse": 0,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 overlap 2 1 shape 3 8 3 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf 3 2 extra 9 mesh shift 0 overlap 1 1 shape 3 8 3 0"
+        ],
+        "packed": true
+      }
+    },
+    "stage2_rr_vs_deeper": {
+      "best": {
+        "after": {
+          "ahead": 3,
+          "clocks": 41,
+          "edges": 41,
+          "queue": 4,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 43,
+          "edges": 43,
+          "queue": 5,
+          "reuse": 0,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 10 9 13 pool double 20 1 11 1 lend_rr 3 2 extra 9 mesh shift 0 fifo 3 2 shape 1 2 1 0",
+          "2 17 10 9 13 pool double 20 1 11 1 lend_buf_rr 3 2 extra 9 mesh shift 0 fifo 2 2 shape 1 2 1 0"
+        ],
+        "packed": false
+      },
+      "delta": 768,
+      "faster": 8,
+      "longer_tail": 0,
+      "same": 635,
+      "slower": 125,
+      "worst": {
+        "after": {
+          "ahead": 0,
+          "clocks": 47,
+          "edges": 47,
+          "queue": 14,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 35,
+          "edges": 35,
+          "queue": 11,
+          "reuse": 0,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1 0 7 pool double 20 1 11 1 lend_rr 3 2 extra 9 mesh shift 0 fifo 3 1 shape 1 2 1 0",
+          "2 17 1 0 7 pool double 20 1 11 1 lend_buf_rr 3 2 extra 9 mesh shift 0 fifo 2 1 shape 1 2 1 0"
+        ],
+        "packed": true
+      }
+    },
+    "stage2_to_rr": {
+      "best": {
+        "after": {
+          "ahead": 16,
+          "clocks": 124,
+          "edges": 124,
+          "queue": 2,
+          "reuse": 5,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 13,
+          "clocks": 126,
+          "edges": 126,
+          "queue": 2,
+          "reuse": 11,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf 3 2 extra 9 mesh shift 0 fifo 2 2 shape 3 8 3 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_rr 3 2 extra 9 mesh shift 0 fifo 2 2 shape 3 8 3 0"
+        ],
+        "packed": false
+      },
+      "delta": -11,
+      "faster": 7,
+      "longer_tail": 0,
+      "same": 761,
+      "slower": 0,
+      "worst": null
+    },
+    "stage2_vs_deeper": {
+      "best": {
+        "after": {
+          "ahead": 3,
+          "clocks": 41,
+          "edges": 41,
+          "queue": 4,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 43,
+          "edges": 43,
+          "queue": 5,
+          "reuse": 0,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 10 9 13 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 fifo 3 2 shape 1 2 1 0",
+          "2 17 10 9 13 pool double 20 1 11 1 lend_buf 3 2 extra 9 mesh shift 0 fifo 2 2 shape 1 2 1 0"
+        ],
+        "packed": false
+      },
+      "delta": 775,
+      "faster": 8,
+      "longer_tail": 0,
+      "same": 631,
+      "slower": 129,
+      "worst": {
+        "after": {
+          "ahead": 0,
+          "clocks": 47,
+          "edges": 47,
+          "queue": 14,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 35,
+          "edges": 35,
+          "queue": 11,
+          "reuse": 0,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1 0 7 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 fifo 3 1 shape 1 2 1 0",
+          "2 17 1 0 7 pool double 20 1 11 1 lend_buf 3 2 extra 9 mesh shift 0 fifo 2 1 shape 1 2 1 0"
+        ],
+        "packed": true
+      }
+    },
+    "stage3_rr_vs_deeper": {
+      "best": null,
+      "delta": 74,
+      "faster": 0,
+      "longer_tail": 0,
+      "same": 744,
+      "slower": 24,
+      "worst": {
+        "after": {
+          "ahead": 0,
+          "clocks": 46,
+          "edges": 46,
+          "queue": 7,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 41,
+          "edges": 41,
+          "queue": 4,
+          "reuse": 0,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1 9 13 pool double 20 1 11 1 lend_rr 3 2 extra 9 mesh shift 0 fifo 4 1 shape 1 2 1 0",
+          "2 17 1 9 13 pool double 20 1 11 1 lend_buf_rr 3 2 extra 9 mesh shift 0 fifo 3 1 shape 1 2 1 0"
+        ],
+        "packed": true
+      }
+    },
+    "stage3_to_rr": {
+      "best": {
+        "after": {
+          "ahead": 16,
+          "clocks": 124,
+          "edges": 124,
+          "queue": 0,
+          "reuse": 5,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 13,
+          "clocks": 126,
+          "edges": 126,
+          "queue": 0,
+          "reuse": 11,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf 3 2 extra 9 mesh shift 0 fifo 3 2 shape 3 8 3 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_rr 3 2 extra 9 mesh shift 0 fifo 3 2 shape 3 8 3 0"
+        ],
+        "packed": false
+      },
+      "delta": -4,
+      "faster": 4,
+      "longer_tail": 0,
+      "same": 763,
+      "slower": 1,
+      "worst": {
+        "after": {
+          "ahead": 18,
+          "clocks": 118,
+          "edges": 118,
+          "queue": 0,
+          "reuse": 10,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 16,
+          "clocks": 116,
+          "edges": 116,
+          "queue": 0,
+          "reuse": 9,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf 3 2 extra 9 mesh shift 0 overlap 3 4 shape 3 8 3 0",
+          "2 17 1011 9 13 pool double 20 1 11 1 lend_buf_rr 3 2 extra 9 mesh shift 0 overlap 3 4 shape 3 8 3 0"
+        ],
+        "packed": false
+      }
+    },
+    "stage3_vs_deeper": {
+      "best": null,
+      "delta": 74,
+      "faster": 0,
+      "longer_tail": 0,
+      "same": 744,
+      "slower": 24,
+      "worst": {
+        "after": {
+          "ahead": 0,
+          "clocks": 46,
+          "edges": 46,
+          "queue": 7,
+          "reuse": 0,
+          "tail": 0
+        },
+        "before": {
+          "ahead": 0,
+          "clocks": 41,
+          "edges": 41,
+          "queue": 4,
+          "reuse": 0,
+          "tail": 0
+        },
+        "lines": [
+          "2 17 1 9 13 pool double 20 1 11 1 lend 3 2 extra 9 mesh shift 0 fifo 4 1 shape 1 2 1 0",
+          "2 17 1 9 13 pool double 20 1 11 1 lend_buf 3 2 extra 9 mesh shift 0 fifo 3 1 shape 1 2 1 0"
+        ],
+        "packed": true
+      }
+    }
+  },
+  "edges": 1365079,
+  "inputs": 768,
+  "runs": 15360,
+  "totals": {
+    "capped1": {
+      "ahead": 4054,
+      "clocks": 73612,
+      "edges": 74452,
+      "queue": 37940,
+      "reuse": 520,
+      "tail": 840
+    },
+    "capped1_rr": {
+      "ahead": 4054,
+      "clocks": 73612,
+      "edges": 74452,
+      "queue": 37940,
+      "reuse": 520,
+      "tail": 840
+    },
+    "capped2": {
+      "ahead": 4988,
+      "clocks": 66142,
+      "edges": 66365,
+      "queue": 3392,
+      "reuse": 1308,
+      "tail": 223
+    },
+    "capped2_rr": {
+      "ahead": 5017,
+      "clocks": 66135,
+      "edges": 66358,
+      "queue": 3392,
+      "reuse": 1057,
+      "tail": 223
+    },
+    "capped3": {
+      "ahead": 4996,
+      "clocks": 65317,
+      "edges": 65616,
+      "queue": 792,
+      "reuse": 1296,
+      "tail": 299
+    },
+    "capped3_rr": {
+      "ahead": 5038,
+      "clocks": 65313,
+      "edges": 65612,
+      "queue": 792,
+      "reuse": 1059,
+      "tail": 299
+    },
+    "queue1": {
+      "ahead": 0,
+      "clocks": 73612,
+      "edges": 74452,
+      "queue": 37940,
+      "reuse": 520,
+      "tail": 840
+    },
+    "queue1_rr": {
+      "ahead": 0,
+      "clocks": 73612,
+      "edges": 74452,
+      "queue": 37940,
+      "reuse": 520,
+      "tail": 840
+    },
+    "queue2": {
+      "ahead": 0,
+      "clocks": 66142,
+      "edges": 66365,
+      "queue": 3392,
+      "reuse": 1308,
+      "tail": 223
+    },
+    "queue2_rr": {
+      "ahead": 0,
+      "clocks": 66135,
+      "edges": 66358,
+      "queue": 3392,
+      "reuse": 1057,
+      "tail": 223
+    },
+    "queue3": {
+      "ahead": 0,
+      "clocks": 65317,
+      "edges": 65616,
+      "queue": 792,
+      "reuse": 1296,
+      "tail": 299
+    },
+    "queue3_rr": {
+      "ahead": 0,
+      "clocks": 65313,
+      "edges": 65612,
+      "queue": 792,
+      "reuse": 1059,
+      "tail": 299
+    },
+    "queue4": {
+      "ahead": 0,
+      "clocks": 65232,
+      "edges": 65531,
+      "queue": 67,
+      "reuse": 1296,
+      "tail": 299
+    },
+    "queue4_rr": {
+      "ahead": 0,
+      "clocks": 65228,
+      "edges": 65527,
+      "queue": 67,
+      "reuse": 1059,
+      "tail": 299
+    },
+    "stage1": {
+      "ahead": 4902,
+      "clocks": 71398,
+      "edges": 72250,
+      "queue": 34164,
+      "reuse": 806,
+      "tail": 852
+    },
+    "stage1_rr": {
+      "ahead": 4950,
+      "clocks": 71384,
+      "edges": 72236,
+      "queue": 34164,
+      "reuse": 732,
+      "tail": 852
+    },
+    "stage2": {
+      "ahead": 4965,
+      "clocks": 66092,
+      "edges": 66315,
+      "queue": 3252,
+      "reuse": 1317,
+      "tail": 223
+    },
+    "stage2_rr": {
+      "ahead": 4997,
+      "clocks": 66081,
+      "edges": 66304,
+      "queue": 3252,
+      "reuse": 1057,
+      "tail": 223
+    },
+    "stage3": {
+      "ahead": 4985,
+      "clocks": 65306,
+      "edges": 65605,
+      "queue": 756,
+      "reuse": 1296,
+      "tail": 299
+    },
+    "stage3_rr": {
+      "ahead": 5027,
+      "clocks": 65302,
+      "edges": 65601,
+      "queue": 756,
+      "reuse": 1059,
+      "tail": 299
+    }
+  }
+}

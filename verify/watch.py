@@ -36,6 +36,8 @@ class Case:
     shape: tuple = ()
     skew: int | str = 0
     data: tuple = ()
+    combined: bool = False
+    alternate_tags: bool = False
 
     def __post_init__(self):
         require(all(type(x) is int for x in (self.tags, self.delay, self.first, self.second,
@@ -75,6 +77,12 @@ class Case:
                 and not set(self.mask)-set('01') and '1' in self.mask
                 and 0 <= self.first < self.second <= 63, 'invalid bus stimulus')
 
+        require(type(self.combined) is bool and type(self.alternate_tags) is bool,
+                'expected boolean admission options')
+        require(not self.combined or self.sharing.endswith('_buf'), 'cap requires stage')
+        require(not self.alternate_tags or (self.shape and self.depth and
+                self.sharing in ('rolling','lend','rolling_buf','lend_buf')),
+                'rotation requires shaped rolling or lend')
         if self.sharing.endswith('_buf'):
             require(self.shape and self.depth, 'buffer requires a shaped memory link')
         require(type(self.data) is tuple,'expected generation tuple')
@@ -102,6 +110,7 @@ class Case:
             suffix += f' {self.second_delay}'
         if self.stalls>=0:
             policy = self.sharing or ('early' if self.earliest else 'bound')
+            policy += ('_cap' if self.combined else '') + ('_rr' if self.alternate_tags else '')
             suffix += f' {policy} {self.stalls} {self.resets}'
         if self.extra:
             suffix += f' extra {self.extra}'
@@ -194,6 +203,7 @@ def predict(case, *, packed=False, slow_read=None):
     # All undelivered originals still own their address. Only the oldest
     # completed one may have left the serializer queue for the buffer.
     parked = None
+    last_tag = 1
     uses = [0]*(2*case.tags)
     serial = {}
     released = {}
@@ -367,7 +377,8 @@ def predict(case, *, packed=False, slow_read=None):
         request = t >= start+loads and issued < cap
         if request and len(fifo) == 2 and case.lifetime:
             yield 'wait credit'
-        if request and len(fifo)<2 and case.depth and len(pending)-int(parked is not None)>=case.depth:
+        charged = len(pending) - int(parked is not None and not case.combined)
+        if request and len(fifo)<2 and case.depth and charged>=case.depth:
             yield 'wait queue'
             request = False
         if request and len(fifo) < 2:
@@ -387,8 +398,11 @@ def predict(case, *, packed=False, slow_read=None):
             if not free and case.lifetime:
                 yield 'wait reuse' if physical else 'wait address'
             if free:
+                if case.alternate_tags:
+                    free = {a for a in free if a//2!=last_tag} or free
                 addr = min(free)
                 tag, slot = divmod(addr,2)
+                last_tag = tag
                 if case.policy == 'whole':
                     bound = tag
                 if slow_read is None:

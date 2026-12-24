@@ -136,7 +136,7 @@ int main(int argc, char** argv) {
             Sharing sharing=Sharing::reserve;
             int shift=0,depth=0,width=0;
             int extra=0,cap_a=-1,cap_b=-1;
-            bool elastic=false;
+            bool elastic=false, combined=false, rotate=false;
             int delay,second,lag_a=0,lag_b=0,stalls=-1,resets=0;
             require(bool(in>>c.tags>>delay>>c.response_ready>>c.reset_at>>second));
             in>>std::ws;
@@ -163,8 +163,19 @@ int main(int argc, char** argv) {
             if (!in.eof()) {
                 std::string mode;
                 require(bool(in>>mode>>stalls>>resets));
+                auto strip=[&](const std::string& suffix) {
+                    if (mode.size()<=suffix.size() ||
+                        mode.compare(mode.size()-suffix.size(),suffix.size(),suffix)!=0)
+                        return false;
+                    mode.resize(mode.size()-suffix.size());
+                    return true;
+                };
+                rotate=strip("_rr");
+                combined=strip("_cap");
                 elastic=mode=="rolling_buf" || mode=="lend_buf";
+                require(!combined || elastic);
                 if (elastic) mode.resize(mode.size()-4);
+                require(!rotate || mode=="rolling" || mode=="lend");
                 require((mode=="bound" || mode=="early" ||
                         mode=="fill" || mode=="greedy" || mode=="credit" || mode=="rolling" || mode=="lend") &&
                         stalls>=0 && stalls<=64 && resets>=0 && resets<=64);
@@ -279,10 +290,14 @@ int main(int argc, char** argv) {
                 watched.cap_interrupted_jobs(cap_a,cap_b);
                 bare.cap_interrupted_jobs(cap_a,cap_b);
             }
+            if (elastic || rotate) require(shaped);
             if (elastic) {
-                require(shaped);
-                watched.buffer_reply();
-                bare.buffer_reply();
+                watched.buffer_reply(combined);
+                bare.buffer_reply(combined);
+            }
+            if (rotate) {
+                watched.alternate_tags();
+                bare.alternate_tags();
             }
             watched.observe_wire(writer);
             Matrix out;

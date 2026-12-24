@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const read = file => require('node:fs').readFileSync(require('node:path').join(__dirname,'..',file),'utf8');
 const html = read('elastic.html');
-const source = read(html.match(/<script src="([^"]+)"/)[1]);
+const source = Array.from(html.matchAll(/<script src="([^"]+)"/g),m=>read(m[1])).join('\n');
 function element(){
   return {children:[],appendChild(x){this.children.push(x);},
     set textContent(x){this.children=[];this.text=String(x);},
@@ -13,10 +13,11 @@ const document = {createElement:element,getElementById:k=>ui[k]};
 const cases = require('node:vm').runInNewContext(
   source+'\n'+html.match(/<script>([\s\S]*?)<\/script>/)[1]+'\ncaptures',{document});
 let count=0;
-assert.equal(cases.length,4);
+assert.equal(cases.length,8);
 for(const [i,c] of cases.entries()){
   ui.tabs.children[i].onclick();
   assert.equal(ui.tabs.children[i]['aria-pressed'],'true');
+  if(c.lines)for(const line of c.lines)assert(ui.command.textContent.includes(line));
   for(const jump of ui.jumps.children){
     jump.onclick();
     assert.equal(jump.textContent,'Clock '+ui.edge.value);
@@ -30,7 +31,9 @@ for(const [i,c] of cases.entries()){
     for(const [j,run] of c.pair.entries()){
       const row=run.rows[t],card=ui.grid.children[j].children;
       assert.equal(card[3].textContent,row?row[2].join('\n')||'No transfers':'Trace complete');
-      if(j)assert.equal(card[2].textContent,'Stage  |  '+(row&&row[1]||'empty'));
+      if(c.labels)assert.equal(card[0].textContent,c.labels[j]);
+      const staged=c.lines?c.lines[j].includes('lend_buf'):j===1;
+      assert.equal(card[2].textContent,staged?'Stage  |  '+(row&&row[1]||'empty'):'No response stage');
     }
     count++;
     if(t<+ui.edge.max)ui.next.onclick();
@@ -39,5 +42,5 @@ for(const [i,c] of cases.entries()){
   ui.prev.onclick();
   assert.equal(+ui.edge.value,+ui.edge.max-1);
 }
-assert.equal(count,372);
+assert.equal(count,893);
 console.log(count,'paired response clocks');

@@ -360,7 +360,10 @@ class Stream {
     int bound_tag = -1, grant_tag = -1;
     std::vector<Packet> memory;
     Packet parked;
-    bool elastic = false;
+    bool elastic = false, combined_limit = false;
+    // Negative selects fixed tag priority. Otherwise prefer the other
+    // tag after each accepted issue, even if the job is later cancelled.
+    int preferred_tag = -1;
     int queue_depth=0, link_bytes=0;
     bool oldest_ready=false;
     LinkTiming timing=LinkTiming::direct;
@@ -368,7 +371,8 @@ class Stream {
     // Memory survives a consumer reset. A completed request keeps its
     // entry until its original reply transfers, even if it was cancelled.
     bool queue_full() const {
-        return queue_depth && int(memory.size())>=queue_depth;
+        const int charged=int(memory.size()) + int(combined_limit && parked.valid());
+        return queue_depth && charged>=queue_depth;
     }
 
     // Sideband adds one wire per byte of link width. Packed mode sends
@@ -447,6 +451,7 @@ class Stream {
         std::uint32_t mask=0;
         for (const auto& item : p.data) mask |= std::uint32_t(1)<<item.first;
         p.slot=receiver.reserve(p.tag,mask,s.cycles,allocation==Allocation::pool);
+        if (preferred_tag>=0) preferred_tag=1-p.tag;
         p.sequence=receiver.sequence(p.tag,p.slot);
         if (cfg.sample_at=="range") ranges.issue(p.tag,p.slot,s.cycles);
         if (queue_full()) throw std::logic_error("memory queue overflow");
@@ -694,7 +699,8 @@ class Stream {
                 // Look only at the receiver after service and collection.
                 // Whole binds on the first grant. Pool arbitrates each read.
                 const bool share=allocation==Allocation::pool;
-                for (int tag=0;tag<cfg.tags;++tag) {
+                for (int i=0;i<cfg.tags;++i) {
+                    const int tag=preferred_tag==1 ? 1-i : i;
                     if (bound_tag>=0 && tag!=bound_tag) continue;
                     if (receiver.can_issue(tag,s.cycles,share)) {
                         grant_tag=tag;
@@ -1511,10 +1517,18 @@ public:
         timing=mode;
     }
 
-    void buffer_reply() {
+    void alternate_tags() {
+        if (s.cycles || preferred_tag>=0 || !queue_depth || cfg.tags!=2 ||
+            allocation!=Allocation::pool || !arms_on_transfer(pair_replay.sharing))
+            throw std::invalid_argument("invalid tag rotation");
+        preferred_tag=0;
+    }
+
+    void buffer_reply(bool charge_stage=false) {
         if (s.cycles || elastic || !queue_depth || !arms_on_transfer(pair_replay.sharing))
             throw std::invalid_argument("invalid response buffer");
         elastic=true;
+        combined_limit=charge_stage;
     }
 
     // Replace the clock calendar with a single slow source read per job.
