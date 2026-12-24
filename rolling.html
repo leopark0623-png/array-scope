@@ -5,8 +5,8 @@
 <title>ArrayScope · Replay timing</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101924;color:#edf3f7;font:16px/1.45 system-ui,sans-serif}
-main{width:min(100% - 32px,1010px);margin:36px auto}
+body{margin:0;background:#101924;color:#edf3f7;font:16px/1.45 "DejaVu Sans",Arial,sans-serif}
+main{width:min(94%,1010px);margin:36px auto}
 nav,.controls,.head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 nav,b,output,.label{font:600 13px/1.5 monospace;letter-spacing:.055em;color:#78e5ce}
 a{color:inherit}
@@ -57,7 +57,7 @@ footer{margin:18px 0;color:#adbece;font-size:14px}
 <option value="original">04 · Original held across reset</option>
 <option value="tail">05 · After publication</option>
 </select>
-<div><button id="prev" aria-label="Previous clock">−1</button> <button id="focus">Key clock</button> <button id="next" aria-label="Next clock">+1</button></div>
+<div><button id="prev" aria-label="Previous clock">-1</button> <button id="focus">Key clock</button> <button id="next" aria-label="Next clock">+1</button></div>
 </div>
 <p id="note"></p>
 <div class="head"><output id="clock" for="cursor"></output><small id="ready"></small></div>
@@ -66,7 +66,7 @@ footer{margin:18px 0;color:#adbece;font-size:14px}
 <div class="legend"><span><i class="read"></i>Original</span><span><i class="copy"></i>Copy</span><span><i class="held"></i>Held</span><span><i class="cut"></i>Reset</span><span><i class="idle"></i>No transfer</span></div>
 <div class="pair" id="detail"></div>
 </section>
-<footer>Five synthetic packed-parity captures · signed 1 × 2 by 2 × 1 product · zero-based clocks. The result is −25,184 for every completed capture. A blank track after the last recorded edge means no further samples. Use arrow keys on the slider to step through both traces.</footer>
+<footer>Five synthetic packed-parity captures · signed 1 × 2 by 2 × 1 product · zero-based clocks. The result is -25,184 for every completed capture. A blank track after the last recorded edge means no further samples. Use arrow keys on the slider to step through both traces.</footer>
 </main>
 <script src="examples/rolling_cases.js"></script>
 <script>
@@ -116,8 +116,11 @@ function render(reset=false){
   el('note').textContent=note;
   el('clock').textContent='CLOCK '+t+' / '+slider.max;
   el('ready').textContent=classify(c.rolling.rows[t])==='cut'?'RESET · no transfer':'READY '+c.mask[t%c.mask.length]+'  ·  mask '+c.mask;
-  el('lanes').replaceChildren();
-  el('detail').replaceChildren();
+  for(const id of ['lanes','detail']){
+    const panel=el(id);
+    if(panel.replaceChildren) panel.replaceChildren();
+    else panel.textContent='';
+  }
   for(const [label,v] of [['Greedy',c.greedy],['Rolling',c.rolling]]){
     const head=node(el('lanes'),'div',label,'head');
     node(head,'small',v.end===null?'Unproven':'Result in '+v.end+' clocks');

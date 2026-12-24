@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Reset timing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101924;color:#f0f5fa;font:16px/1.48 "DejaVu Sans",Arial,sans-serif}
+main{width:min(1100px,94%);margin:30px auto}
+a,output,b{color:#81ead4}
+nav,.bar,.buttons,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav,.bar{justify-content:space-between}
+nav,output,.tag{font:600 14px/1.5 monospace;letter-spacing:.04em}
+h1{font-size:clamp(29px,4vw,46px);letter-spacing:-.04em;line-height:1.1;margin:22px 0 12px}
+p,footer{color:#bccddd;max-width:86ch;margin:10px 0 20px}
+section{padding:18px;background:#192738;border:1px solid #33475b;border-radius:14px;margin:16px 0}
+button,select{font:inherit;color:inherit;border:1px solid #55718a;border-radius:6px;background:#21364b;padding:7px 10px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:1px}
+#scroll{overflow:auto;padding:6px 3px 12px;margin:10px 0}
+#grid{display:grid;grid-template-columns:116px repeat(20,minmax(34px,1fr));gap:4px;min-width:876px}
+#grid span,#grid button{font:600 14px/1.4 "DejaVu Sans Mono",monospace;text-align:center;align-self:center}
+#grid span:nth-child(21n+1){text-align:left;position:sticky;left:0;z-index:1;align-self:stretch;display:flex;align-items:center;background:#192738;box-shadow:-5px 0 #192738,3px 0 #192738}
+#grid button{padding:10px 0;border:0}
+#grid button[aria-pressed=true]{outline:2px solid white;outline-offset:1px;box-shadow:inset 0 0 0 2px #101924}
+.gain{background:#78dfc4;color:#082c28}.loss{background:#ffb57a;color:#3f1b07}
+.tie{background:#374d63}.fail{background:#e5a3d7;color:#361a39}
+.legend,small,footer{font-size:14px;color:#bccddd}
+.legend span{margin-right:6px;padding:2px 6px;border-radius:4px}
+#summary{font-weight:600;margin:0 0 12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+article{background:#0e1925;border-radius:9px;padding:14px;min-width:0}
+pre{margin:10px 0 0;color:#deebfa;font:14px/1.45 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+input{width:100%;accent-color:#78dfc4;height:22px;cursor:pointer;margin:14px 0}
+#context{margin-bottom:12px}
+@media(max-width:650px){.pair{grid-template-columns:1fr}section{padding:12px}.buttons{gap:5px}button{font-size:14px}}
+</style>
+<main>
+<nav><b>ARRAYSCOPE / PORT ARBITRATION</b><a href="docs/LEND.md">Experiment notes ↗</a></nav>
+<h1>When does an earlier reply cost time?</h1>
+<p>Rolling gives a released copy priority. Lend lets a waiting original go first if every copy can still meet its deadline. Move the second reset to see how a single decision affects the next job.</p>
+<section>
+<div class="bar"><strong>Change in result time · Lend minus Rolling</strong>
+<label>READY pattern <select id="mask"><option value="10">10</option><option value="01">01</option><option value="1011">1011</option></select></label></div>
+<div id="scroll"><div id="grid"></div></div>
+<div class="legend"><span class="gain">- Faster</span><span class="tie">0 Tied</span><span class="loss">+ Slower</span><span class="fail">× Stall limit exceeded</span></div>
+<p id="context">Choose a cell. Columns give the second reset clock. H limits the age at first offer. S limits low READY samples per packet while copies are pending. Reset pauses the count.</p>
+<div class="buttons"><button id="benefit">Earlier result</button><button id="cost">Reset penalty</button><button id="breach">Broken assumption</button></div>
+</section>
+<section>
+<div id="summary" aria-live="polite"></div>
+<div class="bar"><output id="clock" for="cursor"></output>
+<div class="buttons"><button id="prev" aria-label="Previous clock">-1</button><button id="split">First difference</button><button id="cut">Reset</button><button id="next" aria-label="Next clock">+1</button></div></div>
+<input type="range" id="cursor" aria-label="Inspect clock" min="0" step="1">
+<div id="cards" class="pair"></div>
+<p id="hint"></p>
+</section>
+<footer>Synthetic signed 1 × 3 by 3 × 1 product · packed parity · slow read 1 · reset at clock 0 and the selected clock. Every completed run returned -29,708. Queue waits count blocked issue cycles over the entire run. Rejected traces stop at the error. Use arrow keys on the slider to inspect individual clocks.</footer>
+</main>
+<script src="examples/lend_cases.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const slider=el('cursor'), limits=['20/1','20/2','15/2'];
+let budget='20/1', reset=19, pair, first;
+function add(parent,tag,text,cls=''){
+  const x=document.createElement(tag);
+  x.textContent=text;
+  x.className=cls;
+  parent.append(x);
+  return x;
+}
+function getPair(b,t){
+  return lendData.cells[b+'/'+el('mask').value][t-1].map(i=>lendData.traces[i]);
+}
+function delta([a,b]){
+  if(a.error||b.error)return ['×','fail'];
+  const d=b.end-a.end;
+  return [d>0?'+'+d:String(d),d<0?'gain':d>0?'loss':'tie'];
+}
+function inspect(t){
+  slider.value=t;
+  const m=el('mask').value;
+  el('clock').textContent='CLOCK '+t+' · '+(t===0||t===reset?'RESET':'READY '+m[t%m.length]);
+  el('prev').disabled=t===0;
+  el('next').disabled=t===Number(slider.max);
+  const cards=el('cards');
+  cards.textContent="";
+  pair.forEach((v,i)=>{
+    const card=add(cards,'article','');
+    add(card,'b',i?'Lend':'Rolling');
+    add(card,'div',v.error?'Rejected · '+v.error:v.end+' clocks · '+v.queue+' queue waits');
+    add(card,'pre',lendData.rows[v.rows[t]]??'Capture ended');
+  });
+}
+function center(active){
+  const scroller=el('scroll');
+  const labels=el('grid').children[0].offsetWidth;
+  scroller.scrollLeft=Math.max(0,active.offsetLeft-el('grid').offsetLeft-(scroller.clientWidth+labels-active.offsetWidth)/2);
+}
+if(typeof window!=='undefined')window.addEventListener('resize',()=>{
+  const active=el('grid').querySelector('[aria-pressed=true]');
+  if(active)center(active);
+});
+function select(b,t){
+  budget=b;reset=t;
+  pair=getPair(b,t);
+  const [h,s]=b.split('/'), m=el('mask').value;
+  const grid=el('grid');
+  grid.textContent="";
+  add(grid,'span','Reset clock');
+  for(let j=1;j<=20;j++)add(grid,'span',j);
+  let active;
+  for(const k of limits){
+    const [age,low]=k.split('/');
+    add(grid,'span','H '+age+' · S '+low);
+    for(let j=1;j<=20;j++){
+      const [v,cls]=delta(getPair(k,j));
+      const cell=add(grid,'button',v,cls);
+      cell.setAttribute('aria-label','H '+age+', S '+low+', reset '+j+', '+(cls==='fail'?'rejected':v+' clocks'));
+      cell.setAttribute('aria-pressed',String(k===b&&j===t));
+      cell.onclick=()=>{select(k,j);grid.children[21+limits.indexOf(k)*21+j].focus({preventScroll:true});};
+      if(k===b&&j===t)active=cell;
+    }
+  }
+  center(active);
+  const [v,cls]=delta(pair);
+  el('summary').textContent='Reset '+t+' · H '+h+' · S '+s+' · '+(cls==='fail'?'No timing comparison':v+' clocks');
+  slider.max=Math.max(...pair.map(x=>x.rows.length))-1;
+  first=pair[0].rows.findIndex((x,i)=>x!==pair[1].rows[i]);
+  if(first<0&&pair[0].rows.length<pair[1].rows.length)first=pair[0].rows.length;
+  el('split').disabled=first<0;
+  el('hint').textContent=cls==='fail'?'The packet saw too many low READY samples. Compare S = 2 at the same reset clock.':
+    m==='10'&&t===19&&cls==='loss'?'At 18 Lend accepts the original and issues another read. Reset cancels it at 19. At 24 the deferred copy blocks the restarted job. Step to 26 to see the transfer.':
+    first<0?'All recorded events match.':'The traces first differ at clock '+first+'. Compare the issue and collect events after that grant.';
+  inspect(first<0?t:first);
+}
+el('mask').onchange=()=>select(budget,reset);
+for(const [id,t] of [['benefit',1],['cost',19],['breach',20]]){
+  el(id).onclick=()=>{el('mask').value='10';select('20/1',t);};
+}
+el('prev').onclick=()=>inspect(Number(slider.value)-1);
+el('next').onclick=()=>inspect(Number(slider.value)+1);
+el('cut').onclick=()=>inspect(reset);
+el('split').onclick=()=>inspect(first);
+slider.oninput=()=>inspect(Number(slider.value));
+select(budget,reset);
+</script>
+</html>

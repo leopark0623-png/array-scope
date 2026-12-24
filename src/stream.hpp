@@ -630,7 +630,7 @@ class Stream {
                 pair.accepted[pair.count]=now;
                 // Rolling service exposes each slot as soon as its
                 // original transfers. Do not rearm an already sent A.
-                if (++pair.count==2 && pair.sharing!=Sharing::rolling) {
+                if (++pair.count==2 && !arms_on_transfer(pair.sharing)) {
                     if (pair.bounded()) pair.reserve_order(cfg.lifetime);
                     else pair.admit(cfg.lifetime,cfg.response_ready,cfg.resets);
                 }
@@ -1462,7 +1462,7 @@ public:
             throw std::invalid_argument("invalid service budget");
         if (sharing!=Sharing::reserve && (!earliest || stalls<0))
             throw std::invalid_argument("sharing requires early order and a service budget");
-        if (sharing==Sharing::rolling && !rolling_fits(cfg.lifetime,a,b,stalls,resets))
+        if (arms_on_transfer(sharing) && !rolling_fits(cfg.lifetime,a,b,stalls,resets))
             throw std::invalid_argument("insufficient rolling replay lifetime");
         pair_replay.sharing=sharing;
         pair_replay.stall_limit=stalls;

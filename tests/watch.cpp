@@ -161,13 +161,14 @@ int main(int argc, char** argv) {
             if (!in.eof()) {
                 std::string mode;
                 require(bool(in>>mode>>stalls>>resets) && (mode=="bound" || mode=="early" ||
-                        mode=="fill" || mode=="greedy" || mode=="credit" || mode=="rolling") &&
+                        mode=="fill" || mode=="greedy" || mode=="credit" || mode=="rolling" || mode=="lend") &&
                         stalls>=0 && stalls<=64 && resets>=0 && resets<=64);
                 earliest=mode!="bound";
                 if (mode=="fill") sharing=Sharing::fill;
                 if (mode=="greedy") sharing=Sharing::greedy;
                 if (mode=="credit") sharing=Sharing::credit;
                 if (mode=="rolling") sharing=Sharing::rolling;
+                if (mode=="lend") sharing=Sharing::lend;
                 in>>std::ws;
                 if (!in.eof()) {
                     std::string control;

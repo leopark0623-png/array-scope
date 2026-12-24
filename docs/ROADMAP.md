@@ -346,7 +346,9 @@ The [tagged observer](WATCH.md) exposes every clock through the final stale tran
 
 [Rolling replay](ROLLING.md) admits all 22,320 pairs at H = 20 including the 412 beyond the old cap. In 442 of 44,640 runs the second original slipped one clock. The [offline comparison](../rolling.html) shows the collision, reset locks and post-publication tail.
 
-Next, isolate arbitration from early arming. Hold H and the copy order fixed. Test whether lending a released copy’s turn to an original under a worst-case deadline check avoids the collision. Look for starvation, additional queue stalls and a counterexample under reset before comparing publication times.
+[Deadline-aware lending](LEND.md) isolates the grant rule across 44,640 runs. It eliminates 353 of 442 delayed second replies. All 89 remaining cases had an already held copy. The [reset explorer](../lend.html) shows why a two-clock saving can turn into a two-clock penalty.
+
+Next, quantify the cost of buffering one pending response. Separate acceptance at the memory interface from delivery to the receiver. Keep payloads stable across reset, define which boundary starts the ID lifetime, and test simultaneous enqueue and drain. Compare storage bits, backpressure, result time and tail length against both unbuffered policies. Check for stale-ID aliasing before drawing performance conclusions.
 
 ## Next experiment — hardware comparison and capture quality
 

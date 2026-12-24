@@ -1,7 +1,7 @@
 CXX ?= c++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
-.PHONY: all test demo check clean viewer parity read-delay replay-size rolling
+.PHONY: all test demo check clean viewer parity read-delay replay-size rolling lend
 all: build/arrayscope build/late build/probe build/replay
 build/phase-filter: tests/phase_filter.cpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
@@ -57,6 +57,9 @@ build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp
 build/wire-test: tests/wire.cpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/wire.cpp -o $@
+build/lend-test: tests/lend.cpp src/wire.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
 build/share: tests/share.cpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
@@ -81,8 +84,9 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/flight-range
+	./build/lend-test
 	./build/reserve-test
 	./build/echo-test
 	./build/pair-test
@@ -167,6 +171,7 @@ viewer: build/late build/watch
 	node tests/source.cjs
 	node tests/read.cjs
 	node tests/rolling.cjs
+	node tests/lend.cjs
 parity: build/watch
 	$(PYTHON) -B examples/parity_study.py --check --sweep
 replay-size: build/watch build/replay-size
@@ -175,7 +180,12 @@ read-delay: build/watch
 	$(PYTHON) -B examples/read_delay.py --check --sweep
 rolling: build/watch
 	$(PYTHON) -B examples/rolling.py --check --sweep
-check: test viewer parity read-delay replay-size rolling
+lend: build/watch build/lend-test
+	./build/lend-test
+	$(PYTHON) -B examples/lend.py --check --sweep
+	$(PYTHON) -B examples/lend_locks.py
+	node tests/lend.cjs
+check: test viewer parity read-delay replay-size rolling lend
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py
@@ -192,4 +202,4 @@ check: test viewer parity read-delay replay-size rolling
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

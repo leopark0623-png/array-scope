@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a faster reply delay a result?
+
+A reset can turn a two-clock saving into a two-clock penalty. Open [the offline reset explorer](lend.html) from the extracted ZIP and select **Reset penalty**. Step from clock 17 to see which read survives. [The arbitration study](docs/LEND.md) explains why reducing delayed second replies from 442 to 89 saved only 0.074% of total publication clocks across 44,640 synthetic runs.
+
+![Effect of reset timing on replay arbitration](examples/lend.svg)
+
 ## Can the first copy beat a slow read?
 
 [Compare two replay policies](docs/ROLLING.md) at a fixed 20-clock lifetime. Arming copies independently let both parity transports finish all 22,320 synthetic pairs, up from 14,101. In one collision, a copy occupied the response port and delayed the result by a clock. Extract the ZIP, open [the offline comparison](rolling.html) and step through clocks 17–19 in **Port collision**.
@@ -535,6 +541,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Storage checks](tests/test_storage.py) compare complete frontiers. The [compiled experiment](examples/storage_study.py) covers 1,315,116 route and delay combinations. [Viewer checks](tests/storage.cjs) vary the deadline and wait budget.
 - [Route selection](tests/test_minimax.py) and the [compiled sweep](examples/order_study.py) check 17,496 combinations of order and waits at 5 B plus 28,672 with evictions and write delays. The [capacity sweep](tests/test_sizing.py) includes the 5 B case and covers 157,464 runs across nine sizes. An eight-tile regression compares the search with all 40,320 orders. [Browser checks](tests/orders.cjs) cover every budget and deadline in the demo.
 - [Bound checks](tests/test_bounds.py) compare exact worst cases with 31,137 delay vectors across three configurations. The [viewer](tests/waits.cjs) matches C++ on 389,120 clock samples for the single-PE job.
+- [Lend tests](tests/test_lend.py) replay the reset reversal and the largest measured changes in simulated clocks. Run `make lend` for the [arbiter search](tests/lend.cpp), [matched panel](examples/lend_panel.py), lock audit and offline control checks.
 - [Rolling replay tests](tests/test_rolling.py) exercise service bounds, packet locks and resets. Run `make rolling` for the [full comparison](examples/rolling_panel.py) and `node tests/rolling.cjs` to check the demo controls.
 - [Replay sizing tests](tests/test_replay_size.py) check the minimum lifetime, unsupported schedules and ID reuse stalls. Run `make replay-size` for the [matched reruns](examples/replay_size.py).
 - [Read delay tests](tests/test_read_delay.py) cover matched service, interrupted bank spills and malformed records. Run `make read-delay` for the [paired sweep](examples/read_panel.py) and `node tests/read.cjs` for the offline controls.

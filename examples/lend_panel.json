@@ -1,0 +1,215 @@
+{
+  "0/1": {
+    "extremes": {
+      "gain": {
+        "args": [
+          "--sideband",
+          "--slow-read",
+          "0"
+        ],
+        "lend": 43,
+        "rolling": 45,
+        "stimulus": "2 12 1 0 1 pool double 20 1 11 1 lend 1 2 extra 9 mesh shift 0 overlap 4 1 shape 1 2 5 2",
+        "value": 2
+      },
+      "slowdown": {
+        "args": [
+          "--sideband",
+          "--slow-read",
+          "0"
+        ],
+        "lend": 113,
+        "rolling": 112,
+        "stimulus": "2 8 1 0 1 pool double 20 1 11 1 lend 1 2 extra 9 mesh shift 0 overlap 2 4 shape 3 6 5 0",
+        "value": 1
+      }
+    },
+    "stats": {
+      "equal": 8602,
+      "faster": 2557,
+      "late_after": 0,
+      "late_before": 103,
+      "late_faster": 103,
+      "lend_clocks": 3376971,
+      "lend_credit": 884126,
+      "lend_holds": 0,
+      "lend_observed": 3377319,
+      "lend_queue": 455699,
+      "max_age": 17,
+      "packed_edges": 1783392,
+      "post_result": 85,
+      "recovered": 103,
+      "rolling_clocks": 3379914,
+      "rolling_credit": 885336,
+      "rolling_holds": 0,
+      "rolling_observed": 3380262,
+      "rolling_queue": 458008,
+      "runs": 11160,
+      "side_edges": 1593927,
+      "slower": 1
+    }
+  },
+  "0/1011": {
+    "extremes": {
+      "gain": {
+        "args": [
+          "--sideband",
+          "--slow-read",
+          "0"
+        ],
+        "lend": 235,
+        "rolling": 245,
+        "stimulus": "2 11 1011 0 1 pool double 20 1 11 1 lend 1 2 extra 9 mesh shift 0 overlap 4 2 shape 5 8 5 auto",
+        "value": 10
+      },
+      "queue_increase": {
+        "args": [
+          "--packed",
+          "--slow-read",
+          "0"
+        ],
+        "lend": 551,
+        "rolling": 553,
+        "stimulus": "2 3 1011 0 1 pool double 20 1 11 1 lend 1 2 extra 9 mesh shift 0 fifo 1 2 shape 6 12 6 3",
+        "value": 40
+      },
+      "slowdown": {
+        "args": [
+          "--sideband",
+          "--slow-read",
+          "0"
+        ],
+        "lend": 91,
+        "rolling": 89,
+        "stimulus": "2 10 1011 0 1 pool double 20 1 11 1 lend 1 2 extra 9 mesh shift 0 overlap 3 3 shape 6 5 2 0",
+        "value": 2
+      }
+    },
+    "stats": {
+      "equal": 9864,
+      "faster": 1295,
+      "late_after": 54,
+      "late_before": 162,
+      "late_equal": 113,
+      "late_faster": 49,
+      "lend_clocks": 3474513,
+      "lend_credit": 933123,
+      "lend_holds": 238950,
+      "lend_observed": 3474817,
+      "lend_queue": 531581,
+      "max_age": 17,
+      "packed_edges": 1833472,
+      "post_result": 80,
+      "recovered": 108,
+      "rolling_clocks": 3477661,
+      "rolling_credit": 935712,
+      "rolling_holds": 236609,
+      "rolling_observed": 3477958,
+      "rolling_queue": 532957,
+      "runs": 11160,
+      "side_edges": 1641345,
+      "slower": 1
+    }
+  },
+  "1/1": {
+    "extremes": {
+      "gain": {
+        "args": [
+          "--sideband",
+          "--slow-read",
+          "1"
+        ],
+        "lend": 123,
+        "rolling": 126,
+        "stimulus": "2 10 1 0 1 pool double 20 1 11 1 lend 1 2 extra 9 mesh shift 0 overlap 3 2 shape 2 18 3 auto",
+        "value": 3
+      }
+    },
+    "stats": {
+      "equal": 9596,
+      "faster": 1564,
+      "late_after": 0,
+      "late_before": 70,
+      "late_equal": 10,
+      "late_faster": 60,
+      "lend_clocks": 3369356,
+      "lend_credit": 871075,
+      "lend_holds": 0,
+      "lend_observed": 3369374,
+      "lend_queue": 455548,
+      "max_age": 17,
+      "packed_edges": 1779029,
+      "post_result": 7,
+      "recovered": 70,
+      "rolling_clocks": 3371261,
+      "rolling_credit": 872501,
+      "rolling_holds": 0,
+      "rolling_observed": 3371279,
+      "rolling_queue": 456420,
+      "runs": 11160,
+      "side_edges": 1590345
+    }
+  },
+  "1/1011": {
+    "extremes": {
+      "gain": {
+        "args": [
+          "--packed",
+          "--slow-read",
+          "1"
+        ],
+        "lend": 88,
+        "rolling": 94,
+        "stimulus": "2 11 1011 0 1 pool double 20 1 11 1 lend 1 2 extra 9 mesh shift 0 overlap 3 4 shape 2 8 5 2",
+        "value": 6
+      },
+      "queue_increase": {
+        "args": [
+          "--sideband",
+          "--slow-read",
+          "1"
+        ],
+        "lend": 213,
+        "rolling": 213,
+        "stimulus": "2 5 1011 0 1 pool double 20 1 11 1 lend 1 2 extra 9 mesh shift 0 fifo 1 1 shape 3 28 1 3",
+        "value": 5
+      },
+      "slowdown": {
+        "args": [
+          "--sideband",
+          "--slow-read",
+          "1"
+        ],
+        "lend": 91,
+        "rolling": 90,
+        "stimulus": "2 41 1011 0 1 pool double 20 1 11 1 lend 1 2 extra 9 mesh shift 0 fifo 3 1 shape 3 7 1 2",
+        "value": 1
+      }
+    },
+    "stats": {
+      "equal": 10127,
+      "faster": 1032,
+      "late_after": 35,
+      "late_before": 107,
+      "late_equal": 69,
+      "late_faster": 38,
+      "lend_clocks": 3466367,
+      "lend_credit": 918834,
+      "lend_holds": 237552,
+      "lend_observed": 3466394,
+      "lend_queue": 530103,
+      "max_age": 17,
+      "packed_edges": 1828969,
+      "post_result": 14,
+      "recovered": 72,
+      "rolling_clocks": 3468536,
+      "rolling_credit": 920623,
+      "rolling_holds": 237166,
+      "rolling_observed": 3468558,
+      "rolling_queue": 530743,
+      "runs": 11160,
+      "side_edges": 1637425,
+      "slower": 1
+    }
+  }
+}
