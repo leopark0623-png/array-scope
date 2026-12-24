@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a correct matrix hide a wrong register?
+
+A temporary C++ fault changes 73 × 83 from 6059 to 6060 for one clock. The final matrix still passes. [Inspect the full and reduced traces](wave.html) offline or [import the synthetic VCD](docs/WAVE.md) to compare packed inputs and settled registers with the C++ probe and Python arithmetic. External HDL simulation remains open.
+
 ## Can you match the bus in four moves?
 
 Choose when to return two credits instead of one. The [offline lab](grant-lab.html) shows the first clock where your read issues or receiver pins diverge. Across two synthetic captures, a direct C++ enumeration agreed with the search on **2,616,088 schedules**. Each capture has 54 minimum solutions. [Try a near miss and check the minimum](docs/GRANT_SEARCH.md).
@@ -636,6 +640,7 @@ For the full tiles, column order goes from last place to first among fixed sched
 - [Two-credit tests](tests/test_credits.py) check physical reads, in-order collection and replacement at 160 reset positions per policy plus 96 seeded cases. The [viewer checks](tests/credits.cjs) compare eight captures with 3,165 simulated clocks.
 - [Deadline checks](tests/test_robust.py) compare every one of the 57,600 demo combinations with C++ and with the browser table. [Viewer tests](tests/uncertainty.cjs) check all four buffer sizes at 30 deadlines and 20 offsets.
 - [Phase checks](tests/test_phase.py) compare the resumable scheduler with 43,920 compiled C++ permutations and 48 randomized CLI replays. The [four-run viewer](tests/phase.cjs) covers all 54 offsets.
+- [Waveform tests](tests/test_wave.py) challenge clock alignment, unknown values and signed lanes. Run `make wave-check` to regenerate the [offline comparison](wave.html) and exercise its controls.
 - [Edge checks](tests/test_edges.py) verify the standalone probe across 128 seeded epochs and exercise ordered CSV import and failure reporting. [Viewer tests](tests/divergence.cjs) compare 504 cell selections. The example generator recompiles three independent C++ mutations and replays each failing prefix.
 - [Register model](src/model.hpp) moves operands one link per tick. [Independent checks](tests/test_model.py) place each product directly at its expected cycle and compute prefix sums with Python integers. Cases include all 65,536 signed byte pairs, a 128³ workload, edge tiles, stalls, invalid input and 72 seeded randomized configurations.
 - [Planner](planner.py) minimizes cycles, then bytes and finally the sequence of tile IDs. [Exhaustive tests](tests/test_planner.py) compare six configurations against all 720 permutations each using a separate timestamp-based cache. [Replay tests](tests/test_path.py) feed optimal paths back to C++ on 24 randomized cases and reject incomplete or duplicate paths.

@@ -213,7 +213,14 @@ elastic: build/watch
 	$(PYTHON) -B examples/elastic.py --check
 	$(PYTHON) -B examples/elastic_view.py --check
 	node tests/elastic.cjs
-check: test viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: wave-check
+wave-check: build/arrayscope build/probe
+	@set -e; folder=$$(mktemp -d build/wave.XXXXXXXX); \
+	trap 'rm -rf "$$folder"' EXIT; \
+	$(PYTHON) -B examples/pin_study.py "$$folder/replay"; \
+	$(PYTHON) -B -m examples.wave_study "$$folder/replay" --check
+	node tests/wave.cjs
+check: test wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

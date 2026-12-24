@@ -4,6 +4,8 @@
 
 A matrix can be correct even when intermediate values are wrong. This experiment observes the registers of every processing element (PE) after every edge. The observation boundary is the compute mesh. This isolated test bypasses the cache, port scheduler and output sink. Clocks here are local to the probe.
 
+For packed signals and a known clock period, [import VCD changes](WAVE.md) to check both the stimulus and the resulting register CSV.
+
 ## Reproduce a failure
 
 From the project directory, run the following commands with new output paths. The tool refuses to overwrite files.

@@ -75,6 +75,9 @@ footer{color:#4a6471;text-transform:none;font-weight:400;letter-spacing:0}
 "use strict";
 const el=id=>document.getElementById(id), data=window.captures.concat(window.retryPins||[]);
 const notes={
+ replayWave:["01 · 65 clocks · Fault","", ""],
+ tileWave:["02 · 2 clocks · Fault","", ""],
+ cleanWave:["03 · 65 clocks · Clean","", ""],
  sign:["01 · Signed operand","The final matrix hides a sign error",
  "At clock 2 a negative operand is multiplied as unsigned. At clock 4 the next product cancels that error in PE (0,1). By clock 9 every register matches. Step through the orange clocks to see why a final matrix check misses it."],
  hold:["02 · Broken hold","A pause clears a live sum",
@@ -125,6 +128,10 @@ function show(index,cell){
  el("status").textContent=bad+" / "+truth.length+" differ";
  el("state").textContent="Tile "+epoch+" · "+state;
  const r=Math.floor(pos/d),c=pos%d;
+ if(capture.wave){
+   const wave=capture.wave;
+   el("state").textContent+=" · VCD #"+((2*t+1)*wave.half)+" × "+wave.unit;
+ }
  el("loc").textContent="PE ("+r+","+c+")";
  el("grid").style.gridTemplateColumns="repeat("+d+",1fr)";
  el("grid").className=d>5?"dense":"";
@@ -156,6 +163,16 @@ function select(){
  const [,title,body]=notes[capture.packed?"packed":capture.label||"custom"];
  el("headline").textContent=title;
  el("intro").textContent=body;
+ if(capture.wave){
+   el("headline").textContent=capture.first?"First difference at VCD #"+capture.wave.first_tick:"All sampled registers agree";
+   el("intro").textContent=(capture.label?"Synthetic C++ replay · ":"")+"Packed VCD · "+capture.wave.scope+" · "+capture.wave.unit+" per tick. Inputs checked before each rising edge. Register values include all updates at that timestamp.";
+ }
+ if(capture.wave&&capture.label){
+   const fault=capture.label!=="cleanWave";
+   el("intro").textContent="Synthetic C++ trace · 1 ps per tick. "+(fault?
+     "A temporary accumulator error changes 6059 to 6060. Compare the full replay at clock 50 with the two-clock tile at clock 1. Both represent bus clock 368.":
+     "The same 65 rising edges without the injected error. Select clock 50 to check the original product of 73 and 83.");
+ }
  el("summary").textContent=capture.mismatches+" / "+capture.samples+" PE samples differ";
  el("seek").max=capture.frames.length-1;
  el("first").textContent=capture.first?"First error":capture.label==="control"?"Retry MAC":"Start";
@@ -168,7 +185,7 @@ function select(){
     (f.some(x=>x[1]==="R")?"reset ":"")+(f.some(x=>x[1]==="0")?"held":"")+'"></span>');
  }
  rail.innerHTML=chunks.join("");
- el("source").textContent=(capture.packed?"Packed software replay":capture.label?"Synthetic C++ experiment · "+(["clean","control"].includes(capture.label)?"Original mesh":"Deliberately mutated mesh"):"User capture")+
+ el("source").textContent=(capture.wave?"VCD import · "+(capture.label?"Synthetic C++ samples":"User capture"):capture.packed?"Packed software replay":capture.label?"Synthetic C++ experiment · "+(["clean","control"].includes(capture.label)?"Original mesh":"Deliberately mutated mesh"):"User capture")+
   " · Independent Python reference · "+rail.stride+" clock(s) per segment · Select a cell or scrub the timeline.";
  jump();
 }

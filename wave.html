@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · First divergence</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f4;color:#172e40;font:16px/1.45 Arial,sans-serif}
+main{max-width:1000px;margin:auto;padding:24px}
+header,.bar,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+small,#title,footer,th{font:600 12px/1.5 monospace;letter-spacing:.055em;text-transform:uppercase}
+#title{color:#176864}
+select,button{color:inherit;font:600 14px Arial,sans-serif;background:#fff;border:1px solid #9caeba;padding:9px 12px;border-radius:6px;cursor:pointer;max-width:100%}
+button:hover,button:focus-visible{border-color:#146e72;background:#d0eeed}
+h1{font-size:clamp(27px,4vw,38px);line-height:1.1;letter-spacing:-.03em;margin:23px 0 8px}
+p{margin:0 0 15px;max-width:810px}
+section,article{background:white;border:1px solid #ced9db;padding:18px;border-radius:13px}
+#rail{display:flex;margin:16px 0;position:relative;height:34px;cursor:crosshair}
+#rail span{flex:1;background:#a4d8ce;border-right:2px solid white}
+#rail .wrong{background:#db593b}
+#rail .current{outline:3px solid #172e40;outline-offset:2px;z-index:1}
+#rail .reset{border-top:6px solid #344e66}
+#rail .held{border-bottom:6px solid #6950a1}
+nav button{margin-right:5px}
+#first{background:#17394c;color:white}
+#seek{flex:1;min-width:120px;accent-color:#126f71;margin:0 12px}
+#clock{font:600 15px monospace}
+#key{font:13px Arial,sans-serif;color:#475e69}
+.compare{display:grid;grid-template-columns:1fr 1.14fr;gap:12px;margin:12px 0}
+article{min-width:0}
+h2{font-size:19px;margin:0}
+#grid{display:grid;gap:6px;margin-top:12px}
+#grid button{padding:7px 1px;font:600 16px/1.5 monospace;background:#e2f3f0;color:#0a6258;border-color:#c3ddd8;min-width:0;overflow-wrap:anywhere}
+#grid .bad{color:#962b14;background:#ffe3d9;border-color:#db593b}
+#grid .chosen{outline:2px solid #142e41;outline-offset:1px}
+#grid small{display:block;font:11px/1.5 monospace}
+#grid.dense button{font-size:0;padding:0;aspect-ratio:1;min-height:10px}
+#grid.dense small{display:none}
+table{border-collapse:collapse;width:100%;margin:12px 0}
+td,th{text-align:right;padding:6px 0;border-bottom:1px solid #e3e8e9;font:15px monospace}
+th{font-size:12px}
+td:first-child,th:first-child{text-align:left}
+tr.bad{background:#ffe3d9;color:#962b14;font-weight:700}
+#explain{font-size:14px;color:#395665;margin:6px 0 0}
+footer{color:#4a6471;text-transform:none;font-weight:400;letter-spacing:0}
+@media(max-width:690px){.compare{grid-template-columns:1fr}main{padding:14px 10px}section,article{padding:12px}select{margin-top:10px}#seek{order:5;min-width:100%;margin:12px 0 0}nav button{padding:8px}#key{margin-top:6px}#clock{font-size:13px}td{font-size:13px}}
+#origin{margin:0 0 12px;border-left:4px solid #176864}
+#origin p{margin:8px 0 0;font:14px/1.5 monospace;color:#395665}
+#origin h2{font-size:16px}
+</style>
+<main>
+<header><span id="title">ArrayScope / PE registers</span><select aria-label="Recording" id="pick"></select></header>
+<h1 id="headline"></h1>
+<p id="intro"></p>
+<section>
+<div class="bar"><small id="summary"></small><span id="key">Green matches · Orange differs · Top bar resets · Bottom bar holds</span></div>
+<div id="rail"></div>
+<nav><button id="prev" aria-label="Previous clock">-1</button><button id="next" aria-label="Next clock">+1</button><button id="first">First error</button>
+<input type="range" id="seek" aria-label="Clock" min="0"><output id="clock"></output></nav>
+</section>
+<div class="compare">
+<article><div class="bar"><h2>Observed sums</h2><small id="status"></small></div><div id="grid"></div></article>
+<article><div class="bar"><h2 id="loc"></h2><small id="state"></small></div>
+<table><thead><tr><th>Register</th><th>Expected</th><th>Observed</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="explain"></p></article>
+</div>
+<section id="origin" hidden aria-live="polite">
+<h2 id="bus"></h2><p id="left"></p><p id="top"></p>
+</section>
+<footer id="source"></footer>
+</main>
+<script>window.captures=[{"case":{"size":2,"epochs":[{"a":[[49,-109],[-1,-90]],"b":[[-100,-68],[32,93]],"enable":"11011"},{"a":[[49,-109],[-1,-90]],"b":[[-97,111],[20,97]],"enable":"11011"},{"a":[[49,-109],[-1,-90]],"b":[[-44,-39],[-57,-85]],"enable":"11011"},{"a":[[-82,-117],[0,-48]],"b":[[-100,-68],[32,93]],"enable":"11011"},{"a":[[-82,-117],[0,-48]],"b":[[-97,111],[20,97]],"enable":"11011"},{"a":[[-82,-117],[0,-48]],"b":[[-44,-39],[-57,-85]],"enable":"11011"},{"a":[[-75]],"b":[[61,113]],"enable":"11"},{"a":[[8],[-88]],"b":[[83,-28]],"enable":"1101"},{"a":[[8],[-88]],"b":[[63,44]],"enable":"1101"},{"a":[[73],[-81]],"b":[[83,-28]],"enable":"1101"},{"a":[[73],[-81]],"b":[[63,44]],"enable":"1101"},{"a":[[-29]],"b":[[83,-28]],"enable":"11"},{"a":[[-29]],"b":[[63,44]],"enable":"11"}]},"first":{"clock":50,"row":0,"col":0,"epoch":9,"control":"1","fields":["sum"],"expected":[1,73,1,83,6059],"observed":[1,73,1,83,6060]},"mismatches":1,"samples":260,"frames":[[0,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[0,"1",1,[[1,49,1,-100,-4900],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[0,"1",2,[[1,-109,1,32,-8388],[1,49,1,-68,-3332],[1,-1,1,-100,100],[0,0,0,0,0]],{}],[0,"0",2,[[1,-109,1,32,-8388],[1,49,1,-68,-3332],[1,-1,1,-100,100],[0,0,0,0,0]],{}],[0,"1",3,[[0,0,0,0,-8388],[1,-109,1,93,-13469],[1,-90,1,32,-2780],[1,-1,1,-68,68]],{}],[0,"1",4,[[0,0,0,0,-8388],[0,0,0,0,-13469],[0,0,0,0,-2780],[1,-90,1,93,-8302]],{}],[1,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[1,"1",1,[[1,49,1,-97,-4753],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[1,"1",2,[[1,-109,1,20,-6933],[1,49,1,111,5439],[1,-1,1,-97,97],[0,0,0,0,0]],{}],[1,"0",2,[[1,-109,1,20,-6933],[1,49,1,111,5439],[1,-1,1,-97,97],[0,0,0,0,0]],{}],[1,"1",3,[[0,0,0,0,-6933],[1,-109,1,97,-5134],[1,-90,1,20,-1703],[1,-1,1,111,-111]],{}],[1,"1",4,[[0,0,0,0,-6933],[0,0,0,0,-5134],[0,0,0,0,-1703],[1,-90,1,97,-8841]],{}],[2,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[2,"1",1,[[1,49,1,-44,-2156],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[2,"1",2,[[1,-109,1,-57,4057],[1,49,1,-39,-1911],[1,-1,1,-44,44],[0,0,0,0,0]],{}],[2,"0",2,[[1,-109,1,-57,4057],[1,49,1,-39,-1911],[1,-1,1,-44,44],[0,0,0,0,0]],{}],[2,"1",3,[[0,0,0,0,4057],[1,-109,1,-85,7354],[1,-90,1,-57,5174],[1,-1,1,-39,39]],{}],[2,"1",4,[[0,0,0,0,4057],[0,0,0,0,7354],[0,0,0,0,5174],[1,-90,1,-85,7689]],{}],[3,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[3,"1",1,[[1,-82,1,-100,8200],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[3,"1",2,[[1,-117,1,32,4456],[1,-82,1,-68,5576],[1,0,1,-100,0],[0,0,0,0,0]],{}],[3,"0",2,[[1,-117,1,32,4456],[1,-82,1,-68,5576],[1,0,1,-100,0],[0,0,0,0,0]],{}],[3,"1",3,[[0,0,0,0,4456],[1,-117,1,93,-5305],[1,-48,1,32,-1536],[1,0,1,-68,0]],{}],[3,"1",4,[[0,0,0,0,4456],[0,0,0,0,-5305],[0,0,0,0,-1536],[1,-48,1,93,-4464]],{}],[4,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[4,"1",1,[[1,-82,1,-97,7954],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[4,"1",2,[[1,-117,1,20,5614],[1,-82,1,111,-9102],[1,0,1,-97,0],[0,0,0,0,0]],{}],[4,"0",2,[[1,-117,1,20,5614],[1,-82,1,111,-9102],[1,0,1,-97,0],[0,0,0,0,0]],{}],[4,"1",3,[[0,0,0,0,5614],[1,-117,1,97,-20451],[1,-48,1,20,-960],[1,0,1,111,0]],{}],[4,"1",4,[[0,0,0,0,5614],[0,0,0,0,-20451],[0,0,0,0,-960],[1,-48,1,97,-4656]],{}],[5,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[5,"1",1,[[1,-82,1,-44,3608],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[5,"1",2,[[1,-117,1,-57,10277],[1,-82,1,-39,3198],[1,0,1,-44,0],[0,0,0,0,0]],{}],[5,"0",2,[[1,-117,1,-57,10277],[1,-82,1,-39,3198],[1,0,1,-44,0],[0,0,0,0,0]],{}],[5,"1",3,[[0,0,0,0,10277],[1,-117,1,-85,13143],[1,-48,1,-57,2736],[1,0,1,-39,0]],{}],[5,"1",4,[[0,0,0,0,10277],[0,0,0,0,13143],[0,0,0,0,2736],[1,-48,1,-85,4080]],{}],[6,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[6,"1",1,[[1,-75,1,61,-4575],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[6,"1",2,[[0,0,0,0,-4575],[1,-75,1,113,-8475],[0,0,0,0,0],[0,0,0,0,0]],{}],[7,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[7,"1",1,[[1,8,1,83,664],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[7,"1",2,[[0,0,0,0,664],[1,8,1,-28,-224],[1,-88,1,83,-7304],[0,0,0,0,0]],{}],[7,"0",2,[[0,0,0,0,664],[1,8,1,-28,-224],[1,-88,1,83,-7304],[0,0,0,0,0]],{}],[7,"1",3,[[0,0,0,0,664],[0,0,0,0,-224],[0,0,0,0,-7304],[1,-88,1,-28,2464]],{}],[8,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[8,"1",1,[[1,8,1,63,504],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[8,"1",2,[[0,0,0,0,504],[1,8,1,44,352],[1,-88,1,63,-5544],[0,0,0,0,0]],{}],[8,"0",2,[[0,0,0,0,504],[1,8,1,44,352],[1,-88,1,63,-5544],[0,0,0,0,0]],{}],[8,"1",3,[[0,0,0,0,504],[0,0,0,0,352],[0,0,0,0,-5544],[1,-88,1,44,-3872]],{}],[9,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[9,"1",1,[[1,73,1,83,6059],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{"0":[1,73,1,83,6060]}],[9,"1",2,[[0,0,0,0,6059],[1,73,1,-28,-2044],[1,-81,1,83,-6723],[0,0,0,0,0]],{}],[9,"0",2,[[0,0,0,0,6059],[1,73,1,-28,-2044],[1,-81,1,83,-6723],[0,0,0,0,0]],{}],[9,"1",3,[[0,0,0,0,6059],[0,0,0,0,-2044],[0,0,0,0,-6723],[1,-81,1,-28,2268]],{}],[10,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[10,"1",1,[[1,73,1,63,4599],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[10,"1",2,[[0,0,0,0,4599],[1,73,1,44,3212],[1,-81,1,63,-5103],[0,0,0,0,0]],{}],[10,"0",2,[[0,0,0,0,4599],[1,73,1,44,3212],[1,-81,1,63,-5103],[0,0,0,0,0]],{}],[10,"1",3,[[0,0,0,0,4599],[0,0,0,0,3212],[0,0,0,0,-5103],[1,-81,1,44,-3564]],{}],[11,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[11,"1",1,[[1,-29,1,83,-2407],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[11,"1",2,[[0,0,0,0,-2407],[1,-29,1,-28,812],[0,0,0,0,0],[0,0,0,0,0]],{}],[12,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[12,"1",1,[[1,-29,1,63,-1827],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[12,"1",2,[[0,0,0,0,-1827],[1,-29,1,44,-1276],[0,0,0,0,0],[0,0,0,0,0]],{}]],"wave":{"scope":"tb","unit":"1ps","half":5000,"edges":65,"first_tick":505000},"label":"replayWave"},{"case":{"size":2,"epochs":[{"a":[[73],[-81]],"b":[[83,-28]],"enable":"1"}]},"first":{"clock":1,"row":0,"col":0,"epoch":0,"control":"1","fields":["sum"],"expected":[1,73,1,83,6059],"observed":[1,73,1,83,6060]},"mismatches":1,"samples":8,"frames":[[0,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[0,"1",1,[[1,73,1,83,6059],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{"0":[1,73,1,83,6060]}]],"wave":{"scope":"tb","unit":"1ps","half":5000,"edges":2,"first_tick":15000},"label":"tileWave"},{"case":{"size":2,"epochs":[{"a":[[49,-109],[-1,-90]],"b":[[-100,-68],[32,93]],"enable":"11011"},{"a":[[49,-109],[-1,-90]],"b":[[-97,111],[20,97]],"enable":"11011"},{"a":[[49,-109],[-1,-90]],"b":[[-44,-39],[-57,-85]],"enable":"11011"},{"a":[[-82,-117],[0,-48]],"b":[[-100,-68],[32,93]],"enable":"11011"},{"a":[[-82,-117],[0,-48]],"b":[[-97,111],[20,97]],"enable":"11011"},{"a":[[-82,-117],[0,-48]],"b":[[-44,-39],[-57,-85]],"enable":"11011"},{"a":[[-75]],"b":[[61,113]],"enable":"11"},{"a":[[8],[-88]],"b":[[83,-28]],"enable":"1101"},{"a":[[8],[-88]],"b":[[63,44]],"enable":"1101"},{"a":[[73],[-81]],"b":[[83,-28]],"enable":"1101"},{"a":[[73],[-81]],"b":[[63,44]],"enable":"1101"},{"a":[[-29]],"b":[[83,-28]],"enable":"11"},{"a":[[-29]],"b":[[63,44]],"enable":"11"}]},"first":null,"mismatches":0,"samples":260,"frames":[[0,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[0,"1",1,[[1,49,1,-100,-4900],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[0,"1",2,[[1,-109,1,32,-8388],[1,49,1,-68,-3332],[1,-1,1,-100,100],[0,0,0,0,0]],{}],[0,"0",2,[[1,-109,1,32,-8388],[1,49,1,-68,-3332],[1,-1,1,-100,100],[0,0,0,0,0]],{}],[0,"1",3,[[0,0,0,0,-8388],[1,-109,1,93,-13469],[1,-90,1,32,-2780],[1,-1,1,-68,68]],{}],[0,"1",4,[[0,0,0,0,-8388],[0,0,0,0,-13469],[0,0,0,0,-2780],[1,-90,1,93,-8302]],{}],[1,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[1,"1",1,[[1,49,1,-97,-4753],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[1,"1",2,[[1,-109,1,20,-6933],[1,49,1,111,5439],[1,-1,1,-97,97],[0,0,0,0,0]],{}],[1,"0",2,[[1,-109,1,20,-6933],[1,49,1,111,5439],[1,-1,1,-97,97],[0,0,0,0,0]],{}],[1,"1",3,[[0,0,0,0,-6933],[1,-109,1,97,-5134],[1,-90,1,20,-1703],[1,-1,1,111,-111]],{}],[1,"1",4,[[0,0,0,0,-6933],[0,0,0,0,-5134],[0,0,0,0,-1703],[1,-90,1,97,-8841]],{}],[2,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[2,"1",1,[[1,49,1,-44,-2156],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[2,"1",2,[[1,-109,1,-57,4057],[1,49,1,-39,-1911],[1,-1,1,-44,44],[0,0,0,0,0]],{}],[2,"0",2,[[1,-109,1,-57,4057],[1,49,1,-39,-1911],[1,-1,1,-44,44],[0,0,0,0,0]],{}],[2,"1",3,[[0,0,0,0,4057],[1,-109,1,-85,7354],[1,-90,1,-57,5174],[1,-1,1,-39,39]],{}],[2,"1",4,[[0,0,0,0,4057],[0,0,0,0,7354],[0,0,0,0,5174],[1,-90,1,-85,7689]],{}],[3,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[3,"1",1,[[1,-82,1,-100,8200],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[3,"1",2,[[1,-117,1,32,4456],[1,-82,1,-68,5576],[1,0,1,-100,0],[0,0,0,0,0]],{}],[3,"0",2,[[1,-117,1,32,4456],[1,-82,1,-68,5576],[1,0,1,-100,0],[0,0,0,0,0]],{}],[3,"1",3,[[0,0,0,0,4456],[1,-117,1,93,-5305],[1,-48,1,32,-1536],[1,0,1,-68,0]],{}],[3,"1",4,[[0,0,0,0,4456],[0,0,0,0,-5305],[0,0,0,0,-1536],[1,-48,1,93,-4464]],{}],[4,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[4,"1",1,[[1,-82,1,-97,7954],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[4,"1",2,[[1,-117,1,20,5614],[1,-82,1,111,-9102],[1,0,1,-97,0],[0,0,0,0,0]],{}],[4,"0",2,[[1,-117,1,20,5614],[1,-82,1,111,-9102],[1,0,1,-97,0],[0,0,0,0,0]],{}],[4,"1",3,[[0,0,0,0,5614],[1,-117,1,97,-20451],[1,-48,1,20,-960],[1,0,1,111,0]],{}],[4,"1",4,[[0,0,0,0,5614],[0,0,0,0,-20451],[0,0,0,0,-960],[1,-48,1,97,-4656]],{}],[5,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[5,"1",1,[[1,-82,1,-44,3608],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[5,"1",2,[[1,-117,1,-57,10277],[1,-82,1,-39,3198],[1,0,1,-44,0],[0,0,0,0,0]],{}],[5,"0",2,[[1,-117,1,-57,10277],[1,-82,1,-39,3198],[1,0,1,-44,0],[0,0,0,0,0]],{}],[5,"1",3,[[0,0,0,0,10277],[1,-117,1,-85,13143],[1,-48,1,-57,2736],[1,0,1,-39,0]],{}],[5,"1",4,[[0,0,0,0,10277],[0,0,0,0,13143],[0,0,0,0,2736],[1,-48,1,-85,4080]],{}],[6,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[6,"1",1,[[1,-75,1,61,-4575],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[6,"1",2,[[0,0,0,0,-4575],[1,-75,1,113,-8475],[0,0,0,0,0],[0,0,0,0,0]],{}],[7,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[7,"1",1,[[1,8,1,83,664],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[7,"1",2,[[0,0,0,0,664],[1,8,1,-28,-224],[1,-88,1,83,-7304],[0,0,0,0,0]],{}],[7,"0",2,[[0,0,0,0,664],[1,8,1,-28,-224],[1,-88,1,83,-7304],[0,0,0,0,0]],{}],[7,"1",3,[[0,0,0,0,664],[0,0,0,0,-224],[0,0,0,0,-7304],[1,-88,1,-28,2464]],{}],[8,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[8,"1",1,[[1,8,1,63,504],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[8,"1",2,[[0,0,0,0,504],[1,8,1,44,352],[1,-88,1,63,-5544],[0,0,0,0,0]],{}],[8,"0",2,[[0,0,0,0,504],[1,8,1,44,352],[1,-88,1,63,-5544],[0,0,0,0,0]],{}],[8,"1",3,[[0,0,0,0,504],[0,0,0,0,352],[0,0,0,0,-5544],[1,-88,1,44,-3872]],{}],[9,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[9,"1",1,[[1,73,1,83,6059],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[9,"1",2,[[0,0,0,0,6059],[1,73,1,-28,-2044],[1,-81,1,83,-6723],[0,0,0,0,0]],{}],[9,"0",2,[[0,0,0,0,6059],[1,73,1,-28,-2044],[1,-81,1,83,-6723],[0,0,0,0,0]],{}],[9,"1",3,[[0,0,0,0,6059],[0,0,0,0,-2044],[0,0,0,0,-6723],[1,-81,1,-28,2268]],{}],[10,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[10,"1",1,[[1,73,1,63,4599],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[10,"1",2,[[0,0,0,0,4599],[1,73,1,44,3212],[1,-81,1,63,-5103],[0,0,0,0,0]],{}],[10,"0",2,[[0,0,0,0,4599],[1,73,1,44,3212],[1,-81,1,63,-5103],[0,0,0,0,0]],{}],[10,"1",3,[[0,0,0,0,4599],[0,0,0,0,3212],[0,0,0,0,-5103],[1,-81,1,44,-3564]],{}],[11,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[11,"1",1,[[1,-29,1,83,-2407],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[11,"1",2,[[0,0,0,0,-2407],[1,-29,1,-28,812],[0,0,0,0,0],[0,0,0,0,0]],{}],[12,"R",0,[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[12,"1",1,[[1,-29,1,63,-1827],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],{}],[12,"1",2,[[0,0,0,0,-1827],[1,-29,1,44,-1276],[0,0,0,0,0],[0,0,0,0,0]],{}]],"wave":{"scope":"tb","unit":"1ps","half":5000,"edges":65,"first_tick":null},"label":"cleanWave"}]</script>
+
+<script>
+"use strict";
+const el=id=>document.getElementById(id), data=window.captures.concat(window.retryPins||[]);
+const notes={
+ replayWave:["01 · 65 clocks · Fault","", ""],
+ tileWave:["02 · 2 clocks · Fault","", ""],
+ cleanWave:["03 · 65 clocks · Clean","", ""],
+ sign:["01 · Signed operand","The final matrix hides a sign error",
+ "At clock 2 a negative operand is multiplied as unsigned. At clock 4 the next product cancels that error in PE (0,1). By clock 9 every register matches. Step through the orange clocks to see why a final matrix check misses it."],
+ hold:["02 · Broken hold","A pause clears a live sum",
+ "At clock 3 the mesh must keep the previous registers. The faulty controller clears the accumulators during a hold. Step back one clock to inspect the lost value."],
+ reset:["03 · Stale state","The next tile inherits old sums",
+ "At clock 10 a new, smaller tile resets the whole mesh. The faulty reset leaves old sums even in cells that will stay inactive. Select a cell to inspect its registers."],
+ clean:["04 · Clean C++","Every sampled register agrees",
+ "This unmodified run uses the same two tiles as the three fault injections. Compare a hold with the preceding edge or inspect the first edge of the second tile."],
+ retry:["05 · Retry fault","One wrong sum survives for one clock",
+ "A temporary C++ mutation adds one at bus clock 368 and subtracts it on the next advance. All writes and the final matrix agree with the control. Step forward or select another cell to follow the accepted bytes. Replay clocks omit bus-only work."],
+ control:["06 · Retry control","Follow a byte past sixteen blocked slots",
+ "This is the original C++ run. Inspect PE (0,0) at replay clock 50. Its B byte was offered at 332 and accepted at 365. The earlier writes use every eligible slot in between. Each replay clear takes zero bus clocks."],
+ packed:["Packed input replay","Do the registers follow the recorded inputs?",
+ "Expected values come from the captured lanes. A clean C++ mesh and independent Python prefix sums agree on them. A mismatch points to a difference after the input tap or in the recording. A match alone cannot establish whether the right operands were sent."],
+ custom:["Imported capture","Inspect the first divergent edge","Compare each observed register with a dot-product prefix calculated from the input matrices. Select a cell to follow it through time."]
+};
+let capture,t,pos,d;
+el("pick").innerHTML=data.map(x=>"<option>"+notes[x.packed?"packed":x.label||"custom"][0]+"</option>").join("");
+function provenance(epoch,control,r,c,q){
+ const stream=capture.stream;
+ el("origin").hidden=!stream;
+ if(!stream)return;
+ const {generation,tile,panels,origin}=stream.tiles[epoch],clock=stream.absolute[t];
+ const {a,b}=capture.case.epochs[epoch],k=b.length,w=b[0].length;
+ el("bus").textContent=(clock===null?"Local clear · no bus sample":"Bus clock "+clock+" of "+stream.cycles+" cycles")+
+   " · Generation "+generation+" · Tile "+tile+" · Origin ("+origin.join(",")+")";
+ el("left").textContent=el("top").textContent="";
+ if(control==="R"||r>=a.length||c>=w||q<0||q>=k){
+   el("left").textContent="No live operand pair on this edge.";
+   return;
+ }
+ function describe(name,row,col,x){
+   return name+"["+row+","+col+"] = "+x.byte+" · offered "+x.offer+" · accepted "+x.accepted+
+     " · lane "+x.lane+(x.early?" · prefetched":" · demand")+
+     (x.fill_tile===tile?"":" · cached from tile "+x.fill_tile)+(control==="0"?" · held":"");
+ }
+ el("left").textContent=describe("A",origin[0]+r,q,panels[0][r*k+q]);
+ el("top").textContent=describe("B",q,origin[1]+c,panels[1][q*w+c]);
+}
+function show(index,cell){
+ t=Math.max(0,Math.min(index,capture.frames.length-1));
+ pos=cell;
+ const [epoch,control,count,truth,changes]=capture.frames[t];
+ const bad=Object.keys(changes).length;
+ const state={R:"Reset","1":"Advance","0":"Hold"}[control];
+ el("clock").textContent="CLK "+t+" / "+(capture.frames.length-1);
+ el("seek").value=t;
+ el("status").textContent=bad+" / "+truth.length+" differ";
+ el("state").textContent="Tile "+epoch+" · "+state;
+ const r=Math.floor(pos/d),c=pos%d;
+ if(capture.wave){
+   const wave=capture.wave;
+   el("state").textContent+=" · VCD #"+((2*t+1)*wave.half)+" × "+wave.unit;
+ }
+ el("loc").textContent="PE ("+r+","+c+")";
+ el("grid").style.gridTemplateColumns="repeat("+d+",1fr)";
+ el("grid").className=d>5?"dense":"";
+ el("grid").innerHTML=truth.map((v,i)=>{
+   const x=changes[i]||v, id=Math.floor(i/d)+","+i%d;
+   return '<button data-id="'+i+'" aria-label="PE '+id+' sum '+x[4]+'" class="'+(changes[i]?"bad ":"")+(pos===i?"chosen":"")+'"><small>'+id+'</small>'+x[4]+'</button>';
+ }).join("");
+ const a=truth[pos],b=changes[pos]||a;
+ el("rows").innerHTML=["East valid","East byte","South valid","South byte","Sum"].map((k,i)=>
+   '<tr class="'+(a[i]===b[i]?"":"bad")+'"><td>'+k+'</td><td>'+a[i]+'</td><td>'+b[i]+'</td></tr>').join("");
+ const q=count-1-r-c;
+ provenance(epoch,control,r,c,q);
+ if(capture.stream)el("state").textContent="Replay epoch "+epoch+" · "+state;
+ el("explain").textContent=control==="R"?"Reset clears every register, including inactive cells.":
+   control==="0"?"Hold preserves both links and the sum. No new product is added.":
+   a[0]?"Expected product at k = "+q+" is "+a[1]+" × "+a[3]+" = "+(a[1]*a[3])+".":"No product reaches this cell on this edge.";
+ const rail=el("rail");
+ rail.children[rail.selected].classList.remove("current");
+ rail.selected=Math.floor(t/rail.stride);
+ rail.children[rail.selected].classList.add("current");
+}
+function jump(){
+ const f=capture.first;
+ show(f?f.clock:capture.label==="control"?50:0,f?f.row*d+f.col:0);
+}
+function select(){
+ capture=data[el("pick").selectedIndex];
+ d=capture.case.size;
+ const [,title,body]=notes[capture.packed?"packed":capture.label||"custom"];
+ el("headline").textContent=title;
+ el("intro").textContent=body;
+ if(capture.wave){
+   el("headline").textContent=capture.first?"First difference at VCD #"+capture.wave.first_tick:"All sampled registers agree";
+   el("intro").textContent=(capture.label?"Synthetic C++ replay · ":"")+"Packed VCD · "+capture.wave.scope+" · "+capture.wave.unit+" per tick. Inputs checked before each rising edge. Register values include all updates at that timestamp.";
+ }
+ if(capture.wave&&capture.label){
+   const fault=capture.label!=="cleanWave";
+   el("intro").textContent="Synthetic C++ trace · 1 ps per tick. "+(fault?
+     "A temporary accumulator error changes 6059 to 6060. Compare the full replay at clock 50 with the two-clock tile at clock 1. Both represent bus clock 368.":
+     "The same 65 rising edges without the injected error. Select clock 50 to check the original product of 73 and 83.");
+ }
+ el("summary").textContent=capture.mismatches+" / "+capture.samples+" PE samples differ";
+ el("seek").max=capture.frames.length-1;
+ el("first").textContent=capture.first?"First error":capture.label==="control"?"Retry MAC":"Start";
+ const rail=el("rail"), chunks=[];
+ rail.stride=Math.ceil(capture.frames.length/180);
+ rail.selected=0;
+ for(let i=0;i<capture.frames.length;i+=rail.stride){
+   const f=capture.frames.slice(i,i+rail.stride);
+   chunks.push('<span class="'+(f.some(x=>Object.keys(x[4]).length)?"wrong ":"")+
+    (f.some(x=>x[1]==="R")?"reset ":"")+(f.some(x=>x[1]==="0")?"held":"")+'"></span>');
+ }
+ rail.innerHTML=chunks.join("");
+ el("source").textContent=(capture.wave?"VCD import · "+(capture.label?"Synthetic C++ samples":"User capture"):capture.packed?"Packed software replay":capture.label?"Synthetic C++ experiment · "+(["clean","control"].includes(capture.label)?"Original mesh":"Deliberately mutated mesh"):"User capture")+
+  " · Independent Python reference · "+rail.stride+" clock(s) per segment · Select a cell or scrub the timeline.";
+ jump();
+}
+el("grid").onclick=e=>{const b=e.target.closest("button");if(b)show(t,Number(b.dataset.id));};
+el("rail").onclick=e=>{const box=el("rail").getBoundingClientRect();show(Math.floor((e.clientX-box.left)/box.width*el("rail").children.length)*el("rail").stride,pos);};
+el("seek").oninput=e=>show(Number(e.target.value),pos);
+el("prev").onclick=()=>show(t-1,pos);
+el("next").onclick=()=>show(t+1,pos);
+el("first").onclick=jump;
+el("pick").onchange=select;
+if(window.retryPins&&window.location.hash==="#retry")el("pick").selectedIndex=window.captures.length;
+select();
+</script>
+</html>

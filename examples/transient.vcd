@@ -1,0 +1,60 @@
+$version Synthetic ArrayScope CSV replay $end
+$timescale 1 ps $end
+$scope module tb $end
+$var wire 1 A clk $end
+$var wire 1 B reset $end
+$var wire 1 C advance $end
+$var wire 5 D height [4:0] $end
+$var wire 5 E width [4:0] $end
+$var wire 2 F wv [1:0] $end
+$var wire 2 G nv [1:0] $end
+$var wire 16 H west [15:0] $end
+$var wire 16 I north [15:0] $end
+$var wire 4 J ev [3:0] $end
+$var wire 32 K east [31:0] $end
+$var wire 4 L sv [3:0] $end
+$var wire 32 M south [31:0] $end
+$var wire 128 N acc [127:0] $end
+$upscope $end
+$enddefinitions $end
+#0
+$dumpvars
+0A
+1B
+0C
+b10 D
+b10 E
+b0 F
+b0 G
+b0 H
+b0 I
+bx J
+bx K
+bx L
+bx M
+bx N
+$end
+#5000
+1A
+b0 J
+b0 K
+b0 L
+b0 M
+b0 N
+#10000
+0A
+0B
+1C
+b1 F
+b1 G
+b1001001 H
+b1010011 I
+#15000
+1A
+b1 J
+b1001001 K
+b1 L
+b1010011 M
+b1011110101100 N
+#20000
+0A

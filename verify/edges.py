@@ -128,12 +128,17 @@ def witness(result):
                 changes=result['frames'][first['clock']][4])
 
 
-def write_html(result, path):
+def render(reports):
     template = (ROOT/'divergence.html').read_text(encoding='utf8')
     template = template.replace('<script src="examples/retry-pins.js"></script>', '')
-    data = json.dumps([result], separators=(',', ':'))
+    data = json.dumps(reports, separators=(',', ':'))
     page = template.replace('<script src="examples/faults.js"></script>',
                             '<script>window.captures='+data+'</script>')
+    return page
+
+
+def write_html(result, path):
+    page = render([result])
     with path.open('x', encoding='utf8') as f:
         f.write(page)
 
