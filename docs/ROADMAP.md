@@ -436,7 +436,11 @@ The [phase-aware bound](DEADLINE.md) now uses outstanding response deadlines, ab
 
 The [offline issue guard](ISSUE_GUARD.md) tests a timeout per latency pair against the eager trace for every supported reset pair on each target mask. On 9,600 inputs it cuts violations from 183 to zero. Retain the out-of-range 14-to-19-clock failure and the single-tag baseline.
 
-Next, replace the fixed two-reset envelope with reachable states at reset boundaries. Preserve mask phase, outstanding ages, tag identity and priority. Cross-check short sequences by direct enumeration and replay the shortest failing prefix in C++ before making any broader claim. Keep simultaneous spill arbitration separate until its service bound is explicit.
+## Verified milestone — reset bursts
+
+The [paired state search](RESET_GRAPH.md) checks 71,203 reachable states across 131 delayed configurations. It keeps 90 under the three-clock budget for first reset 1–4 and subsequent gaps 1–5. Preserve the eight-reset failure, the six-clock peak and the direct prefix comparison. Longer gaps remain outside the contract.
+
+Next, allow resets after activation. First handle the scalar path with no outstanding spill. Track execution and publication explicitly and distinguish a reset on V from a reset after one side has finished. Check the resulting boundary cases against C++ before adding pending stores or larger tiles.
 
 ## Next experiment — hardware comparison and capture quality
 

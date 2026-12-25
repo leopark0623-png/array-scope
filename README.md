@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## How many resets expose a slow read?
+
+One timeout passes every sequence of up to seven resets in the tested window. At eight resets it takes **26 clocks instead of 21** to recover. [Inspect the two occupied tags](examples/bursts.svg), [scrub the replay locally](duplex.html#bursts) or [check the state search and its limits](docs/RESET_GRAPH.md).
+
 ## When should the second read wait?
 
 Two policies both peak at 37 clocks. One exceeds a three-clock slowdown budget on **183 of 9,600** synthetic inputs. An offline check reduces that count to **zero** while saving 629 stale replies versus eager issue. [Filter the comparisons locally](duplex.html#guard) or [replay the failure outside the checked range](docs/ISSUE_GUARD.md#where-the-limit-breaks).

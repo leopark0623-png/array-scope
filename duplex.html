@@ -22,7 +22,7 @@ button{cursor:pointer;background:#14595d;color:white}input{accent-color:#11625f;
 small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bottom:22px}
 </style>
 <main>
-<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="#guard">Issue timing ↓</a><a href="#setup">Shared setup port ↓</a><a href="docs/DUPLEX.md">Experiment notes</a></header>
+<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="#bursts">Reset bursts ↓</a><a href="#guard">Issue timing ↓</a><a href="#setup">Shared setup port ↓</a><a href="docs/DUPLEX.md">Experiment notes</a></header>
 <h1>Same result. Same clock. Different request.</h1>
 <p>Two C++ builds both publish −16,256 at clock 16. One deliberately changes a request while memory is busy. Compare the tag offered at clock 5 with the one accepted at 6.</p>
 <div class="scroll" id="chart" tabindex="0" aria-label="Request stability comparison"></div>
@@ -77,6 +77,21 @@ small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bo
 <p>Reproduce the largest and smallest candidate penalties in this selection. Run these commands from the project directory after <code>make build/split-k</code>.</p>
 <p><code id="slowCase"></code><br><code id="fastCase"></code></p>
 <a href="docs/ISSUE_GUARD.md">How the timeout is chosen and where the limit fails</a>
+</section>
+<section class="panel" id="bursts">
+<h2>What changes after more resets?</h2>
+<p>Of 131 timeouts that passed the two-reset check, 41 can exceed the three-clock budget under repeated resets. Each trace compares the same reset clocks. Try the eight-reset example at clock 21.</p>
+<div class="controls">
+<label>Decision<select id="burstFilter"><option value="fail">Reject (41)</option><option value="keep">Keep (90)</option></select></label>
+<label>Read delays, mask and timeout<select id="burstChoice"></select></label>
+<button id="burstHome">Eight resets</button>
+</div>
+<p id="burstReason"></p>
+<div class="scroll" tabindex="0" id="burstPlot"></div>
+<label><span id="burstLabel"></span><input type="range" id="burstTime" min="0" step="1"></label>
+<p aria-live="polite" id="burstReadout"></p>
+<p><code id="burstCmd"></code></p>
+<a href="docs/RESET_GRAPH.md">Search method, reset limits and replay instructions</a>
 </section>
 <footer><a href="adversary.html">Compare reply-only stalls</a> · Synthetic cycle model · no measured hardware timing</footer>
 </main>
@@ -158,4 +173,6 @@ draw(true);
 <script src="examples/setup-view.js"></script>
 <script src="examples/guard-data.js"></script>
 <script src="examples/guard-view.js"></script>
+<script src="examples/reset-graph.js"></script>
+<script src="examples/burst-view.js"></script>
 </html>
