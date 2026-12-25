@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can a wrong bus grant leave the result and runtime unchanged?
+
+Two simulated runs finish in 58 clocks with a dot product of −9. After reset the injected fault selects the wrong reply at clock 17, two clocks before the first wrong transfer. [Step through the replay](return-lane.html#release), [view the timeline](examples/lane-reset.svg) or [reproduce the 201 fault cases](docs/LANE_RESET.md).
+
 ## When can a slower read save four clocks?
 
 A cancelled reload and a new request compete for one reply lane. Increasing the old delay from 20 to 21 clocks lets useful work go first. At 46 clocks the other layout wins. [Explore the reset boundary](duplex.html#boundary), [see the graph](examples/read-boundary.svg) or [derive the crossover](docs/READ_BOUNDARY.md).

@@ -394,7 +394,16 @@ boundary-check: build/split-k
 boundary-sweep: build/split-k
 	$(PYTHON) -B examples/read_boundary.py --check
 
-check: test boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: release-check release-sweep
+release-check: build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_lane_reset.py
+	$(PYTHON) -B examples/lane_reset.py
+	node tests/lane_reset.cjs
+
+release-sweep: build/split-k
+	$(PYTHON) -B examples/lane_reset.py --sweep
+
+check: test release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

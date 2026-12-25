@@ -1,0 +1,5 @@
+period,baselines,resets,detected,same_dot_and_time,earliest_reset
+2,128,16,16,8,16
+3,192,36,36,21,16
+4,256,64,64,60,22
+5,320,85,85,85,21

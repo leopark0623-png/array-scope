@@ -454,7 +454,11 @@ The [paired state search](RESET_GRAPH.md) checks 71,203 reachable states across 
 
 The [event predictor](READ_BOUNDARY.md) matches 4,096 C++ runs across the clipped replay grid, including 24,576 final request and reply pairs. The [offline plot](../duplex.html#boundary) computes each curve locally. Preserve both the drop at delays 20 to 21 and the crossover at 45 to 46 for reset 31 with mask 0001.
 
-Next, add panel replies to the contested lane. Find the first case where a held response invalidates dedicated-lane arbitration and test whether a reset clears that hold before a new request arrives.
+## Verified milestone — reset during a stalled grant
+
+The [shared bus monitor](LANE_RESET.md) detects a stale selection at clock 17 before the first wrong transfer at 19. Preserve the [four reset placements](../return-lane.html#release) and the 201 triggering traces, including 174 with unchanged arithmetic and runtime.
+
+Next, test whether rotating preference after an uncontested transfer can silently bias the next contested grant. Find the shortest triggering sequence in a bounded search and compare fairness, per-source wait and total cycles.
 
 ## Next experiment — hardware comparison and capture quality
 
