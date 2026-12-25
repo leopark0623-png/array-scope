@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can the right write carry the wrong value?
+
+Reversing two lanes changes one pending word at clock 9. A reset hides the error before installation, and the final matrix still matches. [Replay the failure](docs/PAYLOAD.md) or [try a wiring fault offline](payload.html). Six carefully paired configurations identify all 1,457 modeled single faults in the recorded fields. [Sorting those same field values hides 51](examples/payload.svg).
+
 ## How many writes can a handshake monitor miss?
 
 In a 34-clock experiment, both builds agree on every accepted response. One writes twice and the other writes twelve times. [Change the sampling rule](return-lane.html#receiver), [see the ten extra writes](examples/receiver.svg) or [replay the two-clock counterexample](docs/RECEIVER.md).

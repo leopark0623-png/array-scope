@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from examples.reshape import BINARY, checked_bounds
 
 
-def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, all_turns=False, reuse=False, logical=False, wide=False, handoff=False, receiver=False):
+def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, all_turns=False, reuse=False, logical=False, wide=False, handoff=False, receiver=False, payload=False):
     stale_fetch = conflicts = 0
     loaded = aborted = activated = 0
     rng = Random(seed)
@@ -23,6 +23,8 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
             return [[rng.randint(-128,127) for _ in range(cols)] for _ in range(rows)]
         return (matrix(m,k),matrix(k,n)),d
 
+    if payload:
+        receiver = True
     if receiver:
         if not descriptor or not tags:
             raise ValueError('receiver replay requires tagged descriptors')
@@ -70,8 +72,8 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
                 try:
                     if handoff:
                         plan = make_plan(args,opts)
-                        j,result = checked_bounds(args,opts,binary,observe=True)
-                        if diagnose(j,s,'both',plan,require_shadow=bool(tags))['candidates']!=['healthy']:
+                        j,result = checked_bounds(args,opts,binary,observe='data' if payload else True)
+                        if diagnose(j,s,'both',plan,require_shadow=bool(tags),require_data=payload)['candidates']!=['healthy']:
                             raise ValueError('unexpected handoff diagnosis')
                         if receiver:
                             pins = list(vectors(j))
@@ -129,4 +131,5 @@ if __name__=='__main__':
     parser.add_argument('--wide',action='store_true',help='exercise both width-aware rules')
     parser.add_argument('--handoff',action='store_true',help='audit guarded arithmetic and publication')
     parser.add_argument('--receiver',action='store_true',help='also replay each tagged receiver clock')
+    parser.add_argument('--payload',action='store_true',help='also check shadow and active fields')
     stress(**vars(parser.parse_args()))

@@ -55,6 +55,7 @@ class TaggedFetch {
     TagReceiver receiver;
     std::array<Slot,2> slots{};
     std::vector<std::array<int,2>> writes;
+    std::vector<std::array<int,12>> samples;
     int capacity=0, live=0;
     std::array<int,2> delay{};
 
@@ -140,7 +141,24 @@ public:
         service=mask;
     }
 
+    void sample(int t, int generation, int valid, const std::array<int,4>& pending,
+                int selected, const std::array<int,4>& active) {
+        samples.push_back({t,generation,valid,pending[0],pending[1],pending[2],pending[3],
+                           selected,active[0],active[1],active[2],active[3]});
+    }
+
     void report(bool observe=false) const {
+        if (!samples.empty()) {
+            std::cout << ",\"descriptor_state\":[";
+            bool first=true;
+            for (const auto& row:samples) {
+                std::cout << (first ? "[" : ",[") << row[0];
+                for (std::size_t i=1;i<row.size();++i) std::cout << ',' << row[i];
+                std::cout << ']';
+                first=false;
+            }
+            std::cout << ']';
+        }
         if (observe) {
             std::cout << ",\"shadow_writes\":[";
             bool first=true;
@@ -158,7 +176,8 @@ public:
     }
 
     template<class Timer>
-    std::array<int,4> load(Timer& clk, const std::array<int,4>& record, bool observe=false) {
+    std::array<int,4> load(Timer& clk, const std::array<int,4>& record, bool observe,
+                           bool data, int selected, const std::array<int,4>& active) {
         std::array<int,4> shadow{};
         int next=0, offered=-1, filled=0, release=0;
         while (next<2 || live) {
@@ -193,6 +212,7 @@ public:
                 shadow[i+1]=response.data[1];
                 filled |= int(write);
             }
+            if (data) sample(t,owner,filled,shadow,selected,active);
             if (take) {
                 if (observe) writes.push_back({t,int(write!=0)});
                 // Generation numbers remain in the memory model for reporting.

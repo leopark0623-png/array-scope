@@ -492,7 +492,11 @@ The [descriptor checker](SHADOW.md) follows two configuration words across reset
 
 The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin replay. Its six logical state bits agree with a generation ledger across 540 legal transitions. The [sampling demo](../return-lane.html#receiver) shows ten writes that disappear from a handshake-only recording. The shortest failing input has two clocks.
 
-Next, compare a separate HDL implementation against these vectors with an external simulator. Capture enables before the edge and state after it. If tools are unavailable, extend the receiver experiment to data routing and installation. Test a swapped word or stale payload with correct enables, including a cancelled half-filled record and equal word values.
+## Pending and installed descriptor data
+
+[Descriptor payloads](PAYLOAD.md) now expose a reversed pair of fields at clock 9 even though write enables and publication agree. Six legal jobs give unique nonconstant signatures for all 31 variable bit positions. Tests identify all 1,457 single faults injected into the resulting captures. A separate 54-clock setup scan reproduces the six installed records and finishes one sentinel product.
+
+Next, compare a separate HDL implementation against these vectors with an external simulator. Capture enables before the edge and state after it. If tools remain unavailable, test diagnosis with one known missing observation. Find legal redundant configurations, reject ambiguous captures and compare their setup cost with the six-job baseline.
 
 ## Next experiment — hardware comparison and capture quality
 

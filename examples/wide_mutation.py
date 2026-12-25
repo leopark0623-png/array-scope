@@ -41,6 +41,11 @@ def mutant(fault):
             site = 'const bool write_shadow=take && !(killed & dst);'
             change = ('const bool write_shadow=take;' if fault=='shadow' else
                       'const bool write_shadow=dst && !(killed & dst);')
+        elif fault=='lanes':
+            header = src/'tagged_fetch.hpp'
+            text = header.read_text()
+            site = 'shadow[i]=response.data[0];\n                shadow[i+1]=response.data[1];'
+            change = 'shadow[i]=response.data[1];\n                shadow[i+1]=response.data[0];'
         elif fault=='prefix':
             header = src/'split_k.cpp'
             text = header.read_text()

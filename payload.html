@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Six descriptor tests · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ed;color:#12343c;font:16px/1.5 Arial,sans-serif}
+main{max-width:964px;padding:28px 16px;margin:auto}
+header,.controls{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+header{justify-content:space-between;font:700 13px monospace;letter-spacing:1px}
+a{color:#00605e}
+h1{font-size:clamp(30px,5vw,45px);line-height:1.1;letter-spacing:-.04em;margin:34px 0 12px}
+h2{font-size:21px;margin:0 0 10px}
+p{max-width:78ch;margin:8px 0 18px}
+section{background:white;border:1px solid #c3d2cc;margin:17px 0;border-radius:15px;padding:18px}
+select,button{font:600 15px Arial,sans-serif;padding:10px;border:1px solid #adc2c1;border-radius:7px;background:white;color:inherit;cursor:pointer}
+button{background:#00685d;color:white}
+label{font-size:14px;font-weight:bold}
+select{display:block;margin-top:4px}
+.controls{align-items:end}
+#plot{margin:18px 0;overflow:auto;border-radius:9px}
+svg{display:block;min-width:720px;width:100%;height:auto}
+table{border-collapse:collapse;width:100%;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:7px;border-bottom:1px solid #d9e3df}
+td:first-child,th:first-child{text-align:left}
+.note{color:#426067;font-size:14px}
+#result{padding:12px;background:#edf5f2;border-radius:6px}
+:focus-visible{outline:3px solid #22887f;outline-offset:2px}
+@media(max-width:520px){section{padding:12px}main{padding:18px 10px}td,th{font-size:14px;padding:5px}}
+</style></head><body><main>
+<header><a href="README.md">ARRAYSCOPE / SETUP</a><a href="docs/PAYLOAD.md">Experiment notes</a></header>
+<h1>Which bit went to the wrong place?</h1>
+<p>Each job supplies four fields. M and N set the output dimensions, K is the inner dimension and D is the pass depth. A bit’s six values form its signature. Choose a fault and see which inputs reveal it.</p>
+<section>
+<h2>Compare the same fault across three test suites</h2>
+<div class="controls">
+<label>Fault<select id="kind"><option value="swap">Swap two bits</option><option value="copy">Copy B into A</option><option value="0">A stuck at zero</option><option value="1">A stuck at one</option></select></label>
+<label>Bit A<select id="left"></select></label><label>Bit B<select id="right"></select></label>
+<button id="example">Try M4 and D7</button></div>
+<div id="plot" tabindex="0" aria-label="Six samples for each selected bit, with distinguishing jobs highlighted"></div>
+<p id="result" aria-live="polite"></p>
+<p class="note">Bit 0 is the least significant bit. For a swap or copy, different values reveal the error. For a stuck bit, compare A with the forced value. Each red column marks a revealing input.</p>
+</section>
+<section>
+<h2>Inspect the six jobs</h2>
+<label>Input order<select id="suite"><option value="2">Distinct signatures</option><option value="1">Sorted by field</option><option value="0">Square matrices</option></select></label>
+<table><thead><tr><th>Job</th><th>M</th><th>K</th><th>N</th><th>D</th><th>Detected</th></tr></thead><tbody id="jobs"></tbody></table>
+<p id="stats"></p>
+<p class="note">Synthetic C++ captures with faults applied to the recorded fields in software. Each suite has six jobs. Sorting each field preserves its values but changes the products and their cost. These totals are model clocks for complete runs.</p>
+</section>
+<p><a href="return-lane.html#receiver">Inspect write timing</a> · <a href="examples/payload-plan.json">Interrupted job plan</a> · <a href="docs/PAYLOAD.md">Reproduce the 54-clock configuration scan</a></p>
+<script src="examples/payload-data.js"></script><script src="examples/payload-view.js"></script>
+</main></body></html>

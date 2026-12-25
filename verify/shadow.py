@@ -94,6 +94,11 @@ def check_setup(job,plan,slots,operands,depths):
 
     # audit_setup has already reconstructed both owners from requests and resets.
     # Compare every accepted response, including writes that will be overwritten.
+    if 'descriptor_state' in job:
+        if not tagged or 'shadow_writes' not in job:
+            raise ValueError('data samples require tagged shadow probes')
+        from verify.payload import check_data
+        check_data(job,operands,depths)
     if 'shadow_writes' not in job:
         return
     rows = job['shadow_writes']

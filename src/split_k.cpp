@@ -4,6 +4,7 @@
 #include "tagged_fetch.hpp"
 #include <array>
 #include <charconv>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <type_traits>
@@ -58,13 +59,18 @@ struct Clock {
     std::array<int,256> bytes{};
 
     SpillPort port{};
+    std::function<void(int,int)> reset_sample{};
 
     bool resetting() const {
         return restarts < int(resets.size()) && cycle == resets[restarts];
     }
 
     void tick() {
-        if (resetting()) port.posted.cancel(cycle);
+        if (resetting()) {
+            // Panel drain can consume several resets before throwing Restart.
+            if (reset_sample) reset_sample(cycle,restarts+1);
+            port.posted.cancel(cycle);
+        }
         else port.tick(cycle);
         ++cycle;
     }
@@ -263,7 +269,8 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 int main(int argc, char** argv) try {
     const std::string last=argc>=2 ? argv[argc-1] : "";
     auto observe=Posted::Probe::off;
-    if (last=="--observe") observe=Posted::Probe::full;
+    const bool data=last=="--observe-data";
+    if (data || last=="--observe") observe=Posted::Probe::full;
     if (last=="--observe-reset") observe=Posted::Probe::reset;
     if (observe!=Posted::Probe::off) --argc;
     TaggedFetch bank;
@@ -291,6 +298,7 @@ int main(int argc, char** argv) try {
     if ((feedback || !forecast.empty()) && (!tagged || defer))
         throw std::invalid_argument("expected one issue policy after --tags 2");
     if (defer && !tagged) throw std::invalid_argument("--defer requires --tags 2");
+    if (data && !tagged) throw std::invalid_argument("--observe-data requires --tags");
     if (tagged) {
         bank.configure(QueueConfig::positive(argv[argc-3],2),
                        QueueConfig::positive(argv[argc-2],64),
@@ -394,8 +402,11 @@ int main(int argc, char** argv) try {
     if (std::cin>>extra) throw std::invalid_argument("unexpected input");
     std::cout << "{\"events\":[";
     std::vector<int> result;
-    struct Active { int generation; Layout layout; };
+    struct Active { int generation; Layout layout; std::array<int,4> fields{}; };
     Active active{-1,{}};
+    if (data) clk.reset_sample=[&bank,&active](int t,int generation) {
+        bank.sample(t,generation,0,{},active.generation,active.fields);
+    };
     int activations=0;
     for (;;) {
         try {
@@ -412,7 +423,7 @@ int main(int argc, char** argv) try {
                 std::array<int,4> fields{};
                 if (tagged) {
                     fields=bank.load(clk,{record.m,record.k,record.n,depth},
-                                     observe==Posted::Probe::full);
+                                     observe==Posted::Probe::full,data,active.generation,active.fields);
                 } else {
                     const auto first=fetch.read(clk,0,record.m,record.k);
                     const auto second=fetch.read(clk,8,record.n,depth);
@@ -424,7 +435,8 @@ int main(int argc, char** argv) try {
                 const Layout shadow=plan(rows,inner,cols,pass);
                 clk.check_reset();
                 clk.log('I',owner,active.generation,0,true,shadow.kept,shadow.scratch);
-                active={owner,shadow};
+                active={owner,shadow,fields};
+                if (data) bank.sample(clk.cycle-1,owner,3,fields,active.generation,active.fields);
                 ++activations;
             } else {
                 active={owner,layouts.at(owner)};

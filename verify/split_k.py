@@ -91,7 +91,9 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args.extend(['--feedback',str(feedback)])
     if setup_port is not None:
         args.extend(['--setup-port', *setup_port])
-    if observe=='reset':
+    if observe=='data':
+        args.append("--observe-data")
+    elif observe=='reset':
         args.append("--observe-reset")
     elif observe is True:
         args.append("--observe")
