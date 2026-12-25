@@ -347,7 +347,10 @@ int main(int argc, char** argv) try {
     const int buffers=buffer.bytes()+8*cfg.slots;
     int budget=number(1,65536);
     Clock clk{mask(),mask(),mask(),reset_schedule(),bool(number(0,1))};
-    if (posted) clk.port.posted=std::move(buffer);
+    if (posted) {
+        buffer.validate_jobs(clk.resets.size()+1);
+        clk.port.posted=std::move(buffer);
+    }
     clk.port.posted.capture(clk.trace);
     if (delayed) clk.port.configure(argv[options+1],argv[options+2],argv[options+3]);
     // Validate even records whose reset edge may occur after publication.

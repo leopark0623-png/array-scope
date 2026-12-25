@@ -1,6 +1,31 @@
 """Schedule responses from prefix dots without simulating a backing store."""
 from bisect import bisect_left
 from heapq import heappush, heappop
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class JobDelays:
+    """Write then read, one row per reset generation including generation zero."""
+    rows: tuple
+
+    def __post_init__(self):
+        if (not isinstance(self.rows, tuple) or not 1 <= len(self.rows) <= 16
+                or any(not isinstance(row,tuple) or len(row)!=2
+                       or any(type(d) is not int or not 1<=d<=64 for d in row)
+                       for row in self.rows)):
+            raise ValueError('expected 1..16 pairs of delays in 1..64')
+
+    def encode(self):
+        return 'jobs:' + ','.join(str(d) for row in self.rows for d in row)
+
+
+def spill_delay(delays, serial, generation, op):
+    if isinstance(delays, JobDelays):
+        if not 0 <= generation < len(delays.rows) or op not in ('W','R'):
+            raise ValueError('missing job or invalid operation')
+        return delays.rows[generation][op=='R']
+    return delays[serial % len(delays)]
 
 
 class Calendar:
@@ -101,7 +126,7 @@ class Calendar:
         self.before(t+1)
         tag = self.count
         self.count += 1
-        due = t + self.latencies[tag % len(self.latencies)]
+        due = t + spill_delay(self.latencies,tag,bisect_left(self.edges,t),op)
         heappush(self.due, (due, tag, t, op, pos, x, y))
         if op == 'W':
             self.stores[pos] = t

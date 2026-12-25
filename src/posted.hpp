@@ -27,6 +27,7 @@ class Posted {
     static constexpr int bank_words=256;
     std::vector<int> memory;
     int bank_offset=0;
+    bool by_job=false;
     std::array<int,2> response{};
     int serial=0, peak=0, last_read=-1, completed=0, stale_count=0;
 
@@ -58,12 +59,20 @@ public:
                    const char* ready) {
         if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain" && policy!="alternate")
             throw std::invalid_argument("expected address, global, forward, retain or alternate");
-        cfg.parse(slots,delays,ready);
+        // Each job owns one write/read delay pair, including skipped jobs.
+        const std::string list(delays);
+        by_job=list.rfind("jobs:",0)==0;
+        cfg.parse(slots,by_job ? list.substr(5) : list,ready);
         memory.resize(policy=="alternate" ? 2*bank_words : bank_words);
         by_address=policy!="global";
         retain=policy=="retain";
         bypass=retain || policy=="forward";
         pending.reserve(cfg.slots);
+    }
+
+    void validate_jobs(std::size_t jobs) const {
+        if (by_job && cfg.delays.size()!=2*jobs)
+            throw std::invalid_argument("expected one write/read delay pair per job");
     }
 
     void share(std::string policy, const QueueConfig& panel) {
@@ -163,7 +172,10 @@ public:
         bool store=op=='W';
         clk.issue(op,base,pos,4*lanes,store?pair[0]:0,store?pair[1]:0);
         int id=serial++;
-        int due=clk.cycle-1+cfg.delays[id%cfg.delays.size()];
+        // Bind at issue so later resets cannot retime outstanding traffic.
+        const auto index=by_job ? 2*clk.restarts + (store ? 0 : 1)
+                                : id%cfg.delays.size();
+        int due=clk.cycle-1+cfg.delays.at(index);
         Entry entry{due,id,pos,lanes,store,false,{pair[0],pair[1]}};
         if (!store) std::copy_n(memory.begin()+pos,lanes,entry.data.begin());
         // A concurrent completion has already been applied by clk.issue.

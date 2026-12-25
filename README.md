@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Did an extra write cost 63 clocks?
+
+The second bank shifts a slow response onto a different request. Replaying the original delay for each job and operation turns **80 versus 143** into **80 versus 80**. A slow cancelled write can still delay publication. [Compare the four controls](examples/latency.svg), [vary response timing locally](duplex.html#latency) or [run the matched experiment](docs/JOB_LATENCY.md).
+
 ## Is a second memory bank worth 1 KiB?
 
 Alternating spill addresses cuts recovery from **26 to 18 clocks** in one dot product. A second reset can reverse the advantage by moving the slow response onto the final read. [Compare the timelines](examples/banks.svg), [vary the delay locally](duplex.html#banks) or [replay the overwrite and inspect 4,352 comparisons](docs/SPILL_BANKS.md).

@@ -444,7 +444,9 @@ The [paired state search](RESET_GRAPH.md) checks 71,203 reachable states across 
 
 [Alternating spill banks](SPILL_BANKS.md) tracks pending writes across a reset and checks the first reload and final sum. Preserve the two-reset wraparound fault and the 63-clock reversal in the [bank comparison](../duplex.html#banks).
 
-Next, attach synthetic delays to logical job and operation and hold them fixed across issue policies. Separate extra traffic from delay reassignment before expanding the recovery graph to larger tiles.
+[Job-specific delays](JOB_LATENCY.md) isolate the cost of a cancelled store from the reassignment of a slow response. The [offline comparison](../duplex.html#latency) keeps both the 63-clock reversal and the one-clock retirement delay reproducible.
+
+Next, distinguish repeated accesses within a generation by pass, logical output pair and direction. Exercise a clipped tile with two partial-sum pairs, compare common requests before and after a reset, and check for changes in queue occupancy and late write conflicts.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -1,4 +1,5 @@
 """Check descriptor isolation from observed handshakes, without predicting dates."""
+from verify.posted import spill_delay
 
 
 def audit_setup(job, args, opts):
@@ -150,7 +151,7 @@ def audit_setup(job, args, opts):
             panels += e[5]-e[7]
         if op in ('W','R') and e[4]:
             pending += 1
-            spills[serial] = t + latencies[serial%len(latencies)]
+            spills[serial] = t + spill_delay(latencies,serial,owner,op)
             serial += 1
         if t in receipts:
             if receipts[t] not in spills or spills.pop(receipts[t])>t:

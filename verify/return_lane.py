@@ -1,4 +1,5 @@
 """Audit a shared response trace using only accepted commands and bus signals."""
+from verify.posted import spill_delay
 
 
 def audit(job, queue, posted, policy):
@@ -21,13 +22,14 @@ def audit(job, queue, posted, policy):
     if len(responses) != len(job['returns']) or len(decisions) != len(job['lane']):
         raise ValueError('duplicate clock')
     panel, spill = {}, {}
-    serial = contests = 0
+    serial = contests = generation = 0
     held = owed = None
     for t, event in enumerate(events):
         kind = event[0]
         receipt = responses.pop(t, -1)
         record = decisions.pop(t, None)
         if kind == 'X':
+            generation += 1
             require(receipt == -1 and record is None, 'transfer on reset')
             held = owed = None
             continue
@@ -71,7 +73,7 @@ def audit(job, queue, posted, policy):
             require(tag not in panel, 'panel tag still live')
             panel[tag] = t + panel_latency[tag % len(panel_latency)]
         if kind in ('R', 'W') and event[4]:
-            spill[serial] = t + spill_latency[serial % len(spill_latency)]
+            spill[serial] = t + spill_delay(spill_latency,serial,generation,kind)
             serial += 1
     require(not (panel or spill or responses or decisions), 'unmatched responses')
     require(contests == job['contests'], 'contest count')

@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from examples.reshape import checked_bounds
 from verify.recovery_history import history
+from verify.posted import spill_delay
 from verify.split_k import run
 
 BASE = ([[2,3]], [[5],[7]])
@@ -66,7 +67,7 @@ def audit(job, opts):
         a,b = jobs[g]
         if (op,address,x,y) != (kind,pos,a[0][0]*b[0][0],0):
             raise ValueError(f'clock {t} wrong first product for job {g}')
-        if t < start+delays[tag%len(delays)] or ack[t%len(ack)]!='1':
+        if t < start+spill_delay(delays,tag,g,kind) or ack[t%len(ack)]!='1':
             raise ValueError(f'clock {t} return outside service')
     history(job)
     if job['c']!=[-127] or job['commit']!=[owner,job['cycles']-1]:

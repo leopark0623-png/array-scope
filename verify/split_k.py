@@ -3,6 +3,7 @@ from bisect import bisect_left
 import json
 from pathlib import Path
 import subprocess
+from verify.posted import JobDelays
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/split-k'
@@ -19,6 +20,8 @@ def schedule(reset):
 
 
 def workloads(a, b, edges, posted, replace):
+    if posted and isinstance(posted[2],JobDelays) and len(posted[2].rows)!=len(edges)+1:
+        raise ValueError('expected one write/read delay pair per job')
     if replace is None:
         return [(a,b)]
     policy, mask, rest = replace[:3]
@@ -68,7 +71,8 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args += ['--spill',policy,','.join(map(str,latency)),ack]
     if posted:
         policy, slots, latency, ack = posted
-        args += ['--posted',policy,str(slots),','.join(map(str,latency)),ack]
+        spec = latency.encode() if isinstance(latency,JobDelays) else ','.join(map(str,latency))
+        args += ['--posted',policy,str(slots),spec,ack]
     if lane is not None:
         args += ['--lane',lane]
     if replace is not None:

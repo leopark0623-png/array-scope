@@ -1,6 +1,9 @@
 """A conservative clock budget independent of traces and operand values."""
 
 
+from verify.posted import JobDelays, spill_delay
+
+
 def gap(mask):
     """Maximum clocks up to and including a grant, starting at any phase."""
     if not mask or '1' not in mask or set(mask)-set('01'):
@@ -38,6 +41,8 @@ def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, 
                 merges=pairs*passes, writes=pairs*passes*write,
                 reloads=spills*read, publish=gap(ready))
     _,slots,delays,ack = posted
+    if isinstance(delays,JobDelays):
+        delays = tuple(d for row in delays.rows for d in row)
     cost['spill_returns'] = (slots+2*spills)*(max(delays)+gap(ack))
     if queue:
         slots,delays,panel_ack = queue
@@ -91,15 +96,17 @@ def _carry(events, returns, spill, panel):
     if len(responses) != len(returns):
         raise ValueError('duplicate response clock')
     stores, inputs = {}, {}
-    serial = 0
+    serial = generation = 0
     for t, e in enumerate(events):
+        if e[0]=='X':
+            generation += 1
         if t in responses:
             tag = responses.pop(t)
             if e[0] == 'X' or tag not in stores or stores.pop(tag) > t:
                 raise ValueError('invalid spill response')
         if e[0] in ('R','W') and e[4]:
             delays = spill[1]
-            stores[serial] = t + delays[serial % len(delays)]
+            stores[serial] = t + spill_delay(delays,serial,generation,e[0])
             serial += 1
         if e[0] in ('Q','D'):
             if not panel:
@@ -136,7 +143,17 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
         raise ValueError('incompatible service configuration')
     read, write, step = map(_grant, masks)
     publish = _grant(ready)
-    spill = _bank(posted[1:])
+    table = posted[2] if isinstance(posted[2],JobDelays) else None
+    if table:
+        # A prefix can end before any future scheduled reset. Use the
+        # current generation for the uninterrupted suffix, even in that case.
+        generation = sum(e[0]=='X' for e in events)
+        store_delay = spill_delay(table,0,generation,'W')
+        read_delay = spill_delay(table,0,generation,'R')
+        slots,_,grant = _bank((posted[1],(store_delay,),posted[3]))
+        spill = (slots,table,grant)
+    else:
+        spill = _bank(posted[1:])
     panel = _bank(queue) if queue is not None else None
     serial, old_s, old_p = _carry(events, returns, spill, panel)
     start = len(events)
@@ -265,8 +282,10 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
 
     # Optional forwarding changes the latency of *later* requests. Preserve
     # the latest cursor for each reachable next spill ordinal modulo period.
-    delays = spill[1]
-    period = len(delays)
+    # Job-specific service has a single state regardless of bypasses.
+    writes = (store_delay,) if table else spill[1]
+    reloads = (read_delay,) if table else spill[1]
+    period = len(writes)
     states = {serial % period: load(end, d)}
     for base in range(0, k, d):
         width = min(d, k-base)
@@ -285,7 +304,7 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
         for pair in range(pairs):
             external = pair >= local
             if base and external:
-                reads = {(i+1)%period: spill[2](read(t)-1+delays[i])
+                reads = {(i+1)%period: spill[2](read(t)-1+reloads[i])
                          for i,t in states.items()}
                 if posted[0] in ('forward','retain'):
                     for i,t in states.items():
@@ -294,7 +313,7 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
             if not more:
                 states = {i: write(t+1) for i,t in states.items()}
             elif external:
-                states = {(i+1)%period: spill[2](write(t+1)-1+delays[i])
+                states = {(i+1)%period: spill[2](write(t+1)-1+writes[i])
                           for i,t in states.items()}
             else:
                 states = {i: t+1 for i,t in states.items()}

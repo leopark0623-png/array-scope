@@ -1,0 +1,9 @@
+mask,mode,faster,equal,slower,min_saved,max_saved,more_traffic_cases
+1,order,16,588,420,-63,2,436
+1,anchor,0,1024,0,0,0,436
+1,first,0,1024,0,0,0,436
+1,both,16,644,364,-1,7,420
+0001,order,1,591,432,-64,4,440
+0001,anchor,0,1024,0,0,0,440
+0001,first,0,1024,0,0,0,440
+0001,both,10,594,420,-4,4,432
