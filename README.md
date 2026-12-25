@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+**Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
+
+## Would a correct product catch a broken handshake?
+
+Two C++ builds publish **−16,256 at clock 16**. One deliberately switches the tag on a stalled request. [Step through the replay](duplex.html) from the extracted ZIP or [read the experiment](docs/DUPLEX.md). Run `make duplex-check` to reproduce the fault in a temporary build and catch it at clock 6.
+
+![Request tag must remain stable through the stall at clock 5 and acceptance at clock 6](examples/duplex.svg)
+
 ## Can a faster reply delay recovery?
 
 An early reply frees a tag just in time for a read that the next reset cancels. The worst recovery takes **15 clocks** even though delaying each reply predicts **13**. [Inspect both traces](adversary.html) or [reproduce the search](docs/ADVERSARY.md) with `make adversary-check`. A greedy delay test underestimated the worst case in 148 of 1,280 synthetic scenarios with eager issue.

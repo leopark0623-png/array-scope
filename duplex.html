@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Request stability</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f6;color:#122943;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:22px 14px}
+header,.controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{justify-content:space-between;font-size:14px;font-weight:bold}
+a{color:#0a635f}h1{font-size:clamp(25px,4vw,38px);line-height:1.18;letter-spacing:-.03em;margin:22px 0 10px}
+p{max-width:80ch;margin:8px 0 18px}.panel{margin:16px 0;padding:18px;border-radius:12px;background:white;border:1px solid #d6dfe8}
+svg{display:block;width:100%;height:auto;min-width:760px}.scroll{overflow:auto}
+h2{margin:0 0 10px;font-size:22px}label{display:grid;gap:6px;font-size:14px;font-weight:650}
+select,button{background:white;color:#14283f;border:1px solid #879bb0;padding:9px;border-radius:6px;font-size:15px}
+button{cursor:pointer;background:#14595d;color:white}input{accent-color:#11625f;width:100%;margin:8px 0}
+#range{font-size:18px;font-weight:650;margin:18px 0 8px}
+#strip{display:flex;gap:3px;min-width:max-content;margin:10px 0 6px}
+#strip span{display:grid;min-width:30px;padding:4px;text-align:center;background:#e6edf3;font-size:14px;border-radius:5px}
+#strip b{color:#0d625c}#strip span[aria-current=true]{background:#ffd477;color:#14283f}
+#detail{background:#142d46;color:white;border-radius:6px;padding:12px;margin:12px 0}
+small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bottom:22px}
+</style>
+<main>
+<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="docs/DUPLEX.md">Experiment notes</a></header>
+<h1>Same result. Same clock. Different request.</h1>
+<p>Two C++ builds both publish −16,256 at clock 16. One deliberately changes a request while memory is busy. Compare the tag offered at clock 5 with the one accepted at 6.</p>
+<div class="scroll" id="chart" tabindex="0" aria-label="Request stability comparison"></div>
+<section class="panel">
+<h2>Explore the legal schedules</h2>
+<p>Each direction must receive a grant at least once in every G clocks. Choose which grants can occur together. Each recovery time has one replay from the checked model.</p>
+<div class="controls">
+<label>Port contract<select id="mode">
+<option value="shared">Shared · at most one</option>
+<option value="reserved">Reserved · exactly one</option>
+<option value="separate">Separate · up to two</option>
+</select></label>
+<label>Gap G<select id="gap"><option>2</option><option>3</option></select></label>
+<label>Recovery<select id="choice"></select></label>
+</div>
+<p id="range" aria-live="polite"></p>
+<div class="scroll" id="track" tabindex="0"><div id="strip"></div></div>
+<small>Clock / grant / event. R allows a read, P allows a reply, + allows both, and a dot means neither. X resets the controller. G handles descriptor requests and replies.</small>
+<label>Clock <input type="range" id="cursor" min="0" value="6"></label>
+<div id="detail" aria-live="polite"></div>
+<button id="jump">Show the held request at 5</button>
+<p><code id="bits"></code></p>
+<small>Grants repeat from clock zero. Recovery starts after the second reset at 3. Both descriptor delays are one clock. The final scalar job reads two operands on the same read calendar.</small>
+</section>
+<footer><a href="adversary.html">Compare reply-only stalls</a> · Synthetic cycle model · no measured hardware timing</footer>
+</main>
+<script src="examples/duplex-data.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const span=row=>row.events.length-4;
+function tag(e){
+  if(e[0]!=='G')return e[0];
+  if(e[3]<0)return '–';
+  return (e[2]===0?'A':'B')+e[3];
+}
+function figure(good,bad){
+  let svg='<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" role="img" aria-label="Tag 1 held versus an illegal switch to tag 0 at clock 6" font-family="DejaVu Sans, sans-serif">';
+  function box(x,y,w,h,c,r=6){
+    svg+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'"/>';
+  }
+  function text(x,y,s,size=16,color='#173149',bold=500,align='start'){
+    svg+='<text x="'+x+'" y="'+y+'" fill="'+color+'" font-size="'+size+'" font-weight="'+bold+'" text-anchor="'+align+'">'+s+'</text>';
+  }
+  box(0,0,960,470,'#ffffff',14);
+  text(28,40,'A stalled request must keep its tag',25,'#173149',700);
+  text(930,39,'ArrayScope  /  C++ simulation',15,'#416077',600,'end');
+  text(28,73,'R grants a read. P grants a reply. B1 means word B on tag 1. X marks a reset.');
+  const labels=['Clock','Grant','Request status','Correct offer','Injected fault','Correct reply'];
+  labels.forEach((s,i)=>text(28,121+42*i,s,16,'#173149',650));
+  for(let t=0;t<=8;t++){
+    const x=195+t*82, e=good.events[t], f=bad.events[t];
+    if(t===5||t===6)box(x-2,93,82,248,'#fff0d1');
+    const status=e[0]==='G'&&e[3]>=0?(e[4]?'Sent':'Held'):'–';
+    const rows=[t,good.grants[t%good.grants.length],status,tag(e),tag(f),e[0]==='G'&&e[6]?'Tag '+e[5]:'–'];
+    rows.forEach((v,i)=>{
+      const bg=i===4&&tag(f)!==tag(e)?'#a53339':i===3&&t>=5&&t<=6?'#086861':
+        v==='X'?'#4c5d72':status==='Held'&&i===2?'#ffcf7d':'#e9eff5';
+      if(i)box(x+2,94+42*i,74,35,bg);
+      text(x+39,118+42*i,v,16,['#a53339','#086861','#4c5d72'].includes(bg)?'white':'#173149',650,'middle');
+    });
+  }
+  text(28,378,'Clock 5',17,'#086861',700);
+  text(132,378,'Memory returns tag 0 while the controller holds B on tag 1.');
+  text(28,410,'Clock 6',17,'#a53339',700);
+  text(132,410,'The faulty build selects the newly free tag 0. Two protocol checks reject it.');
+  text(28,447,'Both traces still publish −16,256 at clock 16. Checking only the output would miss the fault.',16,'#173149',650);
+  return svg+'</svg>';
+}
+function describe(e){
+  if(e[0]==='G'){
+    const offer=e[3]<0?'No request':(e[4]?'Sent ':'Held ')+(e[2]?'B':'A')+' on tag '+e[3];
+    const reply=e[5]<0?'No reply':(e[6]?'Accepted':'Waiting for service on')+' tag '+e[5]+' from job '+e[7];
+    return 'Job '+e[1]+' · '+offer+' · '+reply;
+  }
+  const names={X:'Reset',I:'Activate job',A:'Load A',B:'Load B',T:'Mesh step',M:'Merge',C:'Write result',V:'Publish'};
+  return names[e[0]]+(e[4]?'':' · stalled');
+}
+function draw(reset){
+  const rows=duplex[el('mode').value+el('gap').value];
+  if(reset){
+    el('choice').innerHTML=rows.map((r,i)=>'<option value="'+i+'">'+span(r)+' clocks</option>').join('');
+    el('choice').value='0';
+  }
+  const row=rows[+el('choice').value], slider=el('cursor');
+  slider.max=row.events.length-1;
+  const t=Math.min(+slider.value,+slider.max);
+  el('range').textContent='Recovery spans '+span(rows[0])+' to '+span(rows.at(-1))+' clocks. Selected publication at '+slider.max+'.';
+  el('strip').innerHTML=row.events.map((e,i)=>'<span aria-current="'+(i===t)+'">'+i+'<b>'+row.grants[i%row.grants.length]+'</b>'+e[0]+'</span>').join('');
+  const track=el('track');
+  track.scrollLeft=Math.max(0,t*33-track.clientWidth/2);
+  el('detail').textContent='Clock '+t+' · '+describe(row.events[t]);
+  el('bits').textContent='Grant period '+row.grants+' · Result '+row.result;
+}
+el('chart').innerHTML=figure(duplex.shared2[0],duplex.fault);
+el('mode').onchange=el('gap').onchange=()=>draw(true);
+el('choice').onchange=el('cursor').oninput=()=>draw(false);
+el('jump').onclick=()=>{el('mode').value='shared';el('gap').value='2';el('cursor').value='5';draw(true)};
+draw(true);
+</script>
+</html>

@@ -426,7 +426,9 @@ The [phase-aware bound](DEADLINE.md) now uses outstanding response deadlines, ab
 
 [Two-reset search](ADVERSARY.md) finds legal grant sequences that exceed the greedy estimate by up to five clocks. Preserve the first miss at publication 18, the activation fence, the rare equal-delay tail and the timeout tradeoff. The request port is always ready in this search.
 
-Next, allow request backpressure as well as response stalls. Keep the offered tag stable across a stall, including when another tag retires. Check reset on a held offer against independent short traces before extending the bound. Compare a shared grant budget with independent read and reply guarantees.
+[Request stability](DUPLEX.md) now covers both grant directions, including the operand loads. Keep the held-tag mutation at clock 6, reset cancellation at 2, the 13–14 versus 10–17 recovery ranges and the per-direction gap checks. The calendars are external inputs.
+
+Next, model a demand-driven shared port in C++ with a persistent round-robin pointer. Compare it with fixed alternating grants on identical jobs. Separate idle grants from stalls, test both contenders across reset and check that neither can starve under bounded service. Preserve the existing external-calendar mode.
 
 ## Next experiment — hardware comparison and capture quality
 

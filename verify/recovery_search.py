@@ -18,6 +18,7 @@ class State(NamedTuple):
     live: tuple = ()     # sorted in service order
     zeros: int = 0       # consecutive missing external grants
     release: int = 0     # optional feedback timer for word B
+    held: int = -1       # reserved tag until acceptance or reset
 
 
 class Scenario(NamedTuple):
@@ -36,8 +37,8 @@ class Scenario(NamedTuple):
             raise ValueError('delays 1..5, first reset and spacing 1..4, gap 1..4, feedback 0..5')
 
 
-def step(case, t, state, grant):
-    sent, live, zeros, release = state
+def step(case, t, state, grant, read=True):
+    sent, live, zeros, release, held = state
     zeros = 0 if grant else zeros + 1
     if zeros >= case.gap:
         raise ValueError('service gap exceeded')
@@ -51,23 +52,27 @@ def step(case, t, state, grant):
     owner = int(t > case.first) + int(t > case.second)
     offer = None
     if sent < 2 and len(live) < 2 and t >= release:
-        tag = int(any(r.tag == 0 for r in live))
-        offer = Request(t + case[sent], t, owner, sent, tag)
+        if held == -1:
+            held = int(any(r.tag == 0 for r in live))
+        offer = Request(t + case[sent], t, owner, sent, held)
+    send = bool(offer and read)
+    if send:
+        held = -1
         if sent == 0 and case.feedback:
             release = t + case.feedback
         sent += 1
     target = live[0] if live and live[0].due <= t else None
     take = bool(target and grant)
     pending = list(live[int(take):])
-    if offer:
+    if send:
         pending.append(offer)
     if take or sent != 1 or release <= t+1:
         release = 0
 
     edge = ('G', owner, 8*offer.word if offer else -1, offer.tag if offer else -1,
-            int(bool(offer)), target.tag if target else -1, int(take),
+            int(send), target.tag if target else -1, int(take),
             target.owner if target else -1, 8*target.word if target else -1)
-    return State(sent, tuple(sorted(pending)), zeros, release), edge
+    return State(sent, tuple(sorted(pending)), zeros, release, held), edge
 
 
 def finishes(case, greedy=False):
