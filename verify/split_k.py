@@ -3,7 +3,7 @@ from bisect import bisect_left
 import json
 from pathlib import Path
 import subprocess
-from verify.posted import JobDelays
+from verify.posted import JobDelays, LogicalDelays
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build/split-k'
@@ -71,7 +71,7 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args += ['--spill',policy,','.join(map(str,latency)),ack]
     if posted:
         policy, slots, latency, ack = posted
-        spec = latency.encode() if isinstance(latency,JobDelays) else ','.join(map(str,latency))
+        spec = latency.encode() if isinstance(latency,(JobDelays,LogicalDelays)) else ','.join(map(str,latency))
         args += ['--posted',policy,str(slots),spec,ack]
     if lane is not None:
         args += ['--lane',lane]
@@ -370,6 +370,16 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                 break
             asynchronous = posted and op in ('W','R')
             if asynchronous:
+                # Derive rank from layout, independently of hits and timing.
+                # Outer passes have one operation per spilled pair, interior
+                # passes have a reload followed by a write.
+                group = (pos-kept)//2
+                groups = (m*n-kept+1)//2
+                rank = group
+                if base:
+                    rank += (2*(base//depth)-1)*groups
+                    if base+depth < k:
+                        rank += group + int(op=='W')
                 if posted[0] == 'alternate':
                     pos += 256 * (resets % 2)
                 port.before(now)
@@ -414,7 +424,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
             if op in traffic:
                 traffic[op] += amount
             if asynchronous:
-                tag = port.grant(grant,op,pos,*payload)
+                tag = port.grant(grant,op,pos,*payload,rank=rank)
                 if op=='R':
                     while now not in blocked:
                         if trace:

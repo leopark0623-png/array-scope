@@ -468,7 +468,11 @@ Fixed read delays of 8 and 9 both preserve the reversal.
 
 The [writer audit](CLEAN_PAIR.md) reconstructs retention and eviction at each merge. The [comparison](../return-lane.html#reuse) includes a same-edge forward, a 26-clock saving and a two-clock loss. Preserve all three when changing admission.
 
-Next, try unequal per-request delays and clipped output pairs. Search for a trace where skipping forwarded writes increases reload traffic. Separate out-of-order completion from the change in delay assignment when a reload disappears. Keep the original storage limit.
+## Verified milestone — delay assignment and clipped output groups
+
+The [timing experiment](TAIL_ORDER.md) holds delays fixed by logical operation across local hits. It isolates a response-order reversal at fixed completion clocks and a 4-byte tail that costs two full reloads. The [viewer](../return-lane.html#order) shows the assigned delay for each accepted transaction.
+
+Next, compare width-aware admission against the same three policies with one spare slot. Test whether favoring full pairs helps when the tail arrives first, then look for regressions on small outputs and on the reset boundary. Preserve both delay rules and report any extra metadata.
 
 ## Next experiment — hardware comparison and capture quality
 

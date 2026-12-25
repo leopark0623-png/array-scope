@@ -28,7 +28,14 @@ class Posted {
     static constexpr int bank_words=256;
     std::vector<int> memory;
     int bank_offset=0;
-    bool by_job=false;
+    bool by_job=false, logical=false;
+    std::size_t cursor=0;
+
+    // Count potential reloads even when forwarding suppresses a request.
+    // Physical tags remain dense and never rewind on a reset.
+    void advance() {
+        if (logical && ++cursor==cfg.delays.size()) cursor=0;
+    }
     std::array<int,2> response{};
     int serial=0, peak=0, last_read=-1, completed=0, stale_count=0;
 
@@ -63,7 +70,8 @@ public:
         // Each job owns one write/read delay pair, including skipped jobs.
         const std::string list(delays);
         by_job=list.rfind("jobs:",0)==0;
-        cfg.parse(slots,by_job ? list.substr(5) : list,ready);
+        logical=list.rfind("logical:",0)==0;
+        cfg.parse(slots,list.substr(by_job ? 5 : logical ? 8 : 0),ready);
         memory.resize(policy=="alternate" ? 2*bank_words : bank_words);
         by_address=policy!="global";
         skip_used=policy=="unused";
@@ -123,6 +131,7 @@ public:
     int bytes() const { return 8*cfg.slots; }
 
     void cancel() {
+        cursor=0;
         // Old writes still retire to their captured physical addresses.
         // A second reset may wrap before retirement, so keep the store fence.
         if (memory.size()==2*bank_words) bank_offset ^= bank_words;
@@ -168,6 +177,7 @@ public:
                 // Release on consumption before this edge can install a reply.
                 if (skip_used && live) hit->forwarded=true;
                 if (keep_first && !live) resident.reset();
+                advance();
                 clk.log(live?'Y':'K',base,pos,4*lanes,true,pair[0],pair[1]);
                 return;
             }
@@ -182,8 +192,9 @@ public:
         int id=serial++;
         // Bind at issue so later resets cannot retime outstanding traffic.
         const auto index=by_job ? 2*clk.restarts + (store ? 0 : 1)
-                                : id%cfg.delays.size();
+                                : logical ? cursor : id%cfg.delays.size();
         int due=clk.cycle-1+cfg.delays.at(index);
+        advance();
         Entry entry{due,id,pos,lanes,store,false,{pair[0],pair[1]}};
         if (!store) std::copy_n(memory.begin()+pos,lanes,entry.data.begin());
         // A concurrent completion has already been applied by clk.issue.

@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from examples.reshape import BINARY, checked_bounds
 
 
-def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, all_turns=False, reuse=False):
+def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, all_turns=False, reuse=False, logical=False):
     stale_fetch = conflicts = 0
     loaded = aborted = activated = 0
     rng = Random(seed)
@@ -30,6 +30,11 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
         jobs,depths = zip(*(workload() for _ in range(5)))
         masks = tuple('0'*rng.randrange(4)+'1'+'0'*rng.randrange(3) for _ in range(5))
         delays = tuple(rng.randint(1,64) for _ in range(9))
+        if logical:
+            from verify.posted import LogicalDelays
+            spill_delays = LogicalDelays(delays)
+        else:
+            spill_delays = delays
         q,s = rng.randint(1,6),rng.randint(1,6)
         queued = case%4!=0
         refill = rng.choice(('dual','shared') if queued else ('ping',None,'a-first','dual'))
@@ -45,7 +50,7 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
         for policy in policies:
             for mode in ('drain','overlap'):
                 opts = dict(descriptor=descriptor,fetch=fetch,tags=tags,defer=defer,forecast=forecast,feedback=feedback,
-                            reset=edges,posted=(policy,s,delays,masks[3]),lane=lane,
+                            reset=edges,posted=(policy,s,spill_delays,masks[3]),lane=lane,
                             queue=queue,refill=refill,replace=(mode,masks[4],jobs[1:],depths[1:]))
                 try:
                     j,result = checked_bounds(args,opts,binary)
@@ -96,4 +101,5 @@ if __name__=='__main__':
     parser.add_argument('--fetch',type=int,choices=range(1,65))
     parser.add_argument('--all-turns',action='store_true',help='use rr-all in every queued case')
     parser.add_argument('--reuse',action='store_true',help='compare all three retention rules and audit writer identity')
+    parser.add_argument('--logical',action='store_true',help='advance spill phase on a local hit and rewind at reset')
     stress(**vars(parser.parse_args()))

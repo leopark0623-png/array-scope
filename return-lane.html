@@ -39,8 +39,8 @@ small,.key{font-size:14px;color:#425e65}
 main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px repeat(9,minmax(0,1fr));gap:2px;font-size:11px;line-height:30px}
 #scope{padding:8px 4px}.bar{grid-template-columns:1fr auto;gap:3px}.bar i{grid-area:2/1/3/3;height:10px}
 }
-#reusePlot,#turnPlot,#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
-#reusePlot svg,#turnPlot svg,#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
+#orderPlot,#reusePlot,#turnPlot,#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
+#orderPlot svg,#reusePlot svg,#turnPlot svg,#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
 #release button:disabled{cursor:default;opacity:.55;background:white}
 </style></head><body><main>
 <header>ARRAYSCOPE / BUS LAB <a href="docs/RETURN_LANE.md">Model &amp; tests</a></header>
@@ -112,6 +112,20 @@ main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px re
 <p id="reuseInfo" aria-live="polite"></p>
 <a href="docs/CLEAN_PAIR.md">Check the hardware assumptions and reproduce 992 comparisons</a>
 </section>
+<section id="order">
+<h2>What happens to a skipped read’s delay?</h2>
+<p>Logical timing reserves a delay for every potential access. Serial timing assigns the next delay to the next bus request. Compare both on the same five output words with a 140-byte data budget.</p>
+<div class="tools">
+<label>Trace <select id="orderCase"></select></label>
+<button id="orderFlip">Reverse the ranking</button>
+<button id="orderTail">Tail arrives first</button>
+</div>
+<div id="orderPlot" tabindex="0" aria-label="Source and delay by logical operation"></div>
+<div class="tools"><label for="orderStep">Inspect column</label>
+<input id="orderStep" type="range" min="1" max="12" value="8"></div>
+<p id="orderInfo" aria-live="polite"></p>
+<a href="docs/TAIL_ORDER.md">Trace the counterexamples and reproduce the comparison</a>
+</section>
 <a href="README.md">ArrayScope documentation</a>
 <script src="examples/return_lane.js"></script>
 <script>
@@ -167,4 +181,5 @@ replay();plot();
 </script></main><script src="examples/lane-reset.js"></script>
 <script src="examples/lane-reset-view.js"></script><script src="examples/turns.js"></script>
 <script src="examples/turns-view.js"></script><script src="examples/clean_pair.js"></script>
-<script src="examples/clean_pair-view.js"></script></body></html>
+<script src="examples/clean_pair-view.js"></script><script src="examples/tail_order.js"></script>
+<script src="examples/tail_order-view.js"></script></body></html>

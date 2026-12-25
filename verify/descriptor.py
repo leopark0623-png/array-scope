@@ -21,7 +21,7 @@ def audit_setup(job, args, opts):
     delay = opts.get('fetch')
     _,_,latencies,ack = opts['posted']
     spills = {}
-    serial = dropped = 0
+    serial = dropped = rank = 0
     slot = None
     active = -1
     owner = pending = panels = offset = accepted = lost = installs = 0
@@ -38,6 +38,7 @@ def audit_setup(job, args, opts):
             lost += offset
             offset = 0
             owner += 1
+            rank = 0
             continue
         if owner!=active:
             left,right = jobs[owner]
@@ -151,8 +152,10 @@ def audit_setup(job, args, opts):
             panels += e[5]-e[7]
         if op in ('W','R') and e[4]:
             pending += 1
-            spills[serial] = t + spill_delay(latencies,serial,owner,op)
+            spills[serial] = t + spill_delay(latencies,serial,owner,op,rank)
             serial += 1
+        if op in ('R','W','Y','K') and e[4]:
+            rank += 1
         if t in receipts:
             if receipts[t] not in spills or spills.pop(receipts[t])>t:
                 raise ValueError(f'clock {t} invalid spill receipt')

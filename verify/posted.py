@@ -20,7 +20,25 @@ class JobDelays:
         return 'jobs:' + ','.join(str(d) for row in self.rows for d in row)
 
 
-def spill_delay(delays, serial, generation, op):
+@dataclass(frozen=True)
+class LogicalDelays:
+    """Periodic potential spill operations in one execution attempt."""
+    values: tuple
+
+    def __post_init__(self):
+        if (not isinstance(self.values, tuple) or not 1 <= len(self.values) <= 32
+                or any(type(d) is not int or not 1 <= d <= 64 for d in self.values)):
+            raise ValueError('expected 1..32 logical delays in 1..64')
+
+    def encode(self):
+        return 'logical:' + ','.join(map(str,self.values))
+
+
+def spill_delay(delays, serial, generation, op, rank=None):
+    if isinstance(delays, LogicalDelays):
+        if type(rank) is not int or rank < 0:
+            raise ValueError('missing logical spill rank')
+        return delays.values[rank % len(delays.values)]
     if isinstance(delays, JobDelays):
         if not 0 <= generation < len(delays.rows) or op not in ('W','R'):
             raise ValueError('missing job or invalid operation')
@@ -135,11 +153,11 @@ class Calendar:
             return 3 if conflict else 0
         return 2 if pos in self.stores else 0
 
-    def grant(self, t, op, pos, x, y):
+    def grant(self, t, op, pos, x, y, rank=None):
         self.before(t+1)
         tag = self.count
         self.count += 1
-        due = t + spill_delay(self.latencies,tag,bisect_left(self.edges,t),op)
+        due = t + spill_delay(self.latencies,tag,bisect_left(self.edges,t),op,rank)
         heappush(self.due, (due, tag, t, op, pos, x, y))
         if op == 'W':
             self.stores[pos] = t

@@ -27,7 +27,7 @@ def audit(job, queue, posted, policy):
     panel, spill = {}, {}
     buffered = set()
     draining = False
-    serial = contests = generation = 0
+    serial = contests = generation = rank = 0
     held = owed = pending_panel = None
     # Panel starts with tie priority after every reset.
     preference = 1
@@ -37,6 +37,7 @@ def audit(job, queue, posted, policy):
         record = decisions.pop(t, None)
         if kind == 'X':
             generation += 1
+            rank = 0
             buffered.clear()
             draining = bool(panel)
             require(receipt == -1 and record is None, 'transfer on reset')
@@ -108,7 +109,9 @@ def audit(job, queue, posted, policy):
             require(tag >= 0 and tag not in panel and tag not in buffered, 'panel tag still live')
             panel[tag] = t + panel_latency[tag % len(panel_latency)]
         if kind in ('R', 'W') and event[4]:
-            spill[serial] = t + spill_delay(spill_latency,serial,generation,kind)
+            spill[serial] = t + spill_delay(spill_latency,serial,generation,kind,rank)
             serial += 1
+        if kind in ('R','W','K','Y') and event[4]:
+            rank += 1
     require(not (panel or buffered or spill or responses or decisions), 'unmatched responses')
     require(contests == job['contests'], 'contest count')

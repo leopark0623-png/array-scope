@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Does a skipped read change the next delay?
+
+With alternating delays of 1 and 11 clocks, keeping the latest completed pair takes 61 clocks versus 72 for the first unused pair. Fixing delays to logical operations changes the comparison to 83 versus 72. [Inspect both traces](return-lane.html#order), [see the tail case](examples/tail_order.svg) or [reproduce 1,200 comparisons](docs/TAIL_ORDER.md).
+
 ## Can fewer reloads make a matrix multiply slower?
 
 Marking writes already used by a merge reduces total reload traffic by 27.7% across 992 synthetic settings at a fixed 140-byte data budget. It costs ten control bits in this configuration. In 36 cases less traffic still takes longer. [Inspect each merge](return-lane.html#reuse), [see the timeline](examples/clean_pair.svg) or [reproduce the comparison](docs/CLEAN_PAIR.md).

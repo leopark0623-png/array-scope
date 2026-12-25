@@ -1,7 +1,7 @@
 """A conservative clock budget independent of traces and operand values."""
 
 
-from verify.posted import JobDelays, spill_delay
+from verify.posted import JobDelays, LogicalDelays, spill_delay
 
 
 def gap(mask):
@@ -43,6 +43,8 @@ def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, 
     _,slots,delays,ack = posted
     if isinstance(delays,JobDelays):
         delays = tuple(d for row in delays.rows for d in row)
+    if isinstance(delays,LogicalDelays):
+        delays = delays.values
     cost['spill_returns'] = (slots+2*spills)*(max(delays)+gap(ack))
     if queue:
         slots,delays,panel_ack = queue
@@ -96,18 +98,21 @@ def _carry(events, returns, spill, panel):
     if len(responses) != len(returns):
         raise ValueError('duplicate response clock')
     stores, inputs = {}, {}
-    serial = generation = 0
+    serial = generation = rank = 0
     for t, e in enumerate(events):
         if e[0]=='X':
             generation += 1
+            rank = 0
         if t in responses:
             tag = responses.pop(t)
             if e[0] == 'X' or tag not in stores or stores.pop(tag) > t:
                 raise ValueError('invalid spill response')
         if e[0] in ('R','W') and e[4]:
             delays = spill[1]
-            stores[serial] = t + spill_delay(delays,serial,generation,e[0])
+            stores[serial] = t + spill_delay(delays,serial,generation,e[0],rank)
             serial += 1
+        if e[0] in ('R','W','Y','K') and e[4]:
+            rank += 1
         if e[0] in ('Q','D'):
             if not panel:
                 raise ValueError('unexpected panel traffic')
@@ -144,7 +149,11 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
     read, write, step = map(_grant, masks)
     publish = _grant(ready)
     table = posted[2] if isinstance(posted[2],JobDelays) else None
-    if table:
+    logical = isinstance(posted[2],LogicalDelays)
+    if logical:
+        slots,_,grant = _bank((posted[1],posted[2].values,posted[3]))
+        spill = (slots,posted[2],grant)
+    elif table:
         # A prefix can end before any future scheduled reset. Use the
         # current generation for the uninterrupted suffix, even in that case.
         generation = sum(e[0]=='X' for e in events)
@@ -285,6 +294,11 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
     # Job-specific service has a single state regardless of bypasses.
     writes = (store_delay,) if table else spill[1]
     reloads = (read_delay,) if table else spill[1]
+    if logical:
+        # Start a fresh attempt. A local hit takes one clock and advances
+        # the same phase as a reload, so the serialized reload dominates.
+        writes = reloads = posted[2].values
+        serial = 0
     period = len(writes)
     states = {serial % period: load(end, d)}
     for base in range(0, k, d):
@@ -306,7 +320,7 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
             if base and external:
                 reads = {(i+1)%period: spill[2](read(t)-1+reloads[i])
                          for i,t in states.items()}
-                if posted[0] in ('forward','retain','first','unused'):
+                if not logical and posted[0] in ('forward','retain','first','unused'):
                     for i,t in states.items():
                         reads[i] = max(reads.get(i,0), t+1)
                 states = reads
