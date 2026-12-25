@@ -48,7 +48,7 @@ def dimensions(jobs, depth, replace):
         yield m,k,n,d
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None):
     shape = (len(a), len(b), len(b[0]))
     edges = schedule(reset)
     clocks = ','.join(map(str,edges)) or '-1'
@@ -85,11 +85,13 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args.extend(['--forecast',forecast])
     if feedback is not None:
         args.extend(['--feedback',str(feedback)])
+    if setup_port is not None:
+        args.extend(['--setup-port', *setup_port])
     raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None):
     edges = schedule(reset)
     jobs = workloads(a,b,edges,posted,replace)
     if descriptor and (not replace or len(replace)!=4):
@@ -98,10 +100,14 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         raise ValueError('invalid descriptor delay')
     from verify.tagged import validate_policy
     validate_policy(tags,defer,forecast,feedback)
+    if setup_port is not None:
+        from verify.setup_port import validate_port, SharedBookings
+        validate_port(setup_port, tags, replace, defer, forecast)
     if tags is not None:
         from verify.tagged import validate, Bookings
         validate(tags,descriptor,fetch)
-        bank = Bookings(tags,defer,forecast,feedback)
+        bank = (Bookings(tags,defer,forecast,feedback) if setup_port is None
+                else SharedBookings(tags, setup_port, feedback))
     blocked = frozenset(edges)
 
     def next_reset(t):
@@ -463,6 +469,8 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         extra.update(commit=[owner,now-1],discarded_bytes=traffic['C']-4*m*n)
     if tags is not None:
         extra.update(stale_fetch=bank.dropped,fetch_peak=bank.peak)
+        if setup_port is not None:
+            extra['setup_port'] = bank.stats
         transferred = bank.count*8
         waits += bank.waits
     if fetch is not None:

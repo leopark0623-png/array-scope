@@ -262,6 +262,11 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 
 int main(int argc, char** argv) try {
     TaggedFetch bank;
+    const bool setup_port=argc>=4 && std::string(argv[argc-3])=="--setup-port";
+    if (setup_port) {
+        bank.share(argv[argc-2],argv[argc-1]);
+        argc-=3;
+    }
     // Only one issue policy may follow the two latency parameters.
     std::string forecast;
     int feedback=0;
@@ -309,6 +314,8 @@ int main(int argc, char** argv) try {
             throw std::invalid_argument("expected --replace drain|overlap ready");
         argc-=3;
     }
+    if (setup_port && (!tagged || !drain || defer || !forecast.empty()))
+        throw std::invalid_argument("--setup-port requires tagged drain and eager or feedback issue");
     const bool lane=argc>=3 && std::string(argv[argc-2])=="--lane";
     if (lane) argc-=2;
     const bool posted=argc>=6 && std::string(argv[argc-5])=="--posted";
@@ -437,6 +444,7 @@ int main(int argc, char** argv) try {
     const auto& final_layout=active.layout;
     if (tagged) std::cout << ",\"stale_fetch\":" << bank.dropped
                           << ",\"fetch_peak\":" << bank.peak;
+    bank.report();
     if (timed) std::cout << ",\"stale_fetch\":" << fetch.dropped;
     if (descriptor)
         std::cout << ",\"descriptor_bytes\":" << clk.bytes['L']

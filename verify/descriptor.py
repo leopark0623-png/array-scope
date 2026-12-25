@@ -10,6 +10,9 @@ def audit_setup(job, args, opts):
     resets = set(opts['reset'])
     receipts = {r[0]:r[1] for r in job['returns']}
     tags = opts.get('tags')
+    setup = opts.get('setup_port')
+    last_read = False
+    opportunities = 0
     live = {}
     release = 0
     held = None
@@ -67,14 +70,28 @@ def audit_setup(job, args, opts):
                 if held is None and free and offset<16 and t>=release:
                     held = min(free)
                 send = int(held is not None and read[t%len(read)]=='1')
-                request = [-1,-1,0] if held is None else [offset,held,send]
-                if e[2:5]!=request:
-                    raise ValueError(f'clock {t} tag offer or premature reuse')
                 due = sorted((r,i) for i,r in live.items() if r[0]<=t)
                 enabled = ack[t%len(ack)]=='1'
                 winner = min(((v,k) for k,v in spills.items() if v<=t),default=None)
                 if receipts.get(t)!=(winner[1] if enabled and winner else None):
                     raise ValueError(f'clock {t} spill priority')
+                if setup is not None:
+                    policy, service = setup
+                    if spills:
+                        raise ValueError(f'clock {t} undrained spill')
+                    available = service[t%len(service)]=='1'
+                    if policy=='rr':
+                        choose_reply = held is None or (bool(due) and last_read)
+                    else:
+                        choose_reply = (opportunities%2 == int(policy=='fixed-r'))
+                    send = int(available and not choose_reply and held is not None)
+                    enabled = available and choose_reply
+                    opportunities += available
+                    if send or (enabled and due):
+                        last_read = bool(send)
+                request = [-1,-1,0] if held is None else [offset,held,send]
+                if e[2:5]!=request:
+                    raise ValueError(f'clock {t} tag offer or premature reuse')
                 expected = [-1,0,-1,-1,0,0]
                 if due:
                     (_,_,source,pos,payload),tag = due[0]

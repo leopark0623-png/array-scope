@@ -42,12 +42,12 @@ def checked_bounds(args, opts, binary=BINARY):
         audit_setup(job,args,opts)
     budget = restart_bound(shape,args[4],opts['posted'],ready,opts.get('queue'),
                            descriptor=descriptor,tags=opts.get('tags'),forecast=opts.get('forecast'),
-                           feedback=opts.get('feedback'),fetch=opts.get('fetch'))
+                           setup_port=opts.get('setup_port'), feedback=opts.get('feedback'),fetch=opts.get('fetch'))
     span = t-(edges[generation-1] if generation else -1)
     start = t-span+1
     phase = phase_bound(shape,args[4],opts['posted'],ready,scratch=args[3],descriptor=descriptor,
                         tags=opts.get('tags'),forecast=opts.get('forecast'),
-                        feedback=opts.get('feedback'),fetch=opts.get('fetch'),overlap=opts['replace'][0]=='overlap',
+                        setup_port=opts.get('setup_port'), feedback=opts.get('feedback'),fetch=opts.get('fetch'),overlap=opts['replace'][0]=='overlap',
                         refill=opts.get('refill'),queue=opts.get('queue'),lane=opts.get('lane'),
                         events=job['events'][:start],returns=[r for r in job['returns'] if r[0]<start])
     result = Recovery(span, phase, sum(budget.values()))

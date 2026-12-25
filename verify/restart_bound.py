@@ -19,7 +19,7 @@ def issue_slack(tags,read,forecast,feedback):
     return 0
 
 
-def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, fetch=None, tags=None, forecast=None, feedback=None):
+def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, fetch=None, tags=None, forecast=None, feedback=None, setup_port=None):
     """Clocks strictly after the last sampled X through V, both policies.
 
     Assume every partial sum spills, no forwarding and no concurrency credit.
@@ -54,6 +54,12 @@ def restart_bound(shape, masks, posted, ready, queue=None, *, descriptor=False, 
         validate(tags,descriptor,fetch)
         count,first,second = tags
         cost['tag_returns'] = count*max(first,second)+first+second+(count+2)*(gap(ack)-1)
+    if setup_port is not None:
+        from verify.setup_port import service_cost
+        service = service_cost(setup_port, tags, forecast)
+        count, first, second = tags
+        cost['descriptor'] = 2*service+1
+        cost['tag_returns'] = count*max(first,second)+first+second+(count+2)*(service-1)
     slack = issue_slack(tags,masks[0],forecast,feedback)
     if slack:
         cost['issue_hold'] = slack
@@ -111,7 +117,7 @@ def _carry(events, returns, spill, panel):
 
 
 def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None,
-                lane=None, events=(), returns=(), descriptor=False, fetch=None, overlap=False, tags=None, forecast=None, feedback=None):
+                lane=None, events=(), returns=(), descriptor=False, fetch=None, overlap=False, tags=None, forecast=None, feedback=None, setup_port=None):
     """Bound clocks from immediately after X through V, or from power-on.
 
     Provide only the audited prefix (including X), its spill receipts, the
@@ -196,8 +202,17 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
         if panel and not lane:
             end = max(end, drain(old_p, panel[2]))
 
+    if setup_port is not None and (overlap or not descriptor):
+        raise ValueError('shared setup requires drained descriptor mode')
     if descriptor:
-        if tags is not None:
+        if setup_port is not None:
+            from verify.setup_port import service_cost
+            # Charge every transfer separately. A pending contender either
+            # moves or another transfer does, so RR needs only one gap.
+            service = service_cost(setup_port, tags, forecast)
+            delay = sum(max(0, release-end) for release in outstanding.values())
+            end += (4+len(outstanding))*service + delay + sum(tags[1:])-2 + slack
+        elif tags is not None:
             # Only the count and release dates affect capacity. A response
             # on the issue edge can release credit for the following edge.
             pending = sorted(outstanding.values())

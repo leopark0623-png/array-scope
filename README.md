@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can a busy port delay recovery?
+
+Round robin never wastes an open slot with demand, yet it recovers in **21 clocks** where two fixed schedules take **17 and 18**. An extra read before reset occupies the last free tag. [Compare all 5,120 synthetic cases](docs/SETUP_PORT.md) or [step through three examples locally](duplex.html#setup).
+
+![Shared port replay showing both tags held across reset and stale replies at clocks 8 and 10](examples/setup.svg)
+
 ## Would a correct product catch a broken handshake?
 
 Two C++ builds publish **−16,256 at clock 16**. One deliberately switches the tag on a stalled request. [Step through the replay](duplex.html) from the extracted ZIP or [read the experiment](docs/DUPLEX.md). Run `make duplex-check` to reproduce the fault in a temporary build and catch it at clock 6.

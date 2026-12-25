@@ -428,7 +428,11 @@ The [phase-aware bound](DEADLINE.md) now uses outstanding response deadlines, ab
 
 [Request stability](DUPLEX.md) now covers both grant directions, including the operand loads. Keep the held-tag mutation at clock 6, reset cancellation at 2, the 13–14 versus 10–17 recovery ranges and the per-direction gap checks. The calendars are external inputs.
 
-Next, model a demand-driven shared port in C++ with a persistent round-robin pointer. Compare it with fixed alternating grants on identical jobs. Separate idle grants from stalls, test both contenders across reset and check that neither can starve under bounded service. Preserve the existing external-calendar mode.
+## Verified milestone — shared setup port
+
+[Descriptor arbitration](SETUP_PORT.md) now offers persistent round robin and two fixed phases in drained mode. Across 5,120 matched cases the peak recovery was 26 clocks for round robin and 29 for each fixed phase. Both fixed phases won on 71 inputs. Keep the reset-at-3 example, the direction fairness monitor and the external-grant replay in regression.
+
+Next, quantify the tradeoff between immediate issue and waiting for a reply under shared service. Search for a feedback setting that reduces stale reads without a large recovery penalty, including a single-tag baseline and held-out masks. Keep simultaneous spill arbitration out of the comparison until its service bound is explicit.
 
 ## Next experiment — hardware comparison and capture quality
 

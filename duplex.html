@@ -22,7 +22,7 @@ button{cursor:pointer;background:#14595d;color:white}input{accent-color:#11625f;
 small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bottom:22px}
 </style>
 <main>
-<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="docs/DUPLEX.md">Experiment notes</a></header>
+<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="#setup">Shared setup port ↓</a><a href="docs/DUPLEX.md">Experiment notes</a></header>
 <h1>Same result. Same clock. Different request.</h1>
 <p>Two C++ builds both publish −16,256 at clock 16. One deliberately changes a request while memory is busy. Compare the tag offered at clock 5 with the one accepted at 6.</p>
 <div class="scroll" id="chart" tabindex="0" aria-label="Request stability comparison"></div>
@@ -46,6 +46,21 @@ small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bo
 <button id="jump">Show the held request at 5</button>
 <p><code id="bits"></code></p>
 <small>Grants repeat from clock zero. Recovery starts after the second reset at 3. Both descriptor delays are one clock. The final scalar job reads two operands on the same read calendar.</small>
+</section>
+<section id="setup" class="panel">
+<h2>Can a busy port delay recovery?</h2>
+<p>Follow two descriptor reads through two resets. All three policies get the same service mask. Only one direction can use an open setup clock.</p>
+<label>Replay
+<select id="scenario">
+<option value="0">Extra read before reset</option>
+<option value="1">Sparse service</option>
+<option value="2">Both directions ready</option>
+</select></label>
+<div class="scroll" id="portPlot"></div>
+<label><span id="portLabel"></span><input type="range" min="0" step="1" id="portClock"></label>
+<div id="portDetail" aria-live="polite"></div>
+<p id="portNote"></p>
+<a href="docs/SETUP_PORT.md">Read the policy rules and 5,120-case comparison</a>
 </section>
 <footer><a href="adversary.html">Compare reply-only stalls</a> · Synthetic cycle model · no measured hardware timing</footer>
 </main>
@@ -123,4 +138,6 @@ el('choice').onchange=el('cursor').oninput=()=>draw(false);
 el('jump').onclick=()=>{el('mode').value='shared';el('gap').value='2';el('cursor').value='5';draw(true)};
 draw(true);
 </script>
+<script src="examples/setup-data.js"></script>
+<script src="examples/setup-view.js"></script>
 </html>

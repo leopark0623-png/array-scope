@@ -21,6 +21,32 @@ class TaggedFetch {
     std::string forecast;
     int feedback=0;
 
+    // Only descriptor edges use this optional half-duplex port. A soft
+    // reset discards the caller's offer but does not reset arbitration.
+    std::string service;
+    bool rotating=false, prefer_reply=false;
+    int closed=0, idle=0, missed=0, requests=0, replies=0, contests=0;
+
+    void arbitrate(int t, bool& send, bool& take) {
+        if (service[t%service.size()]=='0') {
+            send=take=false;
+            ++closed;
+            return;
+        }
+        const bool demand=send || take;
+        if (send && take) ++contests;
+        if (!rotating || (send && take)) {
+            if (prefer_reply) send=false;
+            else take=false;
+        }
+        if (!demand) ++idle;
+        else if (!send && !take) ++missed;
+        requests+=send;
+        replies+=take;
+        if (!rotating) prefer_reply=!prefer_reply;
+        else if (send || take) prefer_reply=send;
+    }
+
     // Use only programmed masks. Keep both nominal return dates even
     // when the second word can arrive first. Actual spills may steal grants.
     int second_offer(int issued, const std::string& read, const std::string& ack) const {
@@ -63,6 +89,22 @@ public:
         delay={first,second};
     }
 
+    void share(const std::string& policy, const std::string& mask) {
+        if ((policy!="rr" && policy!="fixed-r" && policy!="fixed-p") ||
+            mask.size()>32 || mask.find('1')==mask.npos || mask.find_first_not_of("01")!=mask.npos)
+            throw std::invalid_argument("expected --setup-port rr|fixed-r|fixed-p mask");
+        rotating=policy=="rr";
+        prefer_reply=policy=="fixed-p";
+        service=mask;
+    }
+
+    void report() const {
+        if (!service.empty())
+            std::cout << ",\"setup_port\":{\"closed\":" << closed << ",\"idle\":" << idle
+                      << ",\"missed\":" << missed << ",\"requests\":" << requests
+                      << ",\"replies\":" << replies << ",\"contests\":" << contests << '}';
+    }
+
     template<class Timer>
     std::array<int,4> load(Timer& clk, const std::array<int,4>& record) {
         std::array<int,4> shadow{};
@@ -75,10 +117,14 @@ public:
                 for (int i=0;i<capacity;++i)
                     if (slots[i].owner<0) { offered=i; break; }
             }
-            const bool send=offered>=0 && clk.read[t%clk.read.size()]=='1';
+            bool send=offered>=0;
             const int tag=candidate(t);
             const Slot response=tag<0 ? Slot{} : slots[tag];
-            const bool take=tag>=0 && clk.port.posted.descriptor_grant(t);
+            bool take=tag>=0;
+            if (service.empty()) {
+                send=send && clk.read[t%clk.read.size()]=='1';
+                take=take && clk.port.posted.descriptor_grant(t);
+            } else arbitrate(t,send,take);
             if (clk.trace) {
                 std::cout << (t?",[":"[") << "\"G\"," << owner << ','
                           << (offered<0?-1:8*next) << ',' << offered << ',' << send
