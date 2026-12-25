@@ -64,7 +64,7 @@ struct Clock {
     }
 
     void tick() {
-        if (resetting()) port.posted.cancel();
+        if (resetting()) port.posted.cancel(cycle);
         else port.tick(cycle);
         ++cycle;
     }
@@ -261,6 +261,11 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
 } // namespace
 
 int main(int argc, char** argv) try {
+    const std::string last=argc>=2 ? argv[argc-1] : "";
+    auto observe=Posted::Probe::off;
+    if (last=="--observe") observe=Posted::Probe::full;
+    if (last=="--observe-reset") observe=Posted::Probe::reset;
+    if (observe!=Posted::Probe::off) --argc;
     TaggedFetch bank;
     const bool setup_port=argc>=4 && std::string(argv[argc-3])=="--setup-port";
     if (setup_port) {
@@ -351,7 +356,7 @@ int main(int argc, char** argv) try {
         buffer.validate_jobs(clk.resets.size()+1);
         clk.port.posted=std::move(buffer);
     }
-    clk.port.posted.capture(clk.trace);
+    clk.port.posted.capture(clk.trace,observe);
     if (delayed) clk.port.configure(argv[options+1],argv[options+2],argv[options+3]);
     // Validate even records whose reset edge may occur after publication.
     struct Layout { int depth, kept, scratch; };

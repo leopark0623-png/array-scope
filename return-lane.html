@@ -39,8 +39,8 @@ small,.key{font-size:14px;color:#425e65}
 main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px repeat(9,minmax(0,1fr));gap:2px;font-size:11px;line-height:30px}
 #scope{padding:8px 4px}.bar{grid-template-columns:1fr auto;gap:3px}.bar i{grid-area:2/1/3/3;height:10px}
 }
-#widePlot,#orderPlot,#reusePlot,#turnPlot,#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
-#widePlot svg,#orderPlot svg,#reusePlot svg,#turnPlot svg,#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
+#diagPlot,#widePlot,#orderPlot,#reusePlot,#turnPlot,#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
+#diagPlot svg,#widePlot svg,#orderPlot svg,#reusePlot svg,#turnPlot svg,#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
 #release button:disabled{cursor:default;opacity:.55;background:white}
 </style></head><body><main>
 <header>ARRAYSCOPE / BUS LAB <a href="docs/RETURN_LANE.md">Model &amp; tests</a></header>
@@ -140,6 +140,19 @@ main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px re
 <p id="wideInfo" aria-live="polite"></p>
 <a href="docs/WIDE.md">Reproduce both outcomes and compare the full sweeps</a>
 </section>
+<section id="diagnose">
+<h2>Can the trace tell two faults apart?</h2>
+<p>Captures A and B have the same requests, returns and output. Try the saved writer ID, then the single bit sampled on reset. Each choice filters the same set of possible causes.</p>
+<div class="tools">
+<label>Capture <select id="diagCase"><option value="reset">A</option><option value="drop">B</option><option value="good">Control</option></select></label>
+<label>Extra evidence <select id="diagMode"><option value="bus">None</option><option value="slot">Saved writer</option><option value="reset">One reset bit</option><option value="both">All probes</option></select></label>
+<button id="diagSwap">Compare A and B</button>
+</div>
+<div id="diagPlot" tabindex="0" aria-label="Clock observations and compatible causes"></div>
+<p id="diagInfo" aria-live="polite"></p>
+<small>Offline replay of synthetic captures. Only a missed wait clear or a dropped upgrade is considered, one at a time.</small>
+<p><a href="docs/DIAGNOSE.md">Run the analyzer on a JSON capture</a></p>
+</section>
 <a href="README.md">ArrayScope documentation</a>
 <script src="examples/return_lane.js"></script>
 <script>
@@ -197,4 +210,4 @@ replay();plot();
 <script src="examples/turns-view.js"></script><script src="examples/clean_pair.js"></script>
 <script src="examples/clean_pair-view.js"></script><script src="examples/tail_order.js"></script>
 <script src="examples/tail_order-view.js"></script><script src="examples/wide.js"></script>
-<script src="examples/wide-view.js"></script></body></html>
+<script src="examples/wide-view.js"></script><script src="examples/diagnose.js"></script><script src="examples/diagnose-view.js"></script></body></html>

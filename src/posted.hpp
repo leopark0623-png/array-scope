@@ -7,6 +7,9 @@ namespace arrayscope {
 // Stores release the merge registers on grant. One response lane serves
 // both reads and writes in due-time order, with issue order breaking ties.
 class Posted {
+public:
+    enum class Probe { off, reset, full };
+private:
     struct Entry {
         int due, id, pos, lanes;
         bool store, stale;
@@ -25,6 +28,13 @@ class Posted {
     std::optional<Entry> resident;
     std::vector<Entry> pending;
     std::vector<Receipt> receipts;
+    Probe observe=Probe::off;
+    std::vector<std::array<int,3>> probes;
+
+    // Sample after reset or live write retirement, before any new allocation.
+    void sample(int t) {
+        if (observe==Probe::full) probes.push_back({t,int(waiting_read),resident ? resident->id : -1});
+    }
     // The external partial-sum address space is separate from tile scratch.
     static constexpr int bank_words=256;
     std::vector<int> memory;
@@ -130,10 +140,15 @@ public:
                (it==pending.end() || it->due>t);
     }
 
-    void capture(bool value) { trace=value; }
+    void capture(bool value, Probe enable_probes=Probe::off) {
+        if (enable_probes!=Probe::off && !(value && guard_read))
+            throw std::invalid_argument("observation requires a traced guarded run");
+        trace=value;
+        observe=enable_probes;
+    }
     int bytes() const { return 8*cfg.slots; }
 
-    void cancel() {
+    void cancel(int t) {
         cursor=0;
         waiting_read=false;
         // Old writes still retire to their captured physical addresses.
@@ -143,6 +158,8 @@ public:
         if (rotate) priority=Owner::panel;
         resident.reset();
         for (auto& e:pending) e.stale=true;
+        if (observe==Probe::reset) probes.push_back({t,int(waiting_read),-1});
+        else sample(t);
     }
 
     void tick(int t) {
@@ -159,6 +176,7 @@ public:
                                && !(guard_read && waiting_read);
             if (retain && !it->stale && !it->forwarded && (!keep_first || !resident || upgrade))
                 resident=*it;
+            if (!it->stale) sample(t);
         } else if (!it->stale) {
             waiting_read=false;
             response=it->data;
@@ -237,6 +255,18 @@ public:
     }
 
     void report() const {
+        if (observe!=Probe::off) {
+            std::cout << ",\"probes\":[";
+            bool first=true;
+            for (const auto& p:probes) {
+                if (!first) std::cout << ',';
+                first=false;
+                std::cout << '[' << p[0] << ',' << p[1];
+                if (observe==Probe::full) std::cout << ',' << p[2];
+                std::cout << ']';
+            }
+            std::cout << ']';
+        }
         if (priority!=Owner::idle) {
             std::cout << ",\"contests\":" << contests << ",\"lane\":[";
             bool first=true;

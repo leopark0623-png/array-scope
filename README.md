@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can two different faults leave the same trace?
+
+Two faulty builds agree on every ordinary trace field for all 197 clocks. A saved writer ID reveals the first wrong replacement, but both causes still fit. One bit at reset separates them. [Compare the captures](return-lane.html#diagnose), [view the three key clocks](examples/diagnose.svg) or [run the JSON checker](docs/DIAGNOSE.md).
+
 ## Should an eight-byte pair evict a four-byte word?
 
 The same swap at clock 63 saves eight clocks in one multiply and costs twelve in another. A read guard separates these examples, but sometimes delays larger products. [Compare both decisions](return-lane.html#wide), [see the trace](examples/wide.svg) or [reproduce the sweep and a false speedup after reset](docs/WIDE.md).

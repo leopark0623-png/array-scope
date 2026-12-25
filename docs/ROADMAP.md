@@ -476,7 +476,11 @@ The [timing experiment](TAIL_ORDER.md) holds delays fixed by logical operation a
 
 [Two new rules](WIDE.md) compare payload width and optionally protect a tail during a blocking reload. The [viewer](../return-lane.html#wide) shows opposite outcomes at clock 63. A reset mutation produces the correct matrix ten clocks early and fails both timing checks at clock 141.
 
-Next, make the reset witness easy to diagnose from an external trace. Identify the first invalid decision even when the output agrees, distinguish it from the first visible divergence, and test truncated and ambiguous captures. Keep the read guard optional because its serial-delay results regress on mixed shapes.
+## Verified milestone — distinguishing two faults
+
+The [capture checker](DIAGNOSE.md) distinguishes a missed wait clear from a dropped upgrade using one reset bit. Without it the two 197-clock captures are identical. The [inspector](../return-lane.html#diagnose) separates first internal evidence from first source divergence. The read guard remains optional because its serial-delay results regress on mixed shapes.
+
+Next, test how far this diagnosis transfers to job replacement. Check cancelled reads across a dimension change and repeated resets, including masked failures. Require a complete publication record before interpreting a capture. Keep external RTL comparison as the priority when a simulator is available.
 
 ## Next experiment — hardware comparison and capture quality
 

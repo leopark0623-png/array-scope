@@ -1,4 +1,5 @@
 """Check that a missed reset is detected even when the result looks faster."""
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import shlex
@@ -10,17 +11,17 @@ from wide import ROOT, LogicalDelays, explain, workload
 from verify.split_k import compare, expected, run
 
 
-def mutation():
+def witness():
     args = workload(5,5)
     mask = '00001'
     delays = LogicalDelays((12,5,1,21,16,14,11))
     opts = dict(refill='dual',queue=(6,(1,),mask),lane='rr',reset=65,
                 posted=('guarded',10,delays,mask))
-    reference = expected(*args,**opts)
-    good = run(*args,**opts)
-    compare(good,reference)
-    if (129,8,'upgrade',7) not in explain(good,'guarded',10)[1]:
-        raise ValueError('missing replacement')
+    return args,opts
+
+
+@contextmanager
+def mutant(fault):
     with TemporaryDirectory() as folder:
         src = Path(folder)/'src'
         src.mkdir()
@@ -30,13 +31,34 @@ def mutation():
         header = src/'posted.hpp'
         text = header.read_text()
         site = 'cursor=0;\n        waiting_read=false;'
+        change = 'cursor=0;'
+        if fault=='drop':
+            site = 'const bool upgrade=prefer_wide'
+            change = 'const bool upgrade=t!=129 && prefer_wide'
+        elif fault!='reset':
+            raise ValueError('unknown injection')
         if text.count(site)!=1:
-            raise ValueError('update reset mutation')
-        header.write_text(text.replace(site,'cursor=0;'))
-        binary = src/'stale-wait'
+            raise ValueError('update mutation')
+        header.write_text(text.replace(site,change))
+        binary = src/fault
         subprocess.run([*shlex.split(os.environ.get('CXX','c++')),'-std=c++17',
                         '-DARRAYSCOPE_RESIDUE22',src/'split_k.cpp','-o',binary],check=True)
-        bad = run(*args,binary=binary,**opts)
+        yield binary
+
+
+def inject(fault,*args,**opts):
+    with mutant(fault) as binary:
+        return run(*args,binary=binary,**opts)
+
+
+def mutation():
+    args,opts = witness()
+    reference = expected(*args,**opts)
+    good = run(*args,**opts)
+    compare(good,reference)
+    if (129,8,'upgrade',7) not in explain(good,'guarded',10)[1]:
+        raise ValueError('missing replacement')
+    bad = inject('reset',*args,**opts)
     if good['c']!=bad['c'] or (good['cycles'],bad['cycles'])!=(207,197):
         raise ValueError('reset witness changed')
     print('Same output',good['c'],'with',good['cycles'],'correct clocks and',bad['cycles'],'faulty clocks')
