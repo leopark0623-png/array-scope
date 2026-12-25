@@ -4,6 +4,10 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a faster reply delay recovery?
+
+An early reply frees a tag just in time for a read that the next reset cancels. The worst recovery takes **15 clocks** even though delaying each reply predicts **13**. [Inspect both traces](adversary.html) or [reproduce the search](docs/ADVERSARY.md) with `make adversary-check`. A greedy delay test underestimated the worst case in 148 of 1,280 synthetic scenarios with eager issue.
+
 ## Can a 28-clock deadline survive a phase shift?
 
 A return grant every eight clocks can yield **28 or 32 recovery clocks**. Losing one grant pushes the same example to **36**. [Change the grants locally](forecast.html) or [derive the worst case](docs/FORECAST.md). Run `make forecast-check` to compare a fixed forecast against a controller that sees only past transfers and elapsed time.

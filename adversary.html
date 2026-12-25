@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Two resets, two tags</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#14283f;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:28px 18px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:14px}
+a{color:#115f69}h1{font-size:clamp(25px,4vw,38px);line-height:1.15;letter-spacing:-.03em;margin-bottom:10px}
+p{max-width:82ch;margin:10px 0 18px}.controls,.buttons{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+label{font-size:14px;font-weight:650;display:grid;gap:6px}select,button{background:white;color:inherit;border:1px solid #8e9cac;padding:9px;border-radius:6px;font-size:15px}
+button{cursor:pointer;background:#124e60;color:white}button:disabled{background:#586574;cursor:default}
+section{background:white;padding:10px;border-radius:12px;border:1px solid #d7dfe6;margin:18px 0}
+#plot{overflow:auto}svg{display:block;min-width:840px;width:100%;height:auto}
+#insight{font-size:18px;font-weight:650}#details{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+article{padding:12px;background:#f1f5f8;border-radius:6px;font-size:15px;overflow-wrap:anywhere}code{color:#144969}
+input{width:100%;accent-color:#126059;margin:10px 0 15px}small{display:block;margin:12px 0;color:#44576a}
+@media(max-width:670px){#details{grid-template-columns:1fr}main{padding:16px 10px}}
+</style>
+<main>
+<header><span>ArrayScope &nbsp; / &nbsp; Memory timing</span><a href="docs/ADVERSARY.md">Experiment notes</a></header>
+<h1>Can an earlier reply delay recovery?</h1>
+<p>Two reads share two tags. Reset cancels a job, but its requests keep their tags until the replies arrive. Compare a port that always waits as long as it can with another legal sequence of grants.</p>
+<div class="controls">
+<label>Reset scenario<select id="fixture">
+<option value="0">Extra read before reset</option><option value="1">Five-clock error</option>
+<option value="2">Feedback helps</option><option value="3">Feedback hurts</option>
+<option value="4">Consecutive resets</option></select></label>
+<label>Issue policy<select id="policy"><option value="0">Eager</option><option value="2">Feedback · 2</option><option value="3">Feedback · 3</option><option value="4">Feedback · 4</option><option value="5">Feedback · 5</option></select></label>
+<label>Compare recovery<select id="finish"></select></label>
+<button id="miss">First miss</button><button id="worst">Worst</button>
+</div>
+<p id="insight" aria-live="polite"></p>
+<section>
+<div id="plot" tabindex="0" aria-label="Timing chart, scroll horizontally on narrow screens"></div>
+<label>Inspect clock <output id="clock"></output><input type="range" id="slider" min="0" value="3"></label>
+<div id="details" aria-live="polite"></div>
+</section>
+<p><strong>Try clock 3 in the first scenario.</strong> With eager issue, an early return frees tag 0 for word B just before reset. Move to clock 5 to see which run can issue the next job.</p>
+<small>Each grant string begins at clock 0 and ends on the last reply. G is the maximum distance between grants. The chart stops tracking grants after the last reply. A reset consumes a clock even when service is available. Feedback allows B after a reply or a timeout measured from the issue of A. The chart shows one verified trace per attainable recovery time. After activation, A and B denote operand loads, T a mesh step, M a partial-sum merge and C an output write.</small>
+<small>Offline C++ model traces · synthetic scalar replacement · all other ports ready · no hardware measurements</small>
+</main>
+<script src="examples/adversary-data.js"></script>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const publish=row=>row[0].length+6;
+function edge(row,t,x,y){
+  const [bits,issues,replies]=row;
+  const send=issues.find(i=>i[0]===t), take=replies.find(i=>i[0]===t);
+  const live=issues.filter(i=>i[0]<t && !replies.some(r=>r[1]===i[1] && r[0]>i[0] && r[0]<t));
+  const job=Number(t>x)+Number(t>y);
+  const label=i=>'AB'[i[3]]+i[2];
+  const reset=t===x || t===y;
+  const received=take && live.find(i=>i[1]===take[1]);
+  const op=reset?'X':t<bits.length?'':'IABTMCV'[t-bits.length]||'';
+  return {grant:bits[t]||'',issue:send?label(send):op,
+          reply:take?label(received):'',stale:!!take && received[2]!==job,
+          tags:[0,1].map(k=>live.find(i=>i[1]===k)).map(i=>i?label(i):'free')};
+}
+function chart(params,rows,focus){
+  const [a,b,x,y,g]=params, end=Math.max(...rows.map(publish)), dx=802/(end+1);
+  const mid=t=>133+dx*(t+.5);
+  let s='<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two clock traces showing grants, issues and replies" viewBox="0 0 960 470" width="960" height="470" font-family="DejaVu Sans, sans-serif">';
+  function box(left,top,w,h,color,r=4){
+    s+='<rect x="'+left+'" y="'+top+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+color+'"/>';
+  }
+  function text(x,y,str,size=14,color='#183144',weight=500,align='start'){
+    s+='<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+color+'" font-weight="'+weight+'" text-anchor="'+align+'">'+str+'</text>';
+  }
+  box(0,0,960,470,'white');
+  text(22,32,'Two resets, two tags',23,'#14283f',700);
+  text(935,31,'A +'+a+'   /   B +'+b+'   ·   Resets '+x+' and '+y+'   ·   Grant gap ≤ '+g,16,'#31576a',600,'end');
+  rows.forEach((row,k)=>{
+    const top=64+175*k;
+    text(22,top,(k?'Search witness':'Greedy service')+'   ·   '+(publish(row)-y)+' clocks after reset',17,'#104f5c',700);
+    text(935,top,'Publish at '+publish(row),16,'#183144',600,'end');
+    ['Clock','Grant','Issue / op','Reply'].forEach((v,i)=>text(22,top+30+i*31,v));
+    for(let t=0;t<=publish(row);t++){
+      const d=edge(row,t,x,y);
+      if(t===focus) box(mid(t)-dx/2,top+10,dx,126,'#ffdc84');
+      text(mid(t),top+30,t,13,'#183144',600,'middle');
+      [d.grant,d.issue,d.reply].forEach((val,i)=>{
+        const color=!val?'#f1f4f7':i===0?(val==='1'?'#d3e9e7':'#f4d5ce'):
+          val==='X'?'#9f364b':val==='V'?'#19314b':i===2?(d.stale?'#a24d0d':'#00695e'):
+          val.length===2?'#275c93':'#536476';
+        box(mid(t)-dx/2+1.5,top+41+i*31,dx-3,25,color);
+        text(mid(t),top+59+i*31,val,13,i===0?'#14283f':'white',700,'middle');
+      });
+    }
+  });
+  text(22,409,'A1 = word A of job 1  ·  X = reset  ·  I = activation  ·  V = publication  ·  0 = no grant',15);
+  text(22,440,'Cancelled reply',15,'#98450b',700);
+  text(192,440,'Current reply',15,'#00695e',700);
+  text(355,440,'Request',15,'#275c93',700);
+  text(935,440,'ArrayScope   /   synthetic model',14,'#455b6d',500,'end');
+  return s+'</svg>';
+}
+function update(refresh){
+  const [params,policies]=samples[+get('fixture').value], [,,x,y]=params;
+  const [greedy,list]=policies[get('policy').value];
+  const miss=list.findIndex(r=>publish(r)>publish(greedy));
+  if(refresh){
+    get('finish').innerHTML=list.map((r,i)=>'<option value="'+i+'">'+(publish(r)-y)+' clocks</option>').join('');
+    get('finish').value=String(list.length-1);
+    get('miss').disabled=miss<0;
+    get('miss').onclick=()=>{get('finish').value=String(miss);update(false)};
+    get('worst').onclick=()=>{get('finish').value=String(list.length-1);update(false)};
+  }
+  const rows=[greedy,list[+get('finish').value]], slider=get('slider');
+  const end=Math.max(...rows.map(publish));
+  slider.max=end;
+  const t=Math.min(end,+slider.value);
+  get('clock').textContent=t+' of '+end+' · tag ownership before the edge';
+  get('insight').textContent='Greedy predicts '+(publish(greedy)-y)+' clocks. The exact worst case is '+(publish(list.at(-1))-y)+' clocks. Eager peaks at '+(publish(policies[0][1].at(-1))-y)+' clocks.';
+  get('plot').innerHTML=chart(params,rows,t);
+  get('details').innerHTML=rows.map((r,k)=>{
+    const d=edge(r,t,x,y);
+    const status=t>publish(r)?'Published':('Tag 0 = '+d.tags[0]+' · Tag 1 = '+d.tags[1]);
+    return '<article><strong>'+(k?'Search witness':'Greedy service')+'</strong><br>'+status+'<br>Issue / op '+(d.issue||'–')+' · Reply '+(d.reply||'–')+(d.stale?' (discarded)':'')+'<br>Grants <code>'+r[0]+'</code></article>';
+  }).join('');
+}
+get('fixture').onchange=get('policy').onchange=()=>update(true);
+get('finish').onchange=get('slider').oninput=()=>update(false);
+update(true);
+</script>
+</html>

@@ -424,7 +424,9 @@ The [phase-aware bound](DEADLINE.md) now uses outstanding response deadlines, ab
 
 [Return timing](FORECAST.md) separates the actual grant trace from a forecast. Preserve the missed grant at 15, the reset-at-4 penalty and the three-receipt bound. The exact result covers one scalar recovery.
 
-Next, test whether serving every reply as late as possible is still worst with different word delays and a second reset. Use an independent state search with an explicit gap counter, reconstruct a shortest failing trace and check it against the executable. Keep activation fenced until all tags retire.
+[Two-reset search](ADVERSARY.md) finds legal grant sequences that exceed the greedy estimate by up to five clocks. Preserve the first miss at publication 18, the activation fence, the rare equal-delay tail and the timeout tradeoff. The request port is always ready in this search.
+
+Next, allow request backpressure as well as response stalls. Keep the offered tag stable across a stall, including when another tag retires. Check reset on a held offer against independent short traces before extending the bound. Compare a shared grant budget with independent read and reply guarantees.
 
 ## Next experiment — hardware comparison and capture quality
 
