@@ -113,7 +113,7 @@ class Calendar:
                 t += self.phase[t % len(self.phase)]
             if t >= end:
                 break
-            _, tag, issued, op, pos, x, y = heappop(self.due)
+            _, tag, issued, op, pos, x, y, width = heappop(self.due)
             self.lane = t+1
             if self.arbitration=='rr-all':
                 self.last_turn = (t,0)
@@ -125,13 +125,18 @@ class Calendar:
                 del self.stores[pos]
                 empty = not self.saved or self.cancelled(self.saved[1],t)
                 admit = self.policy == 'retain' or (self.policy in ('first','unused') and empty)
+                if self.policy in ('wide','guarded'):
+                    # Inspect the live calendar after retirement and before issue.
+                    blocked = self.policy == 'guarded' and any(
+                        r[3]=='R' and not self.cancelled(r[2],t) for r in self.due)
+                    admit = empty or (width > self.saved[2] and not blocked)
                 if admit and not old and issued not in self.used_writes:
-                    self.saved = (pos,t)
+                    self.saved = (pos,t,width)
                 self.used_writes.discard(issued)
             self.completed.add(tag)
 
     def source(self, pos, now):
-        if self.policy in ('forward','retain','first','unused'):
+        if self.policy in ('forward','retain','first','unused','wide','guarded'):
             if pos in self.stores and not self.cancelled(self.stores[pos],now):
                 return 'Y'
             if self.saved and self.saved[0] == pos and not self.cancelled(self.saved[1],now):
@@ -139,9 +144,9 @@ class Calendar:
         return None
 
     def consume(self, source, pos):
-        if source == 'K' and self.policy in ('first','unused'):
+        if source == 'K' and self.policy in ('first','unused','wide','guarded'):
             self.saved = None
-        if source == 'Y' and self.policy == 'unused':
+        if source == 'Y' and self.policy in ('unused','wide','guarded'):
             self.used_writes.add(self.stores[pos])
 
     def reason(self, op, pos, now):
@@ -153,12 +158,12 @@ class Calendar:
             return 3 if conflict else 0
         return 2 if pos in self.stores else 0
 
-    def grant(self, t, op, pos, x, y, rank=None):
+    def grant(self, t, op, pos, x, y, rank=None, width=8):
         self.before(t+1)
         tag = self.count
         self.count += 1
         due = t + spill_delay(self.latencies,tag,bisect_left(self.edges,t),op,rank)
-        heappush(self.due, (due, tag, t, op, pos, x, y))
+        heappush(self.due, (due, tag, t, op, pos, x, y, width))
         if op == 'W':
             self.stores[pos] = t
         if len(self.due) == self.slots or (op == 'W' and self.saved and self.saved[0] == pos):

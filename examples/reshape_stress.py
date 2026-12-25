@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from examples.reshape import BINARY, checked_bounds
 
 
-def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, all_turns=False, reuse=False, logical=False):
+def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, all_turns=False, reuse=False, logical=False, wide=False):
     stale_fetch = conflicts = 0
     loaded = aborted = activated = 0
     rng = Random(seed)
@@ -23,9 +23,13 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
             return [[rng.randint(-128,127) for _ in range(cols)] for _ in range(rows)]
         return (matrix(m,k),matrix(k,n)),d
 
-    if reuse:
+    if reuse or wide:
         from verify.clean_pair import POLICIES, explain
-    policies = POLICIES if reuse else ('address','global','forward','retain')
+        policies = POLICIES if reuse else ()
+        if wide:
+            policies += ('wide','guarded')
+    else:
+        policies = ('address','global','forward','retain')
     for case in range(256):
         jobs,depths = zip(*(workload() for _ in range(5)))
         masks = tuple('0'*rng.randrange(4)+'1'+'0'*rng.randrange(3) for _ in range(5))
@@ -54,7 +58,7 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
                             queue=queue,refill=refill,replace=(mode,masks[4],jobs[1:],depths[1:]))
                 try:
                     j,result = checked_bounds(args,opts,binary)
-                    if reuse:
+                    if reuse or wide:
                         explain(j,policy,s)
                 except Exception:
                     print('seed, case, arguments, options',seed,case,args,opts)
@@ -102,4 +106,5 @@ if __name__=='__main__':
     parser.add_argument('--all-turns',action='store_true',help='use rr-all in every queued case')
     parser.add_argument('--reuse',action='store_true',help='compare all three retention rules and audit writer identity')
     parser.add_argument('--logical',action='store_true',help='advance spill phase on a local hit and rewind at reset')
+    parser.add_argument('--wide',action='store_true',help='exercise both width-aware rules')
     stress(**vars(parser.parse_args()))

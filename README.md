@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Should an eight-byte pair evict a four-byte word?
+
+The same swap at clock 63 saves eight clocks in one multiply and costs twelve in another. A read guard separates these examples, but sometimes delays larger products. [Compare both decisions](return-lane.html#wide), [see the trace](examples/wide.svg) or [reproduce the sweep and a false speedup after reset](docs/WIDE.md).
+
 ## Does a skipped read change the next delay?
 
 With alternating delays of 1 and 11 clocks, keeping the latest completed pair takes 61 clocks versus 72 for the first unused pair. Fixing delays to logical operations changes the comparison to 83 versus 72. [Inspect both traces](return-lane.html#order), [see the tail case](examples/tail_order.svg) or [reproduce 1,200 comparisons](docs/TAIL_ORDER.md).

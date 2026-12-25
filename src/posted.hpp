@@ -19,7 +19,8 @@ class Posted {
     };
 
     QueueConfig cfg;
-    bool by_address=false, bypass=false, retain=false, keep_first=false, skip_used=false, trace=false;
+    bool by_address=false, bypass=false, retain=false, keep_first=false, skip_used=false, prefer_wide=false, trace=false;
+    bool guard_read=false, waiting_read=false;
     // A clean copy uses one of the unoccupied slots. It never delays allocation.
     std::optional<Entry> resident;
     std::vector<Entry> pending;
@@ -65,8 +66,8 @@ class Posted {
 public:
     void configure(std::string policy, const char* slots, const char* delays,
                    const char* ready) {
-        if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain" && policy!="first" && policy!="unused" && policy!="alternate")
-            throw std::invalid_argument("expected address, global, forward, retain, first, unused or alternate");
+        if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain" && policy!="first" && policy!="unused" && policy!="wide" && policy!="guarded" && policy!="alternate")
+            throw std::invalid_argument("expected address, global, forward, retain, first, unused, wide, guarded or alternate");
         // Each job owns one write/read delay pair, including skipped jobs.
         const std::string list(delays);
         by_job=list.rfind("jobs:",0)==0;
@@ -74,7 +75,9 @@ public:
         cfg.parse(slots,list.substr(by_job ? 5 : logical ? 8 : 0),ready);
         memory.resize(policy=="alternate" ? 2*bank_words : bank_words);
         by_address=policy!="global";
-        skip_used=policy=="unused";
+        guard_read=policy=="guarded";
+        prefer_wide=guard_read || policy=="wide";
+        skip_used=prefer_wide || policy=="unused";
         keep_first=skip_used || policy=="first";
         retain=keep_first || policy=="retain";
         bypass=retain || policy=="forward";
@@ -132,6 +135,7 @@ public:
 
     void cancel() {
         cursor=0;
+        waiting_read=false;
         // Old writes still retire to their captured physical addresses.
         // A second reset may wrap before retirement, so keep the store fence.
         if (memory.size()==2*bank_words) bank_offset ^= bank_words;
@@ -150,8 +154,13 @@ public:
         if (rotate_all) priority=Owner::panel;
         if (it->store) {
             std::copy_n(it->data.begin(),it->lanes,memory.begin()+it->pos);
-            if (retain && !it->stale && !it->forwarded && (!keep_first || !resident)) resident=*it;
+            // A full pair can displace a clipped tail. Ties keep the older copy.
+            const bool upgrade=prefer_wide && resident && it->lanes>resident->lanes
+                               && !(guard_read && waiting_read);
+            if (retain && !it->stale && !it->forwarded && (!keep_first || !resident || upgrade))
+                resident=*it;
         } else if (!it->stale) {
+            waiting_read=false;
             response=it->data;
             last_read=it->id;
         }
@@ -205,6 +214,8 @@ public:
             throw std::logic_error("spill storage exceeded");
         peak=std::max(peak,int(pending.size()));
         if (store) return;
+        // One blocking read at a time. Same-edge retirement precedes issue.
+        waiting_read=true;
         do {
             clk.check_reset();
             // J identifies the read being awaited. Its data is on the return lane.

@@ -39,8 +39,8 @@ small,.key{font-size:14px;color:#425e65}
 main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px repeat(9,minmax(0,1fr));gap:2px;font-size:11px;line-height:30px}
 #scope{padding:8px 4px}.bar{grid-template-columns:1fr auto;gap:3px}.bar i{grid-area:2/1/3/3;height:10px}
 }
-#orderPlot,#reusePlot,#turnPlot,#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
-#orderPlot svg,#reusePlot svg,#turnPlot svg,#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
+#widePlot,#orderPlot,#reusePlot,#turnPlot,#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
+#widePlot svg,#orderPlot svg,#reusePlot svg,#turnPlot svg,#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
 #release button:disabled{cursor:default;opacity:.55;background:white}
 </style></head><body><main>
 <header>ARRAYSCOPE / BUS LAB <a href="docs/RETURN_LANE.md">Model &amp; tests</a></header>
@@ -126,6 +126,20 @@ main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px re
 <p id="orderInfo" aria-live="polite"></p>
 <a href="docs/TAIL_ORDER.md">Trace the counterexamples and reproduce the comparison</a>
 </section>
+<section id="wide">
+<h2>Should a full pair evict the last word?</h2>
+<p>Three rules share one spare slot. <b>Unused</b> keeps the first unconsumed result. <b>Wide</b> lets an eight-byte pair replace a four-byte word. <b>Guarded</b> pauses that swap while a reload is pending.</p>
+<div class="tools">
+<label>Case <select id="wideCase"></select></label>
+<label>Delays <select id="wideMode"><option value="0">Logical</option><option value="1">Serial</option></select></label>
+<button id="wideSwap">Swap at 63</button><button id="wideWait">Hold at 63</button>
+</div>
+<div id="widePlot" tabindex="0" aria-label="Partial-sum sources, clocks and reload bytes"></div>
+<div class="tools"><label for="wideUse">Inspect merge</label>
+<input id="wideUse" type="range" min="1" max="6" value="3"></div>
+<p id="wideInfo" aria-live="polite"></p>
+<a href="docs/WIDE.md">Reproduce both outcomes and compare the full sweeps</a>
+</section>
 <a href="README.md">ArrayScope documentation</a>
 <script src="examples/return_lane.js"></script>
 <script>
@@ -182,4 +196,5 @@ replay();plot();
 <script src="examples/lane-reset-view.js"></script><script src="examples/turns.js"></script>
 <script src="examples/turns-view.js"></script><script src="examples/clean_pair.js"></script>
 <script src="examples/clean_pair-view.js"></script><script src="examples/tail_order.js"></script>
-<script src="examples/tail_order-view.js"></script></body></html>
+<script src="examples/tail_order-view.js"></script><script src="examples/wide.js"></script>
+<script src="examples/wide-view.js"></script></body></html>

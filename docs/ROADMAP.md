@@ -472,7 +472,11 @@ The [writer audit](CLEAN_PAIR.md) reconstructs retention and eviction at each me
 
 The [timing experiment](TAIL_ORDER.md) holds delays fixed by logical operation across local hits. It isolates a response-order reversal at fixed completion clocks and a 4-byte tail that costs two full reloads. The [viewer](../return-lane.html#order) shows the assigned delay for each accepted transaction.
 
-Next, compare width-aware admission against the same three policies with one spare slot. Test whether favoring full pairs helps when the tail arrives first, then look for regressions on small outputs and on the reset boundary. Preserve both delay rules and report any extra metadata.
+## Verified milestone — width-aware replacement
+
+[Two new rules](WIDE.md) compare payload width and optionally protect a tail during a blocking reload. The [viewer](../return-lane.html#wide) shows opposite outcomes at clock 63. A reset mutation produces the correct matrix ten clocks early and fails both timing checks at clock 141.
+
+Next, make the reset witness easy to diagnose from an external trace. Identify the first invalid decision even when the output agrees, distinguish it from the first visible divergence, and test truncated and ambiguous captures. Keep the read guard optional because its serial-delay results regress on mixed shapes.
 
 ## Next experiment — hardware comparison and capture quality
 

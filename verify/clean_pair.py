@@ -3,6 +3,7 @@ from typing import NamedTuple
 from verify.recovery_history import history
 
 POLICIES = ('retain', 'first', 'unused')
+WIDTH_POLICIES = (*POLICIES, 'wide', 'guarded')
 
 
 class Access(NamedTuple):
@@ -27,7 +28,7 @@ def explain(job, policy, slots):
     Replay pre-edge uses, then completions, then new allocations. The model
     issues at most one request per clock. history checks payloads and epochs.
     """
-    if policy not in POLICIES or type(slots) is not int or not 1 <= slots <= 32:
+    if policy not in WIDTH_POLICIES or type(slots) is not int or not 1 <= slots <= 32:
         raise ValueError('invalid retention configuration')
     spans = history(job)
     issues = {start: tag for start,_,_,_,tag in spans}
@@ -38,6 +39,7 @@ def explain(job, policy, slots):
     uses, changes = [], []
     forwarded = set()
     resident = None
+    waiting = None
     busy = read_bytes = 0
 
     def record(tag, reason, other=-1):
@@ -51,12 +53,19 @@ def explain(job, policy, slots):
                 record(resident,'reset')
             resident = None
             latest.clear()
+            waiting = None
             continue
+        if (op=='J') != (waiting is not None) or (op=='J' and event[5]!=waiting):
+            raise ValueError(f'clock {t} incorrect blocking read')
+        if op in ('W','R','K','Y') and event[4] and event[3] not in (4,8):
+            raise ValueError(f'clock {t} invalid width')
         if op in ('R','K','Y') and event[4]:
             pos = event[2]
             tag = latest.get(pos)
             if tag is None:
                 raise ValueError(f'clock {t} missing writer')
+            if job['events'][starts[tag]][3]!=event[3]:
+                raise ValueError(f'clock {t} writer width mismatch')
             if ends[tag] >= t:
                 want,reason,since = 'Y','pending',starts[tag]
                 forwarded.add(tag)
@@ -76,14 +85,22 @@ def explain(job, policy, slots):
         if t in receipts:
             tag,kind,pos,old = receipts[t]
             busy -= 1
+            if tag == waiting:
+                waiting = None
             if kind == 'W' and not old:
-                if policy == 'unused' and tag in forwarded:
+                # Recover widths from write grants, even when the high word is zero.
+                upgrade = (policy in ('wide','guarded') and resident is not None
+                           and job['events'][starts[resident]][3] == 4
+                           and job['events'][starts[tag]][3] == 8)
+                if policy in ('unused','wide','guarded') and tag in forwarded:
                     record(tag,'forwarded')
-                elif policy != 'retain' and resident is not None:
+                elif upgrade and policy == 'guarded' and op == 'J':
+                    record(tag,'read-wait',resident)
+                elif policy != 'retain' and resident is not None and not upgrade:
                     record(tag,'bypassed',resident)
                 else:
                     if resident is not None:
-                        record(resident,'replaced',tag)
+                        record(resident,'upgrade' if upgrade else 'replaced',tag)
                     resident = tag
                     changes.append(Change(t,tag,'saved',-1))
 
@@ -92,6 +109,8 @@ def explain(job, policy, slots):
                 raise ValueError(f'clock {t} issue into full queue')
             busy += 1
             tag = issues[t]
+            if op == 'R':
+                waiting = tag
             if op == 'W':
                 if resident is not None and latest.get(event[2]) == resident:
                     record(resident,'same-address',tag)

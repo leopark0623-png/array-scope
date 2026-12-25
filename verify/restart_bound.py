@@ -140,7 +140,7 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
     if (any(type(x) is not int for x in shape) or min(shape) < 1 or max(m,n) > 16
             or k > 4096 or d > min(k,128) or type(scratch) is not int or scratch > 65536):
         raise ValueError('invalid layout')
-    if (posted[0] not in ('global','address','forward','retain','first','unused','alternate')
+    if (posted[0] not in ('global','address','forward','retain','first','unused','wide','guarded','alternate')
             or refill not in (None,'ping','a-first','shared','dual')
             or (queue is not None and refill not in ('shared','dual'))
             or lane not in (None,'rr','rr-all','panel','spill')
@@ -320,7 +320,7 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
             if base and external:
                 reads = {(i+1)%period: spill[2](read(t)-1+reloads[i])
                          for i,t in states.items()}
-                if not logical and posted[0] in ('forward','retain','first','unused'):
+                if not logical and posted[0] in ('forward','retain','first','unused','wide','guarded'):
                     for i,t in states.items():
                         reads[i] = max(reads.get(i,0), t+1)
                 states = reads

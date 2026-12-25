@@ -424,7 +424,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
             if op in traffic:
                 traffic[op] += amount
             if asynchronous:
-                tag = port.grant(grant,op,pos,*payload,rank=rank)
+                tag = port.grant(grant,op,pos,*payload,rank=rank,width=amount)
                 if op=='R':
                     while now not in blocked:
                         if trace:
