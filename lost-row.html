@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One missing record · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f4;color:#0c3040;font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;padding:28px 16px;margin:auto}
+header,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+header{font:700 13px monospace;letter-spacing:1px}
+a{color:#00605d}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.1;letter-spacing:-.04em;margin:34px 0 12px}
+h2{font-size:21px;margin:0 0 8px}
+p{max-width:79ch;margin:8px 0 18px}
+section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18px;margin:16px 0}
+select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
+button{background:#006460;color:white}
+label{font-weight:bold}
+#chart{overflow:auto;margin:18px 0;border-radius:9px}
+svg{display:block;width:100%;height:auto;min-width:640px}
+:focus-visible{outline:3px solid #007e80;outline-offset:3px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:12px}
+article{padding:14px;background:#f1f6f6;border-radius:10px}
+h3{margin:0 0 8px;font-size:16px}
+article p{margin:8px 0 0}
+code{font-size:16px;letter-spacing:.15em}
+small{display:block;font-size:14px;color:#43616a}
+</style>
+</head>
+<body><main>
+<header><a href="payload.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/LOST_ROW.md">Reproduce</a></header>
+<h1>One missing record, two suspects</h1>
+<p>Each job installs four matrix settings. A logger loses one row. Can the remaining records still tell us which bit was wired incorrectly?</p>
+<section>
+<div class="controls">
+<label>Missing job <select id="lost"><option value="0">None</option>
+<option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
+<button id="reset">Replay job 5 loss</button>
+</div>
+<div id="chart" tabindex="0" aria-label="Diagnosis counts by scan"></div>
+<div id="summary" aria-live="polite"></div>
+<small>Unique means only one fault fits. Ambiguous means several faults fit. Hidden means the capture also fits a healthy run. Job 7 exists only in the redesigned scan.</small>
+</section>
+<section>
+<h2>Which bit drove M0?</h2>
+<p>Copy M1 into M0. Compare the observed low bit of the row count with the expected M1 and D7 bits. A dash marks the lost record.</p>
+<div class="cards" id="cards" aria-live="polite"></div>
+</section>
+<p>The software experiment edits C++ installation records after execution. It assumes a known scan plan and at most one persistent stuck bit, copy or swap. The Python decoder infers the missing position from the surviving rows.</p>
+<script src="examples/lost-data.js"></script>
+<script src="examples/lost-view.js"></script>
+</main></body></html>

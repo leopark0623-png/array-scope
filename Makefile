@@ -498,7 +498,13 @@ payload-sweep: payload-check build/receiver
 	$(PYTHON) -B examples/reshape_stress.py --payload --descriptor --tags 2 3 11 --logical
 	$(PYTHON) -B examples/reshape_stress.py --payload --descriptor --tags 1 11 3 --seed 135
 
-check: test payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: lost-row-check
+lost-row-check: build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_dropout.py
+	$(PYTHON) -B examples/lost_row.py
+	node tests/lost_row.cjs
+
+check: test lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## What if the logger loses one record?
+
+When job 5 disappears, the six-job scan detects 1,423 wiring faults but isolates only 725. A redesigned seven-job scan identifies all 1,457 modeled single faults after any one loss. It costs seven extra setup clocks. [Drop a record](lost-row.html), [compare the counts](examples/lost.svg) or [replay the C++ logger failure](docs/LOST_ROW.md).
+
 ## Can the right write carry the wrong value?
 
 Reversing two lanes changes one pending word at clock 9. A reset hides the error before installation, and the final matrix still matches. [Replay the failure](docs/PAYLOAD.md) or [try a wiring fault offline](payload.html). Six carefully paired configurations identify all 1,457 modeled single faults in the recorded fields. [Sorting those same field values hides 51](examples/payload.svg).

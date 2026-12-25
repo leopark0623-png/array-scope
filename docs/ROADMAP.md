@@ -496,7 +496,11 @@ The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin 
 
 [Descriptor payloads](PAYLOAD.md) now expose a reversed pair of fields at clock 9 even though write enables and publication agree. Six legal jobs give unique nonconstant signatures for all 31 variable bit positions. Tests identify all 1,457 single faults injected into the resulting captures. A separate 54-clock setup scan reproduces the six installed records and finishes one sentinel product.
 
-Next, compare a separate HDL implementation against these vectors with an external simulator. Capture enables before the edge and state after it. If tools remain unavailable, test diagnosis with one known missing observation. Find legal redundant configurations, reject ambiguous captures and compare their setup cost with the six-job baseline.
+## Missing installation records
+
+[Diagnose a lost row](LOST_ROW.md) recovers the missing job index from the surviving fields. For all seven loss positions, a 61-clock setup scan distinguishes all 1,457 modeled single faults. The decoder also reports multiple compatible explanations for the old six-job plan. A temporary C++ logger reproduces one ambiguous capture.
+
+Next, prioritize an external HDL comparison of enables before each edge and descriptor state after it. If tools remain unavailable, investigate whether a finite capture FIFO can prevent loss during backpressure. Compare stalls, high-water marks and missing records against an independent arrival and service model. Keep the arithmetic and setup checks separate.
 
 ## Next experiment — hardware comparison and capture quality
 

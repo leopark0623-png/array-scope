@@ -46,6 +46,15 @@ def mutant(fault):
             text = header.read_text()
             site = 'shadow[i]=response.data[0];\n                shadow[i+1]=response.data[1];'
             change = 'shadow[i]=response.data[1];\n                shadow[i+1]=response.data[0];'
+        elif fault=='logger':
+            header = src/'split_k.cpp'
+            text = header.read_text()
+            site = 'if (data) bank.sample(clk.cycle-1,owner,3,fields,active.generation,active.fields);'
+            change = '''if (data && owner!=4) {
+                    auto logged=active.fields;
+                    logged[0]=(logged[0]&~1) | ((logged[0]>>1)&1);
+                    bank.sample(clk.cycle-1,owner,3,fields,active.generation,logged);
+                }'''
         elif fault=='prefix':
             header = src/'split_k.cpp'
             text = header.read_text()

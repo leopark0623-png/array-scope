@@ -48,14 +48,21 @@ def observe(records):
     return rows,clocks
 
 
-def scan():
+def scan_inputs(records):
+    count = len(records)
+    edges = tuple(7*i+6 for i in range(count))
+    args,opts = experiment([*records,(1,1,1,1)],edges,tags=(2,4,1))
+    return args,opts
+
+
+def scan(records=PROBES):
     """Install each diagnostic shape and cancel before its first panel read."""
-    args,opts = experiment([*PROBES,(1,1,1,1)],tuple(range(6,42,7)),tags=(2,4,1))
-    job,_ = control(args,opts)
-    require(''.join(e[0] for e in job['events'])=='GGGGGIX'*6+'GGGGGIABTMCV',
+    count = len(records)
+    job,_ = control(*scan_inputs(records))
+    require(''.join(e[0] for e in job['events'])=='GGGGGIX'*count+'GGGGGIABTMCV',
             'changed scan timing')
     installed = [row for row in job['descriptor_state'] if job['events'][row[0]][0]=='I']
-    require([r[7] for r in installed]==list(range(7)) and job['commit']==[6,53]
+    require([r[7] for r in installed]==list(range(count+1)) and job['commit']==[count,7*count+11]
             and job['c']==[72],'missing sentinel or installation')
     return [r[8:] for r in installed[:-1]]
 
