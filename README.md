@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can seven requests take longer than thirteen?
+
+At a fixed 28-byte scratch budget, the controller can keep two partial sums or add a third queue slot. With alternating banks and a reset at 31, keeping the pair wins by 12 clocks at unit delay. A single slow read issued just before reset turns that lead into an 18-clock loss. [Explore the layouts offline](duplex.html#pairs) or [replay the counterexample](docs/PAIR_REPLAY.md).
+
 ## Did an extra write cost 63 clocks?
 
 The second bank shifts a slow response onto a different request. Replaying the original delay for each job and operation turns **80 versus 143** into **80 versus 80**. A slow cancelled write can still delay publication. [Compare the four controls](examples/latency.svg), [vary response timing locally](duplex.html#latency) or [run the matched experiment](docs/JOB_LATENCY.md).

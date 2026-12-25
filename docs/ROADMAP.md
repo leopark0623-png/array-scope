@@ -446,7 +446,11 @@ The [paired state search](RESET_GRAPH.md) checks 71,203 reachable states across 
 
 [Job-specific delays](JOB_LATENCY.md) isolate the cost of a cancelled store from the reassignment of a slow response. The [offline comparison](../duplex.html#latency) keeps both the 63-clock reversal and the one-clock retirement delay reproducible.
 
-Next, distinguish repeated accesses within a generation by pass, logical output pair and direction. Exercise a clipped tile with two partial-sum pairs, compare common requests before and after a reset, and check for changes in queue occupancy and late write conflicts.
+## Verified milestone — clipped output replay
+
+[Logical request replay](PAIR_REPLAY.md) distinguishes the first pair from the clipped tail across three depth passes and two resets. The [offline comparison](../duplex.html#pairs) covers 768 settings. At the same 28-byte budget a cancelled read can reverse the choice between local partial sums and an extra queue entry.
+
+Next, derive the delay threshold where the ranking changes from reply eligibility and retirement time. Check every reset edge around the two competing reads, including the edge that suppresses issue. Preserve the 7 versus 13 request regression.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -124,6 +124,23 @@ small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bo
 <p><code id="bankCmd"></code></p>
 <a href="docs/SPILL_BANKS.md">Replay the overwritten sum and compare storage costs</a>
 </section>
+<section class="panel" id="pairs">
+<h2>Where should eight extra bytes go?</h2>
+<p>Compare a third queue slot with keeping two partial sums on chip. The first reset is at clock 12. In the write cases, delay two first-pass stores, the last output in job 0 and the selected output in job 1. Switch to the read case to delay only the selected job 1 reload in pass 1.</p>
+<div class="controls">
+<label>Response lane<select id="pairMask"><option value="0001">One in four</option><option value="1">Always ready</option></select></label>
+<label>Second reset and delay type<select id="pairReset"><option value="38">38 · writes</option><option value="23">23 · writes</option><option value="31">31 · read</option></select></label>
+<label>Job 1 slow access<select id="pairPos"><option value="2">Last output</option><option value="0">First pair</option></select></label>
+</div>
+<label><span id="pairLabel"></span><input id="pairD" type="range" min="1" max="64" value="64" step="1"></label>
+<div class="scroll" id="pairPlot" tabindex="0"></div>
+<p id="pairSummary" aria-live="polite"></p>
+<p>Peak counts occupied slots. Full and Conflict count stall clocks, with a full queue taking priority. Scratch excludes external spill storage. Each bank reserves 256 words in this model.</p>
+<p><code id="pairCmd"></code></p>
+<a href="docs/PAIR_REPLAY.md">Read the timing analysis and replay all three layouts</a>
+</section>
+<script src="examples/pair-replay.js"></script>
+<script src="examples/pair-view.js"></script>
 <section class="panel" id="latency">
 <h2>Did the extra write actually cost 63 clocks?</h2>
 <p>Reset at 8 and 17. Compare the original order with a replay that keeps each baseline delay on the same job and operation. Then change just the middle job’s write delay between the last two rows.</p>
