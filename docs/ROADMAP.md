@@ -440,7 +440,9 @@ The [offline issue guard](ISSUE_GUARD.md) tests a timeout per latency pair again
 
 The [paired state search](RESET_GRAPH.md) checks 71,203 reachable states across 131 delayed configurations. It keeps 90 under the three-clock budget for first reset 1–4 and subsequent gaps 1–5. Preserve the eight-reset failure, the six-clock peak and the direct prefix comparison. Longer gaps remain outside the contract.
 
-Next, allow resets after activation. First handle the scalar path with no outstanding spill. Track execution and publication explicitly and distinguish a reset on V from a reset after one side has finished. Check the resulting boundary cases against C++ before adding pending stores or larger tiles.
+[Scalar publication](COMMIT_WINDOW.md) now includes every common reset gap through the transfer edge, with and without output stalls. Among 90 settings, 50 can deliver different generations. Preserve the same-job five-clock penalty at X = 10 and the transfer boundary at X = 15 versus 16 in the [timeline](../duplex.html#commit).
+
+Next, split a two-term dot product at depth one. Track a pending spill write and its owner across a reset. Verify the first reload and final sum against the C++ trace before merging states or expanding the tile size.
 
 ## Next experiment — hardware comparison and capture quality
 

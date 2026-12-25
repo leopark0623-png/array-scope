@@ -22,7 +22,7 @@ button{cursor:pointer;background:#14595d;color:white}input{accent-color:#11625f;
 small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bottom:22px}
 </style>
 <main>
-<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="#bursts">Reset bursts ↓</a><a href="#guard">Issue timing ↓</a><a href="#setup">Shared setup port ↓</a><a href="docs/DUPLEX.md">Experiment notes</a></header>
+<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="#commit">Publication timing ↓</a><a href="#bursts">Reset bursts ↓</a><a href="#guard">Issue timing ↓</a><a href="#setup">Shared setup port ↓</a><a href="docs/DUPLEX.md">Experiment notes</a></header>
 <h1>Same result. Same clock. Different request.</h1>
 <p>Two C++ builds both publish −16,256 at clock 16. One deliberately changes a request while memory is busy. Compare the tag offered at clock 5 with the one accepted at 6.</p>
 <div class="scroll" id="chart" tabindex="0" aria-label="Request stability comparison"></div>
@@ -92,6 +92,22 @@ small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bo
 <p aria-live="polite" id="burstReadout"></p>
 <p><code id="burstCmd"></code></p>
 <a href="docs/RESET_GRAPH.md">Search method, reset limits and replay instructions</a>
+</section>
+<section class="panel" id="commit">
+<h2>Which job reaches the consumer?</h2>
+<p>Reset at clock 1 starts job 1. Move the next reset from 15 to 16, then slow down the consumer. A reset can cancel a staged result right up to the transfer edge.</p>
+<div class="controls">
+<label>Consumer<select id="sinkMask"><option value="1">Always ready</option><option value="00001">Ready every fifth clock</option></select></label>
+<button id="onFire">On first transfer</button>
+<button id="pastFire">One clock later</button>
+<button id="pastBoth">After both</button>
+</div>
+<label><span id="secondLabel"></span><input id="secondReset" type="range" min="2" max="21" value="16" step="1"></label>
+<div class="scroll" tabindex="0" id="commitPlot"></div>
+<p id="commitStatus" aria-live="polite"></p>
+<p id="commitSummary"></p>
+<p><code id="commitCmd"></code></p>
+<a href="docs/COMMIT_WINDOW.md">How to compare latency when a reset changes the job</a>
 </section>
 <footer><a href="adversary.html">Compare reply-only stalls</a> · Synthetic cycle model · no measured hardware timing</footer>
 </main>
@@ -175,4 +191,6 @@ draw(true);
 <script src="examples/guard-view.js"></script>
 <script src="examples/reset-graph.js"></script>
 <script src="examples/burst-view.js"></script>
+<script src="examples/commit-data.js"></script>
+<script src="examples/commit-view.js"></script>
 </html>

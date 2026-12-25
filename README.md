@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can one clock change the result?
+
+Move a reset from clock 15 to 16 and the eager controller has already delivered **−16,256**. The delayed controller accepts the reset and delivers **16,129** for the next job. [See the two timelines](examples/commit.svg), [change consumer readiness locally](duplex.html#commit) or [reproduce the checks](docs/COMMIT_WINDOW.md).
+
 ## How many resets expose a slow read?
 
 One timeout passes every sequence of up to seven resets in the tested window. At eight resets it takes **26 clocks instead of 21** to recover. [Inspect the two occupied tags](examples/bursts.svg), [scrub the replay locally](duplex.html#bursts) or [check the state search and its limits](docs/RESET_GRAPH.md).
