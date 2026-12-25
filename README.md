@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can fewer reloads make a matrix multiply slower?
+
+Marking writes already used by a merge reduces total reload traffic by 27.7% across 992 synthetic settings at a fixed 140-byte data budget. It costs ten control bits in this configuration. In 36 cases less traffic still takes longer. [Inspect each merge](return-lane.html#reuse), [see the timeline](examples/clean_pair.svg) or [reproduce the comparison](docs/CLEAN_PAIR.md).
+
 ## Should every transfer change priority?
 
 Two fair round-robin rules compete on the same 140-byte matrix job. Changing the spill delay from 8 to 9 clocks reverses the winner. Updating priority on every transfer costs 30 clocks in the first case and saves 14 in the second. [Compare all 496 settings](return-lane.html#turns), [see the chart](examples/turns.svg) or [trace the reloads](docs/TURNS.md).

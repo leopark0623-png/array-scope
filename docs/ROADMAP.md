@@ -462,7 +462,13 @@ The [shared bus monitor](LANE_RESET.md) detects a stale selection at clock 17 be
 
 [Two round-robin policies](TURNS.md) pass the same source fairness check. Their first differing offer occurs at clock 11 in the bounded dot-product search. The [matrix explorer](../return-lane.html#turns) shows the reversal at delays 8 and 9 for ready mask 00011.
 
-Fixed read delays of 8 and 9 both preserve the reversal. Next, track the last writer and invalidation event behind each lost reuse opportunity. Distinguish replacement, an address conflict and queue pressure. Check whether a different retention rule can reduce reloads without adding bytes.
+Fixed read delays of 8 and 9 both preserve the reversal.
+
+## Verified milestone — tracking clean partial sums
+
+The [writer audit](CLEAN_PAIR.md) reconstructs retention and eviction at each merge. The [comparison](../return-lane.html#reuse) includes a same-edge forward, a 26-clock saving and a two-clock loss. Preserve all three when changing admission.
+
+Next, try unequal per-request delays and clipped output pairs. Search for a trace where skipping forwarded writes increases reload traffic. Separate out-of-order completion from the change in delay assignment when a reload disappears. Keep the original storage limit.
 
 ## Next experiment — hardware comparison and capture quality
 

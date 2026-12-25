@@ -41,6 +41,7 @@ class Calendar:
         self.completed = set()
         self.count = self.stale = self.peak = 0
         self.receipts = []
+        self.used_writes = set()
         self.saved = None
         self.arbitration = arbitration
         self.decisions = []
@@ -104,17 +105,26 @@ class Calendar:
                 self.receipts.append([t, tag, op, pos, int(old), x, y])
             if op == 'W':
                 del self.stores[pos]
-                if self.policy == 'retain' and not old:
+                empty = not self.saved or self.cancelled(self.saved[1],t)
+                admit = self.policy == 'retain' or (self.policy in ('first','unused') and empty)
+                if admit and not old and issued not in self.used_writes:
                     self.saved = (pos,t)
+                self.used_writes.discard(issued)
             self.completed.add(tag)
 
     def source(self, pos, now):
-        if self.policy in ('forward','retain'):
+        if self.policy in ('forward','retain','first','unused'):
             if pos in self.stores and not self.cancelled(self.stores[pos],now):
                 return 'Y'
             if self.saved and self.saved[0] == pos and not self.cancelled(self.saved[1],now):
                 return 'K'
         return None
+
+    def consume(self, source, pos):
+        if source == 'K' and self.policy in ('first','unused'):
+            self.saved = None
+        if source == 'Y' and self.policy == 'unused':
+            self.used_writes.add(self.stores[pos])
 
     def reason(self, op, pos, now):
         self.before(now)

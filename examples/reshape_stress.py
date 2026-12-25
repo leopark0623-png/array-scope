@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from examples.reshape import BINARY, checked_bounds
 
 
-def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, all_turns=False):
+def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, all_turns=False, reuse=False):
     stale_fetch = conflicts = 0
     loaded = aborted = activated = 0
     rng = Random(seed)
@@ -23,6 +23,9 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
             return [[rng.randint(-128,127) for _ in range(cols)] for _ in range(rows)]
         return (matrix(m,k),matrix(k,n)),d
 
+    if reuse:
+        from verify.clean_pair import POLICIES, explain
+    policies = POLICIES if reuse else ('address','global','forward','retain')
     for case in range(256):
         jobs,depths = zip(*(workload() for _ in range(5)))
         masks = tuple('0'*rng.randrange(4)+'1'+'0'*rng.randrange(3) for _ in range(5))
@@ -39,13 +42,15 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
         t = rng.randint(0,55)
         u = t+rng.randint(2,160)
         edges = (t,t+1,u,u+rng.randint(1,100))
-        for policy in ('address','global','forward','retain'):
+        for policy in policies:
             for mode in ('drain','overlap'):
                 opts = dict(descriptor=descriptor,fetch=fetch,tags=tags,defer=defer,forecast=forecast,feedback=feedback,
                             reset=edges,posted=(policy,s,delays,masks[3]),lane=lane,
                             queue=queue,refill=refill,replace=(mode,masks[4],jobs[1:],depths[1:]))
                 try:
                     j,result = checked_bounds(args,opts,binary)
+                    if reuse:
+                        explain(j,policy,s)
                 except Exception:
                     print('seed, case, arguments, options',seed,case,args,opts)
                     raise
@@ -90,4 +95,5 @@ if __name__=='__main__':
     parser.add_argument('--tags',type=int,nargs=3,metavar=('COUNT','FIRST','SECOND'))
     parser.add_argument('--fetch',type=int,choices=range(1,65))
     parser.add_argument('--all-turns',action='store_true',help='use rr-all in every queued case')
+    parser.add_argument('--reuse',action='store_true',help='compare all three retention rules and audit writer identity')
     stress(**vars(parser.parse_args()))

@@ -47,6 +47,7 @@ Append `--posted policy slots delays ready` after any [split-K](SPLIT_K.md#reuse
 - **Address** waits only for stores to the same aligned output pair. A free slot is required for every external request.
 - **Forward** applies address ordering and can consume a pending store locally on a matching reload, even at full occupancy.
 - **Retain** also keeps the latest successfully completed store of this attempt in a spare slot. A newer completion replaces it. A new store to that pair or an allocation requiring the last slot evicts it. An incoming request and a completion on the same edge apply retirement before allocation. A clean copy never blocks a grant.
+- [**First and unused**](CLEAN_PAIR.md) keep the first eligible completion until use or invalidation. Unused skips writes that have already supplied a merge through forwarding.
 
 Only one read can block the merge stage. Up to the configured number of reads and writes combined may be outstanding. The input masks gate external requests. The latency list advances with each accepted spill request across the entire job. By default, spill responses use a lane separate from panel reads. The optional [shared lane](RETURN_LANE.md) arbitrates between the two. The spill source selects the earliest due request, breaking ties by issue ID. It holds the winner through backpressure. An acknowledgement frees a slot for the following edge. The read value is sampled at grant and returned at completion. Stores update memory at completion.
 

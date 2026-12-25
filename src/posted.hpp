@@ -11,6 +11,7 @@ class Posted {
         int due, id, pos, lanes;
         bool store, stale;
         std::array<int,2> data;
+        bool forwarded=false;
     };
     struct Receipt {
         int clock;
@@ -18,7 +19,7 @@ class Posted {
     };
 
     QueueConfig cfg;
-    bool by_address=false, bypass=false, retain=false, trace=false;
+    bool by_address=false, bypass=false, retain=false, keep_first=false, skip_used=false, trace=false;
     // A clean copy uses one of the unoccupied slots. It never delays allocation.
     std::optional<Entry> resident;
     std::vector<Entry> pending;
@@ -57,15 +58,17 @@ class Posted {
 public:
     void configure(std::string policy, const char* slots, const char* delays,
                    const char* ready) {
-        if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain" && policy!="alternate")
-            throw std::invalid_argument("expected address, global, forward, retain or alternate");
+        if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain" && policy!="first" && policy!="unused" && policy!="alternate")
+            throw std::invalid_argument("expected address, global, forward, retain, first, unused or alternate");
         // Each job owns one write/read delay pair, including skipped jobs.
         const std::string list(delays);
         by_job=list.rfind("jobs:",0)==0;
         cfg.parse(slots,by_job ? list.substr(5) : list,ready);
         memory.resize(policy=="alternate" ? 2*bank_words : bank_words);
         by_address=policy!="global";
-        retain=policy=="retain";
+        skip_used=policy=="unused";
+        keep_first=skip_used || policy=="first";
+        retain=keep_first || policy=="retain";
         bypass=retain || policy=="forward";
         pending.reserve(cfg.slots);
     }
@@ -138,7 +141,7 @@ public:
         if (rotate_all) priority=Owner::panel;
         if (it->store) {
             std::copy_n(it->data.begin(),it->lanes,memory.begin()+it->pos);
-            if (retain && !it->stale) resident=*it;
+            if (retain && !it->stale && !it->forwarded && (!keep_first || !resident)) resident=*it;
         } else if (!it->stale) {
             response=it->data;
             last_read=it->id;
@@ -162,6 +165,9 @@ public:
             if (live || (resident && resident->pos==pos)) {
                 auto data=live ? hit->data : resident->data;
                 std::copy_n(data.begin(),lanes,pair);
+                // Release on consumption before this edge can install a reply.
+                if (skip_used && live) hit->forwarded=true;
+                if (keep_first && !live) resident.reset();
                 clk.log(live?'Y':'K',base,pos,4*lanes,true,pair[0],pair[1]);
                 return;
             }

@@ -375,6 +375,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                 port.before(now)
                 src = port.source(pos,now)
                 if op=='R' and src and now not in blocked:
+                    port.consume(src,pos)
                     if trace:
                         events.append([src,base,pos,amount,1,x,y])
                     now += 1
