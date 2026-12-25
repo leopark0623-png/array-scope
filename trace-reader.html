@@ -18,13 +18,13 @@ section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18p
 select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
 button{background:#006460;color:white}
 label{font-weight:bold}
-#chart{overflow:auto;margin:18px 0;border-radius:9px}
+#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
 svg{display:block;width:100%;height:auto;min-width:640px}
 :focus-visible{outline:3px solid #007e80;outline-offset:3px}
 small{display:block;font-size:14px;color:#43616a}
 
 input{padding:7px;max-width:100%;font:15px monospace;accent-color:#006460}
-#cursor{width:min(100%,540px)} select{max-width:100%}
+#ringTime,#cursor{width:min(100%,540px)} select{max-width:100%}
 #summary{font-weight:bold}
 #status{color:#8e351c}
 table{width:100%;text-align:right;border-collapse:collapse}
@@ -36,6 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
+<p><a href="#ring">Jump to finite storage and address reuse ↓</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -59,6 +60,25 @@ th:first-child,td:first-child{text-align:left}
 <p>Stored, claimed and sent are sampled after the selected edge. Marker clocks include delivery of the final record. End clocks include any late replies, or the first overflow edge for a failed run.</p>
 <small>These are replayable software traces. The source log remains readable after reset. The displayed clock starts at zero.</small>
 </section>
+<section id="ring">
+<h2>When can a writer reuse an address?</h2>
+<p>Keep response slots reserved. Now limit the source log. Pin waits for delivery and every old read. Commit waits for delivery alone. Early frees space on issue and can corrupt a retry.</p>
+<div class="controls">
+<label>Ring replay <select id="ringCase">
+<option>Two wraps before a reply</option><option>Identical words</option>
+<option>False end marker</option><option>Eight installations</option>
+</select></label><button id="ringJump">Jump to return</button>
+</div>
+<p id="ringNote"></p>
+<label>Clock <output id="ringClock"></output> <input id="ringTime" type="range" min="0" step="1"></label>
+<div id="ringChart" tabindex="0" aria-label="Ring contents and selected return"></div>
+<small>Cells show the job in each address after the edge. A return samples the address before the write. Job IDs start at 1. The outlined column is the selected clock.</small>
+<p id="ringEvent" aria-live="polite"></p>
+<div class="scroll"><table><thead><tr><th>Policy</th><th>Writer</th><th>Sent</th><th>First marker</th><th>Drained</th><th>Full replay</th></tr></thead><tbody id="ringRows"></tbody></table></div>
+<small>Times count clocks from the start. An early marker may be false. The full replay checks request ownership even if every delivered word matches. <a href="docs/RING.md">Model and limits</a></small>
+</section>
+<script src="examples/ring-data.js"></script>
+<script src="examples/ring-view.js"></script>
 <script src="examples/reader-data.js"></script>
 <script src="examples/reader-view.js"></script>
 </main></body></html>

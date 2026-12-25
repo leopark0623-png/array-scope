@@ -8,6 +8,9 @@ BINARY = Path(__file__).resolve().parents[1] / 'build' / 'trace-reader'
 FIELDS = 'reset issue issue_tag reply reply_tag stale offer payload sent stored claimed overflow'.split()
 
 
+RING_FIELDS = 'append written owner observed alias blocked'.split()
+
+
 @dataclass(frozen=True)
 class Case:
     records: tuple  # (first readable clock, (M,K,N,D), first latency, retry latency)
@@ -21,6 +24,15 @@ class Case:
         for edge,fields,delay,retry in self.records:
             values.extend((edge,*fields,delay,retry))
         return ' '.join(map(str,values))
+
+
+@dataclass(frozen=True)
+class RingCase(Case):
+    capacity: int = 1
+    policy: str = 'commit'
+
+    def encode(self):
+        return f'{self.capacity} {self.policy} {super().encode()}'
 
 
 def pack(fields,last):
@@ -37,11 +49,14 @@ def check(case, trace):
     epoch = sent = 0
     attempted = set()
     issued = set()
-    complete = set()
+    complete = {}  # requested sequence -> actual source sequence
+    ring = isinstance(case,RingCase)
+    columns = FIELDS + RING_FIELDS if ring else FIELDS
+    written = 0
     for t,row in enumerate(trace):
         if sent == count and not inflight:
             raise ValueError('extra clock')
-        if not isinstance(row,list) or len(row)!=len(FIELDS) or any(type(x)!=int for x in row):
+        if not isinstance(row,list) or len(row)!=len(columns) or any(type(x)!=int for x in row):
             raise ValueError(f'clock {t} invalid sample')
         free = sorted({0,1}-inflight.keys())
         reset = t in case.resets
@@ -50,38 +65,60 @@ def check(case, trace):
             complete.clear()
             issued.clear()
         offer = sent if sent in complete else -1
-        value = pack(case.records[sent][1],sent==count-1) if offer>=0 else 0
+        value = 0
+        if offer>=0:
+            record = complete[sent]
+            value = pack(case.records[record][1],record==count-1)
         if offer>=0 and case.ready[t%len(case.ready)]=='1':
             issued.remove(sent)
-            complete.remove(sent)
+            del complete[sent]
             sent += 1
 
         due = [(d,tag) for tag,(d,_,_) in inflight.items() if d<=t]
         reply = tag = -1
         stale = overflow = False
+        physical,observed,alias = -1,0,False
         if due:
             _,tag = min(due)
             _,owner,reply = inflight.pop(tag)
             stale = owner!=epoch
+            # Last append in this residue class strictly before this edge.
+            physical = written-1-(written-1-reply)%case.capacity if ring else reply
+            observed = pack(case.records[physical][1],physical==count-1)
+            alias = not stale and physical!=reply
+            if alias and case.policy!='early':
+                raise ValueError(f'clock {t} unsafe reuse')
             if not stale:
                 overflow = len(complete)==case.depth
                 if not overflow:
-                    complete.add(reply)
+                    complete[reply] = physical
 
         first = sent + len(issued)
+        append,blocked = -1,0
+        if ring and written<count and case.records[written][0]<=t:
+            victim = written-case.capacity
+            if victim >= (first if case.policy=='early' else sent):
+                blocked = 1
+            elif case.policy=='pin' and any(seq==victim for _,_,seq in inflight.values()):
+                blocked = 2
+            else:
+                append = written
+                written += 1
         room = len(complete if case.mode=='blind' else issued)<case.depth
         launch = port = -1
         if (not reset and not overflow and free and room and
                 (case.mode!='serial' or len(free)==2) and first<count):
             release,_,latency,retry = case.records[first]
-            if release<=t:
+            if (first<written if ring else release<=t):
                 launch,port = first,free[0]
                 inflight[port] = (t+(retry if first in attempted else latency),epoch,first)
                 attempted.add(first)
                 issued.add(first)
         expected = [int(reset),launch,port,reply,tag,int(stale),offer,value,sent,
                     len(complete),len(issued),int(overflow)]
-        for key,actual,want in zip(FIELDS,row,expected):
+        if ring:
+            expected.extend([append,written,physical,observed,int(alias),blocked])
+        for key,actual,want in zip(columns,row,expected,strict=True):
             if actual!=want:
                 raise ValueError(f'clock {t} {key} expected {want} got {actual}')
         if overflow:
@@ -95,8 +132,13 @@ def check(case, trace):
 
 
 def batch(cases, binary=BINARY):
+    cases = list(cases)
+    ring = [isinstance(c,RingCase) for c in cases]
+    if any(ring) and not all(ring):
+        raise ValueError('mixed reader formats')
+    command = [binary,'--ring'] if any(ring) else [binary]
     lines = ''.join(case.encode()+'\n' for case in cases)
-    out = subprocess.run([binary],input=lines,text=True,capture_output=True,check=True)
+    out = subprocess.run(command,input=lines,text=True,capture_output=True,check=True)
     for case,line in zip(cases,out.stdout.splitlines(),strict=True):
         trace = json.loads(line)
         check(case,trace)

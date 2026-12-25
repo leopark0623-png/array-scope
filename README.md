@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can a trace address be reused before a cancelled read returns?
+
+One address can hold three successive jobs while the first read is still in flight. The safe reader delivers the final marker in 9 clocks and drains in 21. A separate failure returns the right bits from the wrong job. [Inspect the ring](trace-reader.html#ring), [see the timing diagram](examples/ring.svg) or [compare 2,832 matched cases](docs/RING.md).
+
 ## What happens when memory replies to a stalled reader?
 
 A two-slot reader overflows at clock 22 if it forgets reads still in flight. Reserving space at issue preserves the trace and delivers the marker in 66 clocks versus 81 for serial reads. [Step through the failure](trace-reader.html), [compare the policies](examples/reader.svg) or [check why a late reply still owns a tag](docs/TRACE_READER.md).

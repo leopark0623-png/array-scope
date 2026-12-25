@@ -508,7 +508,11 @@ The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin 
 
 [Trace reader](TRACE_READER.md) compares two-tag readback against unreserved and serial admission. Credit reservation avoids overflow in the matched grid. In 84 of 3,312 cases the marker reaches the sink before all cancelled reads retire.
 
-Next, prioritize external HDL comparison of enables and post-edge state. The reader assumes a retained append-only log. Bound that storage and model wraparound while a cancelled response still owns a tag. Determine when an entry can safely be recycled under reset and backpressure. Include an independent check for repeated payloads and marker integrity.
+## Finite trace storage
+
+[Ring replay](RING.md) separates address reuse from tag retirement. Reuse on delivery preserves all checked streams, including 311 runs where a cancelled read samples a newer job. The negative control exposes a wrong owner even when the output bits match.
+
+Next, prioritize external HDL comparison of enables and post-edge state. The ring currently queues blocked records outside the measured storage. Couple the write grant to the live split-K producer, bound the pending record and measure how write stalls affect matrix completion. Check every accepted installation and the final matrix against the unstalled reference.
 
 ## Next experiment — hardware comparison and capture quality
 

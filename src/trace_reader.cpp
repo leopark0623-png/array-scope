@@ -1,4 +1,4 @@
-// Read an append-only installation log. The memory return port cannot stall.
+// Read a retained log or a finite ring of installation records. The memory return port cannot stall.
 #include <array>
 #include <cstdint>
 #include <iostream>
@@ -19,11 +19,16 @@ int number(std::istringstream& input, int lo, int hi) {
     return x;
 }
 
-void simulate(const std::string& line) {
+void simulate(const std::string& line, bool ring) {
     std::istringstream input(line);
+    const int capacity=ring ? number(input,1,256) : 0;
+    std::string policy;
+    if (ring) input>>policy;
     const int depth=number(input,1,32);
     std::string mode,ready;
     input>>mode>>ready;
+    if (ring && (mode!="reserve" || (policy!="pin" && policy!="commit" && policy!="early")))
+        throw std::invalid_argument("invalid ring policy");
     if ((mode!="reserve" && mode!="serial" && mode!="blind") ||
         ready.size()>64 || ready.find('1')==std::string::npos ||
         ready.find_first_not_of("01")!=std::string::npos)
@@ -54,6 +59,9 @@ void simulate(const std::string& line) {
 
     std::array<Request,2> tags{};
     std::vector<Slot> slots(depth);
+    // The log supplies producer stimuli. Ring replies can only read these cells.
+    std::vector<Slot> cells(capacity);
+    int written=0;
     int sent=0,next=0,buffered=0;
     std::size_t cursor=0;
     std::cout << '[';
@@ -88,15 +96,21 @@ void simulate(const std::string& line) {
             break;
         }
         int returned=-1,stale=0,overflow=0;
+        Slot observed;
+        bool alias=false;
         if (reply>=0) {
             auto& req=tags[reply];
             returned=req.seq;
             stale=req.killed;
+            // Read before write. A killed request still occupies the response port.
+            observed=ring ? cells[returned%capacity] : Slot{returned,log[returned].data};
+            alias=!stale && observed.seq!=returned;
+            if (alias && policy!="early") throw std::logic_error("live ring alias");
             if (!stale) {
                 if (buffered==depth) overflow=1;
                 else {
                     for (auto& slot:slots) if (slot.seq<0) {
-                        slot={returned,log[returned].data};
+                        slot={returned,observed.data};
                         ++buffered;
                         break;
                     }
@@ -104,11 +118,27 @@ void simulate(const std::string& line) {
             }
             req=Request{};
         }
+        int append=-1,blocked=0;
+        if (ring && written<n && log[written].edge<=t) {
+            // A reader reset cannot undo a delivery. Issue alone is reversible.
+            const int released=policy=="early" ? next : sent;
+            const int address=written%capacity;
+            if (written-released>=capacity) blocked=1;
+            else if (policy=="pin") {
+                for (const auto& tag:tags)
+                    if (tag.seq>=0 && tag.seq%capacity==address) blocked=2;
+            }
+            if (!blocked) {
+                append=written;
+                cells[address]={written,log[written].data};
+                ++written;
+            }
+        }
         // Only the negative control forgets requests that have not returned yet.
         int issue=-1;
         const int claimed=mode=="blind" ? buffered : next-sent;
         if (!reset && !overflow && grant>=0 && claimed<depth &&
-            (mode!="serial" || idle) && next<n && log[next].edge<=t) {
+            (mode!="serial" || idle) && next<n && (ring ? next<written : log[next].edge<=t)) {
             issue=next++;
             const int latency=issue<frontier ? retry[issue] : delay[issue];
             if (issue==frontier) ++frontier;
@@ -119,7 +149,10 @@ void simulate(const std::string& line) {
         std::cout << '[' << reset << ',' << issue << ',' << (issue<0?-1:grant)
                   << ',' << returned << ',' << reply << ',' << stale << ','
                   << offer << ',' << word << ',' << sent << ',' << buffered
-                  << ',' << next-sent << ',' << overflow << ']';
+                  << ',' << next-sent << ',' << overflow;
+        if (ring) std::cout << ',' << append << ',' << written << ',' << observed.seq
+                            << ',' << observed.data << ',' << alias << ',' << blocked;
+        std::cout << ']';
         // A younger reply can strand the head even before the missing reply arrives.
         if (overflow) break;
     }
@@ -127,9 +160,11 @@ void simulate(const std::string& line) {
 }
 }
 
-int main() try {
+int main(int argc,char** argv) try {
+    const bool ring=argc==2 && std::string(argv[1])=="--ring";
+    if (argc!=1 && !ring) throw std::invalid_argument("usage: trace-reader [--ring]");
     std::string line;
-    while (std::getline(std::cin,line)) simulate(line);
+    while (std::getline(std::cin,line)) simulate(line,ring);
     return 0;
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';
