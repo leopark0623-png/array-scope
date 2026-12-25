@@ -480,7 +480,11 @@ The [timing experiment](TAIL_ORDER.md) holds delays fixed by logical operation a
 
 The [capture checker](DIAGNOSE.md) distinguishes a missed wait clear from a dropped upgrade using one reset bit. Without it the two 197-clock captures are identical. The [inspector](../return-lane.html#diagnose) separates first internal evidence from first source divergence. The read guard remains optional because its serial-delay results regress on mixed shapes.
 
-Next, test how far this diagnosis transfers to job replacement. Check cancelled reads across a dimension change and repeated resets, including masked failures. Require a complete publication record before interpreting a capture. Keep external RTL comparison as the priority when a simulator is available.
+## Verified milestone — arithmetic and ownership across job replacement
+
+The [plan-based audit](HANDOFF.md) checks intermediate sums even in cancelled jobs, separates persistent and transient wait faults when the evidence permits, and requires a complete result handshake. The [reset sweep](../return-lane.html#handoff) identifies eight positions where the two policies publish different matrices.
+
+Next, extend the plan audit to descriptor setup. Exercise cancellation between words, tag reuse and interrupted activation. Reject a stale descriptor even if two jobs share dimensions or produce the same output. Prioritize external RTL comparison when a simulator is available.
 
 ## Next experiment — hardware comparison and capture quality
 

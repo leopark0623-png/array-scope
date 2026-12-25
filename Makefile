@@ -453,7 +453,17 @@ diagnose-check: build/split-k
 diagnose-sweep: build/split-k
 	$(PYTHON) -B examples/diagnose.py --sweep
 
-check: test diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: handoff-check handoff-sweep
+handoff-check: build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_handoff.py
+	$(PYTHON) -B examples/handoff.py
+	node tests/handoff.cjs
+
+handoff-sweep: handoff-check
+	$(PYTHON) -B examples/reshape_stress.py --handoff
+	$(PYTHON) -B examples/reshape_stress.py --handoff --logical
+
+check: test handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

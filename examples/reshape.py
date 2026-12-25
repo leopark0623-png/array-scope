@@ -24,8 +24,8 @@ class Recovery(NamedTuple):
     coarse: int
 
 
-def checked_bounds(args, opts, binary=BINARY):
-    job = run(*args,**opts,binary=binary)
+def checked_bounds(args, opts, binary=BINARY, *, observe=False):
+    job = run(*args,**opts,binary=binary,observe=observe)
     compare(job,expected(*args,**opts))
     history(job)
     edges = opts['reset']

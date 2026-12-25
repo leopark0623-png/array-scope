@@ -35,6 +35,11 @@ def mutant(fault):
         if fault=='drop':
             site = 'const bool upgrade=prefer_wide'
             change = 'const bool upgrade=t!=129 && prefer_wide'
+        elif fault=='prefix':
+            header = src/'split_k.cpp'
+            text = header.read_text()
+            site = "clk.issue('M',base,j,lanes,pair[0],pair[1]);"
+            change = "if (!clk.restarts && !base && !j) ++pair[0];\n            "+site
         elif fault!='reset':
             raise ValueError('unknown injection')
         if text.count(site)!=1:

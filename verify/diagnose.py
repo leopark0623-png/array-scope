@@ -1,4 +1,4 @@
-"""Localize a guarded spill failure on an observed schedule, without the inputs."""
+"""Localize a guarded spill failure on an observed schedule, with an optional job plan."""
 import argparse
 import json
 from pathlib import Path
@@ -17,7 +17,7 @@ def integers(row):
     return isinstance(row,list) and all(type(x) is int for x in row)
 
 
-def validate(job, slots, signals):
+def validate(job, slots, signals, plan=None):
     """Validate framing and reconstruct ownership independently of probe values."""
     require(type(slots) is int and 1 <= slots <= 32, 'invalid slots')
     require(signals in SIGNALS, 'unknown signals')
@@ -27,7 +27,10 @@ def validate(job, slots, signals):
             'missing trace fields')
     events = job['events']
     require(events and len(events)==job['cycles'], 'full trace required')
-    require('commit' not in job and integers(job['c']) and job['c'], 'expected a single workload')
+    require(integers(job['c']) and job['c'], 'missing result')
+    if plan is None:
+        require(not {'commit','discarded_bytes','staging','peak_scratch'}.intersection(job),
+                'replacement capture requires --plan')
     counts = dict(R=0,W=0,C=0)
     output = []
     samples = []
@@ -46,7 +49,9 @@ def validate(job, slots, signals):
             require(len(e)==8 and integers(e[1:3]+e[4:7]) and e[3] in ('A','B','-')
                     and e[7] in ('done','port','live','take','wait'),msg)
             continue
-        require(op in 'ABTMXWRKYHJZC' and len(e)==7 and integers(e[1:]) and e[4] in (0,1),msg)
+        if op=='V':
+            require(plan is not None,'publication requires --plan')
+        require(op in 'ABTMXWRKYHJZCV' and len(e)==7 and integers(e[1:]) and e[4] in (0,1),msg)
         if op=='X':
             require(e[1:]==[0,0,0,1,0,0],msg)
             samples.append(t)
@@ -63,7 +68,7 @@ def validate(job, slots, signals):
             if op=='C':
                 require(e[2]==len(output),msg)
                 output.extend(e[5:5+e[3]//4])
-    require(not held and output==job['c'] and events[-1][0] in ('C','Z'),
+    require(not held and output==job['c'] and events[-1][0] in (('V',) if plan is not None else ('C','Z')),
             'incomplete or inconsistent output')
     require(all(job['bytes'].get(k)==v for k,v in counts.items()),'incorrect traffic totals')
     last = -1
@@ -74,6 +79,9 @@ def validate(job, slots, signals):
         if r[2]=='W' and not r[4]:
             samples.append(last)
     spans = history(job)
+    if plan is not None:
+        from verify.handoff import audit
+        audit(job,plan,slots,spans)
     if signals!='bus' or 'probes' in job:
         probes = job.get('probes')
         if signals in ('bus','reset') and isinstance(probes,list) and all(
@@ -87,14 +95,16 @@ def validate(job, slots, signals):
     return spans
 
 
-def diagnose(job, slots, signals='bus'):
+def diagnose(job, slots, signals='bus', plan=None, persistent=False):
     """Compare no fault, one missed wait clear, or one suppressed upgrade.
 
     A state is (saved writer, wait bit). Merge identical states while retaining
     all compatible explanations. Only the healthy path may spawn a new fault.
+    The optional persistent hypothesis omits every reset clear. It can
+    coincide with a single miss, so preserve both explanations when needed.
     The healthy prediction runs separately until the first source mismatch.
     """
-    spans = validate(job,slots,signals)
+    spans = validate(job,slots,signals,plan)
     events = job['events']
     issue = {start:tag for start,_,_,_,tag in spans}
     end = {tag:finish for _,finish,_,_,tag in spans}
@@ -106,6 +116,8 @@ def diagnose(job, slots, signals='bus'):
     busy = 0
     healthy = (-1,0)
     states = {healthy:['healthy']}
+    if persistent:
+        states[healthy].append('never-clear-on-reset')
     first = {}
     for t,e in enumerate(events):
         op, pos = e[0], e[2]
@@ -137,8 +149,12 @@ def diagnose(job, slots, signals='bus'):
 
             choices = []
             if op=='X':
-                if wait and 'healthy' in causes:
-                    choices.append((-1,1,[f'miss-reset@{t}']))
+                if wait:
+                    if 'healthy' in causes:
+                        choices.append((-1,1,[f'miss-reset@{t}']))
+                    if 'never-clear-on-reset' in causes:
+                        choices.append((-1,1,['never-clear-on-reset']))
+                        causes = [c for c in causes if c!='never-clear-on-reset']
                 saved,wait = -1,0
             elif r and not r[4]:
                 incoming = r[1]
@@ -151,7 +167,8 @@ def diagnose(job, slots, signals='bus'):
                         if 'healthy' in causes:
                             choices.append((saved,wait,[f'drop-upgrade@{t}']))
                         saved = incoming
-            choices.append((saved,wait,causes))
+            if causes or predict:
+                choices.append((saved,wait,causes))
             for slot,bit,labels in choices:
                 if t in probes and (signals!='reset' or op=='X'):
                     predicted = (t,bit,slot)
@@ -193,7 +210,19 @@ def diagnose(job, slots, signals='bus'):
     fits = sorted(label for group in states.values() for label in group)
     status = ('unexplained' if not fits else 'ambiguous' if len(fits)>1
               else 'consistent' if fits==['healthy'] else 'isolated')
-    return dict(status=status, candidates=fits, first=first)
+    report = dict(status=status, candidates=fits, first=first)
+    if plan is not None:
+        merges = [0]
+        for e in events:
+            if e[0]=='X':
+                merges.append(0)
+            elif e[0]=='M':
+                merges[-1] += 1
+        report['publication'] = dict(owner=job['commit'][0],clock=job['commit'][1],
+                                     discarded_bytes=job['discarded_bytes'],
+                                     checked_merges_by_job=merges,
+                                     stale_reads=[r[0] for r in job['returns'] if r[2]=='R' and r[4]])
+    return report
 
 
 if __name__=='__main__':
@@ -201,8 +230,14 @@ if __name__=='__main__':
     parser.add_argument('capture',type=Path)
     parser.add_argument('--slots',type=int,required=True)
     parser.add_argument('--signals',choices=SIGNALS,default='bus')
+    parser.add_argument('--plan',type=Path,help='independent job inputs for --replace or --reshape')
+    parser.add_argument('--persistent',action='store_true',help='also test omission of every wait clear on reset')
     args = parser.parse_args()
     try:
-        print(json.dumps(diagnose(json.loads(args.capture.read_text()),args.slots,args.signals),indent=2))
+        workload = json.loads(args.plan.read_text()) if args.plan else None
+        if args.plan and not isinstance(workload,dict):
+            raise ValueError('expected a replacement plan object')
+        capture = json.loads(args.capture.read_text())
+        print(json.dumps(diagnose(capture,args.slots,args.signals,workload,args.persistent),indent=2))
     except (ValueError,OSError) as exc:
         parser.error(str(exc))

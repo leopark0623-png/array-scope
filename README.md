@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Did both runs finish the same matrix?
+
+Moving reset one clock later changes the winning job. For eight of 95 reset positions, comparing completion times would mix two different products. The checker also catches a bad partial sum in a cancelled job. [Move the reset](return-lane.html#handoff), [see the comparison](examples/handoff.svg) or [replay the failures](docs/HANDOFF.md).
+
 ## Can two different faults leave the same trace?
 
 Two faulty builds agree on every ordinary trace field for all 197 clocks. A saved writer ID reveals the first wrong replacement, but both causes still fit. One bit at reset separates them. [Compare the captures](return-lane.html#diagnose), [view the three key clocks](examples/diagnose.svg) or [run the JSON checker](docs/DIAGNOSE.md).
