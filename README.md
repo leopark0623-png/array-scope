@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can a cancelled response change the next job?
+
+Both runs publish [13, 16] at clock 23. At clock 4 only the faulty model writes the cancelled job’s configuration. One enable bit exposed the difference in all 604 paired runs with stale replies. [Follow tag 0](return-lane.html#shadow), [see the timeline](examples/shadow.svg) or [reproduce the fault](docs/SHADOW.md).
+
 ## Did both runs finish the same matrix?
 
 Moving reset one clock later changes the winning job. For eight of 95 reset positions, comparing completion times would mix two different products. The checker also catches a bad partial sum in a cancelled job. [Move the reset](return-lane.html#handoff), [see the comparison](examples/handoff.svg) or [replay the failures](docs/HANDOFF.md).

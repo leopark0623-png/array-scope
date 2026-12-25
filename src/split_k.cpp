@@ -411,7 +411,8 @@ int main(int argc, char** argv) try {
                 const int depth=layouts.at(owner).depth;
                 std::array<int,4> fields{};
                 if (tagged) {
-                    fields=bank.load(clk,{record.m,record.k,record.n,depth});
+                    fields=bank.load(clk,{record.m,record.k,record.n,depth},
+                                     observe==Posted::Probe::full);
                 } else {
                     const auto first=fetch.read(clk,0,record.m,record.k);
                     const auto second=fetch.read(clk,8,record.n,depth);
@@ -452,7 +453,7 @@ int main(int argc, char** argv) try {
     const auto& final_layout=active.layout;
     if (tagged) std::cout << ",\"stale_fetch\":" << bank.dropped
                           << ",\"fetch_peak\":" << bank.peak;
-    bank.report();
+    bank.report(tagged && observe==Posted::Probe::full);
     if (timed) std::cout << ",\"stale_fetch\":" << fetch.dropped;
     if (descriptor)
         std::cout << ",\"descriptor_bytes\":" << clk.bytes['L']

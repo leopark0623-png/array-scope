@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <vector>
 #include <iostream>
 #include <stdexcept>
 #include <tuple>
@@ -14,6 +15,7 @@ class TaggedFetch {
         std::array<int,2> data{};
     };
     std::array<Slot,2> slots{};
+    std::vector<std::array<int,2>> writes;
     int capacity=0, live=0;
     std::array<int,2> delay{};
 
@@ -98,7 +100,17 @@ public:
         service=mask;
     }
 
-    void report() const {
+    void report(bool observe=false) const {
+        if (observe) {
+            std::cout << ",\"shadow_writes\":[";
+            bool first=true;
+            for (auto [clock,enable]:writes) {
+                if (!first) std::cout << ',';
+                first=false;
+                std::cout << '[' << clock << ',' << enable << ']';
+            }
+            std::cout << ']';
+        }
         if (!service.empty())
             std::cout << ",\"setup_port\":{\"closed\":" << closed << ",\"idle\":" << idle
                       << ",\"missed\":" << missed << ",\"requests\":" << requests
@@ -106,7 +118,7 @@ public:
     }
 
     template<class Timer>
-    std::array<int,4> load(Timer& clk, const std::array<int,4>& record) {
+    std::array<int,4> load(Timer& clk, const std::array<int,4>& record, bool observe=false) {
         std::array<int,4> shadow{};
         int next=0, offered=-1, filled=0, release=0;
         while (next<2 || live) {
@@ -135,12 +147,17 @@ public:
             clk.tick();
             if (!send && !take) ++clk.waits;
             if (take) {
-                if (response.owner==owner) {
+                // Observe the enable that actually gates the shadow registers.
+                // A discarded reply still releases its tag and counts as stale.
+                const bool write_shadow=response.owner==owner;
+                if (observe) writes.push_back({t,int(write_shadow)});
+                if (write_shadow) {
                     const int i=2*response.word;
                     shadow[i]=response.data[0];
                     shadow[i+1]=response.data[1];
                     filled |= 1<<response.word;
-                } else ++dropped;
+                }
+                if (response.owner!=owner) ++dropped;
                 slots[tag]=Slot{};
                 --live;
             }

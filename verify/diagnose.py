@@ -31,6 +31,11 @@ def validate(job, slots, signals, plan=None):
     if plan is None:
         require(not {'commit','discarded_bytes','staging','peak_scratch'}.intersection(job),
                 'replacement capture requires --plan')
+    setup = isinstance(plan,dict) and 'descriptor' in plan
+    if not setup:
+        require(not {'shadow_writes','descriptor_bytes','activations','aborted_bytes',
+                     'fetch_peak','stale_fetch','setup_port'}.intersection(job),
+                'expected descriptor plan')
     counts = dict(R=0,W=0,C=0)
     output = []
     samples = []
@@ -42,6 +47,9 @@ def validate(job, slots, signals, plan=None):
         if held and op!='X':
             require(e[:4]+e[5:]==held, f'clock {t} changed stalled request')
         held = None
+        if op in 'GILOU':
+            require(setup and len(e)==(11 if op=='G' else 7) and integers(e[1:]),msg)
+            continue
         if op in 'QD':
             require(len(e)==11 and integers(e[1:10]) and integers(e[10]),msg)
             continue
@@ -95,7 +103,7 @@ def validate(job, slots, signals, plan=None):
     return spans
 
 
-def diagnose(job, slots, signals='bus', plan=None, persistent=False):
+def diagnose(job, slots, signals='bus', plan=None, persistent=False, require_shadow=False):
     """Compare no fault, one missed wait clear, or one suppressed upgrade.
 
     A state is (saved writer, wait bit). Merge identical states while retaining
@@ -105,6 +113,8 @@ def diagnose(job, slots, signals='bus', plan=None, persistent=False):
     The healthy prediction runs separately until the first source mismatch.
     """
     spans = validate(job,slots,signals,plan)
+    if require_shadow:
+        require('shadow_writes' in job,'missing tagged shadow probe')
     events = job['events']
     issue = {start:tag for start,_,_,_,tag in spans}
     end = {tag:finish for _,finish,_,_,tag in spans}
@@ -222,6 +232,11 @@ def diagnose(job, slots, signals='bus', plan=None, persistent=False):
                                      discarded_bytes=job['discarded_bytes'],
                                      checked_merges_by_job=merges,
                                      stale_reads=[r[0] for r in job['returns'] if r[2]=='R' and r[4]])
+        if 'descriptor' in plan:
+            report['descriptor'] = dict(activations=[t for t,e in enumerate(events) if e[0]=='I'],
+                                        aborted_bytes=job['aborted_bytes'],
+                                        stale_replies=job.get('stale_fetch',0),
+                                        shadow='checked' if 'shadow_writes' in job else 'unobserved')
     return report
 
 
@@ -232,12 +247,14 @@ if __name__=='__main__':
     parser.add_argument('--signals',choices=SIGNALS,default='bus')
     parser.add_argument('--plan',type=Path,help='independent job inputs for --replace or --reshape')
     parser.add_argument('--persistent',action='store_true',help='also test omission of every wait clear on reset')
+    parser.add_argument('--require-shadow',action='store_true',help='require the tagged write-enable probe')
     args = parser.parse_args()
     try:
         workload = json.loads(args.plan.read_text()) if args.plan else None
         if args.plan and not isinstance(workload,dict):
             raise ValueError('expected a replacement plan object')
         capture = json.loads(args.capture.read_text())
-        print(json.dumps(diagnose(capture,args.slots,args.signals,workload,args.persistent),indent=2))
+        print(json.dumps(diagnose(capture,args.slots,args.signals,workload,
+                                  args.persistent,args.require_shadow),indent=2))
     except (ValueError,OSError) as exc:
         parser.error(str(exc))

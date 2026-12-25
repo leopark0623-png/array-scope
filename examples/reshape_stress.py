@@ -24,8 +24,8 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
         return (matrix(m,k),matrix(k,n)),d
 
     if handoff:
-        if descriptor or reuse or wide:
-            raise ValueError('handoff checks use guarded jobs with direct setup')
+        if reuse or wide:
+            raise ValueError('handoff checks use guarded jobs')
         from verify.diagnose import diagnose
         from verify.handoff import make_plan
         policies = ('guarded',)
@@ -66,7 +66,7 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
                     if handoff:
                         plan = make_plan(args,opts)
                         j,result = checked_bounds(args,opts,binary,observe=True)
-                        if diagnose(j,s,'both',plan)['candidates']!=['healthy']:
+                        if diagnose(j,s,'both',plan,require_shadow=bool(tags))['candidates']!=['healthy']:
                             raise ValueError('unexpected handoff diagnosis')
                     else:
                         j,result = checked_bounds(args,opts,binary)

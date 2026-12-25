@@ -35,6 +35,11 @@ def mutant(fault):
         if fault=='drop':
             site = 'const bool upgrade=prefer_wide'
             change = 'const bool upgrade=t!=129 && prefer_wide'
+        elif fault=='shadow':
+            header = src/'tagged_fetch.hpp'
+            text = header.read_text()
+            site = 'const bool write_shadow=response.owner==owner;'
+            change = 'const bool write_shadow=true;'
         elif fault=='prefix':
             header = src/'split_k.cpp'
             text = header.read_text()

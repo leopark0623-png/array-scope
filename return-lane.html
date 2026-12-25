@@ -39,8 +39,8 @@ small,.key{font-size:14px;color:#425e65}
 main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px repeat(9,minmax(0,1fr));gap:2px;font-size:11px;line-height:30px}
 #scope{padding:8px 4px}.bar{grid-template-columns:1fr auto;gap:3px}.bar i{grid-area:2/1/3/3;height:10px}
 }
-#handoffPlot,#diagPlot,#widePlot,#orderPlot,#reusePlot,#turnPlot,#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
-#handoffPlot svg,#diagPlot svg,#widePlot svg,#orderPlot svg,#reusePlot svg,#turnPlot svg,#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
+#shadowPlot,#handoffPlot,#diagPlot,#widePlot,#orderPlot,#reusePlot,#turnPlot,#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
+#shadowPlot svg,#handoffPlot svg,#diagPlot svg,#widePlot svg,#orderPlot svg,#reusePlot svg,#turnPlot svg,#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
 #release button:disabled{cursor:default;opacity:.55;background:white}
 </style></head><body><main>
 <header>ARRAYSCOPE / BUS LAB <a href="docs/RETURN_LANE.md">Model &amp; tests</a></header>
@@ -166,6 +166,19 @@ main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px re
 <small>Overlap starts new work while old spill replies return. Drain waits for them. Each column represents a separate synthetic reset experiment.</small>
 <p><a href="docs/HANDOFF.md">Inspect the cancelled arithmetic and reproduce the sweep</a></p>
 </section>
+<section id="shadow">
+<h2>When does a returned word belong to the wrong job?</h2>
+<p>Each job loads two words of configuration before the array starts. Reset cancels job 0. Both jobs have the same dimensions, so a stale write can escape a value check. Follow tag 0 across the reset.</p>
+<div class="tools"><label for="shadowTime">Clock</label>
+<input id="shadowTime" type="range" min="0" max="8" value="4">
+<output id="shadowAt" for="shadowTime"></output>
+<button id="shadowReset">Reset</button><button id="shadowOld">Old reply</button>
+<button id="shadowReuse">Reuse tag</button><button id="shadowToggle" aria-pressed="true">Show write enables</button></div>
+<div id="shadowPlot" tabindex="0" aria-label="Setup timeline for the control and injected fault"></div>
+<p id="shadowText" aria-live="polite"></p>
+<small>Two synthetic C++ captures. A dash marks a clock without a transfer. The controls replay recorded values.</small>
+<p><a href="docs/SHADOW.md">Reproduce the injection and test the checker</a></p>
+</section>
 <a href="README.md">ArrayScope documentation</a>
 <script src="examples/return_lane.js"></script>
 <script>
@@ -223,4 +236,4 @@ replay();plot();
 <script src="examples/turns-view.js"></script><script src="examples/clean_pair.js"></script>
 <script src="examples/clean_pair-view.js"></script><script src="examples/tail_order.js"></script>
 <script src="examples/tail_order-view.js"></script><script src="examples/wide.js"></script>
-<script src="examples/wide-view.js"></script><script src="examples/diagnose.js"></script><script src="examples/diagnose-view.js"></script><script src="examples/handoff.js"></script><script src="examples/handoff-view.js"></script></body></html>
+<script src="examples/wide-view.js"></script><script src="examples/diagnose.js"></script><script src="examples/diagnose-view.js"></script><script src="examples/handoff.js"></script><script src="examples/handoff-view.js"></script><script src="examples/shadow.js"></script><script src="examples/shadow-view.js"></script></body></html>

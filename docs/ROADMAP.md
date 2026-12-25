@@ -484,7 +484,11 @@ The [capture checker](DIAGNOSE.md) distinguishes a missed wait clear from a drop
 
 The [plan-based audit](HANDOFF.md) checks intermediate sums even in cancelled jobs, separates persistent and transient wait faults when the evidence permits, and requires a complete result handshake. The [reset sweep](../return-lane.html#handoff) identifies eight positions where the two policies publish different matrices.
 
-Next, extend the plan audit to descriptor setup. Exercise cancellation between words, tag reuse and interrupted activation. Reject a stale descriptor even if two jobs share dimensions or produce the same output. Prioritize external RTL comparison when a simulator is available.
+## Verified milestone — setup across cancellation
+
+The [descriptor checker](SHADOW.md) follows two configuration words across resets, delayed returns, tag reuse and interrupted installation. A temporary C++ fault writes stale replies. Every earlier trace field matches in 900 pairs, but the [write enable](../return-lane.html#shadow) distinguishes all 604 pairs that exercise the error.
+
+Next, isolate the tagged receiver interface. Export request, response, reset and write-enable vectors, including stalled and idle clocks. Check them against an independent transaction history and minimize the first divergence. Prioritize external RTL comparison when a simulator is available.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -1,0 +1,1 @@
+{"mode":"overlap","ready":"1","jobs":[{"a":[[2,-3,4]],"b":[[1,2],[3,4],[5,6]],"depth":2},{"a":[[-2,3,-4]],"b":[[-1,-2],[-3,-4],[-5,-6]],"depth":2}],"edges":[1],"budget":22,"panel_slots":0,"ping":false,"descriptor":{"read":"1","ack":"1","index":"serial","delays":[2],"tags":[2,4,2],"fetch":null,"defer":false,"forecast":null,"feedback":null,"setup_port":null}}

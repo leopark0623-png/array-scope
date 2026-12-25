@@ -4,7 +4,7 @@ from verify.split_k import dimensions, schedule
 
 
 def check_plan(plan, slots):
-    if not isinstance(plan,dict) or set(plan)!={
+    if not isinstance(plan,dict) or set(plan)-{'descriptor'}!={
             'jobs','edges','ready','mode','budget','panel_slots','ping'}:
         raise ValueError('expected a complete replacement plan')
     jobs,edges,ready = plan['jobs'],plan['edges'],plan['ready']
@@ -117,12 +117,15 @@ def check_panels(events, capacity):
 def audit(job, plan, slots, spans):
     operands,depths,layouts = check_plan(plan,slots)
     check_panels(job['events'],plan['panel_slots'])
+    if 'descriptor' in plan:
+        from verify.shadow import check_setup
+        check_setup(job,plan,slots,operands,depths)
     edges = set(plan['edges'])
     if (type(job.get('discarded_bytes')) is not int or not isinstance(job.get('commit'),list)
             or len(job['commit'])!=2 or any(type(x) is not int for x in job['commit'])):
         raise ValueError('missing commit or discard record')
     shapes = {(len(a),len(b),len(b[0]),d) for (a,b),d in zip(operands,depths)}
-    if 'staging' in job or 'peak_scratch' in job or len(shapes)>1:
+    if 'descriptor' in plan or 'staging' in job or 'peak_scratch' in job or len(shapes)>1:
         if (job.get('staging')!=4*max(r[0] for r in layouts)
                 or job.get('peak_scratch')!=max(r[2] for r in layouts)):
             raise ValueError('incorrect replacement capacity')
@@ -181,5 +184,9 @@ def make_plan(args, opts):
     depths = [args[2],*(extra[0] if extra else [args[2]]*len(rest))]
     jobs = [dict(a=a,b=b,depth=d) for (a,b),d in zip([args[:2],*rest],depths)]
     queue = opts.get('queue')
-    return dict(mode=mode,ready=ready,jobs=jobs,edges=list(schedule(opts.get('reset',-1))),
+    plan = dict(mode=mode,ready=ready,jobs=jobs,edges=list(schedule(opts.get('reset',-1))),
                 budget=args[3],panel_slots=queue[0] if queue else 0,ping=opts.get('refill')=='ping')
+    if opts.get('descriptor'):
+        from verify.shadow import setup_plan
+        plan['descriptor'] = setup_plan(args,opts)
+    return plan
