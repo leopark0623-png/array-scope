@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## What happens when memory replies to a stalled reader?
+
+A two-slot reader overflows at clock 22 if it forgets reads still in flight. Reserving space at issue preserves the trace and delivers the marker in 66 clocks versus 81 for serial reads. [Step through the failure](trace-reader.html), [compare the policies](examples/reader.svg) or [check why a late reply still owns a tag](docs/TRACE_READER.md).
+
 ## Will a trace FIFO keep up at exactly the average data rate?
 
 With two slots, a bursty consumer drops two of eight raw records or stalls the source for four clocks. A packed record fits in one transfer and avoids both outcomes. [Change the service pattern](capture.html), [inspect the timing](examples/capture.svg) or [derive the buffer depth](docs/CAPTURE.md).

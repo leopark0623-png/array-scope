@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trace reader · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f4;color:#0c3040;font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;padding:28px 16px;margin:auto}
+header,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+header{font:700 13px monospace;letter-spacing:1px}
+a{color:#00605d}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.1;letter-spacing:-.04em;margin:34px 0 12px}
+h2{font-size:21px;margin:0 0 8px}
+p{max-width:79ch;margin:8px 0 18px}
+section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18px;margin:16px 0}
+select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
+button{background:#006460;color:white}
+label{font-weight:bold}
+#chart{overflow:auto;margin:18px 0;border-radius:9px}
+svg{display:block;width:100%;height:auto;min-width:640px}
+:focus-visible{outline:3px solid #007e80;outline-offset:3px}
+small{display:block;font-size:14px;color:#43616a}
+
+input{padding:7px;max-width:100%;font:15px monospace;accent-color:#006460}
+#cursor{width:min(100%,540px)} select{max-width:100%}
+#summary{font-weight:bold}
+#status{color:#8e351c}
+table{width:100%;text-align:right;border-collapse:collapse}
+td,th{padding:8px;border-bottom:1px solid #cbdadc}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow:auto}
+@media(max-width:540px){section{padding:10px}main{padding:15px 10px}}
+</style>
+</head>
+<body><main>
+<header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
+<h1>Can a free slot already be promised?</h1>
+<p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
+<section>
+<div class="controls">
+<label>Scenario <select id="scenario">
+<option value="0">Blocked output</option><option value="1">Shifted ready window</option>
+<option value="2">Reset and late return</option><option value="3">Four-clock failure</option>
+</select></label>
+<button id="jump">Jump to key edge</button>
+</div>
+<p id="note"></p>
+<label>Clock <output id="number"></output> <input id="cursor" type="range" min="0" step="1"></label>
+<div id="chart" tabindex="0" aria-label="Issue, reply and delivery events for three policies"></div>
+<small>Numbers are job IDs, starting at 1. Amber marks a held offer, red a lost response and grey a cancelled reply. A dash means the run ended. The outlined column is the selected clock.</small>
+<div class="scroll"><table><thead><tr><th>Policy</th><th>Stored</th><th>Claimed</th><th>Sent</th><th>Marker clocks</th><th>End clocks</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="summary" aria-live="polite"></p>
+</section>
+<section>
+<h2>How to read the comparison</h2>
+<p><b>Unreserved</b> counts only completed records. It stops on the first overflow. <b>Reserved</b> also counts requests still in flight. <b>Serial</b> waits for each response before launching another request.</p>
+<p>Stored, claimed and sent are sampled after the selected edge. Marker clocks include delivery of the final record. End clocks include any late replies, or the first overflow edge for a failed run.</p>
+<small>These are replayable software traces. The source log remains readable after reset. The displayed clock starts at zero.</small>
+</section>
+<script src="examples/reader-data.js"></script>
+<script src="examples/reader-view.js"></script>
+</main></body></html>

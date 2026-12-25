@@ -504,7 +504,11 @@ The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin 
 
 [Trace FIFO sizing](CAPTURE.md) compares dropping and holding installation records under a separate periodic consumer. A raw stream requires three slots for all 16-of-28 patterns at seven-clock spacing. Packed requires two. The replay assumes the entire source can pause.
 
-Next, prioritize external HDL comparison of enables and post-edge state. For the capture path, test an independently advancing response source under a blocked trace port. Determine what buffering or credit reservation prevents response loss when a global pause is unavailable. Check reset ordering, return latency and terminal marker handling.
+## Independent trace readback
+
+[Trace reader](TRACE_READER.md) compares two-tag readback against unreserved and serial admission. Credit reservation avoids overflow in the matched grid. In 84 of 3,312 cases the marker reaches the sink before all cancelled reads retire.
+
+Next, prioritize external HDL comparison of enables and post-edge state. The reader assumes a retained append-only log. Bound that storage and model wraparound while a cancelled response still owns a tag. Determine when an entry can safely be recycled under reset and backpressure. Include an independent check for repeated payloads and marker integrity.
 
 ## Next experiment — hardware comparison and capture quality
 
