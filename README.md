@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## How many writes can a handshake monitor miss?
+
+In a 34-clock experiment, both builds agree on every accepted response. One writes twice and the other writes twelve times. [Change the sampling rule](return-lane.html#receiver), [see the ten extra writes](examples/receiver.svg) or [replay the two-clock counterexample](docs/RECEIVER.md).
+
 ## Can a cancelled response change the next job?
 
 Both runs publish [13, 16] at clock 23. At clock 4 only the faulty model writes the cancelled job’s configuration. One enable bit exposed the difference in all 604 paired runs with stale replies. [Follow tag 0](return-lane.html#shadow), [see the timeline](examples/shadow.svg) or [reproduce the fault](docs/SHADOW.md).

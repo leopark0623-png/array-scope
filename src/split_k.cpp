@@ -446,6 +446,7 @@ int main(int argc, char** argv) try {
             result=std::move(staged);
             break;
         } catch (Restart&) {
+            if (tagged) bank.cancel();
             clk.port.restart();
         }
     }

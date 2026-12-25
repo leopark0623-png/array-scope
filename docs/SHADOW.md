@@ -6,7 +6,7 @@ A reset can cancel a job while memory still owes it a response. The receiver mus
 
 ![Clock 4 releases tag 0. Only the faulty model writes the word. Clock 5 reuses the tag.](../examples/shadow.svg)
 
-Both C++ runs publish **[13, 16] at clock 23**. To see why the trace can hide a mistake, open `return-lane.html` from the extracted ZIP. In the last panel, turn off **Show write enables**, inspect **Old reply**, then turn the enables back on. Step to clock 6 to see the overwriting transfer.
+Both C++ runs publish **[13, 16] at clock 23**. To see why the trace can hide a mistake, open `return-lane.html` from the extracted ZIP. In the panel about a returned word belonging to the wrong job, turn off **Show write enables**, inspect **Old reply**, then turn the enables back on. Step to clock 6 to see the overwriting transfer.
 
 ## Reproduce
 
@@ -62,4 +62,4 @@ Run `make shadow-sweep` for an additional mixed-shape regression with consecutiv
 | Blocking, five clocks | 512 | 293,083 | 2,752 |
 | Two tags, delays 3 and 11, logical spill delays | 512 | 298,972 | 3,728 |
 
-These workloads exercise correctness. They vary delay indexing and interruption points, so the totals cannot rank performance. The probe checks the enable on accepted tagged responses only. It cannot certify every register value, detect arbitrary writes on idle edges or prove the probe itself faithful. Exact panel timing is compared in generated runs. The offline display replays the saved example. There is no RTL, synthesis or hardware measurement in these results.
+These workloads exercise correctness. They vary delay indexing and interruption points, so the totals cannot rank performance. The probe checks the enable on accepted tagged responses only. It cannot certify every register value, detect arbitrary writes on idle edges or prove the probe itself faithful. The [receiver replay](RECEIVER.md) checks the write mask on every edge. Exact panel timing is compared in generated runs. The offline display replays the saved example. There is no RTL, synthesis or hardware measurement in these results.

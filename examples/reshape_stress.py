@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from examples.reshape import BINARY, checked_bounds
 
 
-def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, all_turns=False, reuse=False, logical=False, wide=False, handoff=False):
+def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, all_turns=False, reuse=False, logical=False, wide=False, handoff=False, receiver=False):
     stale_fetch = conflicts = 0
     loaded = aborted = activated = 0
     rng = Random(seed)
@@ -23,6 +23,11 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
             return [[rng.randint(-128,127) for _ in range(cols)] for _ in range(rows)]
         return (matrix(m,k),matrix(k,n)),d
 
+    if receiver:
+        if not descriptor or not tags:
+            raise ValueError('receiver replay requires tagged descriptors')
+        from verify.receiver import check, replay, vectors
+        handoff = True
     if handoff:
         if reuse or wide:
             raise ValueError('handoff checks use guarded jobs')
@@ -68,6 +73,9 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
                         j,result = checked_bounds(args,opts,binary,observe=True)
                         if diagnose(j,s,'both',plan,require_shadow=bool(tags))['candidates']!=['healthy']:
                             raise ValueError('unexpected handoff diagnosis')
+                        if receiver:
+                            pins = list(vectors(j))
+                            check(pins,replay(pins))
                     else:
                         j,result = checked_bounds(args,opts,binary)
                     if reuse or wide:
@@ -120,4 +128,5 @@ if __name__=='__main__':
     parser.add_argument('--logical',action='store_true',help='advance spill phase on a local hit and rewind at reset')
     parser.add_argument('--wide',action='store_true',help='exercise both width-aware rules')
     parser.add_argument('--handoff',action='store_true',help='audit guarded arithmetic and publication')
+    parser.add_argument('--receiver',action='store_true',help='also replay each tagged receiver clock')
     stress(**vars(parser.parse_args()))

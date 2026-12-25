@@ -7,6 +7,44 @@
 #include <string>
 
 namespace arrayscope {
+// Each tag stores three control bits. A reset kills outstanding writes
+// without releasing the resources needed to retire their replies.
+class TagReceiver {
+    unsigned busy=0, killed=0, high=0;
+public:
+    unsigned occupied() const { return busy; }
+    unsigned cancelled() const { return killed; }
+    unsigned upper() const { return high; }
+
+    // Tags are -1 when absent. The producer holds stalled offers.
+    // The returned mask selects the low or high descriptor word on this edge.
+    unsigned edge(bool reset, int request, int word, bool send, int reply, bool take) {
+        if (reset) {
+            killed=busy;
+            return 0;
+        }
+        if (request < -1 || request>1 || reply < -1 || reply>1 ||
+            (request<0 ? send || word!=0 : word<0 || word>1) || (take && reply<0))
+            throw std::invalid_argument("bad receiver pins");
+        const unsigned src=request<0 ? 0u : 1u<<request;
+        const unsigned dst=reply<0 ? 0u : 1u<<reply;
+        if ((busy & src) || (busy & dst)!=dst)
+            throw std::invalid_argument("tag ownership violation");
+        const bool write_shadow=take && !(killed & dst);
+        const unsigned write=write_shadow ? ((high & dst) ? 2u : 1u) : 0u;
+        if (take) {
+            busy &= ~dst;
+            killed &= ~dst;
+            high &= ~dst;
+        }
+        if (send) {
+            busy |= src;
+            if (word) high |= src;
+        }
+        return write;
+    }
+};
+
 // Requests own a physical tag until the response handshake. Reset only
 // unwinds the caller's shadow and the offered but unaccepted request.
 class TaggedFetch {
@@ -14,6 +52,7 @@ class TaggedFetch {
         int owner=-1, word=0, due=0, issued=0;
         std::array<int,2> data{};
     };
+    TagReceiver receiver;
     std::array<Slot,2> slots{};
     std::vector<std::array<int,2>> writes;
     int capacity=0, live=0;
@@ -77,6 +116,7 @@ class TaggedFetch {
 
 public:
     int peak=0, dropped=0;
+    void cancel() { receiver.edge(true,-1,0,false,-1,false); }
     void configure(int count, int first, int second, bool postpone=false,
                    const std::string& nominal={}, int timeout=0) {
         forecast=nominal;
@@ -146,17 +186,16 @@ public:
             }
             clk.tick();
             if (!send && !take) ++clk.waits;
+            const unsigned write=receiver.edge(false,offered,offered<0 ? 0 : next,send,tag,take);
+            if (write) {
+                const int i=write==2 ? 2 : 0;
+                shadow[i]=response.data[0];
+                shadow[i+1]=response.data[1];
+                filled |= int(write);
+            }
             if (take) {
-                // Observe the enable that actually gates the shadow registers.
-                // A discarded reply still releases its tag and counts as stale.
-                const bool write_shadow=response.owner==owner;
-                if (observe) writes.push_back({t,int(write_shadow)});
-                if (write_shadow) {
-                    const int i=2*response.word;
-                    shadow[i]=response.data[0];
-                    shadow[i+1]=response.data[1];
-                    filled |= 1<<response.word;
-                }
+                if (observe) writes.push_back({t,int(write!=0)});
+                // Generation numbers remain in the memory model for reporting.
                 if (response.owner!=owner) ++dropped;
                 slots[tag]=Slot{};
                 --live;

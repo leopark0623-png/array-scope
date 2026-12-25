@@ -35,11 +35,12 @@ def mutant(fault):
         if fault=='drop':
             site = 'const bool upgrade=prefer_wide'
             change = 'const bool upgrade=t!=129 && prefer_wide'
-        elif fault=='shadow':
+        elif fault in ('shadow','early'):
             header = src/'tagged_fetch.hpp'
             text = header.read_text()
-            site = 'const bool write_shadow=response.owner==owner;'
-            change = 'const bool write_shadow=true;'
+            site = 'const bool write_shadow=take && !(killed & dst);'
+            change = ('const bool write_shadow=take;' if fault=='shadow' else
+                      'const bool write_shadow=dst && !(killed & dst);')
         elif fault=='prefix':
             header = src/'split_k.cpp'
             text = header.read_text()

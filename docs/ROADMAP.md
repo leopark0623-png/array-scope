@@ -488,7 +488,11 @@ The [plan-based audit](HANDOFF.md) checks intermediate sums even in cancelled jo
 
 The [descriptor checker](SHADOW.md) follows two configuration words across resets, delayed returns, tag reuse and interrupted installation. A temporary C++ fault writes stale replies. Every earlier trace field matches in 900 pairs, but the [write enable](../return-lane.html#shadow) distinguishes all 604 pairs that exercise the error.
 
-Next, isolate the tagged receiver interface. Export request, response, reset and write-enable vectors, including stalled and idle clocks. Check them against an independent transaction history and minimize the first divergence. Prioritize external RTL comparison when a simulator is available.
+## Verified milestone — every receiver clock
+
+The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin replay. Its six logical state bits agree with a generation ledger across 540 legal transitions. The [sampling demo](../return-lane.html#receiver) shows ten writes that disappear from a handshake-only recording. The shortest failing input has two clocks.
+
+Next, compare a separate HDL implementation against these vectors with an external simulator. Capture enables before the edge and state after it. If tools are unavailable, extend the receiver experiment to data routing and installation. Test a swapped word or stale payload with correct enables, including a cancelled half-filled record and equal word values.
 
 ## Next experiment — hardware comparison and capture quality
 

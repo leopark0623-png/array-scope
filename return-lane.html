@@ -39,8 +39,8 @@ small,.key{font-size:14px;color:#425e65}
 main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px repeat(9,minmax(0,1fr));gap:2px;font-size:11px;line-height:30px}
 #scope{padding:8px 4px}.bar{grid-template-columns:1fr auto;gap:3px}.bar i{grid-area:2/1/3/3;height:10px}
 }
-#shadowPlot,#handoffPlot,#diagPlot,#widePlot,#orderPlot,#reusePlot,#turnPlot,#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
-#shadowPlot svg,#handoffPlot svg,#diagPlot svg,#widePlot svg,#orderPlot svg,#reusePlot svg,#turnPlot svg,#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
+#receiverPlot,#shadowPlot,#handoffPlot,#diagPlot,#widePlot,#orderPlot,#reusePlot,#turnPlot,#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
+#receiverPlot svg,#shadowPlot svg,#handoffPlot svg,#diagPlot svg,#widePlot svg,#orderPlot svg,#reusePlot svg,#turnPlot svg,#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
 #release button:disabled{cursor:default;opacity:.55;background:white}
 </style></head><body><main>
 <header>ARRAYSCOPE / BUS LAB <a href="docs/RETURN_LANE.md">Model &amp; tests</a></header>
@@ -179,6 +179,20 @@ main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px re
 <small>Two synthetic C++ captures. A dash marks a clock without a transfer. The controls replay recorded values.</small>
 <p><a href="docs/SHADOW.md">Reproduce the injection and test the checker</a></p>
 </section>
+<section id="receiver">
+<h2>What happens between handshakes?</h2>
+<p>Job 2 receives a configuration word while the return port is closed. Compare the write signals on all clocks, then hide the clocks without accepted replies. Both runs finish with the same matrix.</p>
+<div class="tools"><label for="receiverTime">Clock</label>
+<input id="receiverTime" type="range" min="0" max="33" value="6">
+<output id="receiverAt" for="receiverTime"></output>
+<button id="receiverOld">Stale reply</button><button id="receiverFirst">First error</button>
+<button id="receiverTake">Transfer</button>
+<label><input type="checkbox" id="receiverSparse"> Accepted replies only</label></div>
+<div id="receiverPlot" tabindex="0" aria-label="Comparison of descriptor write signals across 34 clocks"></div>
+<p id="receiverText" aria-live="polite"></p>
+<small>Replayed C++ vectors. L and H select the low and high descriptor words. A dot means no write. Blank cells are unobserved.</small>
+<p><a href="docs/RECEIVER.md">Reproduce the two-clock failure and check a signal capture</a></p>
+</section>
 <a href="README.md">ArrayScope documentation</a>
 <script src="examples/return_lane.js"></script>
 <script>
@@ -236,4 +250,4 @@ replay();plot();
 <script src="examples/turns-view.js"></script><script src="examples/clean_pair.js"></script>
 <script src="examples/clean_pair-view.js"></script><script src="examples/tail_order.js"></script>
 <script src="examples/tail_order-view.js"></script><script src="examples/wide.js"></script>
-<script src="examples/wide-view.js"></script><script src="examples/diagnose.js"></script><script src="examples/diagnose-view.js"></script><script src="examples/handoff.js"></script><script src="examples/handoff-view.js"></script><script src="examples/shadow.js"></script><script src="examples/shadow-view.js"></script></body></html>
+<script src="examples/wide-view.js"></script><script src="examples/diagnose.js"></script><script src="examples/diagnose-view.js"></script><script src="examples/handoff.js"></script><script src="examples/handoff-view.js"></script><script src="examples/shadow.js"></script><script src="examples/shadow-view.js"></script><script src="examples/receiver-data.js"></script><script src="examples/receiver-view.js"></script></body></html>
