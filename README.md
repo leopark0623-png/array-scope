@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## When can a slower read save four clocks?
+
+A cancelled reload and a new request compete for one reply lane. Increasing the old delay from 20 to 21 clocks lets useful work go first. At 46 clocks the other layout wins. [Explore the reset boundary](duplex.html#boundary), [see the graph](examples/read-boundary.svg) or [derive the crossover](docs/READ_BOUNDARY.md).
+
 ## Can seven requests take longer than thirteen?
 
 At a fixed 28-byte scratch budget, the controller can keep two partial sums or add a third queue slot. With alternating banks and a reset at 31, keeping the pair wins by 12 clocks at unit delay. A single slow read issued just before reset turns that lead into an 18-clock loss. [Explore the layouts offline](duplex.html#pairs) or [replay the counterexample](docs/PAIR_REPLAY.md).

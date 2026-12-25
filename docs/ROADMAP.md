@@ -450,7 +450,11 @@ The [paired state search](RESET_GRAPH.md) checks 71,203 reachable states across 
 
 [Logical request replay](PAIR_REPLAY.md) distinguishes the first pair from the clipped tail across three depth passes and two resets. The [offline comparison](../duplex.html#pairs) covers 768 settings. At the same 28-byte budget a cancelled read can reverse the choice between local partial sums and an extra queue entry.
 
-Next, derive the delay threshold where the ranking changes from reply eligibility and retirement time. Check every reset edge around the two competing reads, including the edge that suppresses issue. Preserve the 7 versus 13 request regression.
+## Verified milestone — reload timing across reset
+
+The [event predictor](READ_BOUNDARY.md) matches 4,096 C++ runs across the clipped replay grid, including 24,576 final request and reply pairs. The [offline plot](../duplex.html#boundary) computes each curve locally. Preserve both the drop at delays 20 to 21 and the crossover at 45 to 46 for reset 31 with mask 0001.
+
+Next, add panel replies to the contested lane. Find the first case where a held response invalidates dedicated-lane arbitration and test whether a reset clears that hold before a new request arrives.
 
 ## Next experiment — hardware comparison and capture quality
 

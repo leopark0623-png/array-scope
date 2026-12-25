@@ -22,7 +22,7 @@ button{cursor:pointer;background:#14595d;color:white}input{accent-color:#11625f;
 small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bottom:22px}
 </style>
 <main>
-<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="#latency">Delay controls ↓</a><a href="#banks">Spill banks ↓</a><a href="#commit">Publication timing ↓</a><a href="#bursts">Reset bursts ↓</a><a href="#guard">Issue timing ↓</a><a href="#setup">Shared setup port ↓</a><a href="docs/DUPLEX.md">Experiment notes</a></header>
+<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="#boundary">Read boundary ↓</a><a href="#latency">Delay controls ↓</a><a href="#banks">Spill banks ↓</a><a href="#commit">Publication timing ↓</a><a href="#bursts">Reset bursts ↓</a><a href="#guard">Issue timing ↓</a><a href="#setup">Shared setup port ↓</a><a href="docs/DUPLEX.md">Experiment notes</a></header>
 <h1>Same result. Same clock. Different request.</h1>
 <p>Two C++ builds both publish −16,256 at clock 16. One deliberately changes a request while memory is busy. Compare the tag offered at clock 5 with the one accepted at 6.</p>
 <div class="scroll" id="chart" tabindex="0" aria-label="Request stability comparison"></div>
@@ -124,6 +124,24 @@ small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bo
 <p><code id="bankCmd"></code></p>
 <a href="docs/SPILL_BANKS.md">Replay the overwritten sum and compare storage costs</a>
 </section>
+<section class="panel" id="boundary">
+<h2>When does a cancelled read change the winner?</h2>
+<p>Give the last word in job 1 a slow reload. Both designs get 28 bytes and alternate banks. Move the second reset across clocks 30 and 34 to suppress or admit the request. The predictor runs locally.</p>
+<div class="controls">
+<label>Response lane<select id="edgeMask"><option value="0001">One in four</option><option value="1">Always ready</option></select></label>
+<button id="edgeLoss">First loss at reset 31</button>
+<button id="edgeTie">Competing replies</button>
+</div>
+<label><span id="edgeXLabel"></span><input type="range" min="23" max="38" value="31" id="edgeX"></label>
+<label><span id="edgeDLabel"></span><input type="range" min="1" max="64" value="46" id="edgeD"></label>
+<div class="scroll" id="edgePlot" tabindex="0"></div>
+<p aria-live="polite" id="edgeSummary"></p>
+<p>Result is the last output write. Publication waits for all replies. Try delays 20 and 21 in the competing replies example. The older request wins when due times match.</p>
+<p><code id="edgeCmd"></code></p>
+<a href="docs/READ_BOUNDARY.md">Check both layouts and inspect the event equations</a>
+</section>
+<script src="examples/read_boundary.js"></script>
+<script src="examples/boundary-view.js"></script>
 <section class="panel" id="pairs">
 <h2>Where should eight extra bytes go?</h2>
 <p>Compare a third queue slot with keeping two partial sums on chip. The first reset is at clock 12. In the write cases, delay two first-pass stores, the last output in job 0 and the selected output in job 1. Switch to the read case to delay only the selected job 1 reload in pass 1.</p>
