@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Will a trace FIFO keep up at exactly the average data rate?
+
+With two slots, a bursty consumer drops two of eight raw records or stalls the source for four clocks. A packed record fits in one transfer and avoids both outcomes. [Change the service pattern](capture.html), [inspect the timing](examples/capture.svg) or [derive the buffer depth](docs/CAPTURE.md).
+
 ## What if the logger loses one record?
 
 When job 5 disappears, the six-job scan detects 1,423 wiring faults but isolates only 725. A redesigned seven-job scan identifies all 1,457 modeled single faults after any one loss. It costs seven extra setup clocks. [Drop a record](lost-row.html), [compare the counts](examples/lost.svg) or [replay the C++ logger failure](docs/LOST_ROW.md).

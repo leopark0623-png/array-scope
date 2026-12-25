@@ -500,7 +500,11 @@ The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin 
 
 [Diagnose a lost row](LOST_ROW.md) recovers the missing job index from the surviving fields. For all seven loss positions, a 61-clock setup scan distinguishes all 1,457 modeled single faults. The decoder also reports multiple compatible explanations for the old six-job plan. A temporary C++ logger reproduces one ambiguous capture.
 
-Next, prioritize an external HDL comparison of enables before each edge and descriptor state after it. If tools remain unavailable, investigate whether a finite capture FIFO can prevent loss during backpressure. Compare stalls, high-water marks and missing records against an independent arrival and service model. Keep the arithmetic and setup checks separate.
+## Trace buffer service
+
+[Trace FIFO sizing](CAPTURE.md) compares dropping and holding installation records under a separate periodic consumer. A raw stream requires three slots for all 16-of-28 patterns at seven-clock spacing. Packed requires two. The replay assumes the entire source can pause.
+
+Next, prioritize external HDL comparison of enables and post-edge state. For the capture path, test an independently advancing response source under a blocked trace port. Determine what buffering or credit reservation prevents response loss when a global pause is unavailable. Check reset ordering, return latency and terminal marker handling.
 
 ## Next experiment — hardware comparison and capture quality
 

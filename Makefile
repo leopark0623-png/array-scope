@@ -93,7 +93,7 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/split-k build/receiver build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/split-k build/receiver build/capture build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/residue-test
 	./build/flight-range
 	./build/lend-test
@@ -504,7 +504,18 @@ lost-row-check: build/split-k
 	$(PYTHON) -B examples/lost_row.py
 	node tests/lost_row.cjs
 
-check: test lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+build/capture: src/capture.cpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+.PHONY: capture-check
+capture-check: build/capture build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_capture.py
+	$(PYTHON) -B -m unittest discover -s tests -p test_trace_depth.py
+	$(PYTHON) -B examples/capture_fifo.py
+	node tests/capture.cjs
+
+check: test capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

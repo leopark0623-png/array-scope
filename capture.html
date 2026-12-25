@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trace FIFO · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f4;color:#0c3040;font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;padding:28px 16px;margin:auto}
+header,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+header{font:700 13px monospace;letter-spacing:1px}
+a{color:#00605d}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.1;letter-spacing:-.04em;margin:34px 0 12px}
+h2{font-size:21px;margin:0 0 8px}
+p{max-width:79ch;margin:8px 0 18px}
+section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18px;margin:16px 0}
+select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
+button{background:#006460;color:white}
+label{font-weight:bold}
+#chart{overflow:auto;margin:18px 0;border-radius:9px}
+svg{display:block;width:100%;height:auto;min-width:640px}
+:focus-visible{outline:3px solid #007e80;outline-offset:3px}
+small{display:block;font-size:14px;color:#43616a}
+
+input{padding:7px;max-width:100%;font:15px monospace;accent-color:#006460}
+#mask{width:31ch}
+#summary{font-weight:bold}
+#status{color:#8e351c}
+table{width:100%;text-align:right;border-collapse:collapse}
+td,th{padding:8px;border-bottom:1px solid #cbdadc}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow:auto}
+@media(max-width:540px){section{padding:10px}main{padding:15px 10px}}
+</style>
+</head>
+<body><main>
+<header><a href="lost-row.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/CAPTURE.md">Reproduce</a></header>
+<h1>How much trace memory is enough?</h1>
+<p>Eight records arrive seven model clocks apart. Each needs four 32-bit transfers or one packed transfer. Compare two ways to handle a full FIFO. Drop skips a new record. Hold freezes the source until a slot opens.</p>
+<section>
+<div class="controls">
+<label>Consumer <select id="preset"><option value="1">Burst</option><option value="0">Distributed</option><option value="custom">Custom</option></select></label>
+<label>Slots <select id="slots"><option>1</option><option selected>2</option><option>3</option></select></label>
+<label>Phase <input type="range" min="0" max="27" value="0" id="phase"> <output id="offset">0</output></label>
+<button id="reset">Reset</button></div>
+<p><label>Ready pattern <input id="mask" maxlength="28" value="1111111111111111000000000000"></label></p>
+<small>Enter 28 bits with at least one 1. Each 1 grants one word. Phase selects the starting bit. The pattern repeats while the source waits.</small>
+<div id="status" role="alert"></div>
+<div id="chart" tabindex="0" aria-label="Consumer service and FIFO occupancy over time"></div>
+<p id="summary" aria-live="polite"></p>
+<div class="scroll"><table><thead><tr><th>Format / policy</th><th>Peak slots</th><th>Lost IDs</th><th>Stalls</th><th>Source clocks</th><th>With drain</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>IDs 1–7 are diagnostic records. ID 8 is the terminal marker. The source takes 61 clocks before stalls. Drain time includes any outstanding trace data after publication.</p>
+</section>
+<section>
+<h2>Try the same bandwidth with different timing</h2>
+<p>Switch between Burst and Distributed. Both offer 16 transfers per 28 clocks. Move the phase slider to change how the longest gap aligns with arrivals. Then try three slots.</p>
+<small>Presets are checked against C++ replay. Custom masks run in JavaScript. The model assumes the whole source can pause and the trace sink continues independently.</small>
+</section>
+<script src="examples/capture-data.js"></script>
+<script src="examples/capture-view.js"></script>
+</main></body></html>
