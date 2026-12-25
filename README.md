@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Is a second memory bank worth 1 KiB?
+
+Alternating spill addresses cuts recovery from **26 to 18 clocks** in one dot product. A second reset can reverse the advantage by moving the slow response onto the final read. [Compare the timelines](examples/banks.svg), [vary the delay locally](duplex.html#banks) or [replay the overwrite and inspect 4,352 comparisons](docs/SPILL_BANKS.md).
+
 ## Can one clock change the result?
 
 Move a reset from clock 15 to 16 and the eager controller has already delivered **−16,256**. The delayed controller accepts the reset and delivers **16,129** for the next job. [See the two timelines](examples/commit.svg), [change consumer readiness locally](duplex.html#commit) or [reproduce the checks](docs/COMMIT_WINDOW.md).

@@ -1,0 +1,9 @@
+ack,constant,double,win,tie,loss,low,high
+1,False,False,56,8,0,0,8
+1,False,True,16,588,420,-63,2
+1,True,False,56,8,0,0,56
+1,True,True,16,1008,0,0,7
+0001,False,False,52,12,0,0,10
+0001,False,True,1,591,432,-64,4
+0001,True,False,56,8,0,0,56
+0001,True,True,10,1014,0,0,8

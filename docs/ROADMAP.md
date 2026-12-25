@@ -442,7 +442,9 @@ The [paired state search](RESET_GRAPH.md) checks 71,203 reachable states across 
 
 [Scalar publication](COMMIT_WINDOW.md) now includes every common reset gap through the transfer edge, with and without output stalls. Among 90 settings, 50 can deliver different generations. Preserve the same-job five-clock penalty at X = 10 and the transfer boundary at X = 15 versus 16 in the [timeline](../duplex.html#commit).
 
-Next, split a two-term dot product at depth one. Track a pending spill write and its owner across a reset. Verify the first reload and final sum against the C++ trace before merging states or expanding the tile size.
+[Alternating spill banks](SPILL_BANKS.md) tracks pending writes across a reset and checks the first reload and final sum. Preserve the two-reset wraparound fault and the 63-clock reversal in the [bank comparison](../duplex.html#banks).
+
+Next, attach synthetic delays to logical job and operation and hold them fixed across issue policies. Separate extra traffic from delay reassignment before expanding the recovery graph to larger tiles.
 
 ## Next experiment — hardware comparison and capture quality
 

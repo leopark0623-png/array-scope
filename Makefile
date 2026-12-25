@@ -357,7 +357,17 @@ commit-window-check: build/split-k
 commit-window-audit: build/split-k
 	$(PYTHON) -B examples/commit_window.py --check --full
 
-check: test commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: bank-check bank-sweep
+bank-check: build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_spill_banks.py
+	$(PYTHON) -B examples/spill_banks.py --check
+	$(PYTHON) -B examples/spill_banks.py --mutate
+	node tests/spill_banks.cjs
+
+bank-sweep: build/split-k
+	$(PYTHON) -B examples/spill_banks.py --sweep
+
+check: test bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

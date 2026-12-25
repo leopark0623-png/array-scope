@@ -366,6 +366,8 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
                 break
             asynchronous = posted and op in ('W','R')
             if asynchronous:
+                if posted[0] == 'alternate':
+                    pos += 256 * (resets % 2)
                 port.before(now)
                 src = port.source(pos,now)
                 if op=='R' and src and now not in blocked:

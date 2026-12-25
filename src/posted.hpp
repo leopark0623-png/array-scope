@@ -23,7 +23,10 @@ class Posted {
     std::optional<Entry> resident;
     std::vector<Entry> pending;
     std::vector<Receipt> receipts;
-    std::array<int,256> memory{};
+    // The external partial-sum address space is separate from tile scratch.
+    static constexpr int bank_words=256;
+    std::vector<int> memory;
+    int bank_offset=0;
     std::array<int,2> response{};
     int serial=0, peak=0, last_read=-1, completed=0, stale_count=0;
 
@@ -53,9 +56,10 @@ class Posted {
 public:
     void configure(std::string policy, const char* slots, const char* delays,
                    const char* ready) {
-        if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain")
-            throw std::invalid_argument("expected address, global, forward or retain");
+        if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain" && policy!="alternate")
+            throw std::invalid_argument("expected address, global, forward, retain or alternate");
         cfg.parse(slots,delays,ready);
+        memory.resize(policy=="alternate" ? 2*bank_words : bank_words);
         by_address=policy!="global";
         retain=policy=="retain";
         bypass=retain || policy=="forward";
@@ -107,6 +111,9 @@ public:
     int bytes() const { return 8*cfg.slots; }
 
     void cancel() {
+        // Old writes still retire to their captured physical addresses.
+        // A second reset may wrap before retirement, so keep the store fence.
+        if (memory.size()==2*bank_words) bank_offset ^= bank_words;
         held=Owner::idle;
         if (rotate) priority=Owner::panel;
         resident.reset();
@@ -133,6 +140,7 @@ public:
 
     template<class Timer>
     void transfer(Timer& clk, char op, int base, int pos, int lanes, int (&pair)[2]) {
+        pos += bank_offset;
         // Sample the pre-edge payload even when this edge retires the store.
         if (bypass && op=='R') {
             clk.check_reset();

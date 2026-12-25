@@ -128,7 +128,7 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
     if (any(type(x) is not int for x in shape) or min(shape) < 1 or max(m,n) > 16
             or k > 4096 or d > min(k,128) or type(scratch) is not int or scratch > 65536):
         raise ValueError('invalid layout')
-    if (posted[0] not in ('global','address','forward','retain')
+    if (posted[0] not in ('global','address','forward','retain','alternate')
             or refill not in (None,'ping','a-first','shared','dual')
             or (queue is not None and refill not in ('shared','dual'))
             or lane not in (None,'rr','panel','spill')

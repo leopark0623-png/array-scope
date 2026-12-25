@@ -22,7 +22,7 @@ button{cursor:pointer;background:#14595d;color:white}input{accent-color:#11625f;
 small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bottom:22px}
 </style>
 <main>
-<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="#commit">Publication timing ↓</a><a href="#bursts">Reset bursts ↓</a><a href="#guard">Issue timing ↓</a><a href="#setup">Shared setup port ↓</a><a href="docs/DUPLEX.md">Experiment notes</a></header>
+<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="#banks">Spill banks ↓</a><a href="#commit">Publication timing ↓</a><a href="#bursts">Reset bursts ↓</a><a href="#guard">Issue timing ↓</a><a href="#setup">Shared setup port ↓</a><a href="docs/DUPLEX.md">Experiment notes</a></header>
 <h1>Same result. Same clock. Different request.</h1>
 <p>Two C++ builds both publish −16,256 at clock 16. One deliberately changes a request while memory is busy. Compare the tag offered at clock 5 with the one accepted at 6.</p>
 <div class="scroll" id="chart" tabindex="0" aria-label="Request stability comparison"></div>
@@ -109,6 +109,21 @@ small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bo
 <p><code id="commitCmd"></code></p>
 <a href="docs/COMMIT_WINDOW.md">How to compare latency when a reset changes the job</a>
 </section>
+<section class="panel" id="banks">
+<h2>When does a second spill bank help?</h2>
+<p>Each job writes its first product to memory and reads it back to finish the dot product. Try the same repeating delays with one reset and with two. Watch which request encounters the long delay.</p>
+<div class="controls">
+<label>Reset clocks<select id="bankCase"><option value="0">8 only</option><option value="1">8 and 9 · wrap</option><option value="2">8 and 17 · extra store</option></select></label>
+<button id="bankWin">Faster recovery</button>
+<button id="bankWrap">Bank reuse</button>
+<button id="bankLoss">Slower recovery</button>
+</div>
+<label><span id="bankLabel"></span><input id="bankDelay" type="range" min="1" max="64" value="18" step="1"></label>
+<div class="scroll" id="bankPlot" tabindex="0"></div>
+<p aria-live="polite" id="bankStatus"></p>
+<p><code id="bankCmd"></code></p>
+<a href="docs/SPILL_BANKS.md">Replay the overwritten sum and compare storage costs</a>
+</section>
 <footer><a href="adversary.html">Compare reply-only stalls</a> · Synthetic cycle model · no measured hardware timing</footer>
 </main>
 <script src="examples/duplex-data.js"></script>
@@ -193,4 +208,6 @@ draw(true);
 <script src="examples/burst-view.js"></script>
 <script src="examples/commit-data.js"></script>
 <script src="examples/commit-view.js"></script>
+<script src="examples/bank-data.js"></script>
+<script src="examples/bank-view.js"></script>
 </html>
