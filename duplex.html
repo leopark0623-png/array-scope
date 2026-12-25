@@ -22,7 +22,7 @@ button{cursor:pointer;background:#14595d;color:white}input{accent-color:#11625f;
 small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bottom:22px}
 </style>
 <main>
-<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="#setup">Shared setup port ↓</a><a href="docs/DUPLEX.md">Experiment notes</a></header>
+<header><span>ArrayScope &nbsp; / &nbsp; Tagged memory reads</span><a href="#guard">Issue timing ↓</a><a href="#setup">Shared setup port ↓</a><a href="docs/DUPLEX.md">Experiment notes</a></header>
 <h1>Same result. Same clock. Different request.</h1>
 <p>Two C++ builds both publish −16,256 at clock 16. One deliberately changes a request while memory is busy. Compare the tag offered at clock 5 with the one accepted at 6.</p>
 <div class="scroll" id="chart" tabindex="0" aria-label="Request stability comparison"></div>
@@ -61,6 +61,22 @@ small{color:#44586a}code{font-size:14px;overflow-wrap:anywhere}footer{padding-bo
 <div id="portDetail" aria-live="polite"></div>
 <p id="portNote"></p>
 <a href="docs/SETUP_PORT.md">Read the policy rules and 5,120-case comparison</a>
+</section>
+<section class="panel" id="guard">
+<h2>Choose when to send the second read</h2>
+<p>Filter the checked inputs below. Each delay pair and service mask covers 20 reset pairs. If the tuned timeout costs more than three extra clocks on any pair, the entire configuration switches to eager issue.</p>
+<div class="controls">
+<label>A delay<select id="delayA"></select></label>
+<label>B delay<select id="delayB"></select></label>
+<label>Service mask<select id="guardMask"></select></label>
+<button id="showLoss">Show a rejected timeout</button>
+<button id="clearGuard">All inputs</button>
+</div>
+<div class="scroll" tabindex="0" id="guardPlot"></div>
+<p id="guardStatus" aria-live="polite"></p>
+<p>Reproduce the largest and smallest candidate penalties in this selection. Run these commands from the project directory after <code>make build/split-k</code>.</p>
+<p><code id="slowCase"></code><br><code id="fastCase"></code></p>
+<a href="docs/ISSUE_GUARD.md">How the timeout is chosen and where the limit fails</a>
 </section>
 <footer><a href="adversary.html">Compare reply-only stalls</a> · Synthetic cycle model · no measured hardware timing</footer>
 </main>
@@ -140,4 +156,6 @@ draw(true);
 </script>
 <script src="examples/setup-data.js"></script>
 <script src="examples/setup-view.js"></script>
+<script src="examples/guard-data.js"></script>
+<script src="examples/guard-view.js"></script>
 </html>

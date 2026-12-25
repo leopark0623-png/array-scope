@@ -432,7 +432,11 @@ The [phase-aware bound](DEADLINE.md) now uses outstanding response deadlines, ab
 
 [Descriptor arbitration](SETUP_PORT.md) now offers persistent round robin and two fixed phases in drained mode. Across 5,120 matched cases the peak recovery was 26 clocks for round robin and 29 for each fixed phase. Both fixed phases won on 71 inputs. Keep the reset-at-3 example, the direction fairness monitor and the external-grant replay in regression.
 
-Next, quantify the tradeoff between immediate issue and waiting for a reply under shared service. Search for a feedback setting that reduces stale reads without a large recovery penalty, including a single-tag baseline and held-out masks. Keep simultaneous spill arbitration out of the comparison until its service bound is explicit.
+## Verified milestone — paired recovery budget
+
+The [offline issue guard](ISSUE_GUARD.md) tests a timeout per latency pair against the eager trace for every supported reset pair on each target mask. On 9,600 inputs it cuts violations from 183 to zero. Retain the out-of-range 14-to-19-clock failure and the single-tag baseline.
+
+Next, replace the fixed two-reset envelope with reachable states at reset boundaries. Preserve mask phase, outstanding ages, tag identity and priority. Cross-check short sequences by direct enumeration and replay the shortest failing prefix in C++ before making any broader claim. Keep simultaneous spill arbitration separate until its service bound is explicit.
 
 ## Next experiment — hardware comparison and capture quality
 

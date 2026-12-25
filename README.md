@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## When should the second read wait?
+
+Two policies both peak at 37 clocks. One exceeds a three-clock slowdown budget on **183 of 9,600** synthetic inputs. An offline check reduces that count to **zero** while saving 629 stale replies versus eager issue. [Filter the comparisons locally](duplex.html#guard) or [replay the failure outside the checked range](docs/ISSUE_GUARD.md#where-the-limit-breaks).
+
+[View the results and method](docs/ISSUE_GUARD.md) · [Comparison chart](examples/guard.svg)
+
 ## Can a busy port delay recovery?
 
 Round robin never wastes an open slot with demand, yet it recovers in **21 clocks** where two fixed schedules take **17 and 18**. An extra read before reset occupies the last free tag. [Compare all 5,120 synthetic cases](docs/SETUP_PORT.md) or [step through three examples locally](duplex.html#setup).
