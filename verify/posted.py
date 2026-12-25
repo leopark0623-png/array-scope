@@ -45,7 +45,7 @@ class Calendar:
         self.arbitration = arbitration
         self.decisions = []
         self.contests = 0
-        self.last_contest = (-1, 0)
+        self.last_turn = (-1, 0)
         self.offer = (-1, None)
 
     def cancelled(self, issued, now):
@@ -66,8 +66,8 @@ class Calendar:
         if previous != now-1 or owner is None:
             if min(panel,spill)<0:
                 owner = int(panel>=0)
-            elif self.arbitration=='rr':
-                last, winner = self.last_contest
+            elif self.arbitration in ('rr', 'rr-all'):
+                last, winner = self.last_turn
                 owner = 1 if self.cancelled(last,now) else 1-winner
             else:
                 owner = int(self.arbitration=='panel')
@@ -77,7 +77,8 @@ class Calendar:
         self.offer = (now,None if ready else owner)
         if ready and min(panel,spill)>=0:
             self.contests += 1
-            self.last_contest = (now,owner)
+        if ready and (min(panel,spill)>=0 or self.arbitration=='rr-all'):
+            self.last_turn = (now,owner)
         if ready and owner:
             self.lane = now+1
             return 1
@@ -95,6 +96,8 @@ class Calendar:
                 break
             _, tag, issued, op, pos, x, y = heappop(self.due)
             self.lane = t+1
+            if self.arbitration=='rr-all':
+                self.last_turn = (t,0)
             old = self.cancelled(issued,t)
             self.stale += old
             if self.trace:

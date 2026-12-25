@@ -458,7 +458,11 @@ The [event predictor](READ_BOUNDARY.md) matches 4,096 C++ runs across the clippe
 
 The [shared bus monitor](LANE_RESET.md) detects a stale selection at clock 17 before the first wrong transfer at 19. Preserve the [four reset placements](../return-lane.html#release) and the 201 triggering traces, including 174 with unchanged arithmetic and runtime.
 
-Next, test whether rotating preference after an uncontested transfer can silently bias the next contested grant. Find the shortest triggering sequence in a bounded search and compare fairness, per-source wait and total cycles.
+## Verified milestone — priority after a solo response
+
+[Two round-robin policies](TURNS.md) pass the same source fairness check. Their first differing offer occurs at clock 11 in the bounded dot-product search. The [matrix explorer](../return-lane.html#turns) shows the reversal at delays 8 and 9 for ready mask 00011.
+
+Fixed read delays of 8 and 9 both preserve the reversal. Next, track the last writer and invalidation event behind each lost reuse opportunity. Distinguish replacement, an address conflict and queue pressure. Check whether a different retention rule can reduce reloads without adding bytes.
 
 ## Next experiment — hardware comparison and capture quality
 

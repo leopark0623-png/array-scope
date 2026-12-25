@@ -33,7 +33,7 @@ class Posted {
 
     enum class Owner { idle, panel, spill };
     Owner priority=Owner::idle, held=Owner::idle;
-    bool rotate=false;
+    bool rotate=false, rotate_all=false;
     int reserved=-1, contests=0;
     std::vector<std::array<int,5>> decisions;
 
@@ -78,9 +78,10 @@ public:
     void share(std::string policy, const QueueConfig& panel) {
         if (!cfg.slots || !panel.slots || panel.ready!=cfg.ready)
             throw std::invalid_argument("--lane requires --queue and --posted with identical masks");
-        if (policy!="rr" && policy!="panel" && policy!="spill")
-            throw std::invalid_argument("expected rr, panel or spill");
-        rotate=policy=="rr";
+        if (policy!="rr" && policy!="rr-all" && policy!="panel" && policy!="spill")
+            throw std::invalid_argument("expected rr, rr-all, panel or spill");
+        rotate_all=policy=="rr-all";
+        rotate=policy=="rr" || rotate_all;
         priority=policy=="spill" ? Owner::spill : Owner::panel;
     }
 
@@ -98,10 +99,9 @@ public:
         bool input=winner==Owner::panel;
         if (trace) decisions.push_back({t,panel,spill,int(input),int(ready)});
         held=ready ? Owner::idle : winner;
-        if (both && ready) {
-            ++contests;
-            if (rotate) priority=input ? Owner::spill : Owner::panel;
-        }
+        if (both && ready) ++contests;
+        if (ready && rotate && (both || rotate_all))
+            priority=input ? Owner::spill : Owner::panel;
         if (ready && input) reserved=t;
         return ready && input;
     }
@@ -134,6 +134,8 @@ public:
         auto it=earliest();
         if (it->due>t) return;
         held=Owner::idle;  // A stalled spill can retire outside the panel window.
+        // Spill replies can also retire between panel windows.
+        if (rotate_all) priority=Owner::panel;
         if (it->store) {
             std::copy_n(it->data.begin(),it->lanes,memory.begin()+it->pos);
             if (retain && !it->stale) resident=*it;

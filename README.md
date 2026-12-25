@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Should every transfer change priority?
+
+Two fair round-robin rules compete on the same 140-byte matrix job. Changing the spill delay from 8 to 9 clocks reverses the winner. Updating priority on every transfer costs 30 clocks in the first case and saves 14 in the second. [Compare all 496 settings](return-lane.html#turns), [see the chart](examples/turns.svg) or [trace the reloads](docs/TURNS.md).
+
 ## Can a wrong bus grant leave the result and runtime unchanged?
 
 Two simulated runs finish in 58 clocks with a dot product of −9. After reset the injected fault selects the wrong reply at clock 17, two clocks before the first wrong transfer. [Step through the replay](return-lane.html#release), [view the timeline](examples/lane-reset.svg) or [reproduce the 201 fault cases](docs/LANE_RESET.md).

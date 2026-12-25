@@ -39,8 +39,8 @@ small,.key{font-size:14px;color:#425e65}
 main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px repeat(9,minmax(0,1fr));gap:2px;font-size:11px;line-height:30px}
 #scope{padding:8px 4px}.bar{grid-template-columns:1fr auto;gap:3px}.bar i{grid-area:2/1/3/3;height:10px}
 }
-#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
-#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
+#turnPlot,#resetPlot{margin:16px 0;overflow:auto;border-radius:6px}
+#turnPlot svg,#resetPlot svg{display:block;width:100%;min-width:720px;height:auto}
 #release button:disabled{cursor:default;opacity:.55;background:white}
 </style></head><body><main>
 <header>ARRAYSCOPE / BUS LAB <a href="docs/RETURN_LANE.md">Model &amp; tests</a></header>
@@ -83,6 +83,19 @@ main{padding:18px 10px}section{padding:12px}.track{grid-template-columns:52px re
 <input type="range" id="releaseTime" min="14" max="24" value="17"></div>
 <p id="releaseDetail" aria-live="polite"></p>
 <a href="docs/LANE_RESET.md">Reproduce the fault and the 896-case search</a>
+</section>
+<section id="turns">
+<h2>Should an uncontested transfer change the next tie?</h2>
+<p>Compare <b>rr</b> (update priority on contested transfers) and <b>rr-all</b> (update after every transfer). Both give the next tie to the other source when they update. Try delays 8 and 9 on the same six outputs.</p>
+<div class="tools">
+<label>Ready mask <select id="turnMask"></select></label>
+<button id="turn8">Delay 8</button><button id="turn9">Delay 9</button><button id="turn6">Equal runtime</button>
+</div>
+<div id="turnPlot" tabindex="0" aria-label="Delay sweep and service comparison"></div>
+<div class="tools"><label for="turnDelay">Spill delay</label><input id="turnDelay" type="range" min="1" max="16" value="8"></div>
+<p id="turnDetail" aria-live="polite"></p>
+<p>Each 1 opens the lane for one clock. Wait counts clocks from eligibility to acceptance. Each merge uses a retained pair (K), a pending write (Y) or an eight-byte reload (R).</p>
+<a href="docs/TURNS.md">Trace the reversal</a> · <a href="examples/turns.csv">496 comparisons (CSV)</a>
 </section>
 <a href="README.md">ArrayScope documentation</a>
 <script src="examples/return_lane.js"></script>
@@ -137,4 +150,5 @@ for(const [id,d] of [['win',11],['loss',9],['tie',32]])
   el(id).onclick=()=>{el('phase').value=0;el('delay').value=d;plot()};
 replay();plot();
 </script></main><script src="examples/lane-reset.js"></script>
-<script src="examples/lane-reset-view.js"></script></body></html>
+<script src="examples/lane-reset-view.js"></script><script src="examples/turns.js"></script>
+<script src="examples/turns-view.js"></script></body></html>

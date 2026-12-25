@@ -403,7 +403,16 @@ release-check: build/split-k
 release-sweep: build/split-k
 	$(PYTHON) -B examples/lane_reset.py --sweep
 
-check: test release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: turns-check turns-sweep
+turns-check: build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_turns.py
+	node tests/turns.cjs
+
+turns-sweep: turns-check
+	$(PYTHON) -B examples/turns.py
+	$(PYTHON) -B examples/reshape_stress.py --descriptor --tags 2 3 11 --all-turns
+
+check: test turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

@@ -12,7 +12,8 @@ def audit(job, queue, posted, policy):
         return min(((due, tag) for tag, due in bank.items() if due <= t),
                    default=(0, -1))[1]
 
-    if policy not in ('rr', 'panel', 'spill'):
+    rotating = policy in ('rr', 'rr-all')
+    if not rotating and policy not in ('panel', 'spill'):
         raise ValueError('unknown shared-lane policy')
     capacity, panel_latency, mask = queue
     _, _, spill_latency, ack = posted
@@ -28,7 +29,7 @@ def audit(job, queue, posted, policy):
     draining = False
     serial = contests = generation = 0
     held = owed = pending_panel = None
-    # No contested grant since reset means the panel wins the first free tie.
+    # Panel starts with tie priority after every reset.
     preference = 1
     for t, event in enumerate(events):
         kind = event[0]
@@ -76,7 +77,7 @@ def audit(job, queue, posted, policy):
         if held is not None:
             require(source == held, 'source changed under backpressure')
         elif min(p, s) >= 0:
-            if policy == 'rr':
+            if rotating:
                 require(source == preference, 'wrong round-robin selection')
             else:
                 require(source == int(policy == 'panel'), 'fixed priority')
@@ -85,12 +86,13 @@ def audit(job, queue, posted, policy):
         require((event[7] if window else 0) == (take and source == 1), 'panel handshake')
         require(receipt == (s if take and source == 0 else -1), 'spill handshake')
         if take:
-            if policy == 'rr' and owed is not None:
+            if rotating and owed is not None:
                 require(source == owed, 'second denial of a waiting source')
             owed = None
             if min(p, s) >= 0:
                 contests += 1
                 owed = 1-source
+            if min(p, s) >= 0 or policy == 'rr-all':
                 preference = 1-source
             if source:
                 del panel[p]

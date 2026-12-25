@@ -138,7 +138,7 @@ def phase_bound(shape, masks, posted, ready, *, scratch, refill=None, queue=None
     if (posted[0] not in ('global','address','forward','retain','alternate')
             or refill not in (None,'ping','a-first','shared','dual')
             or (queue is not None and refill not in ('shared','dual'))
-            or lane not in (None,'rr','panel','spill')
+            or lane not in (None,'rr','rr-all','panel','spill')
             or (lane and (not queue or queue[-1] != posted[-1]))):
         raise ValueError('incompatible service configuration')
     read, write, step = map(_grant, masks)

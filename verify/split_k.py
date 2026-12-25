@@ -120,7 +120,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
 
     if queue:
         from verify.panel_queue import transfers
-    if lane is not None and (lane not in ('panel','spill','rr') or not queue or
+    if lane is not None and (lane not in ('panel','spill','rr','rr-all') or not queue or
                              not posted or queue[-1]!=posted[-1] or spill):
         raise ValueError('invalid shared lane')
     if posted:

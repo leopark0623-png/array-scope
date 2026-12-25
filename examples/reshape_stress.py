@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from examples.reshape import BINARY, checked_bounds
 
 
-def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None):
+def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, all_turns=False):
     stale_fetch = conflicts = 0
     loaded = aborted = activated = 0
     rng = Random(seed)
@@ -31,7 +31,7 @@ def stress(binary, seed, descriptor=False, fetch=None, tags=None, defer=False, f
         queued = case%4!=0
         refill = rng.choice(('dual','shared') if queued else ('ping',None,'a-first','dual'))
         queue = (q,delays,masks[3]) if queued else None
-        lane = rng.choice(('rr','spill','panel',None)) if queued else None
+        lane = ('rr-all' if all_turns else rng.choice(('rr','spill','panel',None))) if queued else None
         panels = max(d*(len(a)+len(b[0]))*(2 if refill=='ping' and len(b)>d else 1)
                      for (a,b),d in zip(jobs,depths))
         budget = panels+8*(s+(q if queued else 0))+rng.randrange(8)
@@ -89,4 +89,5 @@ if __name__=='__main__':
     parser.add_argument('--defer',action='store_true')
     parser.add_argument('--tags',type=int,nargs=3,metavar=('COUNT','FIRST','SECOND'))
     parser.add_argument('--fetch',type=int,choices=range(1,65))
+    parser.add_argument('--all-turns',action='store_true',help='use rr-all in every queued case')
     stress(**vars(parser.parse_args()))
