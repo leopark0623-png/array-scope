@@ -51,7 +51,7 @@ def dimensions(jobs, depth, replace):
         yield m,k,n,d
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, observe=False, capture=None):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, observe=False, capture=None, return_buffer=None, capture_errors=False):
     shape = (len(a), len(b), len(b[0]))
     edges = schedule(reset)
     clocks = ','.join(map(str,edges)) or '-1'
@@ -91,6 +91,8 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args.extend(['--feedback',str(feedback)])
     if setup_port is not None:
         args.extend(['--setup-port', *setup_port])
+    if return_buffer is not None:
+        args.extend(['--return-buffer',str(return_buffer)])
     if observe=='data':
         args.append("--observe-data")
     elif observe=='reset':
@@ -101,11 +103,12 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         raise ValueError('unknown probe mode')
     if capture is not None:
         tokens = [*capture,*tokens]
-    raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30)
+    raw = subprocess.check_output(args, input=' '.join(map(str, tokens)), text=True, timeout=30,
+                                  stderr=subprocess.PIPE if capture_errors else None)
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, enabled=None):
     edges = schedule(reset)
     jobs = workloads(a,b,edges,posted,replace)
     if descriptor and (not replace or len(replace)!=4):
@@ -135,7 +138,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         raise ValueError('invalid shared lane')
     if posted:
         from verify.posted import Calendar
-        port = Calendar(posted, edges, trace, lane)
+        port = Calendar(posted, edges, trace, lane, enabled)
     layouts = []
     for m,k,n,d in dimensions(jobs,depth,replace):
         space = d*(m+n)*(2 if refill=='ping' and k>d else 1)

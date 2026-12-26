@@ -22,15 +22,16 @@ class Capture:
         return self.words,self.stage,self.first,self.retry,self.ready,edges
 
 
-def verify(job,baseline,cfg):
+def verify(job,baseline,cfg,*,installs=None):
     # Local counter equality covers the full event stream, shadow state, writes,
     # partial traffic, final matrix and the position of each producer reset.
     compare(job,baseline)
     trace = job['coupled']
     if not trace or any(len(r)!=22 or any(type(v)!=int for v in r) for r in trace):
         raise ValueError('invalid coupled sample')
-    installs = [(r[0],tuple(r[8:])) for r in baseline['descriptor_state']
-                if baseline['events'][r[0]][0]=='I']
+    if installs is None:
+        installs = [(r[0],tuple(r[8:])) for r in baseline['descriptor_state']
+                    if baseline['events'][r[0]][0]=='I']
     appended = [t for t,r in enumerate(trace) if r[12]>=0]
     if len(appended)!=len(installs) or not installs:
         raise ValueError('incomplete capture')

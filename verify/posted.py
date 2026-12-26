@@ -47,7 +47,8 @@ def spill_delay(delays, serial, generation, op, rank=None):
 
 
 class Calendar:
-    def __init__(self, config, reset, trace, arbitration=None):
+    def __init__(self, config, reset, trace, arbitration=None, enabled=None):
+        self.enabled = enabled
         self.policy, self.slots, self.latencies, mask = config
         self.phase = [(mask+mask).index('1', i)-i for i in range(len(mask))]
         self.edges = reset
@@ -78,7 +79,7 @@ class Calendar:
         on entry. A gap or reset therefore breaks the offer chain.
         """
         self.before(now)
-        spill = self.due[0][1] if self.due and self.due[0][0]<=now else -1
+        spill = self.due[0][2] if self.due and self.due[0][0]<=now else -1
         if panel<0 and spill<0:
             return 0
         previous, owner = self.offer
@@ -113,7 +114,7 @@ class Calendar:
                 t += self.phase[t % len(self.phase)]
             if t >= end:
                 break
-            _, tag, issued, op, pos, x, y, width = heappop(self.due)
+            _, _, tag, issued, op, pos, x, y, width = heappop(self.due)
             self.lane = t+1
             if self.arbitration=='rr-all':
                 self.last_turn = (t,0)
@@ -128,7 +129,7 @@ class Calendar:
                 if self.policy in ('wide','guarded'):
                     # Inspect the live calendar after retirement and before issue.
                     blocked = self.policy == 'guarded' and any(
-                        r[3]=='R' and not self.cancelled(r[2],t) for r in self.due)
+                        r[4]=='R' and not self.cancelled(r[3],t) for r in self.due)
                     admit = empty or (width > self.saved[2] and not blocked)
                 if admit and not old and issued not in self.used_writes:
                     self.saved = (pos,t,width)
@@ -162,8 +163,12 @@ class Calendar:
         self.before(t+1)
         tag = self.count
         self.count += 1
-        due = t + spill_delay(self.latencies,tag,bisect_left(self.edges,t),op,rank)
-        heappush(self.due, (due, tag, t, op, pos, x, y, width))
+        delay = spill_delay(self.latencies,tag,bisect_left(self.edges,t),op,rank)
+        # Multiple physical due times can map to one local edge. Retain
+        # physical ordering before breaking true ties by request ID.
+        wall = t+delay if self.enabled is None else self.enabled[t]+delay
+        due = wall if self.enabled is None else bisect_left(self.enabled,wall)
+        heappush(self.due, (due, wall, tag, t, op, pos, x, y, width))
         if op == 'W':
             self.stores[pos] = t
         if len(self.due) == self.slots or (op == 'W' and self.saved and self.saved[0] == pos):

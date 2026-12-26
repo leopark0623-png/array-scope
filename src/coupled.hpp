@@ -47,8 +47,10 @@ public:
         offer=pack(fields[0],fields[1],fields[2],fields[3],last);
     }
 
-    void tick(int local) {
-        while (!clock(local,true)) {}
+    int tick(int local) {
+        int holds=0;
+        while (!clock(local,true)) ++holds;
+        return holds;
     }
 
     void finish(int local,int jobs) {

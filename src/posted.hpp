@@ -15,6 +15,7 @@ private:
         bool store, stale;
         std::array<int,2> data;
         bool forwarded=false;
+        bool arrived=false;
     };
     struct Receipt {
         int clock;
@@ -56,6 +57,25 @@ private:
     int reserved=-1, contests=0;
     std::vector<std::array<int,5>> decisions;
 
+    // Independent ingress writes a completion bit into the original reservation.
+    // Entries stay fenced until retirement, including those cancelled by reset.
+    int limit=-1, paused=0, occupancy=0;
+    std::vector<std::array<int,2>> arrivals;
+    std::vector<int> backlog;
+
+    void admit(int wall) {
+        Entry* best=nullptr;
+        for (auto& e:pending) {
+            if (e.arrived || e.due>wall) continue;
+            if (!best || std::tie(e.due,e.id)<std::tie(best->due,best->id)) best=&e;
+        }
+        if (best) {
+            best->arrived=true;
+            arrivals.push_back({wall,best->id});
+            ++occupancy;
+        }
+    }
+
     auto earliest() {
         return std::min_element(pending.begin(),pending.end(),[](const Entry& a,const Entry& b) {
             return std::tie(a.due,a.id)<std::tie(b.due,b.id);
@@ -74,6 +94,25 @@ private:
     }
 
 public:
+    void independent(int capacity) { limit=capacity; }
+
+    void sample_ingress() {
+        if (limit<0) return;
+        if (occupancy>limit)
+            throw std::overflow_error("return buffer overflow at clock "+std::to_string(backlog.size()));
+        backlog.push_back(occupancy);
+    }
+
+    void ingress(int local,int holds) {
+        if (limit<0) return;
+        for (int i=0;i<holds;++i) {
+            admit(local+paused);
+            ++paused;
+            sample_ingress();
+        }
+        admit(local+paused);
+    }
+
     void configure(std::string policy, const char* slots, const char* delays,
                    const char* ready) {
         if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain" && policy!="first" && policy!="unused" && policy!="wide" && policy!="guarded" && policy!="alternate")
@@ -114,7 +153,7 @@ public:
     bool panel_grant(int t, int panel, bool ready) {
         if (priority==Owner::idle) return panel>=0 && ready;
         auto it=earliest();
-        int spill=it!=pending.end() && it->due<=t ? it->id : -1;
+        int spill=it!=pending.end() && it->due<=t+paused ? it->id : -1;
         if (panel<0 && spill<0) return false;
         bool both=panel>=0 && spill>=0;
         Owner winner=held;
@@ -134,9 +173,10 @@ public:
     // priority on each enabled edge, even if its owner was cancelled.
     const std::string& return_mask() const { return cfg.ready; }
 
-    bool descriptor_grant(int t) {
+    bool descriptor_grant(int local) {
         auto it=earliest();
-        return cfg.ready.at(t%cfg.ready.size())=='1' &&
+        const int t=local+paused;
+        return cfg.ready.at(local%cfg.ready.size())=='1' &&
                (it==pending.end() || it->due>t);
     }
 
@@ -165,7 +205,11 @@ public:
     void tick(int t) {
         if (reserved==t || pending.empty() || cfg.ready[t%cfg.ready.size()]!='1') return;
         auto it=earliest();
-        if (it->due>t) return;
+        if (it->due>t+paused) return;
+        if (limit>=0) {
+            if (!it->arrived) throw std::logic_error("retirement before arrival");
+            --occupancy;
+        }
         held=Owner::idle;  // A stalled spill can retire outside the panel window.
         // Spill replies can also retire between panel windows.
         if (rotate_all) priority=Owner::panel;
@@ -220,7 +264,7 @@ public:
         // Bind at issue so later resets cannot retime outstanding traffic.
         const auto index=by_job ? 2*clk.restarts + (store ? 0 : 1)
                                 : logical ? cursor : id%cfg.delays.size();
-        int due=clk.cycle-1+cfg.delays.at(index);
+        int due=clk.cycle-1+paused+cfg.delays.at(index);
         advance();
         Entry entry{due,id,pos,lanes,store,false,{pair[0],pair[1]}};
         if (!store) std::copy_n(memory.begin()+pos,lanes,entry.data.begin());
@@ -255,6 +299,25 @@ public:
     }
 
     void report() const {
+        if (limit>=0) {
+            if (occupancy || int(arrivals.size())!=completed)
+                throw std::logic_error("undrained ingress");
+            std::cout << ",\"arrivals\":[";
+            bool comma=false;
+            for (auto [t,id]:arrivals) {
+                if (comma) std::cout << ',';
+                std::cout << '[' << t << ',' << id << ']';
+                comma=true;
+            }
+            std::cout << "],\"backlog\":[";
+            comma=false;
+            for (int count:backlog) {
+                if (comma) std::cout << ',';
+                std::cout << count;
+                comma=true;
+            }
+            std::cout << ']';
+        }
         if (observe!=Probe::off) {
             std::cout << ",\"probes\":[";
             bool first=true;

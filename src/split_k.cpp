@@ -74,7 +74,7 @@ struct Clock {
 
     void tick() {
 #ifdef ARRAYSCOPE_COUPLED
-        capture->tick(cycle);
+        port.posted.ingress(cycle,capture->tick(cycle));
 #endif
         if (resetting()) {
             // Panel drain can consume several resets before throwing Restart.
@@ -82,6 +82,9 @@ struct Clock {
             port.posted.cancel(cycle);
         }
         else port.tick(cycle);
+#ifdef ARRAYSCOPE_COUPLED
+        port.posted.sample_ingress();
+#endif
         ++cycle;
     }
 
@@ -283,6 +286,14 @@ int main(int argc, char** argv) try {
     if (data || last=="--observe") observe=Posted::Probe::full;
     if (last=="--observe-reset") observe=Posted::Probe::reset;
     if (observe!=Posted::Probe::off) --argc;
+#ifdef ARRAYSCOPE_COUPLED
+    int returns=-1;
+    if (argc>=3 && std::string(argv[argc-2])=="--return-buffer") {
+        const std::string value=argv[argc-1];
+        returns=value=="0" ? 0 : QueueConfig::positive(value,32);
+        argc-=2;
+    }
+#endif
     TaggedFetch bank;
     const bool setup_port=argc>=4 && std::string(argv[argc-3])=="--setup-port";
     if (setup_port) {
@@ -386,6 +397,9 @@ int main(int argc, char** argv) try {
         buffer.validate_jobs(clk.resets.size()+1);
         clk.port.posted=std::move(buffer);
     }
+#ifdef ARRAYSCOPE_COUPLED
+    if (returns>=0) clk.port.posted.independent(returns);
+#endif
     clk.port.posted.capture(clk.trace,observe);
     if (delayed) clk.port.configure(argv[options+1],argv[options+2],argv[options+3]);
     // Validate even records whose reset edge may occur after publication.
@@ -517,6 +531,9 @@ int main(int argc, char** argv) try {
     std::cout << "},\"c\":[";
     for (int j=0;j<words;++j) std::cout << (j?",":"") << result[j];
     std::cout << "]}\n";
+} catch (const std::overflow_error& e) {
+    std::cerr << e.what() << '\n';
+    return 3;
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';
     return 2;

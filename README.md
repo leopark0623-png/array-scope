@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## How many memory replies can arrive while the array is stopped?
+
+A cancelled job has four writes in flight. Its last reply overflows a three-entry buffer at clock 64, six clocks before the array can retire the first reply. [Change the buffer limit](trace-reader.html#ingress), [view the timing diagram](examples/spill_arrivals.svg) or [reproduce the 450 paired simulations](docs/SPILL_ARRIVALS.md).
+
 ## Can the same 64 bits of trace storage change matrix completion time?
 
 A full trace buffer now stalls the live split-K engine. With 12-clock reads, one ring address and a waiting register take 121 clocks to publish the matrix. Two addressable words take 92. [Compare six layouts](trace-reader.html#coupled), [view the chart](examples/coupled.svg) or [reproduce a reset that makes extra buffering slower](docs/COUPLED.md).

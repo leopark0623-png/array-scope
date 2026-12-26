@@ -28,6 +28,11 @@ def audit_setup(job, args, opts):
     events = job['events']
     if not events or len(events)!=job['cycles']:
         raise ValueError('full trace required')
+    clocks = range(len(events))
+    if 'arrivals' in job:
+        clocks = [i for i,r in enumerate(job['coupled']) if r[19]]
+        if len(clocks)!=len(events):
+            raise ValueError('missing enabled clocks')
     for t,e in enumerate(events):
         op = e[0]
         if (op=='X') != (t in resets):
@@ -49,7 +54,7 @@ def audit_setup(job, args, opts):
                 valid = t>=due
                 enabled = ack[t%len(ack)]=='1'
                 spill = min((date,tag) for tag,date in spills.items()) if spills else None
-                winner = spill[1] if enabled and spill and spill[0]<=t else None
+                winner = spill[1] if enabled and spill and spill[0]<=clocks[t] else None
                 if receipts.get(t)!=winner:
                     raise ValueError(f'clock {t} spill priority')
                 take = int(valid and enabled and winner is None)
@@ -74,7 +79,7 @@ def audit_setup(job, args, opts):
                 send = int(held is not None and read[t%len(read)]=='1')
                 due = sorted((r,i) for i,r in live.items() if r[0]<=t)
                 enabled = ack[t%len(ack)]=='1'
-                winner = min(((v,k) for k,v in spills.items() if v<=t),default=None)
+                winner = min(((v,k) for k,v in spills.items() if v<=clocks[t]),default=None)
                 if receipts.get(t)!=(winner[1] if enabled and winner else None):
                     raise ValueError(f'clock {t} spill priority')
                 if setup is not None:
@@ -152,12 +157,12 @@ def audit_setup(job, args, opts):
             panels += e[5]-e[7]
         if op in ('W','R') and e[4]:
             pending += 1
-            spills[serial] = t + spill_delay(latencies,serial,owner,op,rank)
+            spills[serial] = clocks[t] + spill_delay(latencies,serial,owner,op,rank)
             serial += 1
         if op in ('R','W','Y','K') and e[4]:
             rank += 1
         if t in receipts:
-            if receipts[t] not in spills or spills.pop(receipts[t])>t:
+            if receipts[t] not in spills or spills.pop(receipts[t])>clocks[t]:
                 raise ValueError(f'clock {t} invalid spill receipt')
             pending -= 1
         if min(pending,panels)<0:
