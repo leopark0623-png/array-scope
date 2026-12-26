@@ -40,10 +40,13 @@ def pack(fields,last):
     return (((int(last)*256+d)*32+n)*8192+k)*32+m
 
 
-def check(case, trace, *, allow_idle=False):
+def check(case, trace, *, allow_idle=False, reader_tags=2):
     """Use sequence numbers and issue epochs instead of a physical slot array."""
     if not isinstance(trace,list):
         raise ValueError('expected a trace')
+    if type(reader_tags) is not int or not 2<=reader_tags<=4:
+        raise ValueError('expected 2 to 4 reader tags')
+    ids = set(range(reader_tags))
     count = len(case.records)
     inflight = {}  # physical tag -> due, issue epoch, sequence
     epoch = sent = 0
@@ -58,7 +61,7 @@ def check(case, trace, *, allow_idle=False):
             raise ValueError('extra clock')
         if not isinstance(row,list) or len(row)!=len(columns) or any(type(x)!=int for x in row):
             raise ValueError(f'clock {t} invalid sample')
-        free = sorted({0,1}-inflight.keys())
+        free = sorted(ids-inflight.keys())
         reset = t in case.resets
         if reset:
             epoch += 1
@@ -107,7 +110,7 @@ def check(case, trace, *, allow_idle=False):
         room = len(complete if case.mode=='blind' else issued)<case.depth
         launch = port = -1
         if (not reset and not overflow and free and room and
-                (case.mode!='serial' or len(free)==2) and first<count):
+                (case.mode!='serial' or len(free)==reader_tags) and first<count):
             release,_,latency,retry = case.records[first]
             if (first<written if ring else release<=t):
                 launch,port = first,free[0]

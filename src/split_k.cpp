@@ -287,6 +287,12 @@ int main(int argc, char** argv) try {
     if (last=="--observe-reset") observe=Posted::Probe::reset;
     if (observe!=Posted::Probe::off) --argc;
 #ifdef ARRAYSCOPE_COUPLED
+    int reader_tags=2;
+    if (argc>=3 && std::string(argv[argc-2])=="--reader-tags") {
+        reader_tags=QueueConfig::positive(argv[argc-1],4);
+        if (reader_tags<2) throw std::invalid_argument("expected 2 to 4 reader tags");
+        argc-=2;
+    }
     int returns=-1;
     std::string reservation;
     if (argc>=3 && std::string(argv[argc-2])=="--return-buffer") {
@@ -397,7 +403,7 @@ int main(int argc, char** argv) try {
     const int first_latency=number(1,256),retry_latency=number(1,256);
     const auto trace_ready=mask();
     const auto trace_resets=reset_schedule();
-    trace_port::Coupled capture(capacity,stage,first_latency,retry_latency,trace_ready,trace_resets);
+    trace_port::Coupled capture(capacity,stage,first_latency,retry_latency,trace_ready,trace_resets,reader_tags);
 #endif
     int m=number(1,16), k=number(1,4096), n=number(1,16);
     int d=number(1,std::min(k,128));

@@ -36,6 +36,8 @@ A cancelled job has four writes in flight. Its last reply overflows a three-entr
 
 A full trace buffer now stalls the live split-K engine. With 12-clock reads, one ring address and a waiting register take 121 clocks to publish the matrix. Two addressable words take 92. [Compare six layouts](trace-reader.html#coupled), [view the chart](examples/coupled.svg) or [reproduce a reset that makes extra buffering slower](docs/COUPLED.md).
 
+**When can another read ID hurt?** With two trace words and two live response slots, a third ID cuts joint completion from 247 to 202 clocks in one reset sequence. A longer retry and a third reset reverse the result in another sequence, from 352 to 377 clocks. [Move the reader reset](trace-reader.html#trace-budget), [view the clock breakdown](examples/trace_budget.svg) or [replay both cases](docs/TRACE_BUDGET.md).
+
 ## Can a trace address be reused before a cancelled read returns?
 
 One address can hold three successive jobs while the first read is still in flight. The safe reader delivers the final marker in 9 clocks and drains in 21. A separate failure returns the right bits from the wrong job. [Inspect the ring](trace-reader.html#ring), [see the timing diagram](examples/ring.svg) or [compare 2,832 matched cases](docs/RING.md).

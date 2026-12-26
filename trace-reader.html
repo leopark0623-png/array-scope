@@ -18,7 +18,7 @@ section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18p
 select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
 button{background:#006460;color:white}
 label{font-weight:bold}
-#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
+#budgetChart,#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
 svg{display:block;width:100%;height:auto;min-width:640px}
 :focus-visible{outline:3px solid #007e80;outline-offset:3px}
 small{display:block;font-size:14px;color:#43616a}
@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a></p>
+<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -176,6 +176,25 @@ th:first-child,td:first-child{text-align:left}
 <p id="burstSummary" aria-live="polite"></p>
 <small>Synthetic C++ simulations with the same payload budget. <a href="docs/REPLY_BURST.md">Review the 640 comparisons and a case where earlier setup delays publication</a></small>
 </section>
+<section id="trace-budget">
+<h2>How long does a cancelled read own its ID?</h2>
+<p>Keep two 32-bit trace words. Stage holds one word outside the ring. Ring makes both readable. Each design has two live response slots. Extra IDs let the reader retry while cancelled requests drain.</p>
+<div class="controls">
+<label>Reader resets <select id="budgetMode">
+<option value="0">One</option><option value="1" selected>Two</option><option value="2">Three</option>
+</select></label>
+<label>Last reset <input id="budgetEdge" type="range" min="63" max="110" value="90"></label>
+</div>
+<div id="budgetChart" tabindex="0" aria-label="Matrix and trace completion in elapsed clocks"></div>
+<p id="budgetSummary" aria-live="polite"></p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Layout</th><th scope="col">Peak IDs</th><th scope="col">Stale replies</th><th scope="col">Issues after last reset</th></tr></thead>
+<tbody id="budgetRows"></tbody></table></div>
+<p>Issue entries give the elapsed edge, record number and ID. Stale replies list the edges when cancelled reads finally return. Switch to three resets to see how earlier retries can backfire. That sweep also changes read latencies.</p>
+<small>All 192 positions use synthetic C++ traces. <a href="docs/TRACE_BUDGET.md">Reproduce the comparisons and check storage accounting</a></small>
+</section>
+<script src="examples/trace_budget-data.js"></script>
+<script src="examples/trace_budget-view.js"></script>
 <script src="examples/reply_burst-data.js"></script>
 <script src="examples/reply_burst-view.js"></script>
 <script src="examples/descriptor_lane-data.js"></script>

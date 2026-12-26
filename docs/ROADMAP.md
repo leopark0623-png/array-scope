@@ -542,7 +542,11 @@ The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin 
 
 One staging entry reverses all 28 publication losses, but 24 joint completions still tie. A second trace word saves 18 clocks of joint completion in all 28 matched pairs.
 
-Next, prioritize external HDL comparison of enables and post-edge state. In software, compare trace staging with ring capacity at equal payload cost across the full input grid, including consecutive replacements. Track accepted records, occupied storage, producer holds and final drain separately.
+## Reader recovery with a fixed payload budget
+
+[Trace storage and read IDs](TRACE_BUDGET.md) separates two live response credits from two to four physical IDs. A record calendar checks reset-free transfers. The edge ledger checks cancelled reads across resets. Adding a third ID speeds joint completion in 40 of 48 two-reset cases, but delays 14 of 79 cases in a separate longer-retry sweep.
+
+Next, prioritize external HDL comparison of enables and post-edge state. In software, investigate limiting speculative retries while old requests drain. Compare with the fixed two-, three- and four-ID policies under identical delays and reset schedules, including unseen sequences. Require progress after the last reset and track delayed useful reads alongside cancelled traffic.
 
 ## Next experiment — hardware comparison and capture quality
 

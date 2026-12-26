@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -18,31 +19,36 @@ class Reader {
     struct Slot { int seq=-1; Word data=0; };
     const int capacity,depth;
     const std::string policy,mode;
-    std::array<Request,2> tags{};
+    // Cancelled reads still own a physical ID until their reply arrives.
+    // Extra IDs do not increase the live response reservation limit.
+    std::vector<Request> tags;
+    bool idle_tags() const {
+        return std::all_of(tags.begin(),tags.end(),[](const Request& r) { return r.seq<0; });
+    }
     std::vector<Slot> slots,cells;
     int written=0,sent=0,next=0,buffered=0,frontier=0;
 public:
-    Reader(int words,int responses,const std::string& release,const std::string& admission)
+    Reader(int words,int responses,const std::string& release,const std::string& admission,int ids=2)
         : capacity(words),depth(responses),policy(release),mode(admission),
-          slots(depth),cells(capacity) {}
+          tags(ids),slots(depth),cells(capacity) {}
 
     int appended() const { return written; }
     int candidate() const { return next; }
     bool drained() const {
-        return written==sent && tags[0].seq<0 && tags[1].seq<0;
+        return written==sent && idle_tags();
     }
 
     // A nonzero word offers one record. The caller retains it until append.
     // Latencies refer to candidate() before this edge. Reset suppresses issue.
     Sample step(int t,bool reset,bool ready,Word input,int delay,int retry) {
         int grant=-1,reply=-1;
-        for (int j=0;j<2;++j) {
+        for (int j=0;j<int(tags.size());++j) {
             if (tags[j].seq<0) {
                 if (grant<0) grant=j;
             } else if (tags[j].due<=t && (reply<0 || tags[j].due<tags[reply].due))
                 reply=j;
         }
-        const bool idle=tags[0].seq<0 && tags[1].seq<0;
+        const bool idle=idle_tags();
         if (reset) {
             for (auto& tag:tags) if (tag.seq>=0) tag.killed=true;
             for (auto& s:slots) s=Slot{};

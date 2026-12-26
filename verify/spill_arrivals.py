@@ -104,6 +104,6 @@ def audit_credits(job,capacity,policy):
 
 def simulate(args,opts,cfg,capacity,binary=BINARY,reserve=None):
     job = run(*args,**opts,observe='data',binary=binary,capture=cfg.prefix(),
-              return_buffer=capacity,reserve=reserve)
+              return_buffer=capacity,reserve=reserve,reader_tags=cfg.reader_tags)
     check(job,args,opts,cfg,capacity,reserve)
     return job

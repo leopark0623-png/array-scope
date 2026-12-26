@@ -16,6 +16,7 @@ class Capture:
     retry: int = 1
     ready: str = '1'
     resets: tuple = ()
+    reader_tags: int = 2
 
     def prefix(self):
         edges = ','.join(map(str,schedule(self.resets))) or '-1'
@@ -58,7 +59,7 @@ def verify(job,baseline,cfg,*,installs=None):
     # A claimed append time must also be the first legal write, independently
     # checked by the epoch ledger using the reconstructed arrival times.
     case = RingCase(tuple(records),capacity=cfg.words,ready=cfg.ready,resets=cfg.resets)
-    check(case,[r[:18] for r in trace],allow_idle=True)
+    check(case,[r[:18] for r in trace],allow_idle=True,reader_tags=cfg.reader_tags)
     publish = baseline['cycles']+slip
     if job['publication_clocks']!=publish:
         raise ValueError('incorrect publication time')
@@ -82,6 +83,6 @@ def verify(job,baseline,cfg,*,installs=None):
 
 
 def measure(args,opts,baseline,cfg,binary=BINARY):
-    job = run(*args,**opts,observe='data',binary=binary,capture=cfg.prefix())
+    job = run(*args,**opts,observe='data',binary=binary,capture=cfg.prefix(),reader_tags=cfg.reader_tags)
     verify(job,baseline,cfg)
     return job

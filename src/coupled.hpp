@@ -38,8 +38,8 @@ class Coupled {
     }
 public:
     Coupled(int words,bool stage,int first,int again,const std::string& mask,
-            const std::vector<int>& reset_edges)
-        : reader(words,2,"commit","reserve"),elastic(stage),delay(first),
+            const std::vector<int>& reset_edges,int ids=2)
+        : reader(words,2,"commit","reserve",ids),elastic(stage),delay(first),
           retry(again),ready(mask),resets(reset_edges) {}
 
     void present(int owner,const std::array<int,4>& fields,bool last) {
