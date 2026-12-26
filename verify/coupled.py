@@ -17,6 +17,7 @@ class Capture:
     ready: str = '1'
     resets: tuple = ()
     reader_tags: int = 2
+    recovery: str = "eager"
 
     def prefix(self):
         edges = ','.join(map(str,schedule(self.resets))) or '-1'
@@ -59,7 +60,13 @@ def verify(job,baseline,cfg,*,installs=None):
     # A claimed append time must also be the first legal write, independently
     # checked by the epoch ledger using the reconstructed arrival times.
     case = RingCase(tuple(records),capacity=cfg.words,ready=cfg.ready,resets=cfg.resets)
-    check(case,[r[:18] for r in trace],allow_idle=True,reader_tags=cfg.reader_tags)
+    waits = check(case,[r[:18] for r in trace],allow_idle=True,reader_tags=cfg.reader_tags,
+                  recovery=cfg.recovery)
+    if cfg.recovery!='eager':
+        if type(job.get('recovery_waits')) is not int or job['recovery_waits']!=waits:
+            raise ValueError('wrong recovery wait count')
+    elif 'recovery_waits' in job:
+        raise ValueError('unexpected recovery wait count')
     publish = baseline['cycles']+slip
     if job['publication_clocks']!=publish:
         raise ValueError('incorrect publication time')
@@ -83,6 +90,7 @@ def verify(job,baseline,cfg,*,installs=None):
 
 
 def measure(args,opts,baseline,cfg,binary=BINARY):
-    job = run(*args,**opts,observe='data',binary=binary,capture=cfg.prefix(),reader_tags=cfg.reader_tags)
+    job = run(*args,**opts,observe='data',binary=binary,capture=cfg.prefix(),
+              reader_tags=cfg.reader_tags,recovery=cfg.recovery)
     verify(job,baseline,cfg)
     return job

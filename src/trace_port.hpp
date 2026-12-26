@@ -18,7 +18,8 @@ class Reader {
     struct Request { int seq=-1, due=0; bool killed=false; };
     struct Slot { int seq=-1; Word data=0; };
     const int capacity,depth;
-    const std::string policy,mode;
+    const std::string policy,mode,recovery;
+    int waits=0;
     // Cancelled reads still own a physical ID until their reply arrives.
     // Extra IDs do not increase the live response reservation limit.
     std::vector<Request> tags;
@@ -28,9 +29,15 @@ class Reader {
     std::vector<Slot> slots,cells;
     int written=0,sent=0,next=0,buffered=0,frontier=0;
 public:
-    Reader(int words,int responses,const std::string& release,const std::string& admission,int ids=2)
-        : capacity(words),depth(responses),policy(release),mode(admission),
-          tags(ids),slots(depth),cells(capacity) {}
+    Reader(int words,int responses,const std::string& release,const std::string& admission,
+           int ids=2,const std::string& guard="eager")
+        : capacity(words),depth(responses),policy(release),mode(admission),recovery(guard),
+          tags(ids),slots(depth),cells(capacity) {
+        if (guard!="eager" && guard!="head" && guard!="spare")
+            throw std::invalid_argument("expected eager, head or spare recovery");
+    }
+
+    int recovery_waits() const { return waits; }
 
     int appended() const { return written; }
     int candidate() const { return next; }
@@ -41,9 +48,10 @@ public:
     // A nonzero word offers one record. The caller retains it until append.
     // Latencies refer to candidate() before this edge. Reset suppresses issue.
     Sample step(int t,bool reset,bool ready,Word input,int delay,int retry) {
-        int grant=-1,reply=-1;
+        int grant=-1,reply=-1,free_ids=0;
         for (int j=0;j<int(tags.size());++j) {
             if (tags[j].seq<0) {
+                ++free_ids;
                 if (grant<0) grant=j;
             } else if (tags[j].due<=t && (reply<0 || tags[j].due<tags[reply].due))
                 reply=j;
@@ -112,10 +120,18 @@ public:
         const int claimed=mode=="blind" ? buffered : next-sent;
         if (!reset && !overflow && grant>=0 && claimed<depth &&
             (mode!="serial" || idle) && next<written) {
-            issue=next++;
-            const int latency=issue<frontier ? retry : delay;
-            if (issue==frontier) ++frontier;
-            tags[grant]={issue,t+latency,false};
+            // A cancelled reply stops exerting pressure when it returns.
+            // Its physical ID cannot be reassigned until the next edge.
+            const bool defer=next!=sent && recovery!="eager" &&
+                (recovery=="head" || free_ids==1) &&
+                std::any_of(tags.begin(),tags.end(),[](const Request& r) { return r.killed; });
+            if (defer) ++waits;
+            else {
+                issue=next++;
+                const int latency=issue<frontier ? retry : delay;
+                if (issue==frontier) ++frontier;
+                tags[grant]={issue,t+latency,false};
+            }
         }
         if (overflow && mode!="blind") throw std::logic_error("reservation failed");
         return {reset,issue,issue<0?-1:grant,returned,reply,stale,offer,word,sent,

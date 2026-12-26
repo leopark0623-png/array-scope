@@ -40,12 +40,15 @@ def pack(fields,last):
     return (((int(last)*256+d)*32+n)*8192+k)*32+m
 
 
-def check(case, trace, *, allow_idle=False, reader_tags=2):
+def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager"):
     """Use sequence numbers and issue epochs instead of a physical slot array."""
     if not isinstance(trace,list):
         raise ValueError('expected a trace')
     if type(reader_tags) is not int or not 2<=reader_tags<=4:
         raise ValueError('expected 2 to 4 reader tags')
+    if recovery not in ('eager','head','spare'):
+        raise ValueError('invalid recovery policy')
+    waits = 0
     ids = set(range(reader_tags))
     count = len(case.records)
     inflight = {}  # physical tag -> due, issue epoch, sequence
@@ -112,7 +115,13 @@ def check(case, trace, *, allow_idle=False, reader_tags=2):
         if (not reset and not overflow and free and room and
                 (case.mode!='serial' or len(free)==reader_tags) and first<count):
             release,_,latency,retry = case.records[first]
-            if (first<written if ring else release<=t):
+            available = first<written if ring else release<=t
+            # Count older epochs in the issue ledger after retirement.
+            draining = any(owner<epoch for _,owner,_ in inflight.values())
+            keep = int(recovery=='spare')
+            if available and issued and draining and (recovery=='head' or len(free)<=keep):
+                waits += 1
+            elif available:
                 launch,port = first,free[0]
                 inflight[port] = (t+(retry if first in attempted else latency),epoch,first)
                 attempted.add(first)
@@ -132,6 +141,8 @@ def check(case, trace, *, allow_idle=False, reader_tags=2):
             raise ValueError('overcommitted storage')
     if sent!=count or inflight:
         raise ValueError('unfinished stream or outstanding return')
+    if recovery!='eager':
+        return waits
 
 
 def batch(cases, binary=BINARY):

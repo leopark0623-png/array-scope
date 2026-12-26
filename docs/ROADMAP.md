@@ -546,7 +546,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Trace storage and read IDs](TRACE_BUDGET.md) separates two live response credits from two to four physical IDs. A record calendar checks reset-free transfers. The edge ledger checks cancelled reads across resets. Adding a third ID speeds joint completion in 40 of 48 two-reset cases, but delays 14 of 79 cases in a separate longer-retry sweep.
 
-Next, prioritize external HDL comparison of enables and post-edge state. In software, investigate limiting speculative retries while old requests drain. Compare with the fixed two-, three- and four-ID policies under identical delays and reset schedules, including unseen sequences. Require progress after the last reset and track delayed useful reads alongside cancelled traffic.
+## Retry timing under cancellation
+
+[Retry admission](RETRY_GUARD.md) preserves the earliest undelivered record and checks progress after the final reset. Both restrictions reduce discarded attempts in some inputs, but neither improves aggregate joint time at any tested ID count in either sweep. Keep eager issue as the default.
+
+Next, prioritize external HDL comparison of enables and post-edge state. In software, shrink failing reader schedules into reproducible witnesses. Preserve the relevant ordering of matrix and trace completion, reject changes to the signed result, and verify that deleting any single remaining reset destroys the selected failure.
 
 ## Next experiment — hardware comparison and capture quality
 

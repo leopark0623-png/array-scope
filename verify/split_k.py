@@ -51,7 +51,7 @@ def dimensions(jobs, depth, replace):
         yield m,k,n,d
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, observe=False, capture=None, return_buffer=None, capture_errors=False, reserve=None, dedicated=False, reply_burst=None, reader_tags=2):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, observe=False, capture=None, return_buffer=None, capture_errors=False, reserve=None, dedicated=False, reply_burst=None, reader_tags=2, recovery="eager"):
     shape = (len(a), len(b), len(b[0]))
     edges = schedule(reset)
     clocks = ','.join(map(str,edges)) or '-1'
@@ -103,6 +103,8 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         raise ValueError('expected an integer tag count')
     if reader_tags!=2:
         args.extend(['--reader-tags',str(reader_tags)])
+    if recovery!='eager':
+        args.extend(['--recovery',recovery])
     if observe=='data':
         args.append("--observe-data")
     elif observe=='reset':

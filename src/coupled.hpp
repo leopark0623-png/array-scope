@@ -7,7 +7,7 @@ namespace trace_port {
 // Reader clocks, including cancelled returns, continue during the hold.
 class Coupled {
     Reader reader;
-    const bool elastic;
+    const bool elastic,report_waits;
     const int delay,retry;
     const std::string ready;
     const std::vector<int> resets;
@@ -38,8 +38,9 @@ class Coupled {
     }
 public:
     Coupled(int words,bool stage,int first,int again,const std::string& mask,
-            const std::vector<int>& reset_edges,int ids=2)
-        : reader(words,2,"commit","reserve",ids),elastic(stage),delay(first),
+            const std::vector<int>& reset_edges,int ids=2,const std::string& guard="eager")
+        : reader(words,2,"commit","reserve",ids,guard),elastic(stage),
+          report_waits(guard!="eager"),delay(first),
           retry(again),ready(mask),resets(reset_edges) {}
 
     void present(int owner,const std::array<int,4>& fields,bool last) {
@@ -57,6 +58,7 @@ public:
         if (installed!=jobs) throw std::invalid_argument("expected every job to install");
         const auto publication=edges.size();
         while (pending || !reader.drained()) clock(local,false);
+        if (report_waits) std::cout << ",\"recovery_waits\":" << reader.recovery_waits();
         std::cout << ",\"publication_clocks\":" << publication << ",\"coupled\":[";
         bool comma=false;
         for (const auto& e:edges) {
