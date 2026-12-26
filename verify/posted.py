@@ -1,6 +1,6 @@
 """Schedule responses from prefix dots without simulating a backing store."""
 from bisect import bisect_left
-from heapq import heappush, heappop
+from heapq import heappush, heappop, heapify
 from dataclasses import dataclass
 
 
@@ -49,6 +49,9 @@ def spill_delay(delays, serial, generation, op, rank=None):
 class Calendar:
     def __init__(self, config, reset, trace, arbitration=None, enabled=None, credits=None):
         self.credits = credits
+        self.arrival_order = []
+        self.last_arrival = -1
+        self.passed = set()
         self.enabled = enabled
         self.policy, self.slots, self.latencies, mask = config
         self.phase = [(mask+mask).index('1', i)-i for i in range(len(mask))]
@@ -105,6 +108,34 @@ class Calendar:
             return 1
         return 0
 
+    def retire(self, t):
+        if not self.credits or self.credits[1]!='bounded':
+            return heappop(self.due)
+        # Rebuild the serialized link through the current grant. Requests
+        # issued later have positive delay and cannot change this prefix.
+        now = self.enabled[t] if self.enabled is not None else t
+        for row in sorted(self.due):
+            if row in self.arrival_order:
+                continue
+            wall = max(self.last_arrival+1,row[1])
+            if wall>now:
+                break
+            self.last_arrival = wall
+            self.arrival_order.append(row)
+        index = 0
+        for i,r in enumerate(self.arrival_order):
+            if r[4]=='R':
+                if not self.cancelled(r[3],t) and all(
+                        w[2] not in self.passed and w[5]!=r[5] for w in self.arrival_order[:i]):
+                    index = i
+                    self.passed.update(w[2] for w in self.arrival_order[:i])
+                break
+        winner = self.arrival_order.pop(index)
+        self.due.remove(winner)
+        heapify(self.due)
+        self.passed.discard(winner[2])
+        return winner
+
     def before(self, end):
         """Allocate the next available return edge strictly before end."""
         while self.due:
@@ -115,7 +146,7 @@ class Calendar:
                 t += self.phase[t % len(self.phase)]
             if t >= end:
                 break
-            _, _, tag, issued, op, pos, x, y, width = heappop(self.due)
+            _, _, tag, issued, op, pos, x, y, width = self.retire(t)
             self.lane = t+1
             if self.arbitration=='rr-all':
                 self.last_turn = (t,0)
@@ -159,7 +190,7 @@ class Calendar:
             depth,policy = self.credits
             # A full credit ledger can release one entry on the current
             # grant. Keep the pre-edge address and physical slot fences.
-            if policy=='split':
+            if policy in ('split','bounded'):
                 if op=='R' and sum(r[4]=='R' for r in self.due)>=depth:
                     return 4
             elif len(self.due)>=depth:

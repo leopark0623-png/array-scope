@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can an earlier read make the result late?
+
+Moving a read from clock 98 to 87 saves a later reload and cuts publication time from 113 clocks to 100. A reset in a different run reverses the benefit, from 107 to 112. [Compare the three outcomes](trace-reader.html#bounded-reply) or [reproduce the 940 matched cases](docs/BOUNDED_REPLY.md).
+
+![The same arrival at 85 retires at 98 or 87 depending on priority](examples/bounded_reply.svg)
+
 ## Can two read credits match four shared credits?
 
 A write acknowledgement needs a flag. A read needs a place for its data. With four request slots and a single reset, two read credits matched the four-credit trace in all 300 settings. A second reset breaks the match. [Step through the queue](trace-reader.html#split-reply), [see two replies waiting](examples/split_reply.svg) or [replay the counterexample](docs/SPLIT_REPLY.md).

@@ -18,7 +18,7 @@ section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18p
 select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
 button{background:#006460;color:white}
 label{font-weight:bold}
-#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
+#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
 svg{display:block;width:100%;height:auto;min-width:640px}
 :focus-visible{outline:3px solid #007e80;outline-offset:3px}
 small{display:block;font-size:14px;color:#43616a}
@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a></p>
+<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -126,6 +126,19 @@ th:first-child,td:first-child{text-align:left}
 <p id="splitSummary" aria-live="polite"></p>
 <small>Counts are sampled after each elapsed clock. An asterisk marks a cancelled request. Shared credits cover all requests. Split credits cover only reads. The four policies retain the same 44-byte payload budget. <a href="docs/SPLIT_REPLY.md">Reproduce and check metadata cost</a></small>
 </section>
+<section id="bounded-reply">
+<h2>When does an earlier read delay the result?</h2>
+<p>Keep the same four slots, two read credits and one retirement lane. Let the oldest live read pass unrelated writes only if it is first in the read queue and none of those writes has been passed before.</p>
+<div class="controls">
+<label>Outcome <select id="boundedCase"><option>Faster · forwarded pair</option><option>Tie · second read blocked</option><option>Slower · reset at 45</option></select></label>
+<label>Clock <input type="range" min="0" max="15" value="3" id="boundedEdge"></label>
+</div>
+<div id="boundedChart" tabindex="0" aria-label="Ordered and bounded reply timing"></div>
+<p id="boundedSummary" aria-live="polite"></p>
+<small>Read each column from arrival to retirement. R denotes read data and W denotes a write acknowledgement. IDs restart for each run. Times include final drain and publication. <a href="docs/BOUNDED_REPLY.md">Reproduce both grids</a></small>
+</section>
+<script src="examples/bounded_reply-data.js"></script>
+<script src="examples/bounded_reply-view.js"></script>
 <script src="examples/split_reply-data.js"></script>
 <script src="examples/split_reply-view.js"></script>
 <script src="examples/spill_credits-data.js"></script>

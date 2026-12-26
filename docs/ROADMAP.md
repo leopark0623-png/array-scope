@@ -528,7 +528,11 @@ The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin 
 
 [Split replies](SPLIT_REPLY.md) share one retirement lane. Two read credits match four shared credits with one reset in the matched grid. A second reset delays a new read by ten clocks. Older write acknowledgements take 23 grants while reads wait across 14 settings.
 
-Next, prioritize external HDL comparison of enables and post-edge state. In the software model, test whether a live read can safely pass older acknowledgements on unrelated addresses. Preserve stale write fences and bound write starvation. Compare grants and final publication time against the existing ordered lane.
+## Bounded read priority
+
+[One pass per write](BOUNDED_REPLY.md) keeps one retirement lane. The 300-case comparison finished earlier in 18 cases and tied in 282. In a separate 640-case reset sweep, earlier reads delayed publication in 12 cases. Replaying an extra cancelled request explains one five-clock loss.
+
+Next, prioritize external HDL comparison of enables and post-edge state. In software, isolate the cost of draining cancelled replies from descriptor contention. Replay the 12 losses with a separate descriptor service path and account for its extra port. Keep issue and response timing fixed for matched requests, and check every physical write fence across two resets.
 
 ## Next experiment — hardware comparison and capture quality
 

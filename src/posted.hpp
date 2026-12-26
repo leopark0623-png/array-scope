@@ -5,7 +5,7 @@
 namespace arrayscope {
 
 // Stores release the merge registers on grant. One response lane serves
-// both reads and writes in due-time order, with issue order breaking ties.
+// both reads and writes. Only bounded mode permits a read to pass ACKs.
 class Posted {
 public:
     enum class Probe { off, reset, full };
@@ -16,6 +16,7 @@ private:
         std::array<int,2> data;
         bool forwarded=false;
         bool arrived=false;
+        bool passed=false;  // Sticky until retirement, even across reset.
     };
     struct Receipt {
         int clock;
@@ -65,7 +66,7 @@ private:
 
     // Read tags point to payloads in the request table. Each store
     // already has an arrived bit and retains its address and data.
-    bool split=false;
+    bool split=false, bounded=false;
     std::vector<int> ready_reads;
     std::vector<std::array<int,3>> reply_state;
 
@@ -100,6 +101,28 @@ private:
         });
     }
 
+    // Choose only on a granted edge. A live blocking read implies a J
+    // edge outside panel arbitration. The FIFO head may be cancelled.
+    auto select_reply(std::vector<Entry>::iterator first) {
+        if (!bounded || !waiting_read || !first->store || ready_reads.empty()) return first;
+        auto read=std::find_if(pending.begin(),pending.end(),[&](const Entry& e) {
+            return e.id==ready_reads.front();
+        });
+        if (read==pending.end()) throw std::logic_error("missing read owner");
+        if (read->stale) return first;
+        auto older=[&](const Entry& e) {
+            return std::tie(e.due,e.id)<std::tie(read->due,read->id);
+        };
+        // Spending only the front ACK's allowance could let a second
+        // read pass another member of the same group twice.
+        for (const auto& e:pending)
+            if (older(e) && (!e.store || !e.arrived || e.passed || e.pos==read->pos))
+                return first;
+        for (auto& e:pending)
+            if (older(e)) e.passed=true;
+        return read;
+    }
+
     bool reserve_reply=false, recycle=false;
 
     int hazard(char op, int pos, int local) const {
@@ -127,9 +150,10 @@ public:
     void independent(int capacity, const std::string& policy) {
         limit=capacity;
         if (policy.empty()) return;
-        split=policy=="split";
+        bounded=policy=="bounded";
+        split=bounded || policy=="split";
         if (limit<1 || (!split && policy!="strict" && policy!="recycle"))
-            throw std::invalid_argument("expected --reserve strict|recycle|split and a positive return buffer");
+            throw std::invalid_argument("expected --reserve strict|recycle|split|bounded and a positive return buffer");
         reserve_reply=true;
         recycle=policy=="recycle";
     }
@@ -253,6 +277,7 @@ public:
         if (it->due>t+paused) return;
         if (limit>=0) {
             if (!it->arrived) throw std::logic_error("retirement before arrival");
+            it=select_reply(it);
             if (split && !it->store) {
                 if (ready_reads.empty() || ready_reads.front()!=it->id)
                     throw std::logic_error("wrong read at retirement");
