@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 304" width="840" height="304"
+    font-family="DejaVu Sans, sans-serif" role="img" aria-label="Reset recovery across three five-slot strategies">
+    <rect width="840" height="304" fill="#f4f8fa" rx="12"/>
+    <text x="24" y="34" font-size="14" fill="#00675d" font-weight="700">ARRAYSCOPE    /    SIMULATED BYTE SINK     •     4,186 RESET PAIRS</text>
+    <text x="24" y="72" font-size="26" fill="#123449" font-weight="700">Five slots, two different debugging questions</text>
+    <text x="24" y="113" font-size="16" fill="#143748" font-weight="700">Policy</text>
+    <text x="172" y="113" font-size="16" fill="#295e9a" font-weight="700">First skipped clear saved</text>
+    <text x="494" y="113" font-size="16" fill="#00675d" font-weight="700">All necessary resets saved</text>
+    <text x="24" y="150" font-size="17" fill="#143748" font-weight="500">Latest</text><rect x="172" y="134" width="180" height="21" rx="3" fill="#dce6eb"/>
+    <rect x="172" y="134" width="152.28476821192052" height="21" rx="3" fill="#396da6"/><text x="362" y="150" font-size="15" fill="#143748" font-weight="500">2044 / 2416</text><rect x="494" y="134" width="180" height="21" rx="3" fill="#dce6eb"/>
+    <rect x="494" y="134" width="140.0625" height="21" rx="3" fill="#007568"/><text x="684" y="150" font-size="15" fill="#143748" font-weight="500">1494 / 1920</text><text x="24" y="192" font-size="17" fill="#143748" font-weight="500">Partial</text><rect x="172" y="176" width="180" height="21" rx="3" fill="#dce6eb"/>
+    <rect x="172" y="176" width="180" height="21" rx="3" fill="#396da6"/><text x="362" y="192" font-size="15" fill="#143748" font-weight="500">2416 / 2416</text><rect x="494" y="176" width="180" height="21" rx="3" fill="#dce6eb"/>
+    <rect x="494" y="176" width="156.9375" height="21" rx="3" fill="#007568"/><text x="684" y="192" font-size="15" fill="#143748" font-weight="500">1674 / 1920</text><text x="24" y="234" font-size="17" fill="#143748" font-weight="500">Two resets</text><rect x="172" y="218" width="180" height="21" rx="3" fill="#dce6eb"/>
+    <rect x="172" y="218" width="180" height="21" rx="3" fill="#396da6"/><text x="362" y="234" font-size="15" fill="#143748" font-weight="500">2416 / 2416</text><rect x="494" y="218" width="180" height="21" rx="3" fill="#dce6eb"/>
+    <rect x="494" y="218" width="180" height="21" rx="3" fill="#007568"/><text x="684" y="234" font-size="15" fill="#143748" font-weight="500">1920 / 1920</text>
+    <text x="24" y="278" font-size="16" fill="#143748" font-weight="500">Reserving two reset slots shortens the rolling window from four clocks to three.</text>
+    </svg>

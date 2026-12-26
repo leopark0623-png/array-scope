@@ -52,10 +52,10 @@ def reference(args, opts, cfg):
     raise ValueError('reference timeout')
 
 
-def trigger(rows, depth, binary=BINARY):
+def trigger(rows, depth, binary=BINARY, *, flags=()):
     header = f'{len(rows)} {depth}\n'
     frame = header + ''.join('%d %d %d %d\n' % tuple(r) for r in rows)
-    return json.loads(subprocess.check_output([binary], input=frame, text=True))
+    return json.loads(subprocess.check_output([binary, *flags], input=frame, text=True))
 
 
 def batch(rows, depth):

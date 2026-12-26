@@ -598,7 +598,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Streaming trigger](SINK_TRIGGER.md) predicts each byte from the descriptor schedule, including stalled cycles. Keep the 21 parity misses, the 15-clock continuous history bound for this sweep and the equal-budget 128 versus 192 reset comparison.
 
-Prioritize external HDL comparison of enables and post-edge state. For software, test when a second reset hides the event that introduced the bad offset. Replay each reset alone and together to separate a necessary event from the most recent one. Compare the cost of keeping a second reset slot with losing another clock of continuous history.
+[Reset attribution](RESET_ORIGIN.md) checks 4,186 two-reset schedules against individual deletions. Preserve the 246 newly exposed and 246 masked failures, the skipped clear at 12 and the three-reset counterexample at 12, 16, 17.
+
+The prefix predictor matches the first skipped clear and stale byte count for both response masks using 60 clean histories per mask. Preserve the 67 missed activations and 372 false alarms from single-reset OR under the slower mask.
+
+Prioritize external HDL comparison of enables and post-edge state. For software, test whether a skipped clear reaches the sink within a fixed capture horizon. Distinguish a late alarm from a clean run. Compare a fixed timeout with a service-dependent bound under shared return bandwidth, including runs with a third reset. Keep internal activation, first visible mismatch and matrix completion separate.
 
 ## Next experiment — hardware comparison and capture quality
 

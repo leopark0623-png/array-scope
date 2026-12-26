@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can two passing reset tests fail together?
+
+[Replay two resets](reset-origin.html) in the extracted ZIP. Combining individual reset failures misses 246 failing pairs and flags 246 passing ones under the default response schedule. Reusing clean byte histories predicts the first skipped offset clear across 8,372 cases under two response schedules. [Rebuild all 4,186 pairs](docs/RESET_ORIGIN.md) with `make reset-origin-check` and compare three ways to spend five capture slots.
+
+![First skipped clear versus necessary reset history for three capture policies](examples/reset_origin.svg)
+
 ## What survives the first mismatch?
 
 [Freeze the byte stream](sink-trigger.html) and change how five capture slots are used. A C++ checker compares every edge with an independent Python schedule. Across 192 synthetic runs with a visible fault, five rolling records preserve the reset in 128 cases. Four rolling records and one dedicated reset record preserve it in all 192, with gaps in the history. [Reproduce the experiment](docs/SINK_TRIGGER.md) with `make sink-trigger-check`.

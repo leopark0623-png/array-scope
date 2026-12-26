@@ -14,14 +14,19 @@ std::ostream& operator<<(std::ostream& out, const Row& r) {
                << ',' << r.observed << ']';
 }
 
+enum class Policy { Latest, Two, Partial };
+
 class Trigger {
     std::vector<Row> ring;
     std::size_t next = 0, used = 0;
-    std::optional<Row> anchor;
+    std::vector<std::optional<Row>> anchors;
+    const Policy policy;
+    bool partial = false;
     int first = -1, parity = -1;
 
 public:
-    explicit Trigger(int depth) : ring(depth) {}
+    Trigger(int depth, Policy mode)
+        : ring(depth), anchors(mode == Policy::Two ? 2 : 1), policy(mode) {}
 
     void accept(const Row& row) {
         const int diff = row.predicted ^ row.observed;
@@ -31,7 +36,16 @@ public:
         if (parity < 0 && (odd || diff > 255)) parity = row.edge;
         if (first >= 0) return;
 
-        if (row.reset) anchor = row;
+        // Partial mode assumes drop-on-reset. Test the prefix BEFORE
+        // accounting for any transfer at the reset edge.
+        if (row.reset) {
+            if (policy != Policy::Partial || partial) {
+                if (policy == Policy::Two) anchors[1] = anchors[0];
+                anchors[0] = row;
+            }
+            partial = false;
+        }
+        if (row.predicted & (1 << 12)) partial = !(row.predicted & (1 << 10));
         ring[next] = row;
         next = (next + 1) % ring.size();
         if (used < ring.size()) ++used;
@@ -40,8 +54,11 @@ public:
 
     void report(std::ostream& out) const {
         out << "{\"first\":" << first << ",\"parity\":" << parity << ",\"anchor\":";
-        if (anchor && first >= 0) out << *anchor;
-        else out << "null";
+        for (std::size_t i = 0; i < anchors.size(); ++i) {
+            if (i) out << ",\"previous\":";
+            if (anchors[i] && first >= 0) out << *anchors[i];
+            else out << "null";
+        }
         out << ",\"window\":[";
         if (first >= 0) {
             for (std::size_t i = 0; i < used; ++i) {
@@ -68,11 +85,15 @@ bool read_line(Fields&... values) {
     return (input >> ... >> values) && !(input >> extra);
 }
 
-int main() {
+int main(int argc, char** argv) {
+    Policy mode = Policy::Latest;
+    if (argc == 2 && std::string(argv[1]) == "--partial") mode = Policy::Partial;
+    else if (argc == 2 && std::string(argv[1]) == "--two") mode = Policy::Two;
+    else if (argc != 1) return 2;
     int length, depth;
     if (!read_line(length, depth) || length < 1 || length > 100000 ||
         depth < 1 || depth > 64) return 2;
-    Trigger trigger(depth);
+    Trigger trigger(depth, mode);
     for (int t = 0; t < length; ++t) {
         Row r;
         if (!read_line(r.edge, r.reset, r.predicted, r.observed) ||

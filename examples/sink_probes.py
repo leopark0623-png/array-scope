@@ -34,14 +34,15 @@ EDITS = {
 }
 
 
-def build(folder,name):
+def build(folder,name,*,edits=None):
     src = Path(folder)/name
     shutil.copytree(ROOT/'src',src)
     header = src/'coupled.hpp'
-    old,new = EDITS[name]
     text = header.read_text()
-    require(text.count(old)==1,'mutation site changed')
-    header.write_text(text.replace(old,new))
+    for old,new in (edits if edits is not None else [EDITS[name]]):
+        require(text.count(old)==1,'mutation site changed')
+        text = text.replace(old,new)
+    header.write_text(text)
     binary = src/'model'
     subprocess.run([*shlex.split(os.environ.get('CXX','c++')),'-std=c++17','-O2',
                     '-DARRAYSCOPE_RESIDUE22','-DARRAYSCOPE_COUPLED',
