@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>First mismatch · ArrayScope</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#153346;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:960px;margin:auto;padding:26px 16px}nav,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+a{color:#00685e}nav{font-size:14px;font-weight:650}h1{font-size:clamp(30px,5vw,46px);line-height:1.12;letter-spacing:-.04em;margin:32px 0 12px}
+h2{font-size:21px;margin:0 0 10px}p{max-width:78ch;margin:10px 0 16px}
+section{background:white;border:1px solid #cedadf;border-radius:14px;padding:clamp(12px,3vw,22px);margin:16px 0}
+select,button{border:1px solid #90a7b4;background:white;border-radius:7px;cursor:pointer;padding:8px;color:inherit;font:600 15px system-ui;max-width:100%}
+button{color:white;background:#00645c}button:disabled{background:#60717b;cursor:default}
+:focus-visible{outline:3px solid #c25619;outline-offset:2px}input{width:100%;accent-color:#00675c}
+svg{display:block;width:100%;height:auto;min-width:650px}label,output{font-weight:650}
+.scroll{overflow:auto;margin:14px 0}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:left}
+td,th{border-bottom:1px solid #dae4e8;padding:9px}thead{background:#eef4f6}
+small{color:#405b6e;font-size:14px}#story{border-left:4px solid #027468;padding-left:14px}
+tr.bad{background:#fff0e4;color:#8a300c;font-weight:bold}
+#summary{font-size:20px;font-weight:700;overflow-wrap:anywhere}
+#file{display:block;max-width:17rem;font:14px system-ui;margin:6px 0}
+#params{overflow-wrap:anywhere}#diff{border-left:4px solid #b04114;padding-left:12px}
+</style>
+</head>
+<body><main>
+<nav><a href="peer-order.html">← Return order</a><a href="docs/PEER_AUDIT.md">Capture format and replay</a></nav>
+<h1>Find the first mismatch</h1>
+<p>Can a stalled response change while the port is closed? In the short example, a temporary C++ fault changes the offer without changing the final matrix or the words and clocks seen by the consumer.</p>
+<noscript><a href="examples/peer_audit.svg">See the first four clocks</a></noscript>
+<section>
+<div class="controls">
+<label>Example<br><select id="scenario">
+<option value="tinyFault">Two reads · lock removed</option>
+<option value="tiny">Two reads · original</option>
+<option value="burstFault">Reset burst · lock removed</option>
+<option value="burst">Reset burst · original</option>
+<option value="" disabled>Local capture</option>
+</select></label>
+<label>Or open a local AS1 file<input type="file" id="file" accept=".csv,text/csv"></label>
+<button id="save">Save input CSV</button></div>
+<small>Up to 1 MiB. This page checks the shared ports from recorded issues. Files stay on this device.</small>
+<div id="summary" role="status"></div>
+<div id="info"><p id="diff"></p><small id="params"></small></div>
+</section>
+<section id="result" hidden>
+<div class="controls"><h2 id="title">Port history</h2><button id="trim">Save prefix</button></div>
+<div class="scroll" id="chart"></div>
+<div class="controls"><button id="prev">← Back</button><label for="clock" id="position">Edge</label>
+<button id="next">Next →</button><button id="end">Jump to end</button></div>
+<input id="clock" type="range" min="0" step="1" value="0">
+<p id="inputs"></p>
+<div class="scroll"><table><thead><tr><th>Signal</th><th>Expected</th><th>Observed</th><th>Check</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<small>IDs start at zero. A dash means no offer. Live and buffered counts include transfers on this edge. Replay stops at the first disagreement. A bad log or configuration can also cause a mismatch.</small>
+</section>
+<p>Replay a saved prefix with <code>python3 examples/peer_audit.py --check prefix.csv</code>. A prefix with no differences cannot certify the rest of the run.</p>
+</main>
+<script src="examples/peer_audit-data.js"></script>
+<script src="examples/peer_audit-check.js"></script>
+<script src="examples/peer_audit-view.js"></script>
+</body></html>

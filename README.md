@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can a wrong response pass an output check?
+
+A temporary C++ build changes the read ID on a stalled port. The final matrix and every accepted consumer word and clock still agree. Open [the capture inspector](peer-audit.html) from the ZIP and replay edges 2 and 3. Only four of the 96 rows are needed to reproduce the first mismatch. [Rebuild both versions and check the CSV](docs/PEER_AUDIT.md) with `make peer-audit-check`.
+
+![The offer changes from P1 to P0 before the closed port accepts it.](examples/peer_audit.svg)
+
 ## Which response goes first?
 
 Open the [read timeline](peer-order.html) from the ZIP. Compare P0 and P3 at edge 66, then switch to the reset race. The same four data slots support three policies. Allowing replies to overtake can save 174 clocks in one case and cost 45 in another. [Reproduce the comparisons](docs/PEER_ORDER.md) with `make peer-order-check`.

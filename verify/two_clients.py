@@ -21,7 +21,8 @@ def validate(peer):
             raise ValueError('invalid peer delays')
 
 
-def replay(job, cfg):
+def predict(issues, cfg):
+    """Yield service, peer, trace return, sink and drain from issue inputs alone."""
     from verify.trace_reader import validate_service
     validate_service(cfg.service)
     validate(cfg.peer)
@@ -32,33 +33,23 @@ def replay(job, cfg):
     # their reuse are deliberately absent from this reference.
     calendar, deadlines, available = [], [], []
     held = -1
-    trace, peer, samples = job['coupled'], job.get('peer'), job.get('service')
-    if any(type(x) is not list or len(x) != len(trace) for x in (peer, samples)):
-        raise ValueError('incomplete channel samples')
     # Histories contain one winner per open slot, including wasted slots.
     slots = [[], []]
     last = [1, 1]
     losses = [[0, 0], [0, 0]]
-    windows = [[], []]
     fifo, pending, seen = deque(), [], set()
-    sink = job.get('peer_sink')
-    if len(cfg.peer)>=7:
-        if type(sink) is not list or len(sink)!=len(trace):
-            raise ValueError('incomplete sink history')
-    elif 'peer_sink' in job:
-        raise ValueError('unexpected sink history')
     grants, replies, delivered = [], {}, []
-    for t, (r, p, service) in enumerate(zip(trace, peer, samples, strict=True)):
+    for t, (issue, port) in enumerate(issues):
         def check(ok, message):
             if not ok:
                 raise ValueError(f'clock {t} {message}')
 
-        check(type(p) is list and len(p)==4 and all(type(v) is int for v in p), 'peer sample')
-        check(type(service) is list and len(service)==5 and all(type(v) is int for v in service),
-              'service sample')
-        if r[1] >= 0:
-            fifo.append((r[2], r[1]))
+        if issue >= 0:
+            check(all(tag!=port for tag,_ in fifo) and
+                  all(tag!=port for _,tag,_ in pending), 'busy trace tag')
+            fifo.append((port,issue))
         due = sorted(item for item in pending if item[0] <= t)
+        queued = len(fifo)
         front = fifo[0] if fifo else (-1, -1)
         # Grant k can reuse the reservation of k-depth only after its
         # delivery. Reconstruct from event dates without a circular queue.
@@ -93,18 +84,14 @@ def replay(job, cfg):
                 for i in (0, 1):
                     losses[ch][i] = losses[ch][i]+1 if i in clients and i!=winner else 0
                     check(losses[ch][i] <= 1, 'client skipped twice')
-            windows[ch].append('1' if winner==0 else '0')
             winners.append(winner)
 
         q, a = winners
-        check(service == [*front, int(q==0), len(fifo), len(due)], 'incorrect trace service')
-        check(p == [offer, int(q==1), back, int(a==1)], 'incorrect peer service')
+        response = [-1,-1]
         if a==0:
             date, tag, seq = due[0]
-            check(r[3:5] == [seq, tag], 'wrong trace response')
+            response = [seq, tag]
             pending.remove((date, tag, seq))
-        else:
-            check(r[3:5] == [-1,-1], 'unexpected trace response')
         if q==0:
             tag, seq = fifo.popleft()
             pending.append((t+(cfg.retry if seq in seen else cfg.first), tag, seq))
@@ -136,9 +123,45 @@ def replay(job, cfg):
         live = len(grants)-len(delivered)
         buffered = len(replies)-len(delivered)
         check(0<=buffered<=live<=depth, 'reservation count')
+        yield ([*front, int(q==0), queued, len(due)],
+               [offer, int(q==1), back, int(a==1)], response,
+               [head, data, fire, live, buffered],
+               len(delivered)==count and not fifo and not pending and not calendar and not available and held<0)
+
+
+def replay(job, cfg):
+    validate(cfg.peer)
+    trace, peer, samples = job['coupled'], job.get('peer'), job.get('service')
+    if any(type(x) is not list or len(x) != len(trace) for x in (peer, samples)):
+        raise ValueError('incomplete channel samples')
+    sink = job.get('peer_sink')
+    if len(cfg.peer)>=7:
+        if type(sink) is not list or len(sink)!=len(trace):
+            raise ValueError('incomplete sink history')
+    elif 'peer_sink' in job:
+        raise ValueError('unexpected sink history')
+    windows = [[], []]
+    end, drained = 0, False
+    for t, (s, expected, response, out, drained) in enumerate(
+            predict(((r[1],r[2]) for r in trace),cfg)):
+        def check(ok, message):
+            if not ok:
+                raise ValueError(f'clock {t} {message}')
+
+        p, service = peer[t], samples[t]
+        check(type(p) is list and len(p)==4 and all(type(v) is int for v in p), 'peer sample')
+        check(type(service) is list and len(service)==5 and all(type(v) is int for v in service),
+              'service sample')
+        check(service==s, 'incorrect trace service')
+        check(p==expected, 'incorrect peer service')
+        check(trace[t][3:5]==response, 'wrong trace response')
         if sink is not None:
             check(type(sink[t]) is list and all(type(v) is int for v in sink[t])
-                  and sink[t]==[head, data, fire, live, buffered], 'peer sink')
-    if len(delivered)!=count or fifo or pending or calendar or available or held>=0:
+                  and sink[t]==out, 'peer sink')
+        windows[0].append(str(s[2]))
+        windows[1].append(str(int(response[0]>=0)))
+        if out[2]:
+            end = t+1
+    if not drained:
         raise ValueError('unfinished arbitration')
-    return tuple(''.join(w) for w in windows), delivered[-1]+1
+    return tuple(''.join(w) for w in windows), end

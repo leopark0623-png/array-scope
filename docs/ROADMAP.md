@@ -590,7 +590,9 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Return order](PEER_ORDER.md) compares three policies at equal data capacity. Preserve the locked offer at 48, the trace race at 65 and the reuse collision at 70. Keep the fixed-delay equivalence tests and the per-word progress bound.
 
-Prioritize external HDL comparison of enables and post-edge state. On the software side, connect a failing capture to the offline inspector. Validate its schema, locate the first disagreement with the independent ledger and show expected versus observed transfers with a small reproducible input. Keep imported data local and distinguish a faulty capture from a model discrepancy.
+[First mismatch](PEER_AUDIT.md) checks 16 port signals against recorded issue inputs. Preserve the four-edge lock witness, the 54-edge burst prefix and the distinction between malformed logs, incomplete prefixes and drained histories.
+
+Prioritize external HDL comparison of enables and post-edge state. On the software side, verify the issue stream itself against an independent producer schedule. Carry resets and retries into a reproducible input, then test missing and extra issues that leave a consistent port history.
 
 ## Next experiment — hardware comparison and capture quality
 
