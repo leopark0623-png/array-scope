@@ -40,7 +40,7 @@ def pack(fields,last):
     return (((int(last)*256+d)*32+n)*8192+k)*32+m
 
 
-def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None):
+def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None, sink_bits=None):
     """Use sequence numbers and issue epochs instead of a physical slot array."""
     if not isinstance(trace,list):
         raise ValueError('expected a trace')
@@ -54,6 +54,10 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
     if allow_edge is not None and (type(allow_edge) is not int or not 0<=allow_edge<100000
             or guard_until is not None or recovery=='eager'):
         raise ValueError('invalid single-edge release')
+    if sink_bits is not None and (type(sink_bits) is not int or sink_bits not in (8,16,32)):
+        raise ValueError('invalid sink width')
+    per_word = 32 // (sink_bits or 32)
+    transfers = 0
     waits = 0
     ids = set(range(reader_tags))
     count = len(case.records)
@@ -74,6 +78,7 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
         free = sorted(ids-inflight.keys())
         reset = t in case.resets
         if reset:
+            transfers = 0
             cancelled_at[epoch] = t
             epoch += 1
             complete.clear()
@@ -84,9 +89,12 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
             record = complete[sent]
             value = pack(case.records[record][1],record==count-1)
         if offer>=0 and case.ready[t%len(case.ready)]=='1':
-            issued.remove(sent)
-            del complete[sent]
-            sent += 1
+            # Count all accepted beats in this epoch, including completed words.
+            transfers += 1
+            if transfers % per_word == 0:
+                issued.remove(sent)
+                del complete[sent]
+                sent += 1
 
         due = [(d,tag) for tag,(d,_,_) in inflight.items() if d<=t]
         reply = tag = -1

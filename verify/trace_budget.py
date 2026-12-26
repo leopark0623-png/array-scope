@@ -8,6 +8,9 @@ def calendar(local, cfg):
     Assumes two response slots, at most two ring addresses and no reader
     resets. Input edges count enabled producer clocks, starting at zero.
     """
+    if (cfg.sink_bits is not None and (type(cfg.sink_bits) is not int
+            or cfg.sink_bits not in (8,16,32))):
+        raise ValueError('invalid sink width')
     if (cfg.resets or type(cfg.words) is not int or cfg.words not in (1,2)
             or type(cfg.stage) is not int or cfg.stage not in (0,1)
             or type(cfg.first) is not int or not 1<=cfg.first<=256
@@ -32,7 +35,10 @@ def calendar(local, cfg):
         # At most two uncommitted records. A tag is available at append
         # because a delivered word returned at least one edge earlier.
         first = max(written+cfg.first+1,dates[-1][2]+1 if i else 0)
-        dates.append((accepted,written,first+wait[first%period]))
+        end = first+wait[first%period]
+        for _ in range(32//(cfg.sink_bits or 32)-1):
+            end += 1 + wait[(end+1)%period]
+        dates.append((accepted,written,end))
     return dates
 
 

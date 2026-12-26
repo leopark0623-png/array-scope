@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can a slower trace link finish first?
+
+Reducing the link from 32 to 8 bits makes the matrix wait one extra clock. With reset at edge 87 that delay avoids a retry and the full run ends 21 clocks earlier. The 8-bit link wins just once in 1,224 comparisons. [Move the reset by one clock](trace-reader.html#trace-link), [inspect the graph](examples/trace_link.svg) or [replay the accepted bytes](docs/TRACE_LINK.md).
+
 ## When is a second reply port worth adding?
 
 In 12 synthetic cases, giving reads priority slowed the accelerator. Separating descriptor replies from memory completions turned all 12 losses into ties. With two resets, a pending write can absorb the entire setup lead. [Move the latency slider](trace-reader.html#descriptor-lane) or [reproduce the four-way comparison](docs/DESCRIPTOR_LANE.md).

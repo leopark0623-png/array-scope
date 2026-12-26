@@ -18,7 +18,7 @@ section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18p
 select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
 button{background:#006460;color:white}
 label{font-weight:bold}
-#coolChart,#pathChart,#subsetChart,#recoveryChart,#budgetChart,#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
+#linkChart,#coolChart,#pathChart,#subsetChart,#recoveryChart,#budgetChart,#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
 svg{display:block;width:100%;height:auto;min-width:640px}
 :focus-visible{outline:3px solid #007e80;outline-offset:3px}
 small{display:block;font-size:14px;color:#43616a}
@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a></p>
+<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -286,6 +286,31 @@ th:first-child,td:first-child{text-align:left}
 <tbody id="coolResults"></tbody></table></div>
 <small>Precomputed synthetic timings in clocks. <a href="docs/COOLDOWN.md">Reproduce the study and inspect a loss</a></small>
 </section>
+<section id="trace-link">
+<h2>Can a narrower trace link finish first?</h2>
+<p>Compare three widths on the same four matrix jobs. Each accepted transfer carries part of a 32-bit word. Reset drops any partial word. The source retains the record until the last part is accepted.</p>
+<div class="controls">
+<label>Ring words <select id="linkWords"><option>1</option><option>2</option></select></label>
+<label>First read (clocks) <select id="linkFirst"><option>12</option><option>24</option></select></label>
+<label>Ready every <select id="linkPeriod"><option>1</option><option>4</option><option>8</option></select> clocks</label>
+</div>
+<div id="linkChart" tabindex="0" aria-label="Extra clocks for 8 bits compared with 32 bits"></div>
+<div class="controls">
+<label>Reader reset <output id="linkEdge" for="linkTime"></output><br>
+<input type="range" id="linkTime" min="0" max="101" value="76" style="width:min(380px,72vw)"></label>
+<button id="linkWin">Avoid a retry</button><button id="linkPartial">Drop three bytes</button>
+</div>
+<p id="linkNote" aria-live="polite"></p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Link</th><th scope="col">Joint clocks</th><th scope="col">Matrix clocks</th><th scope="col">Producer stalls</th><th scope="col">Discarded bytes</th></tr></thead>
+<tbody id="linkRows"></tbody></table></div>
+<p>Move the slider to the far left for no reset. Joint time includes all trace replies. The reader and sink share the reset in each comparison. All retries take 64 clocks.</p>
+<small>Replay from the project directory</small>
+<div class="scroll"><pre id="linkCommand"></pre></div>
+<a href="docs/TRACE_LINK.md">Inspect the transfer contract and tests</a>
+</section>
+<script src="examples/trace_link-data.js"></script>
+<script src="examples/trace_link-view.js"></script>
 <script src="examples/cooldown-data.js"></script>
 <script src="examples/cooldown-view.js"></script>
 <script src="examples/retry_path-data.js"></script>

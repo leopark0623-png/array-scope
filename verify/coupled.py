@@ -20,6 +20,7 @@ class Capture:
     recovery: str = "eager"
     guard_until: int | None = None
     allow_edge: int | None = None
+    sink_bits: int | None = None
 
     def prefix(self):
         edges = ','.join(map(str,schedule(self.resets))) or '-1'
@@ -63,7 +64,8 @@ def verify(job,baseline,cfg,*,installs=None):
     # checked by the epoch ledger using the reconstructed arrival times.
     case = RingCase(tuple(records),capacity=cfg.words,ready=cfg.ready,resets=cfg.resets)
     waits = check(case,[r[:18] for r in trace],allow_idle=True,reader_tags=cfg.reader_tags,
-                  recovery=cfg.recovery,guard_until=cfg.guard_until,allow_edge=cfg.allow_edge)
+                  recovery=cfg.recovery,guard_until=cfg.guard_until,allow_edge=cfg.allow_edge,
+                  sink_bits=cfg.sink_bits)
     if cfg.recovery!='eager':
         if type(job.get('recovery_waits')) is not int or job['recovery_waits']!=waits:
             raise ValueError('wrong recovery wait count')
@@ -87,6 +89,11 @@ def verify(job,baseline,cfg,*,installs=None):
             last = t+1
     if accepted!=[pack(fields,i==len(installs)-1) for i,(_,fields) in enumerate(installs)]:
         raise ValueError('wrong trace payload')
+    if cfg.sink_bits is not None:
+        from verify.trace_link import reassemble
+        reassemble(job,cfg,accepted)
+    elif 'beats' in job or 'sink_bits' in job:
+        raise ValueError('unexpected beat trace')
     if len(trace)!=max(publish,last) or local!=baseline['cycles']:
         raise ValueError('incorrect joint completion')
 
@@ -94,6 +101,6 @@ def verify(job,baseline,cfg,*,installs=None):
 def measure(args,opts,baseline,cfg,binary=BINARY):
     job = run(*args,**opts,observe='data',binary=binary,capture=cfg.prefix(),
               reader_tags=cfg.reader_tags,recovery=cfg.recovery,guard_until=cfg.guard_until,
-              allow_edge=cfg.allow_edge)
+              allow_edge=cfg.allow_edge,sink_bits=cfg.sink_bits)
     verify(job,baseline,cfg)
     return job

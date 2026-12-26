@@ -287,6 +287,11 @@ int main(int argc, char** argv) try {
     if (last=="--observe-reset") observe=Posted::Probe::reset;
     if (observe!=Posted::Probe::off) --argc;
 #ifdef ARRAYSCOPE_COUPLED
+    int sink_bits=0;
+    if (argc>=3 && std::string(argv[argc-2])=="--sink-bits") {
+        sink_bits=QueueConfig::positive(argv[argc-1],32);
+        argc-=2;
+    }
     // Diagnostic intervention. Change only retry admission at an absolute
     // reader edge. Outstanding requests retain their original due dates.
     int guard_until=-1,allow_edge=-1;
@@ -423,7 +428,7 @@ int main(int argc, char** argv) try {
     const auto trace_ready=mask();
     const auto trace_resets=reset_schedule();
     trace_port::Coupled capture(capacity,stage,first_latency,retry_latency,trace_ready,trace_resets,reader_tags,recovery,
-                                 guard_until,allow_edge);
+                                 guard_until,allow_edge,sink_bits);
 #endif
     int m=number(1,16), k=number(1,4096), n=number(1,16);
     int d=number(1,std::min(k,128));

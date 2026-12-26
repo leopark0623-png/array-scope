@@ -8,7 +8,11 @@ namespace trace_port {
 class Coupled {
     Reader reader;
     const bool elastic,report_waits;
-    const int delay,retry;
+    const int delay,retry,bits;
+    int offset=0;
+    // Observation only. The response slot retains the entire offered word.
+    struct Beat { int index; Word data; bool last,fire; };
+    std::vector<Beat> beats;
     const std::string ready;
     const std::vector<int> resets;
     std::size_t cursor=0;
@@ -22,8 +26,17 @@ class Coupled {
         const int t=int(edges.size());
         const bool reset=cursor<resets.size() && resets[cursor]==t;
         if (reset) ++cursor;
-        auto row=reader.step(t,reset,ready[t%ready.size()]=='1',
+        if (reset) offset=0;
+        const bool accept=ready[t%ready.size()]=='1';
+        const bool final_part=!bits || offset+bits==32;
+        auto row=reader.step(t,reset,accept && final_part,
                              pending ? pending : offer,delay,retry);
+        if (bits) {
+            const bool valid=row[6]>=0;
+            const Word part=(Word(row[7])>>offset) & (UINT32_MAX>>(32-bits));
+            beats.push_back({valid ? offset/bits : -1,part,valid && final_part,valid && accept});
+            if (valid && accept) offset=final_part ? 0 : offset+bits;
+        }
         const bool wrote=row[12]>=0;
         const bool bypass=!pending && wrote;
         if (wrote) pending=0;
@@ -38,10 +51,13 @@ class Coupled {
     }
 public:
     Coupled(int words,bool stage,int first,int again,const std::string& mask,
-            const std::vector<int>& reset_edges,int ids=2,const std::string& guard="eager",int until=-1,int allow=-1)
+            const std::vector<int>& reset_edges,int ids=2,const std::string& guard="eager",int until=-1,int allow=-1,int width=0)
         : reader(words,2,"commit","reserve",ids,guard,until,allow),elastic(stage),
           report_waits(guard!="eager"),delay(first),
-          retry(again),ready(mask),resets(reset_edges) {}
+          retry(again),bits(width),ready(mask),resets(reset_edges) {
+        if (bits && bits!=8 && bits!=16 && bits!=32)
+            throw std::invalid_argument("expected 8, 16 or 32 sink bits");
+    }
 
     void present(int owner,const std::array<int,4>& fields,bool last) {
         if (owner!=installed) throw std::invalid_argument("reset skipped an installation");
@@ -69,6 +85,16 @@ public:
             std::cout << e.local << ',' << e.advance << ',' << e.offered << ',' << e.held << ']';
         }
         std::cout << ']';
+        if (bits) {
+            std::cout << ",\"sink_bits\":" << bits << ",\"beats\":[";
+            bool separator=false;
+            for (const auto& b:beats) {
+                if (separator) std::cout << ',';
+                separator=true;
+                std::cout << '[' << b.index << ',' << b.data << ',' << b.last << ',' << b.fire << ']';
+            }
+            std::cout << ']';
+        }
     }
 };
 } // namespace trace_port

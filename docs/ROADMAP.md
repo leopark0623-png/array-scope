@@ -562,7 +562,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Cooldown](COOLDOWN.md) tests a seven-clock limit against three other policies. Preserve the paired prefixes, the five-clock loss and the 173-clock stress gap. Eager remains the default.
 
-Next, prioritize external HDL comparison of enables and post-edge state. For the software model, vary the trace sink bandwidth at fixed storage. Check partial transfers across resets, held data under backpressure and exactly-once word delivery before comparing producer stalls.
+## Partial trace transfers
+
+[Trace link](TRACE_LINK.md) varies output width at fixed ring storage. Preserve the reset at edge 55 that discards three accepted bytes and the isolated reversal at 87. A faster overall drain can coincide with a later matrix result.
+
+Next, prioritize external HDL comparison of enables and post-edge state. For the software model, examine a receiver that cannot roll back partial bytes. Compare finishing an in-progress word across a reader reset with the current shared-reset replay. Specify ownership of the held word and bound the extra state. Test repeated resets on the final part and stalled offers before making a performance comparison.
 
 ## Next experiment — hardware comparison and capture quality
 
