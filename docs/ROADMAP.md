@@ -582,7 +582,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Two readers](TWO_CLIENTS.md) compete for both grants and returns. Preserve the 214/215 intervention, the 28-read control and the single-ring case where publication becomes the last event. Check client fairness on open opportunities, independent of the final time.
 
-Next, prioritize external HDL comparison of enables and post-edge state. For software, test a peer with a bounded number of outstanding reads and backpressure on its sink. Separate arbiter fairness from per-request starvation and check order, credits and progress during cancellation. Retain the one-outstanding case as the compatibility reference.
+## Multiple outstanding reads and a stalled sink
+
+[Peer reservations](PEER_WINDOW.md) now last through sink acceptance. Preserve one-slot replay parity, per-word progress checks and the 150 request collision. Changing the trace ring from one word to two reverses a 21-clock loss into a nine-clock gain in the 12-read example.
+
+Next, prioritize external HDL comparison of enables and post-edge state. For software, vary peer delay by request. Compare ordered returns with tagged reordering at equal storage, check held data through wraparound and bound how long a younger response can wait behind a delayed head. Reproduce the fixed-delay results as a control.
 
 ## Next experiment — hardware comparison and capture quality
 

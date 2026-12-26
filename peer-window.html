@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How many reads in flight? · ArrayScope</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#153346;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:960px;margin:auto;padding:26px 16px}nav,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+a{color:#00685e}nav{font-size:14px;font-weight:650}h1{font-size:clamp(30px,5vw,46px);line-height:1.12;letter-spacing:-.04em;margin:32px 0 12px}
+h2{font-size:21px;margin:0 0 10px}p{max-width:78ch;margin:10px 0 16px}
+section{background:white;border:1px solid #cedadf;border-radius:14px;padding:clamp(12px,3vw,22px);margin:16px 0}
+select,button{border:1px solid #90a7b4;background:white;border-radius:7px;cursor:pointer;padding:8px;color:inherit;font:600 15px system-ui;max-width:100%}
+button{color:white;background:#00645c}button:disabled{background:#60717b;cursor:default}
+:focus-visible{outline:3px solid #c25619;outline-offset:2px}input{width:100%;accent-color:#00675c}
+svg{display:block;width:100%;height:auto;min-width:650px}label,output{font-weight:650}
+.scroll{overflow:auto;margin:14px 0}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:left}
+td,th{border-bottom:1px solid #dae4e8;padding:9px}thead{background:#eef4f6}
+small{color:#405b6e;font-size:14px}#story{border-left:4px solid #027468;padding-left:14px}
+</style>
+</head>
+<body><main>
+<nav><a href="two-clients.html">← Two competing readers</a><a href="docs/PEER_WINDOW.md">Experiment notes</a></nav>
+<h1>How many reads in flight?</h1>
+<p>The trace reader and a second client share a round-robin memory port. Each peer read keeps a slot until its consumer accepts the word. More slots let reads overlap but can delay a matrix job waiting for trace space.</p>
+<noscript><a href="examples/peer_window.svg">Open the comparison graph</a></noscript>
+<section>
+<div class="controls">
+<label>Workload <select id="scenario">
+<option value="contest">12 reads · request bottleneck</option>
+<option value="overlap">20 reads · return bottleneck</option>
+</select></label>
+<label>Trace ring <select id="ring"><option value="1">1 word</option><option value="2">2 words</option></select></label>
+<button id="swap">Compare 20 reads</button>
+</div>
+<div id="chart" class="scroll" tabindex="0" aria-label="Completion and storage comparison"></div>
+<p id="story" aria-live="polite"></p>
+<small id="sweep"></small>
+</section>
+<section>
+<div class="controls"><h2>Inspect edge <output id="edge" for="clock"></output></h2>
+<button id="focusEdge">Jump to example</button></div>
+<input id="clock" type="range" min="0" step="1" aria-label="Clock edge">
+<div class="controls"><button id="prev">← Previous event</button><button id="next">Next event →</button></div>
+<p id="ports"></p>
+<div class="scroll" tabindex="0" aria-label="Channel grants and post-edge reservations">
+<table><thead><tr><th>Slots</th><th>Request</th><th>Return</th><th>Peer sink</th><th>Matrix</th><th>Reserved</th><th>Buffered</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<p id="detail" aria-live="polite"></p>
+<small>P and T label peer and trace sequence numbers, starting at zero. The table shows transfers on this edge and occupancy immediately afterward. A held word remains buffered. One slot-clock means one slot reserved for one clock interval.</small>
+</section>
+<footer>ArrayScope · Synthetic C++ model · <a href="README.md">Project guide</a></footer>
+</main>
+<script src="examples/peer_window-data.js"></script>
+<script src="examples/peer_window-view.js"></script>
+</body></html>

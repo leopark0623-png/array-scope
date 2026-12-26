@@ -1,19 +1,27 @@
 #pragma once
 #include <array>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 
 namespace trace_port {
 struct PeerConfig {
     std::string policy;
-    int count=0, start=0, latency=1, gap=0;
+    int count=0, start=0, latency=1, gap=0, depth=1;
+    std::string ready="";
 };
 
-// A single outstanding synthetic read. Its reset domain is independent
+// A read reserves its slot through sink acceptance. Reset is independent
 // of the trace reader. Each channel owns a separate turn bit.
 class TwoClients {
     PeerConfig cfg;
-    int completed=0, next, due=-1;
+    struct Slot {
+        int due=0, reusable=0;
+        std::uint32_t data=0;
+    };
+    std::array<Slot,8> slots{};
+    std::array<std::int64_t,5> sink{};
+    int granted=0, returned=0, completed=0;
     bool request_turn=false, return_turn=false;
     std::array<int,4> events{};
 
@@ -33,35 +41,57 @@ class TwoClients {
     }
 
 public:
-    explicit TwoClients(const PeerConfig& config):cfg(config),next(cfg.start) {
-        if (cfg.policy.empty() && cfg.count==0) return;
+    explicit TwoClients(const PeerConfig& config):cfg(config) {
+        if (cfg.policy.empty() && cfg.count==0 && cfg.ready.empty() && cfg.depth==1) return;
         if ((cfg.policy!="fixed" && cfg.policy!="rr") || cfg.count<1 || cfg.count>128 ||
             cfg.start<0 || cfg.start>512 || cfg.latency<1 || cfg.latency>256 ||
-            cfg.gap<0 || cfg.gap>128)
+            cfg.gap<0 || cfg.gap>128 || cfg.depth<1 || cfg.depth>8 ||
+            (cfg.ready.empty() ? cfg.depth!=1 :
+             (cfg.ready.size()>32 || cfg.ready.find('1')==std::string::npos ||
+              cfg.ready.find_first_not_of("01")!=std::string::npos)))
             throw std::invalid_argument("invalid peer configuration");
     }
     bool enabled() const { return cfg.count>0; }
     bool done() const { return completed==cfg.count; }
     const std::array<int,4>& sample() const { return events; }
 
+    const auto& sink_sample() const { return sink; }
+
     bool retire(int t,bool open,bool trace) {
-        const bool valid=due>=0 && t>=due;
+        auto& response=slots[returned%cfg.depth];
+        const bool valid=returned<granted && t>=response.due;
         const int winner=pick(open,trace,valid,return_turn);
-        events[2]=valid ? completed : -1;
+        events[2]=valid ? returned : -1;
         events[3]=winner==1;
         if (winner==1) {
+            response.data=0xa5000000u | (unsigned(returned)<<8) | unsigned(255-returned);
+            ++returned;
+        }
+        // An empty queue can forward the arriving word on this edge.
+        // The local sink runs even when both shared channels are closed.
+        auto& head=slots[completed%cfg.depth];
+        const bool offer=completed<returned;
+        const bool fire=offer && (cfg.ready.empty() || cfg.ready[t%cfg.ready.size()]=='1');
+        sink={offer ? completed : -1,offer ? head.data : 0u,fire,0,0};
+        if (fire) {
+            head.reusable=t+1+cfg.gap;
             ++completed;
-            due=-1;
-            next=t+1+cfg.gap;
         }
         return winner==0;
     }
     bool launch(int t,bool open,bool trace) {
-        const bool valid=!done() && due<0 && t>=next;
+        auto& tail=slots[granted%cfg.depth];
+        const bool valid=granted<cfg.count && granted-completed<cfg.depth &&
+                         t>=cfg.start && t>=tail.reusable;
         const int winner=pick(open,trace,valid,request_turn);
-        events[0]=valid ? completed : -1;
+        events[0]=valid ? granted : -1;
         events[1]=winner==1;
-        if (winner==1) due=t+cfg.latency;
+        if (winner==1) {
+            tail.due=t+cfg.latency;
+            ++granted;
+        }
+        sink[3]=granted-completed;
+        sink[4]=returned-completed;
         return winner==0;
     }
 };

@@ -136,7 +136,9 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         validate(peer)
         if service is None:
             raise ValueError('peer requires service')
-        args.extend(['--peer', *map(str, peer)])
+        if len(peer)==7:
+            args.extend(['--peer-window', str(peer[5]), peer[6]])
+        args.extend(['--peer', *map(str, peer[:5])])
     if observe=='data':
         args.append("--observe-data")
     elif observe=='reset':

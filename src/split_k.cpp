@@ -297,6 +297,12 @@ int main(int argc, char** argv) try {
               natural(argv[argc-1],128)};
         argc-=6;
     }
+    if (argc>=4 && std::string(argv[argc-3])=="--peer-window") {
+        peer.depth=QueueConfig::positive(argv[argc-2],8);
+        peer.ready=argv[argc-1];
+        if (!peer.count || peer.ready.empty()) throw std::invalid_argument("invalid peer window");
+        argc-=3;
+    }
     std::string req_mask,ret_mask;
     if (argc>=4 && std::string(argv[argc-3])=="--service") {
         req_mask=argv[argc-2];

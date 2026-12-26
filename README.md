@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## How many reads should be in flight?
+
+[Step through edge 150](peer-window.html) after extracting the ZIP. Giving the second reader four slots instead of one makes it finish 112 clocks earlier, yet the matrix takes 21 clocks longer. Switch the trace ring to two words and the system gains nine clocks. [Follow the holds and reproduce 930 paired runs](docs/PEER_WINDOW.md) with `make peer-window-check`.
+
+![Matrix completion moves from 315 to 336 clocks when the peer grows from one slot to four.](examples/peer_window.svg)
+
 ## Can a faster reader make the system finish later?
 
 Try the [two-client replay](two-clients.html) from the extracted ZIP. Step back from reset at 215, then move the reset to 214. A 42-clock loss disappears. [See the experiment and verification](docs/TWO_CLIENTS.md) or run `make two-clients-check`.

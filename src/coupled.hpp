@@ -7,7 +7,8 @@ namespace trace_port {
 // Reader clocks, including cancelled returns, continue during the hold.
 class Coupled {
     Reader reader;
-    const bool record_service,record_peer;
+    const bool record_service,record_peer,record_sink;
+    std::vector<std::array<std::int64_t,5>> sinks;
     std::vector<std::array<int,4>> peers;
     std::vector<std::array<int,5>> service;
     const bool elastic,report_waits,keep_head,keep_slots;
@@ -34,6 +35,7 @@ class Coupled {
         const bool final_part=!bits || offset+bits==32;
         auto row=reader.step(t,reset,accept && final_part,
                              pending ? pending : offer,delay,retry,keep_head);
+        if (record_sink) sinks.push_back(reader.peer_sink());
         if (record_peer) peers.push_back(reader.peer_sample());
         if (record_service) service.push_back(reader.service());
         if (bits) {
@@ -60,7 +62,8 @@ public:
             const std::string& req="",const std::string& ret="",const PeerConfig& peer={})
         : reader(words,2,"commit","reserve",ids,guard,until,allow,retain,
                  req.empty() ? "1" : req,ret.empty() ? "1" : ret,peer),
-          record_service(!req.empty()),record_peer(peer.count>0),elastic(stage),
+          record_service(!req.empty()),record_peer(peer.count>0),
+          record_sink(!peer.ready.empty()),elastic(stage),
           report_waits(guard!="eager"),keep_head(keep),keep_slots(retain),delay(first),
           retry(again),bits(width),ready(mask),resets(reset_edges) {
         if (req.empty()!=ret.empty()) throw std::invalid_argument("need two service masks");
@@ -106,6 +109,17 @@ public:
                 std::cout << '[' << row[0];
                 for (int i=1;i<5;++i) std::cout << ',' << row[i];
                 std::cout << ']';
+            }
+            std::cout << ']';
+        }
+        if (record_sink) {
+            std::cout << ",\"peer_sink\":[";
+            bool sep=false;
+            for (const auto& r:sinks) {
+                if (sep) std::cout << ',';
+                sep=true;
+                std::cout << '[' << r[0] << ',' << r[1] << ',' << r[2] << ','
+                          << r[3] << ',' << r[4] << ']';
             }
             std::cout << ']';
         }

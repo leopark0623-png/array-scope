@@ -70,6 +70,7 @@ public:
     }
 
     const std::array<int,5>& service() const { return sample; }
+    const auto& peer_sink() const { return ports.sink_sample(); }
     const std::array<int,4>& peer_sample() const { return ports.sample(); }
     int recovery_waits() const { return waits; }
 
