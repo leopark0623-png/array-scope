@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## What survives the first mismatch?
+
+[Freeze the byte stream](sink-trigger.html) and change how five capture slots are used. A C++ checker compares every edge with an independent Python schedule. Across 192 synthetic runs with a visible fault, five rolling records preserve the reset in 128 cases. Four rolling records and one dedicated reset record preserve it in all 192, with gaps in the history. [Reproduce the experiment](docs/SINK_TRIGGER.md) with `make sink-trigger-check`.
+
+![Simulated reset visibility with five capture slots](examples/sink_trigger.svg)
+
 ## How many extra wires would you record?
 
 [Choose a set of sink probes](sink-probes.html) from the extracted ZIP. Across two synthetic workloads, four data wires catch all 122 byte-stream differences hidden from the port and reset log. Eight targeted inputs expose a blind spot in every four-wire choice. [Rebuild the three fault models](docs/SINK_PROBES.md) and check all 8,192 selections with `make sink-probes-check`.

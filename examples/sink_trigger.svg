@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 270" width="840" height="270"
+    role="img" aria-label="Reset visible in 128 rolling captures and 192 pinned captures"
+    font-family="DejaVu Sans, sans-serif">
+    <rect width="840" height="270" fill="#f5f9fa" rx="12"/>
+    <text x="30" y="35" font-size="14" fill="#00695f" font-weight="700">ArrayScope   /   SIMULATED BYTE SINK     •     5 RECORD SLOTS</text>
+    <text x="30" y="75" font-size="25" fill="#123449" font-weight="700">Captures that retain the reset and first mismatch</text>
+    <text x="30" y="123" font-size="16" fill="#123449" font-weight="600">5 rolling</text><rect x="216" y="103" width="484" height="26" rx="4" fill="#e5edf1"/>
+     <rect x="216" y="103" width="322.6666666666667" height="26" rx="4" fill="#36639a"/><text x="720" y="123" font-size="17" fill="#123449" font-weight="700">128 / 192</text>
+    <text x="30" y="170" font-size="16" fill="#123449" font-weight="600">4 rolling + 1 reset</text><rect x="216" y="150" width="484" height="26" rx="4" fill="#e5edf1"/>
+     <rect x="216" y="150" width="484" height="26" rx="4" fill="#00776c"/><text x="720" y="170" font-size="17" fill="#123449" font-weight="700">192 / 192</text>
+    <text x="30" y="213" font-size="17" fill="#123449" font-weight="500">A continuous record needs up to 15 slots to span both events.</text>
+    <text x="30" y="241" font-size="15" fill="#425f71" font-weight="500">Pinning the reset can leave a gap. Counts exclude the predictor and control state.</text>
+    </svg>

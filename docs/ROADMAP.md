@@ -596,7 +596,9 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Sink probes](SINK_PROBES.md) compare three temporary C++ changes across two workloads and eight directed inputs. Preserve the held byte at edge 13, the four-wire minimum for the two workloads and the one-bit counterexamples that force eight data wires.
 
-Prioritize external HDL comparison of enables and post-edge state. For software, compare raw capture with a streaming receiver that checks payload and byte order against the original descriptor schedule. Measure how much history must be kept before the first failure. Include multi-bit changes that evade parity, control-only errors and reset during a stalled transfer. Distinguish extra logic from recorded wire count.
+[Streaming trigger](SINK_TRIGGER.md) predicts each byte from the descriptor schedule, including stalled cycles. Keep the 21 parity misses, the 15-clock continuous history bound for this sweep and the equal-budget 128 versus 192 reset comparison.
+
+Prioritize external HDL comparison of enables and post-edge state. For software, test when a second reset hides the event that introduced the bad offset. Replay each reset alone and together to separate a necessary event from the most recent one. Compare the cost of keeping a second reset slot with losing another clock of continuous history.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -67,7 +67,9 @@ class Producer:
                 self.complete.intersection_update({self.sent})
             self.claimed = self.complete.copy()
 
-        if self.sent in self.complete and p.ready[t%len(p.ready)]=='1':
+        # Sample the word and byte position after reset, before acceptance.
+        self.offer = (self.sent, self.beats) if self.sent in self.complete else None
+        if self.offer is not None and p.ready[t%len(p.ready)]=='1':
             self.beats += 1
             if self.beats*p.bits==32:
                 self.beats = 0

@@ -33,8 +33,8 @@ def predict(issues, cfg):
     # their reuse are deliberately absent from this reference.
     calendar, deadlines, available = [], [], []
     held = -1
-    # Histories contain one winner per open slot, including wasted slots.
-    slots = [[], []]
+    # Count open slots, including those wasted by a fixed schedule.
+    slots = [0, 0]
     last = [1, 1]
     losses = [[0, 0], [0, 0]]
     fifo, pending, seen = deque(), [], set()
@@ -73,12 +73,12 @@ def predict(issues, cfg):
             winner = -1
             if mask[t % len(mask)] == '1':
                 if mode == 'fixed':
-                    owner = len(slots[ch]) % 2
+                    owner = slots[ch] % 2
                     if owner in clients:
                         winner = owner
                 elif clients:
                     winner = min(clients, key=lambda i: i == last[ch])
-                slots[ch].append(winner)
+                slots[ch] += 1
                 if winner >= 0:
                     last[ch] = winner
                 for i in (0, 1):
