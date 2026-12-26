@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## When is a second reply port worth adding?
+
+In 12 synthetic cases, giving reads priority slowed the accelerator. Separating descriptor replies from memory completions turned all 12 losses into ties. With two resets, a pending write can absorb the entire setup lead. [Move the latency slider](trace-reader.html#descriptor-lane) or [reproduce the four-way comparison](docs/DESCRIPTOR_LANE.md).
+
+![One extra reply path saves up to 20 clocks, falling to zero when a store blocks address reuse](examples/descriptor_lane.svg)
+
 ## Can an earlier read make the result late?
 
 Moving a read from clock 98 to 87 saves a later reload and cuts publication time from 113 clocks to 100. A reset in a different run reverses the benefit, from 107 to 112. [Compare the three outcomes](trace-reader.html#bounded-reply) or [reproduce the 940 matched cases](docs/BOUNDED_REPLY.md).

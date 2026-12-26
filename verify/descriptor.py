@@ -102,7 +102,7 @@ def audit_setup(job, args, opts):
                 expected = [-1,0,-1,-1,0,0]
                 if due:
                     (_,_,source,pos,payload),tag = due[0]
-                    take = int(enabled and winner is None)
+                    take = int(enabled and (winner is None or opts.get('dedicated',False)))
                     expected = [tag,take,source,pos,*payload]
                     if take:
                         del live[tag]

@@ -301,6 +301,10 @@ int main(int argc, char** argv) try {
     }
 #endif
     TaggedFetch bank;
+    if (argc>=2 && std::string(argv[argc-1])=="--dedicated-replies") {
+        bank.dedicated=true;
+        --argc;
+    }
     const bool setup_port=argc>=4 && std::string(argv[argc-3])=="--setup-port";
     if (setup_port) {
         bank.share(argv[argc-2],argv[argc-1]);
@@ -354,6 +358,8 @@ int main(int argc, char** argv) try {
             throw std::invalid_argument("expected --replace drain|overlap ready");
         argc-=3;
     }
+    if (bank.dedicated && (!tagged || setup_port))
+        throw std::invalid_argument("--dedicated-replies requires --tags without --setup-port");
     if (setup_port && (!tagged || !drain || defer || !forecast.empty()))
         throw std::invalid_argument("--setup-port requires tagged drain and eager or feedback issue");
     const bool lane=argc>=3 && std::string(argv[argc-2])=="--lane";

@@ -532,7 +532,11 @@ The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin 
 
 [One pass per write](BOUNDED_REPLY.md) keeps one retirement lane. The 300-case comparison finished earlier in 18 cases and tied in 282. In a separate 640-case reset sweep, earlier reads delayed publication in 12 cases. Replaying an extra cancelled request explains one five-clock loss.
 
-Next, prioritize external HDL comparison of enables and post-edge state. In software, isolate the cost of draining cancelled replies from descriptor contention. Replay the 12 losses with a separate descriptor service path and account for its extra port. Keep issue and response timing fixed for matched requests, and check every physical write fence across two resets.
+## Descriptor reply bandwidth
+
+[Separate descriptor replies](DESCRIPTOR_LANE.md) removed all 12 read-priority losses in a 640-case grid. Two resets expose the limit of that benefit. At first-write delays of 60–64 clocks the new job installs 15 clocks sooner and waits 15 clocks for its first address.
+
+Next, prioritize external HDL comparison of enables and post-edge state. In software, compare the extra reply path with a one-port arbiter that shares grants between descriptor and spill traffic. Preserve a stalled offer until acceptance or reset, check starvation in grant units and replay the two-reset address fence before claiming a benefit.
 
 ## Next experiment — hardware comparison and capture quality
 

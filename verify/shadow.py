@@ -14,14 +14,15 @@ def setup_plan(args, opts):
     else:
         index,values = 'serial',list(latency)
     tags,port = opts.get('tags'),opts.get('setup_port')
-    return dict(read=args[4][0] if len(args)>4 else '1', ack=ack, index=index, delays=values,
+    extra = {'dedicated':True} if opts.get('dedicated') else {}
+    return dict(**extra,read=args[4][0] if len(args)>4 else '1', ack=ack, index=index, delays=values,
                 tags=list(tags) if tags is not None else None, fetch=opts.get('fetch'),
                 defer=opts.get('defer',False), forecast=opts.get('forecast'),
                 feedback=opts.get('feedback'), setup_port=list(port) if port is not None else None)
 
 
 def decode(cfg, replace):
-    if not isinstance(cfg,dict) or set(cfg)!={
+    if not isinstance(cfg,dict) or set(cfg)-{'dedicated'}!={
             'read','ack','index','delays','tags','fetch','defer','forecast','feedback','setup_port'}:
         raise ValueError('incomplete descriptor plan')
     for mask in (cfg['read'],cfg['ack']):
@@ -38,6 +39,8 @@ def decode(cfg, replace):
         pattern = LogicalDelays(tuple(values))
         delays = pattern if index=='logical' else pattern.values
     tags,fetch,port = cfg['tags'],cfg['fetch'],cfg['setup_port']
+    if 'dedicated' in cfg and (cfg['dedicated'] is not True or tags is None or port is not None):
+        raise ValueError('invalid dedicated reply plan')
     if fetch is not None and (type(fetch) is not int or not 1<=fetch<=64):
         raise ValueError('invalid fetch latency')
     if type(cfg['defer']) is not bool or (tags is not None and not isinstance(tags,list)):

@@ -32,7 +32,8 @@ class Request(NamedTuple):
 
 
 class Bookings:
-    def __init__(self,tags,defer=False,forecast=None,feedback=None):
+    def __init__(self,tags,defer=False,forecast=None,feedback=None,dedicated=False):
+        self.dedicated = dedicated
         self.feedback = feedback
         self.defer = defer or forecast is not None
         self.prediction = None if forecast is None else [
@@ -42,12 +43,13 @@ class Bookings:
         self.peak = self.dropped = self.count = self.waits = 0
 
     def plan(self,start,pulse,owner,fields,read,port,events,trace):
-        # Until X, posted spills have first claim on every enabled edge.
+        # In shared mode spills have first claim until X.
         # Dates beyond X are speculative and discarded with the calendar.
         port.before(start)
         occupied = set()
         cursor = start
-        for due,*_ in sorted(port.due):
+        contenders = () if self.dedicated else sorted(port.due)
+        for due,*_ in contenders:
             t = max(cursor,due)
             t += port.phase[t%len(port.phase)]
             occupied.add(t)

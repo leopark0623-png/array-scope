@@ -116,6 +116,7 @@ class TaggedFetch {
     }
 
 public:
+    bool dedicated=false;
     int peak=0, dropped=0;
     void cancel() { receiver.edge(true,-1,0,false,-1,false); }
     void configure(int count, int first, int second, bool postpone=false,
@@ -194,7 +195,11 @@ public:
             bool take=tag>=0;
             if (service.empty()) {
                 send=send && clk.read[t%clk.read.size()]=='1';
-                take=take && clk.port.posted.descriptor_grant(t);
+                // Duplicate the service opportunity, not the ready rate.
+                // The spill still retires normally in clk.tick().
+                const auto& mask=clk.port.posted.return_mask();
+                take=take && (dedicated ? mask[t%mask.size()]=='1'
+                                        : clk.port.posted.descriptor_grant(t));
             } else arbitrate(t,send,take);
             if (clk.trace) {
                 std::cout << (t?",[":"[") << "\"G\"," << owner << ','
