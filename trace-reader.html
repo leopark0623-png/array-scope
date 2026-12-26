@@ -18,7 +18,7 @@ section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18p
 select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
 button{background:#006460;color:white}
 label{font-weight:bold}
-#recoveryChart,#budgetChart,#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
+#subsetChart,#recoveryChart,#budgetChart,#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
 svg{display:block;width:100%;height:auto;min-width:640px}
 :focus-visible{outline:3px solid #007e80;outline-offset:3px}
 small{display:block;font-size:14px;color:#43616a}
@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a></p>
+<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -213,6 +213,30 @@ th:first-child,td:first-child{text-align:left}
 <p>Only the final issue for each record supplies the delivered word. A reset can also discard a word that already returned but has yet to reach the sink. The last five columns cover the full run.</p>
 <small>These selected outcomes come from 320 synthetic inputs. <a href="docs/RETRY_GUARD.md">See all comparisons and replay the timing checks</a></small>
 </section>
+<section id="subsets">
+<h2>Which resets cause the slowdown?</h2>
+<p>Spare delays both the matrix and the trace relative to Eager. Try removing just one reset from the original four. Then try leaving only edge 67. A match must preserve all completion rankings, including which output finishes last.</p>
+<div class="controls">
+<label><input id="edge19" type="checkbox" checked>19</label>
+<label><input id="edge67" type="checkbox" checked>67</label>
+<label><input id="edge136" type="checkbox" checked>136</label>
+<label><input id="edge143" type="checkbox" checked>143</label>
+<button id="subsetSeed" type="button">Original</button>
+<button id="subsetMin" type="button">Shortest</button>
+</div>
+<p id="subsetStatus" aria-live="polite"></p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Clocks</th><th scope="col">Matrix</th><th scope="col">Last delivery</th><th scope="col">Joint</th></tr></thead>
+<tbody id="subsetRows"></tbody></table></div>
+<p><strong>Useful issue → delivery</strong> · zero-based edges for records 0 through 3</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Policy</th><th scope="col">0</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th></tr></thead>
+<tbody id="subsetEvents"></tbody></table></div>
+<div id="subsetChart" tabindex="0" aria-label="All sixteen reset schedules and clock differences"></div>
+<small>Four IDs · first read 79 clocks · retry 77 · sink ready once every seven clocks. The chart uses precomputed synthetic runs. <a href="docs/RESET_SUBSET.md">Run the reducer on your own schedule</a></small>
+</section>
+<script src="examples/reset_subset-data.js"></script>
+<script src="examples/reset_subset-view.js"></script>
 <script src="examples/retry_guard-data.js"></script>
 <script src="examples/retry_guard-view.js"></script>
 <script src="examples/trace_budget-data.js"></script>

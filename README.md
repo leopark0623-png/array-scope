@@ -40,6 +40,8 @@ A full trace buffer now stalls the live split-K engine. With 12-clock reads, one
 
 **Should retries leave an ID free?** With three IDs, limiting reads to the first undelivered record during cancellation avoids 59 discarded attempts across 192 inputs. Yet joint completion takes 509 more clocks in total. [Follow a useful read](trace-reader.html#recovery), [see the timing chart](examples/retry_guard.svg) or [compare three policies](docs/RETRY_GUARD.md).
 
+**Which resets matter?** Removing any one of four resets hides a slowdown. Keeping only edge 67 reproduces it. [Toggle the resets](trace-reader.html#subsets), [compare all 16 subsets](examples/reset_subset.svg) or [minimize your own schedule](docs/RESET_SUBSET.md).
+
 ## Can a trace address be reused before a cancelled read returns?
 
 One address can hold three successive jobs while the first read is still in flight. The safe reader delivers the final marker in 9 clocks and drains in 21. A separate failure returns the right bits from the wrong job. [Inspect the ring](trace-reader.html#ring), [see the timing diagram](examples/ring.svg) or [compare 2,832 matched cases](docs/RING.md).

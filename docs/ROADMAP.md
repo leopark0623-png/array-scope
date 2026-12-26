@@ -550,7 +550,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Retry admission](RETRY_GUARD.md) preserves the earliest undelivered record and checks progress after the final reset. Both restrictions reduce discarded attempts in some inputs, but neither improves aggregate joint time at any tested ID count in either sweep. Keep eager issue as the default.
 
-Next, prioritize external HDL comparison of enables and post-edge state. In software, shrink failing reader schedules into reproducible witnesses. Preserve the relevant ordering of matrix and trace completion, reject changes to the signed result, and verify that deleting any single remaining reset destroys the selected failure.
+## Reader reset reduction
+
+[Exact subset replay](RESET_SUBSET.md) preserves matrix, delivery and drain rankings while checking the signed workload and trace on every run. Keep the four-to-one counterexample, the opposite rankings under Head and the tie-breaking case. Single-deletion checks alone cannot prove shortest length.
+
+Next, prioritize external HDL comparison of enables and post-edge state. In software, distinguish a shared timing symptom from a shared cause. Track the first differing admission, the dependencies that propagate it and the sink grant missed by the final useful read. Test whether a reduced witness still follows the same dependency path.
 
 ## Next experiment — hardware comparison and capture quality
 
