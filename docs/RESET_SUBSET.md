@@ -18,7 +18,7 @@ python3 examples/reset_subset.py reduce spare 4 79 77 0000001 67
 make reset-subset-check
 ```
 
-After `reduce`, specify the policy (`head` or `spare`), physical reader IDs (2–4), first and retry latencies (1–256 clocks each), a repeating readiness mask (1–32 bits with at least one grant), then 1–8 strictly increasing reader reset edges. The seed must take longer than Eager to finish jointly. Keep leading zeros in the mask. Reader edges start at zero and advance through stalls. Deletion never shifts another reset, changes the mask phase or removes a producer restart.
+After `reduce`, specify the policy (`head`, `spare` or [`cooldown`](COOLDOWN.md)), physical reader IDs (2–4), first and retry latencies (1–256 clocks each), a repeating readiness mask (1–32 bits with at least one grant), then 1–8 strictly increasing reader reset edges. The seed must take longer than Eager to finish jointly. Keep leading zeros in the mask. Reader edges start at zero and advance through stalls. Deletion never shifts another reset, changes the mask phase or removes a producer restart.
 
 All inputs use the [four-job signed workload](TRACE_BUDGET.md), two ring words and two live response credits. [Spare](RETRY_GUARD.md) can postpone a younger read when cancelled requests still occupy IDs. The table compares elapsed clocks, including the final edge.
 
@@ -34,7 +34,7 @@ All inputs use the [four-job signed workload](TRACE_BUDGET.md), two ring words a
 
 ## What the search proves
 
-The [reducer](../verify/reset_subset.py) tries every subset in increasing size and then lexicographic edge order. It evaluates the seed once and reuses it. The [driver](../examples/reset_subset.py) runs all three C++ policies per subset. The independent checks reconstruct enabled producer clocks, the signed result, accepted words, physical ID ownership and sink handshakes. Any validation failure aborts reduction. A disagreement with the numerical reference cannot count as a timing match.
+The [reducer](../verify/reset_subset.py) tries every subset in increasing size and then lexicographic edge order. It evaluates the seed once and reuses it. The [driver](../examples/reset_subset.py) runs the original three C++ policies per subset for Head and Spare. Cooldown requests compare just Eager and Cooldown. The independent checks reconstruct enabled producer clocks, the signed result, accepted words, physical ID ownership and sink handshakes. Any validation failure aborts reduction. A disagreement with the numerical reference cannot count as a timing match.
 
 Each report includes the input and all subset rows. Within a row the first entry is Eager and the second is the selected policy. `clocks` records matrix publication, final delivery and joint completion. Joint completion also waits for physical replies. `issues` and `deliveries` give the useful launch and handshake edges by record. The seven entries of `signature` use −1, 0 and +1 for earlier, equal and later.
 
@@ -53,4 +53,4 @@ python3 examples/reset_subset.py check build/head.json
 
 Here Head publishes the matrix earlier but finishes jointly later. Five of 64 subsets match. Greedy keeps four resets. The shortest keeps edges 35, 76 and 83, with publication at 183 → 165 clocks and joint completion at 228 → 252.
 
-The guarantee covers deletions from the supplied edges only. The reducer preserves rankings, so the magnitude and internal cause can change. It stores all 2ⁿ schedules and caps the search at eight edges (768 C++ executions). The offline page uses the fixed four-reset example. These are synthetic software timing results. RTL behavior and hardware performance remain unverified.
+The guarantee covers deletions from the supplied edges only. The reducer preserves rankings, so the magnitude and internal cause can change. It stores all 2ⁿ schedules and caps the search at eight edges (up to 768 C++ executions before optional path analysis). The offline page uses the fixed four-reset example. These are synthetic software timing results. RTL behavior and hardware performance remain unverified.

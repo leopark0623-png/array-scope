@@ -61,7 +61,7 @@ def main():
     modes = parser.add_subparsers(dest='mode', required=True)
     run = modes.add_parser('reduce', help='print a reproducible JSON report')
     run.add_argument('--path', action='store_true', help='compare timing effects of individual waits')
-    run.add_argument('policy', choices=['head', 'spare'])
+    run.add_argument('policy', choices=['head', 'spare', 'cooldown'])
     run.add_argument('ids', type=int)
     run.add_argument('first', type=int)
     run.add_argument('retry', type=int)

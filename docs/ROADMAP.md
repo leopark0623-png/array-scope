@@ -558,7 +558,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Guard cutoff replay](RETRY_PATH.md) separates the four changes behind a seven-clock loss from the single change behind the same loss on a shorter schedule. Preserve the dense cutoff comparison and the negative control at edge 142. The ordered effects depend on the Eager suffix.
 
-Next, prioritize external HDL comparison of enables and post-edge state. Waiting at edge 142 saves 35 clocks with a Spare suffix, compared with 14 under Eager. In software, investigate whether an implementable rule based on outstanding ID ages can reduce the worst delays. Freeze any rule before evaluating unseen schedules. Keep future resets and future grants out of the decision.
+## Bounded reservation after cancellation
+
+[Cooldown](COOLDOWN.md) tests a seven-clock limit against three other policies. Preserve the paired prefixes, the five-clock loss and the 173-clock stress gap. Eager remains the default.
+
+Next, prioritize external HDL comparison of enables and post-edge state. For the software model, vary the trace sink bandwidth at fixed storage. Check partial transfers across resets, held data under backpressure and exactly-once word delivery before comparing producer stalls.
 
 ## Next experiment — hardware comparison and capture quality
 

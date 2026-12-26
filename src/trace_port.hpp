@@ -15,7 +15,11 @@ inline Word pack(Word m, Word k, Word n, Word d, bool last) {
 }
 
 class Reader {
-    struct Request { int seq=-1, due=0; bool killed=false; };
+    struct Request {
+        int seq=-1, due=0;
+        bool killed=false;
+        unsigned remaining=0; // Seven post-cancellation edges, once per request.
+    };
     struct Slot { int seq=-1; Word data=0; };
     const int capacity,depth;
     const std::string policy,mode,recovery;
@@ -34,8 +38,8 @@ public:
            int ids=2,const std::string& guard="eager",int until=-1,int allow=-1)
         : capacity(words),depth(responses),policy(release),mode(admission),recovery(guard),
           guard_until(until),allow_edge(allow),tags(ids),slots(depth),cells(capacity) {
-        if (guard!="eager" && guard!="head" && guard!="spare")
-            throw std::invalid_argument("expected eager, head or spare recovery");
+        if (guard!="eager" && guard!="head" && guard!="spare" && guard!="cooldown")
+            throw std::invalid_argument("expected eager, head, spare or cooldown recovery");
     }
 
     int recovery_waits() const { return waits; }
@@ -58,8 +62,18 @@ public:
                 reply=j;
         }
         const bool idle=idle_tags();
+        // Sample the old counters before decrementing. A reset on an
+        // already cancelled request consumes time and never renews it.
+        bool recent=false;
+        for (int j=0;j<int(tags.size());++j) if (tags[j].remaining) {
+            if (j!=reply) recent=true;
+            --tags[j].remaining;
+        }
         if (reset) {
-            for (auto& tag:tags) if (tag.seq>=0) tag.killed=true;
+            for (auto& tag:tags) if (tag.seq>=0 && !tag.killed) {
+                tag.killed=true;
+                if (recovery=="cooldown") tag.remaining=7;
+            }
             for (auto& s:slots) s=Slot{};
             next=sent;
             buffered=0;
@@ -124,9 +138,10 @@ public:
             // A cancelled reply stops exerting pressure when it returns.
             // Its physical ID cannot be reassigned until the next edge.
             const bool guarded=t!=allow_edge && (guard_until<0 || t<guard_until);
-            const bool defer=guarded && next!=sent && recovery!="eager" &&
-                (recovery=="head" || free_ids==1) &&
+            const bool pressure=recovery=="cooldown" ? recent :
                 std::any_of(tags.begin(),tags.end(),[](const Request& r) { return r.killed; });
+            const bool defer=guarded && next!=sent && recovery!="eager" &&
+                (recovery=="head" || free_ids==1) && pressure;
             if (defer) ++waits;
             else {
                 issue=next++;

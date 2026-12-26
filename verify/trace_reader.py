@@ -46,7 +46,7 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
         raise ValueError('expected a trace')
     if type(reader_tags) is not int or not 2<=reader_tags<=4:
         raise ValueError('expected 2 to 4 reader tags')
-    if recovery not in ('eager','head','spare'):
+    if recovery not in ('eager','head','spare','cooldown'):
         raise ValueError('invalid recovery policy')
     if guard_until is not None and (type(guard_until) is not int
             or not 0<=guard_until<=100000 or recovery=='eager'):
@@ -59,6 +59,7 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
     count = len(case.records)
     inflight = {}  # physical tag -> due, issue epoch, sequence
     epoch = sent = 0
+    cancelled_at = {}
     attempted = set()
     issued = set()
     complete = {}  # requested sequence -> actual source sequence
@@ -73,6 +74,7 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
         free = sorted(ids-inflight.keys())
         reset = t in case.resets
         if reset:
+            cancelled_at[epoch] = t
             epoch += 1
             complete.clear()
             issued.clear()
@@ -126,7 +128,11 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
             draining = any(owner<epoch for _,owner,_ in inflight.values())
             unrestricted = t == allow_edge or (guard_until is not None and t>=guard_until)
             policy = 'eager' if unrestricted else recovery
-            keep = int(policy=='spare')
+            if policy == 'cooldown':
+                # First reset after launch, regardless of later resets.
+                draining = any(owner < epoch and t - cancelled_at[owner] <= 7
+                               for _, owner, _ in inflight.values())
+            keep = int(policy in ('spare', 'cooldown'))
             if available and issued and draining and (policy=='head' or len(free)<=keep):
                 waits += 1
             elif available:

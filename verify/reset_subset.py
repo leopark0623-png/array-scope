@@ -22,8 +22,8 @@ class Trial:
             raise ValueError("expected a live binary readiness period of length 1..32")
         if type(self.ids) is not int or self.ids not in (2, 3, 4):
             raise ValueError("expected 2..4 reader IDs")
-        if self.policy not in ('head', 'spare'):
-            raise ValueError("select head or spare")
+        if self.policy not in ('head', 'spare', 'cooldown'):
+            raise ValueError("select head, spare or cooldown")
         if not isinstance(self.resets, tuple) or not 1 <= len(self.resets) <= 8:
             raise ValueError("expected 1..8 reset edges")
         schedule(self.resets)
@@ -56,11 +56,14 @@ def reduce_trial(trial, replay):
     """Replay every subset once. Any simulator or reference error aborts the search."""
     trial.validate()
     edges = trial.resets
-    candidate = 1 if trial.policy == 'head' else 2
-
     def evaluate(kept):
-        runs = replay((trial.first, trial.retry, trial.ready, kept), trial.ids)
-        pair = [runs[0], runs[candidate]]
+        case = (trial.first, trial.retry, trial.ready, kept)
+        if trial.policy == 'cooldown':
+            pair = replay(case, trial.ids, policies=('eager', 'cooldown'))
+        else:
+            # Preserve the original three-policy replay and callback interface.
+            runs = replay(case, trial.ids)
+            pair = [runs[0], runs[1 if trial.policy == 'head' else 2]]
         return dict(clocks=[clocks(r) for r in pair],
                     issues=[r['useful'] for r in pair],
                     deliveries=[r['delivered'] for r in pair])

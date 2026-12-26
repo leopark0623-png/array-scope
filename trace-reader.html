@@ -18,7 +18,7 @@ section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18p
 select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
 button{background:#006460;color:white}
 label{font-weight:bold}
-#pathChart,#subsetChart,#recoveryChart,#budgetChart,#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
+#coolChart,#pathChart,#subsetChart,#recoveryChart,#budgetChart,#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
 svg{display:block;width:100%;height:auto;min-width:640px}
 :focus-visible{outline:3px solid #007e80;outline-offset:3px}
 small{display:block;font-size:14px;color:#43616a}
@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a></p>
+<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -256,6 +256,38 @@ th:first-child,td:first-child{text-align:left}
 <p id="pathGuarded"></p>
 <small>Precomputed C++ simulations of the same four jobs above. <a href="docs/RETRY_PATH.md">Inspect edge 142 and reproduce the sweep</a></small>
 </section>
+<section id="cooldown">
+<h2>How long should the reader keep an ID free?</h2>
+<p>Cooldown protects the last free ID for up to seven clocks after cancellation. Compare the same four rules with a second reset nearby, farther away or absent. Then switch to a separate stress test.</p>
+<div class="controls">
+<label>Physical IDs <select id="coolIDs"><option>2</option><option selected>3</option><option>4</option></select></label>
+<label>Inputs <select id="coolGroup">
+<option value="0">All matched schedules</option>
+<option value="1">One reset</option>
+<option value="2">Second reset after 3–8 clocks</option>
+<option value="3">Second reset after 9–63 clocks</option>
+<option value="4">Separate stress test</option>
+</select></label>
+</div>
+<div id="coolChart" tabindex="0" aria-label="Worst per-input gap to the fastest of four rules"></div>
+<p id="coolSummary" aria-live="polite"></p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Policy</th><th scope="col">Mean joint</th><th scope="col">Peak joint</th><th scope="col">Mean matrix</th><th scope="col">Total waits</th><th scope="col">Discarded reads</th></tr></thead>
+<tbody id="coolTotals"></tbody></table></div>
+<p>Joint time includes all replies. Peak joint is the slowest run. The chart measures the largest loss against the best policy on the same input.</p>
+<label>Inspect one input <select id="coolExample">
+<option value="0">Lowest Cooldown minus Eager</option>
+<option value="1">Highest Cooldown minus Eager</option>
+<option value="2">Largest Cooldown gap to best</option>
+</select></label>
+<p id="coolInput" aria-live="polite"></p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Policy</th><th scope="col">Joint</th><th scope="col">Matrix</th><th scope="col">Waits</th><th scope="col">Discarded reads</th></tr></thead>
+<tbody id="coolResults"></tbody></table></div>
+<small>Precomputed synthetic timings in clocks. <a href="docs/COOLDOWN.md">Reproduce the study and inspect a loss</a></small>
+</section>
+<script src="examples/cooldown-data.js"></script>
+<script src="examples/cooldown-view.js"></script>
 <script src="examples/retry_path-data.js"></script>
 <script src="examples/retry_path-view.js"></script>
 <script src="examples/reset_subset-data.js"></script>

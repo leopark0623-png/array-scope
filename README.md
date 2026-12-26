@@ -44,6 +44,10 @@ A full trace buffer now stalls the live split-K engine. With 12-clock reads, one
 
 The shorter example hides a useful wait. [Isolate one decision](trace-reader.html#effects) to see how holding a request just before reset saves 14 clocks, even though the full retry policy loses seven. [See the graph](examples/retry_path.svg) or [replay the cutoff sweep](docs/RETRY_PATH.md).
 
+## How long should the reader reserve an ID?
+
+A seven-clock limit cuts the worst gap to the fastest of four policies from 131 to 21 clocks across 432 matched schedules with three IDs. Peak completion time stays at 504 clocks. On a separate stress set the worst gap stays at 173. [Compare the schedules](trace-reader.html#cooldown), [see the plot](examples/cooldown.svg) or [reproduce a five-clock loss](docs/COOLDOWN.md).
+
 ## Can a trace address be reused before a cancelled read returns?
 
 One address can hold three successive jobs while the first read is still in flight. The safe reader delivers the final marker in 9 clocks and drains in 21. A separate failure returns the right bits from the wrong job. [Inspect the ring](trace-reader.html#ring), [see the timing diagram](examples/ring.svg) or [compare 2,832 matched cases](docs/RING.md).

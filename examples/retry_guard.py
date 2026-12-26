@@ -46,11 +46,11 @@ def record(job,summary,cfg):
                 delivered=summary['delivered'])
 
 
-def replay(case,ids):
+def replay(case,ids,policies=POLICIES):
     first,retry,mask,resets = case
     src = chain()
     runs = []
-    for policy in POLICIES:
+    for policy in policies:
         cfg = Capture(2,0,first,retry,mask,resets,ids,policy)
         job,summary = measure(src,cfg)
         runs.append(record(job,summary,cfg))

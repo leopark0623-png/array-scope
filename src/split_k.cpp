@@ -305,7 +305,7 @@ int main(int argc, char** argv) try {
         argc-=2;
     }
     if ((guard_until>=0 || allow_edge>=0) && recovery=="eager")
-        throw std::invalid_argument("guard experiment requires head or spare");
+        throw std::invalid_argument("guard experiment requires head, spare or cooldown");
     int reader_tags=2;
     if (argc>=3 && std::string(argv[argc-2])=="--reader-tags") {
         reader_tags=QueueConfig::positive(argv[argc-1],4);
