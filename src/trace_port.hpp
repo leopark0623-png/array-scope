@@ -1,0 +1,120 @@
+#pragma once
+#include <array>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace trace_port {
+using Word = std::uint32_t;
+using Sample = std::array<std::int64_t,18>;
+
+inline Word pack(Word m, Word k, Word n, Word d, bool last) {
+    return m | (k<<5) | (n<<18) | (d<<23) | (Word(last)<<31);
+}
+
+class Reader {
+    struct Request { int seq=-1, due=0; bool killed=false; };
+    struct Slot { int seq=-1; Word data=0; };
+    const int capacity,depth;
+    const std::string policy,mode;
+    std::array<Request,2> tags{};
+    std::vector<Slot> slots,cells;
+    int written=0,sent=0,next=0,buffered=0,frontier=0;
+public:
+    Reader(int words,int responses,const std::string& release,const std::string& admission)
+        : capacity(words),depth(responses),policy(release),mode(admission),
+          slots(depth),cells(capacity) {}
+
+    int appended() const { return written; }
+    int candidate() const { return next; }
+    bool drained() const {
+        return written==sent && tags[0].seq<0 && tags[1].seq<0;
+    }
+
+    // A nonzero word offers one record. The caller retains it until append.
+    // Latencies refer to candidate() before this edge. Reset suppresses issue.
+    Sample step(int t,bool reset,bool ready,Word input,int delay,int retry) {
+        int grant=-1,reply=-1;
+        for (int j=0;j<2;++j) {
+            if (tags[j].seq<0) {
+                if (grant<0) grant=j;
+            } else if (tags[j].due<=t && (reply<0 || tags[j].due<tags[reply].due))
+                reply=j;
+        }
+        const bool idle=tags[0].seq<0 && tags[1].seq<0;
+        if (reset) {
+            for (auto& tag:tags) if (tag.seq>=0) tag.killed=true;
+            for (auto& s:slots) s=Slot{};
+            next=sent;
+            buffered=0;
+        }
+        // Sample the registered head before consuming this edge's reply.
+        int offer=-1;
+        Word word=0;
+        for (auto& slot:slots) if (slot.seq==sent) {
+            offer=sent;
+            word=slot.data;
+            if (ready) {
+                slot=Slot{};
+                ++sent;
+                --buffered;
+            }
+            break;
+        }
+        int returned=-1,stale=0,overflow=0;
+        Slot observed;
+        bool alias=false;
+        if (reply>=0) {
+            auto& req=tags[reply];
+            returned=req.seq;
+            stale=req.killed;
+            // Read before write. A killed request still occupies the response port.
+            observed=cells[returned%capacity];
+            alias=!stale && observed.seq!=returned;
+            if (alias && policy!="early") throw std::logic_error("live ring alias");
+            if (!stale) {
+                if (buffered==depth) overflow=1;
+                else {
+                    for (auto& slot:slots) if (slot.seq<0) {
+                        slot={returned,observed.data};
+                        ++buffered;
+                        break;
+                    }
+                }
+            }
+            req=Request{};
+        }
+        int append=-1,blocked=0;
+        if (input!=0) {
+            // A reader reset cannot undo a delivery. Issue alone is reversible.
+            const int released=policy=="early" ? next : sent;
+            const int address=written%capacity;
+            if (written-released>=capacity) blocked=1;
+            else if (policy=="pin") {
+                for (const auto& tag:tags)
+                    if (tag.seq>=0 && tag.seq%capacity==address) blocked=2;
+            }
+            if (!blocked) {
+                append=written;
+                cells[address]={written,input};
+                ++written;
+            }
+        }
+        // Only the negative control forgets requests that have not returned yet.
+        int issue=-1;
+        const int claimed=mode=="blind" ? buffered : next-sent;
+        if (!reset && !overflow && grant>=0 && claimed<depth &&
+            (mode!="serial" || idle) && next<written) {
+            issue=next++;
+            const int latency=issue<frontier ? retry : delay;
+            if (issue==frontier) ++frontier;
+            tags[grant]={issue,t+latency,false};
+        }
+        if (overflow && mode!="blind") throw std::logic_error("reservation failed");
+        return {reset,issue,issue<0?-1:grant,returned,reply,stale,offer,word,sent,
+                buffered,next-sent,overflow,append,written,observed.seq,observed.data,
+                alias,blocked};
+    }
+};
+} // namespace trace_port

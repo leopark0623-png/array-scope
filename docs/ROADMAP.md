@@ -512,7 +512,11 @@ The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin 
 
 [Ring replay](RING.md) separates address reuse from tag retirement. Reuse on delivery preserves all checked streams, including 311 runs where a cancelled read samples a newer job. The negative control exposes a wrong owner even when the output bits match.
 
-Next, prioritize external HDL comparison of enables and post-edge state. The ring currently queues blocked records outside the measured storage. Couple the write grant to the live split-K producer, bound the pending record and measure how write stalls affect matrix completion. Check every accepted installation and the final matrix against the unstalled reference.
+## Live trace backpressure
+
+[Coupled capture](COUPLED.md) gates split-K on a full trace path. An independent timing check covers 1,800 runs with zero or one waiting word. Two addressable words beat one address plus a register in 243 settings and tie in 57. A reset witness shows that issuing earlier can expose a read to a slower retry.
+
+Next, prioritize external HDL comparison of enables and post-edge state. Separate the clock for outstanding memory returns from the gated producer. Test a return that arrives during a blocked installation and bound the response storage needed to prevent loss. Compare with the fully paused model under the same reset and service schedules.
 
 ## Next experiment — hardware comparison and capture quality
 

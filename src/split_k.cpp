@@ -2,6 +2,9 @@
 #include "model.hpp"
 #include "spill_port.hpp"
 #include "tagged_fetch.hpp"
+#ifdef ARRAYSCOPE_COUPLED
+#include "coupled.hpp"
+#endif
 #include <array>
 #include <charconv>
 #include <functional>
@@ -61,11 +64,18 @@ struct Clock {
     SpillPort port{};
     std::function<void(int,int)> reset_sample{};
 
+#ifdef ARRAYSCOPE_COUPLED
+    trace_port::Coupled* capture=nullptr;
+#endif
+
     bool resetting() const {
         return restarts < int(resets.size()) && cycle == resets[restarts];
     }
 
     void tick() {
+#ifdef ARRAYSCOPE_COUPLED
+        capture->tick(cycle);
+#endif
         if (resetting()) {
             // Panel drain can consume several resets before throwing Restart.
             if (reset_sample) reset_sample(cycle,restarts+1);
@@ -352,6 +362,14 @@ int main(int argc, char** argv) try {
             throw std::invalid_argument("expected --refill shared|dual --queue slots delays ready");
         cfg.parse(argv[4],argv[5],argv[6]);
     }
+#ifdef ARRAYSCOPE_COUPLED
+    if (!data) throw std::invalid_argument("coupled capture requires --observe-data");
+    const int capacity=number(1,256),stage=number(0,1);
+    const int first_latency=number(1,256),retry_latency=number(1,256);
+    const auto trace_ready=mask();
+    const auto trace_resets=reset_schedule();
+    trace_port::Coupled capture(capacity,stage,first_latency,retry_latency,trace_ready,trace_resets);
+#endif
     int m=number(1,16), k=number(1,4096), n=number(1,16);
     int d=number(1,std::min(k,128));
     Posted buffer;
@@ -360,6 +378,10 @@ int main(int argc, char** argv) try {
     const int buffers=buffer.bytes()+8*cfg.slots;
     int budget=number(1,65536);
     Clock clk{mask(),mask(),mask(),reset_schedule(),bool(number(0,1))};
+#ifdef ARRAYSCOPE_COUPLED
+    if (!clk.trace || clk.resets.size()>255) throw std::invalid_argument("expected trace and 1-256 jobs");
+    clk.capture=&capture;
+#endif
     if (posted) {
         buffer.validate_jobs(clk.resets.size()+1);
         clk.port.posted=std::move(buffer);
@@ -434,6 +456,9 @@ int main(int argc, char** argv) try {
                     throw std::logic_error("misrouted descriptor");
                 const Layout shadow=plan(rows,inner,cols,pass);
                 clk.check_reset();
+#ifdef ARRAYSCOPE_COUPLED
+                capture.present(owner,fields,owner+1==int(jobs.size()));
+#endif
                 clk.log('I',owner,active.generation,0,true,shadow.kept,shadow.scratch);
                 active={owner,shadow,fields};
                 if (data) bank.sample(clk.cycle-1,owner,3,fields,active.generation,active.fields);
@@ -463,6 +488,9 @@ int main(int argc, char** argv) try {
         }
     }
     std::cout << ']';
+#ifdef ARRAYSCOPE_COUPLED
+    capture.finish(clk.cycle,int(jobs.size()));
+#endif
     const auto& final_layout=active.layout;
     if (tagged) std::cout << ",\"stale_fetch\":" << bank.dropped
                           << ",\"fetch_peak\":" << bank.peak;

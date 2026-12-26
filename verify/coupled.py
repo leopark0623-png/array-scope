@@ -1,0 +1,86 @@
+"""Cross-check clock gating using local installation indices and physical append times."""
+from dataclasses import dataclass
+from pathlib import Path
+
+from verify.split_k import compare, run, schedule
+from verify.trace_reader import RingCase, check, pack
+
+BINARY = Path(__file__).resolve().parents[1]/'build'/'coupled'
+
+
+@dataclass(frozen=True)
+class Capture:
+    words: int
+    stage: int
+    first: int
+    retry: int = 1
+    ready: str = '1'
+    resets: tuple = ()
+
+    def prefix(self):
+        edges = ','.join(map(str,schedule(self.resets))) or '-1'
+        return self.words,self.stage,self.first,self.retry,self.ready,edges
+
+
+def verify(job,baseline,cfg):
+    # Local counter equality covers the full event stream, shadow state, writes,
+    # partial traffic, final matrix and the position of each producer reset.
+    compare(job,baseline)
+    trace = job['coupled']
+    if not trace or any(len(r)!=22 or any(type(v)!=int for v in r) for r in trace):
+        raise ValueError('invalid coupled sample')
+    installs = [(r[0],tuple(r[8:])) for r in baseline['descriptor_state']
+                if baseline['events'][r[0]][0]=='I']
+    appended = [t for t,r in enumerate(trace) if r[12]>=0]
+    if len(appended)!=len(installs) or not installs:
+        raise ValueError('incomplete capture')
+
+    # With s staging entries, installation i must wait for append i-s.
+    # Derive the schedule from this bound instead of simulating a register.
+    records = []
+    offers,holds,pending = {},set(),{}
+    slip = 0
+    for i,((local,fields),write) in enumerate(zip(installs,appended,strict=True)):
+        start = local+slip
+        accept = max(start,appended[i-cfg.stage] if i>=cfg.stage else 0)
+        if not start<=accept<=write:
+            raise ValueError('append outside installation window')
+        word = pack(fields,i==len(installs)-1)
+        records.append((start,fields,cfg.first,cfg.retry))
+        for t in range(start,accept+1):
+            offers[t] = word
+        holds.update(range(start,accept))
+        for t in range(accept,write):
+            pending[t] = word
+        slip += accept-start
+
+    # A claimed append time must also be the first legal write, independently
+    # checked by the epoch ledger using the reconstructed arrival times.
+    case = RingCase(tuple(records),capacity=cfg.words,ready=cfg.ready,resets=cfg.resets)
+    check(case,[r[:18] for r in trace],allow_idle=True)
+    publish = baseline['cycles']+slip
+    if job['publication_clocks']!=publish:
+        raise ValueError('incorrect publication time')
+    local = 0
+    accepted = []
+    last = 0
+    for t,r in enumerate(trace):
+        advance = int(t<publish and t not in holds)
+        if r[18:]!=[local,advance,offers.get(t,0),pending.get(t,0)]:
+            raise ValueError(f'clock {t} producer mismatch')
+        local += advance
+        if r[3]>=0:
+            last = t+1
+        if r[6]>=0 and r[8]>r[6]:
+            accepted.append(r[7])
+            last = t+1
+    if accepted!=[pack(fields,i==len(installs)-1) for i,(_,fields) in enumerate(installs)]:
+        raise ValueError('wrong trace payload')
+    if len(trace)!=max(publish,last) or local!=baseline['cycles']:
+        raise ValueError('incorrect joint completion')
+
+
+def measure(args,opts,baseline,cfg,binary=BINARY):
+    job = run(*args,**opts,observe='data',binary=binary,capture=cfg.prefix())
+    verify(job,baseline,cfg)
+    return job

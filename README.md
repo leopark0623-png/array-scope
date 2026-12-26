@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can the same 64 bits of trace storage change matrix completion time?
+
+A full trace buffer now stalls the live split-K engine. With 12-clock reads, one ring address and a waiting register take 121 clocks to publish the matrix. Two addressable words take 92. [Compare six layouts](trace-reader.html#coupled), [view the chart](examples/coupled.svg) or [reproduce a reset that makes extra buffering slower](docs/COUPLED.md).
+
 ## Can a trace address be reused before a cancelled read returns?
 
 One address can hold three successive jobs while the first read is still in flight. The safe reader delivers the final marker in 9 clocks and drains in 21. A separate failure returns the right bits from the wrong job. [Inspect the ring](trace-reader.html#ring), [see the timing diagram](examples/ring.svg) or [compare 2,832 matched cases](docs/RING.md).

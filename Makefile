@@ -93,7 +93,7 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/split-k build/receiver build/capture build/trace-reader build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/coupled build/split-k build/receiver build/capture build/trace-reader build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/residue-test
 	./build/flight-range
 	./build/lend-test
@@ -238,6 +238,10 @@ accumulator-check: build/arrayscope build/arrayscope22 build/probe build/probe22
 build/receiver: src/receiver.cpp src/tagged_fetch.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
+
+build/coupled: src/coupled.hpp src/trace_port.hpp src/split_k.cpp src/tagged_fetch.hpp src/posted.hpp src/spill_port.hpp src/panel_queue.hpp src/model.hpp src/residue22.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_RESIDUE22 -DARRAYSCOPE_COUPLED src/split_k.cpp -o $@
 
 build/split-k: src/split_k.cpp src/tagged_fetch.hpp src/posted.hpp src/spill_port.hpp src/panel_queue.hpp src/model.hpp src/residue22.hpp
 	mkdir -p build
@@ -515,7 +519,7 @@ capture-check: build/capture build/split-k
 	$(PYTHON) -B examples/capture_fifo.py
 	node tests/capture.cjs
 
-build/trace-reader: src/trace_reader.cpp
+build/trace-reader: src/trace_reader.cpp src/trace_port.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
@@ -531,7 +535,13 @@ ring-check: build/trace-reader build/split-k
 	$(PYTHON) -B examples/ring.py
 	node tests/ring.cjs
 
-check: test ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+.PHONY: coupled-check
+coupled-check: build/coupled build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_coupled.py
+	$(PYTHON) -B examples/coupled.py
+	node tests/coupled.cjs
+
+check: test coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

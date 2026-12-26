@@ -40,7 +40,7 @@ def pack(fields,last):
     return (((int(last)*256+d)*32+n)*8192+k)*32+m
 
 
-def check(case, trace):
+def check(case, trace, *, allow_idle=False):
     """Use sequence numbers and issue epochs instead of a physical slot array."""
     if not isinstance(trace,list):
         raise ValueError('expected a trace')
@@ -54,7 +54,7 @@ def check(case, trace):
     columns = FIELDS + RING_FIELDS if ring else FIELDS
     written = 0
     for t,row in enumerate(trace):
-        if sent == count and not inflight:
+        if sent == count and not inflight and not allow_idle:
             raise ValueError('extra clock')
         if not isinstance(row,list) or len(row)!=len(columns) or any(type(x)!=int for x in row):
             raise ValueError(f'clock {t} invalid sample')

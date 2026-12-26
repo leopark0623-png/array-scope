@@ -18,7 +18,7 @@ section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18p
 select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
 button{background:#006460;color:white}
 label{font-weight:bold}
-#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
+#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
 svg{display:block;width:100%;height:auto;min-width:640px}
 :focus-visible{outline:3px solid #007e80;outline-offset:3px}
 small{display:block;font-size:14px;color:#43616a}
@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#ring">Jump to finite storage and address reuse ↓</a></p>
+<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -77,6 +77,23 @@ th:first-child,td:first-child{text-align:left}
 <div class="scroll"><table><thead><tr><th>Policy</th><th>Writer</th><th>Sent</th><th>First marker</th><th>Drained</th><th>Full replay</th></tr></thead><tbody id="ringRows"></tbody></table></div>
 <small>Times count clocks from the start. An early marker may be false. The full replay checks request ownership even if every delivered word matches. <a href="docs/RING.md">Model and limits</a></small>
 </section>
+<section id="coupled">
+<h2>How long does capture stall the matrix?</h2>
+<p>The split-K engine needs 92 enabled clocks. Compare six ways to place trace storage between descriptor installation and a two-tag reader. A waiting register can absorb one installation. A second ring address lets the reader start another request.</p>
+<div class="controls">
+<label>First read <select id="latency"><option>4</option><option>8</option><option selected>12</option><option>17</option><option>23</option></select></label>
+<label>Retry <select id="retry"><option>1</option><option>24</option></select></label>
+<label>Sink <select id="sink"><option>Always ready</option><option>4 on, 3 off</option><option>16 on, 12 off</option></select></label>
+<label>Reader reset <select id="resetEdge"><option>None</option><option>6</option><option>12</option><option>18</option><option>27</option><option>35</option><option>48</option><option>52 and 53</option><option>60</option><option>90</option></select></label>
+</div>
+<div id="liveChart" tabindex="0" aria-label="Publication and drain clocks by storage layout"></div>
+<p id="liveSummary" aria-live="polite"></p>
+<div class="controls"><button id="liveDefault">Equal storage comparison</button><button id="liveReverse">When a register hurts</button></div>
+<p id="liveReason"></p>
+<small>Each row uses two additional response slots. Bars add up costs, without showing event order. The marker ends the installation trace. Joint completion also waits for publication and cancelled responses. <a href="docs/COUPLED.md">Check the clock contract and reproduce the runs</a></small>
+</section>
+<script src="examples/coupled-data.js"></script>
+<script src="examples/coupled-view.js"></script>
 <script src="examples/ring-data.js"></script>
 <script src="examples/ring-view.js"></script>
 <script src="examples/reader-data.js"></script>

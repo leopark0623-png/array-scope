@@ -15,7 +15,7 @@ make ring-check trace-reader-check
 build/trace-reader --ring < examples/ring.txt
 ```
 
-Open `trace-reader.html` locally and choose **Jump to finite storage and address reuse**. The 12 JSON traces from the second command are grouped by example, then by policy in table order. The viewer counts jobs from 1. The wire format counts from 0. Clock indices start at 0 in both.
+Open `trace-reader.html` locally and choose **Finite storage**. The 12 JSON traces from the second command are grouped by example, then by policy in table order. The viewer counts jobs from 1. The wire format counts from 0. Clock indices start at 0 in both.
 
 | Policy | Permission to overwrite the oldest record | Risk or cost |
 |---|---|---|
@@ -57,4 +57,4 @@ Commit delivered sooner in 167 pairs and tied in 2,665. The aggregate reduction 
 
 Prefix each [reader line](TRACE_READER.md#interface-and-limits) with capacity (1–256) and policy (`pin`, `commit` or `early`). Use `reserve` for response slots. Record times are earliest write edges. Six columns follow the original twelve. They give the appended sequence, cumulative writes, sampled owner, sampled word, live alias flag and writer block reason (0 none, 1 full, 2 pinned). Absent IDs are −1 and absent data is zero.
 
-This is synthetic software replay. A C-word ring budgets 32C data bits plus separate response storage and control state. The stimulus queue can wait indefinitely. Writer stalls do not feed back into matrix execution. Same-edge read and write assume independent access with read-before-write behavior. Bus contention, finite sequence counters wrapping, HDL timing, area and physical throughput remain open.
+This is synthetic software replay. A C-word ring budgets 32C data bits plus separate response storage and control state. The stimulus queue can wait indefinitely. Writer stalls in this replay do not feed back into matrix execution. The [coupled model](COUPLED.md) measures that effect. Same-edge read and write assume independent access with read-before-write behavior. Bus contention, finite sequence counters wrapping, HDL timing, area and physical throughput remain open.
