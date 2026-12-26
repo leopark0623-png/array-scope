@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## What if the receiver cannot roll back a byte?
+
+A reset after three bytes can replay the entire first word. Keeping the registered head across a reader reset reduces 19 physical bytes to 16 in one capture. Three resets expose a 36-clock penalty in another. [Step through both streams](trace-reader.html#keep-head), [see the timeline](examples/keep_head.svg) or [replay the failure](docs/KEEP_HEAD.md).
+
 ## Can a slower trace link finish first?
 
 Reducing the link from 32 to 8 bits makes the matrix wait one extra clock. With reset at edge 87 that delay avoids a retry and the full run ends 21 clocks earlier. The 8-bit link wins just once in 1,224 comparisons. [Move the reset by one clock](trace-reader.html#trace-link), [inspect the graph](examples/trace_link.svg) or [replay the accepted bytes](docs/TRACE_LINK.md).

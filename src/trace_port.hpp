@@ -52,7 +52,7 @@ public:
 
     // A nonzero word offers one record. The caller retains it until append.
     // Latencies refer to candidate() before this edge. Reset suppresses issue.
-    Sample step(int t,bool reset,bool ready,Word input,int delay,int retry) {
+    Sample step(int t,bool reset,bool ready,Word input,int delay,int retry,bool keep_head=false) {
         int grant=-1,reply=-1,free_ids=0;
         for (int j=0;j<int(tags.size());++j) {
             if (tags[j].seq<0) {
@@ -74,9 +74,14 @@ public:
                 tag.killed=true;
                 if (recovery=="cooldown") tag.remaining=7;
             }
-            for (auto& s:slots) s=Slot{};
-            next=sent;
+            // A live sink owns the registered head even before its first
+            // handshake. Younger words and same-edge replies cannot survive.
             buffered=0;
+            for (auto& s:slots) {
+                if (keep_head && s.seq==sent) ++buffered;
+                else s=Slot{};
+            }
+            next=sent+buffered;
         }
         // Sample the registered head before consuming this edge's reply.
         int offer=-1;

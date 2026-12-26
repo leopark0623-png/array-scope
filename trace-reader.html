@@ -18,7 +18,7 @@ section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18p
 select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
 button{background:#006460;color:white}
 label{font-weight:bold}
-#linkChart,#coolChart,#pathChart,#subsetChart,#recoveryChart,#budgetChart,#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
+#keepChart,#linkChart,#coolChart,#pathChart,#subsetChart,#recoveryChart,#budgetChart,#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
 svg{display:block;width:100%;height:auto;min-width:640px}
 :focus-visible{outline:3px solid #007e80;outline-offset:3px}
 small{display:block;font-size:14px;color:#43616a}
@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a></p>
+<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -309,6 +309,30 @@ th:first-child,td:first-child{text-align:left}
 <div class="scroll"><pre id="linkCommand"></pre></div>
 <a href="docs/TRACE_LINK.md">Inspect the transfer contract and tests</a>
 </section>
+<section id="keep-head">
+<h2>What if the receiver cannot discard a byte?</h2>
+<p>Follow an 8-bit link one clock at a time. A shared reset lets both ends discard a partial word. A live receiver keeps every accepted byte, so the reader must finish its current word across reset.</p>
+<div class="controls">
+<label>Case <select id="keepCase">
+<option value="last">Reset on the final byte</option>
+<option value="stall">Four resets before acceptance</option>
+<option value="return">Reset on the reply edge</option>
+<option value="burst">Three resets and a costly retry</option>
+</select></label>
+<button id="keepBack">Previous event</button><button id="keepNext">Next event</button>
+</div>
+<div id="keepChart" tabindex="0" aria-label="Transfers across two reset contracts"></div>
+<label>Clock <output id="keepEdge" for="keepTime"></output><br>
+<input type="range" id="keepTime" min="0" value="55" style="width:min(600px,90%)"></label>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Reset</th><th scope="col">Offered byte</th><th scope="col">Read issued</th><th scope="col">Bytes accepted so far</th><th scope="col">Words complete</th></tr></thead>
+<tbody id="keepRows"></tbody></table></div>
+<p id="keepNote" aria-live="polite"></p>
+<small>Hex bytes include any partial data later discarded by shared reset. The vertical cursor selects a clock. Read and word numbers start at zero.</small>
+<p><a href="docs/KEEP_HEAD.md">Reproduce the captures and inspect the failure</a></p>
+</section>
+<script src="examples/keep_head-data.js"></script>
+<script src="examples/keep_head-view.js"></script>
 <script src="examples/trace_link-data.js"></script>
 <script src="examples/trace_link-view.js"></script>
 <script src="examples/cooldown-data.js"></script>

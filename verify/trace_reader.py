@@ -40,7 +40,7 @@ def pack(fields,last):
     return (((int(last)*256+d)*32+n)*8192+k)*32+m
 
 
-def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None, sink_bits=None):
+def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None, sink_bits=None, keep_head=False):
     """Use sequence numbers and issue epochs instead of a physical slot array."""
     if not isinstance(trace,list):
         raise ValueError('expected a trace')
@@ -56,6 +56,8 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
         raise ValueError('invalid single-edge release')
     if sink_bits is not None and (type(sink_bits) is not int or sink_bits not in (8,16,32)):
         raise ValueError('invalid sink width')
+    if type(keep_head) is not bool or (keep_head and sink_bits is None):
+        raise ValueError('invalid sink reset contract')
     per_word = 32 // (sink_bits or 32)
     transfers = 0
     waits = 0
@@ -78,18 +80,23 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
         free = sorted(ids-inflight.keys())
         reset = t in case.resets
         if reset:
-            transfers = 0
             cancelled_at[epoch] = t
             epoch += 1
-            complete.clear()
-            issued.clear()
+            if keep_head:
+                # Only a completed, in-order response can belong to the sink.
+                complete = {sent: complete[sent]} if sent in complete else {}
+                issued = set(complete)
+            else:
+                transfers = 0
+                complete.clear()
+                issued.clear()
         offer = sent if sent in complete else -1
         value = 0
         if offer>=0:
             record = complete[sent]
             value = pack(case.records[record][1],record==count-1)
         if offer>=0 and case.ready[t%len(case.ready)]=='1':
-            # Count all accepted beats in this epoch, including completed words.
+            # Count accepted beats since the last sink reset.
             transfers += 1
             if transfers % per_word == 0:
                 issued.remove(sent)

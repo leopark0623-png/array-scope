@@ -566,7 +566,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Trace link](TRACE_LINK.md) varies output width at fixed ring storage. Preserve the reset at edge 55 that discards three accepted bytes and the isolated reversal at 87. A faster overall drain can coincide with a later matrix result.
 
-Next, prioritize external HDL comparison of enables and post-edge state. For the software model, examine a receiver that cannot roll back partial bytes. Compare finishing an in-progress word across a reader reset with the current shared-reset replay. Specify ownership of the held word and bound the extra state. Test repeated resets on the final part and stalled offers before making a performance comparison.
+## Independent receiver reset
+
+[Keeping the registered head](KEEP_HEAD.md) preserves accepted bytes and held offers through synchronous reader resets. Keep the reset at 55 and the three-reset loss at 148 as separate checks. The latter exposes a younger reply that arrived before the reset but was discarded behind an outstanding older read.
+
+Next, prioritize external HDL comparison of enables and post-edge state. For the software model, test whether retaining an out-of-order younger reply is safe when the older request is cancelled. Track holes in issue order, finite credits, ring address reuse and progress. Compare with the reader-only contract at identical storage and check a second cancellation before the missing head returns.
 
 ## Next experiment — hardware comparison and capture quality
 

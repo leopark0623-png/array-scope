@@ -7,7 +7,7 @@ namespace trace_port {
 // Reader clocks, including cancelled returns, continue during the hold.
 class Coupled {
     Reader reader;
-    const bool elastic,report_waits;
+    const bool elastic,report_waits,keep_head;
     const int delay,retry,bits;
     int offset=0;
     // Observation only. The response slot retains the entire offered word.
@@ -26,11 +26,11 @@ class Coupled {
         const int t=int(edges.size());
         const bool reset=cursor<resets.size() && resets[cursor]==t;
         if (reset) ++cursor;
-        if (reset) offset=0;
+        if (reset && !keep_head) offset=0;
         const bool accept=ready[t%ready.size()]=='1';
         const bool final_part=!bits || offset+bits==32;
         auto row=reader.step(t,reset,accept && final_part,
-                             pending ? pending : offer,delay,retry);
+                             pending ? pending : offer,delay,retry,keep_head);
         if (bits) {
             const bool valid=row[6]>=0;
             const Word part=(Word(row[7])>>offset) & (UINT32_MAX>>(32-bits));
@@ -51,10 +51,11 @@ class Coupled {
     }
 public:
     Coupled(int words,bool stage,int first,int again,const std::string& mask,
-            const std::vector<int>& reset_edges,int ids=2,const std::string& guard="eager",int until=-1,int allow=-1,int width=0)
+            const std::vector<int>& reset_edges,int ids=2,const std::string& guard="eager",int until=-1,int allow=-1,int width=0,bool keep=false)
         : reader(words,2,"commit","reserve",ids,guard,until,allow),elastic(stage),
-          report_waits(guard!="eager"),delay(first),
+          report_waits(guard!="eager"),keep_head(keep),delay(first),
           retry(again),bits(width),ready(mask),resets(reset_edges) {
+        if (keep && !bits) throw std::invalid_argument("--keep-head requires --sink-bits");
         if (bits && bits!=8 && bits!=16 && bits!=32)
             throw std::invalid_argument("expected 8, 16 or 32 sink bits");
     }
@@ -85,6 +86,7 @@ public:
             std::cout << e.local << ',' << e.advance << ',' << e.offered << ',' << e.held << ']';
         }
         std::cout << ']';
+        if (keep_head) std::cout << ",\"keep_head\":true";
         if (bits) {
             std::cout << ",\"sink_bits\":" << bits << ",\"beats\":[";
             bool separator=false;
