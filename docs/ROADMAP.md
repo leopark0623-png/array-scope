@@ -570,7 +570,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Keeping the registered head](KEEP_HEAD.md) preserves accepted bytes and held offers through synchronous reader resets. Keep the reset at 55 and the three-reset loss at 148 as separate checks. The latter exposes a younger reply that arrived before the reset but was discarded behind an outstanding older read.
 
-Next, prioritize external HDL comparison of enables and post-edge state. For the software model, test whether retaining an out-of-order younger reply is safe when the older request is cancelled. Track holes in issue order, finite credits, ring address reuse and progress. Compare with the reader-only contract at identical storage and check a second cancellation before the missing head returns.
+## Out-of-order replies across reset
+
+[Both-slot retention](KEEP_SLOTS.md) keeps registered replies, repairs a missing head and preserves byte order. Reproduce the 54-clock saving and the 14-clock loss with the same capacity within each pair. Keep the 104/105 collision test and the eight-edge bounded check. The cost of the extra tag check in hardware remains unknown.
+
+Next, prioritize external HDL comparison of enables and post-edge state. In software, check whether the six-reset loss survives more realistic memory service. Separate the effect of a fixed retry surcharge from contention on a shared request port. Use identical service opportunities across policies and check the request and return queues against an independent event ledger.
 
 ## Next experiment — hardware comparison and capture quality
 

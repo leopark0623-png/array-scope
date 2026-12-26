@@ -24,6 +24,7 @@ class Reader {
     const int capacity,depth;
     const std::string policy,mode,recovery;
     const int guard_until,allow_edge;
+    const bool keep_slots;
     int waits=0;
     // Cancelled reads still own a physical ID until their reply arrives.
     // Extra IDs do not increase the live response reservation limit.
@@ -35,9 +36,11 @@ class Reader {
     int written=0,sent=0,next=0,buffered=0,frontier=0;
 public:
     Reader(int words,int responses,const std::string& release,const std::string& admission,
-           int ids=2,const std::string& guard="eager",int until=-1,int allow=-1)
+           int ids=2,const std::string& guard="eager",int until=-1,int allow=-1,bool retain=false)
         : capacity(words),depth(responses),policy(release),mode(admission),recovery(guard),
-          guard_until(until),allow_edge(allow),tags(ids),slots(depth),cells(capacity) {
+          guard_until(until),allow_edge(allow),keep_slots(retain),tags(ids),slots(depth),cells(capacity) {
+        if (retain && (depth!=2 || policy!="commit" || mode!="reserve"))
+            throw std::invalid_argument("retention requires two reserved slots and commit release");
         if (guard!="eager" && guard!="head" && guard!="spare" && guard!="cooldown")
             throw std::invalid_argument("expected eager, head, spare or cooldown recovery");
     }
@@ -45,7 +48,13 @@ public:
     int recovery_waits() const { return waits; }
 
     int appended() const { return written; }
-    int candidate() const { return next; }
+    int candidate() const {
+        // next-sent counts credits. With two slots the only possible gap
+        // is a retained second word whose older request was cancelled.
+        if (keep_slots && next==sent+1 && buffered==1)
+            for (const auto& s:slots) if (s.seq==sent+1) return sent;
+        return next;
+    }
     bool drained() const {
         return written==sent && idle_tags();
     }
@@ -75,10 +84,11 @@ public:
                 if (recovery=="cooldown") tag.remaining=7;
             }
             // A live sink owns the registered head even before its first
-            // handshake. Younger words and same-edge replies cannot survive.
+            // handshake. Optional retention also protects the second slot.
+            // A reply arriving on this edge still belongs to the old epoch.
             buffered=0;
             for (auto& s:slots) {
-                if (keep_head && s.seq==sent) ++buffered;
+                if ((keep_head && s.seq==sent) || (keep_slots && s.seq>=0)) ++buffered;
                 else s=Slot{};
             }
             next=sent+buffered;
@@ -137,19 +147,21 @@ public:
         }
         // Only the negative control forgets requests that have not returned yet.
         int issue=-1;
+        const int target=candidate();
         const int claimed=mode=="blind" ? buffered : next-sent;
         if (!reset && !overflow && grant>=0 && claimed<depth &&
-            (mode!="serial" || idle) && next<written) {
+            (mode!="serial" || idle) && target<written) {
             // A cancelled reply stops exerting pressure when it returns.
             // Its physical ID cannot be reassigned until the next edge.
             const bool guarded=t!=allow_edge && (guard_until<0 || t<guard_until);
             const bool pressure=recovery=="cooldown" ? recent :
                 std::any_of(tags.begin(),tags.end(),[](const Request& r) { return r.killed; });
-            const bool defer=guarded && next!=sent && recovery!="eager" &&
+            const bool defer=guarded && target!=sent && recovery!="eager" &&
                 (recovery=="head" || free_ids==1) && pressure;
             if (defer) ++waits;
             else {
-                issue=next++;
+                issue=target;
+                ++next;
                 const int latency=issue<frontier ? retry : delay;
                 if (issue==frontier) ++frontier;
                 tags[grant]={issue,t+latency,false};

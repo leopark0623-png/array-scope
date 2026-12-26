@@ -7,7 +7,7 @@ namespace trace_port {
 // Reader clocks, including cancelled returns, continue during the hold.
 class Coupled {
     Reader reader;
-    const bool elastic,report_waits,keep_head;
+    const bool elastic,report_waits,keep_head,keep_slots;
     const int delay,retry,bits;
     int offset=0;
     // Observation only. The response slot retains the entire offered word.
@@ -51,10 +51,11 @@ class Coupled {
     }
 public:
     Coupled(int words,bool stage,int first,int again,const std::string& mask,
-            const std::vector<int>& reset_edges,int ids=2,const std::string& guard="eager",int until=-1,int allow=-1,int width=0,bool keep=false)
-        : reader(words,2,"commit","reserve",ids,guard,until,allow),elastic(stage),
-          report_waits(guard!="eager"),keep_head(keep),delay(first),
+            const std::vector<int>& reset_edges,int ids=2,const std::string& guard="eager",int until=-1,int allow=-1,int width=0,bool keep=false,bool retain=false)
+        : reader(words,2,"commit","reserve",ids,guard,until,allow,retain),elastic(stage),
+          report_waits(guard!="eager"),keep_head(keep),keep_slots(retain),delay(first),
           retry(again),bits(width),ready(mask),resets(reset_edges) {
+        if (retain && !keep) throw std::invalid_argument("--keep-slots requires --keep-head");
         if (keep && !bits) throw std::invalid_argument("--keep-head requires --sink-bits");
         if (bits && bits!=8 && bits!=16 && bits!=32)
             throw std::invalid_argument("expected 8, 16 or 32 sink bits");
@@ -86,6 +87,7 @@ public:
             std::cout << e.local << ',' << e.advance << ',' << e.offered << ',' << e.held << ']';
         }
         std::cout << ']';
+        if (keep_slots) std::cout << ",\"keep_slots\":true";
         if (keep_head) std::cout << ",\"keep_head\":true";
         if (bits) {
             std::cout << ",\"sink_bits\":" << bits << ",\"beats\":[";

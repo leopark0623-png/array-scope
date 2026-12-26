@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Does saving a reply always save time?
+
+Keeping an out-of-order reply through reset cuts one trace from 306 to 252 clocks at the same two-slot capacity. Another trace takes 14 extra clocks with one fewer read. The matrix is ready after 132 clocks in all four runs. [Compare the timelines](examples/keep_slots.svg), [step through the cancellations](trace-reader.html#keep-slots) or [run the bounded checks](docs/KEEP_SLOTS.md).
+
 ## What if the receiver cannot roll back a byte?
 
 A reset after three bytes can replay the entire first word. Keeping the registered head across a reader reset reduces 19 physical bytes to 16 in one capture. Three resets expose a 36-clock penalty in another. [Step through both streams](trace-reader.html#keep-head), [see the timeline](examples/keep_head.svg) or [replay the failure](docs/KEEP_HEAD.md).

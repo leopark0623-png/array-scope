@@ -40,7 +40,7 @@ def pack(fields,last):
     return (((int(last)*256+d)*32+n)*8192+k)*32+m
 
 
-def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None, sink_bits=None, keep_head=False):
+def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None, sink_bits=None, keep_head=False, keep_slots=False):
     """Use sequence numbers and issue epochs instead of a physical slot array."""
     if not isinstance(trace,list):
         raise ValueError('expected a trace')
@@ -58,6 +58,9 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
         raise ValueError('invalid sink width')
     if type(keep_head) is not bool or (keep_head and sink_bits is None):
         raise ValueError('invalid sink reset contract')
+    if type(keep_slots) is not bool or (keep_slots and (not keep_head or case.depth != 2
+            or case.mode != 'reserve' or not isinstance(case, RingCase) or case.policy != 'commit')):
+        raise ValueError('invalid slot retention')
     per_word = 32 // (sink_bits or 32)
     transfers = 0
     waits = 0
@@ -83,8 +86,8 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
             cancelled_at[epoch] = t
             epoch += 1
             if keep_head:
-                # Only a completed, in-order response can belong to the sink.
-                complete = {sent: complete[sent]} if sent in complete else {}
+                if not keep_slots:
+                    complete = {sent: complete[sent]} if sent in complete else {}
                 issued = set(complete)
             else:
                 transfers = 0
@@ -122,7 +125,11 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
                 if not overflow:
                     complete[reply] = physical
 
-        first = sent + len(issued)
+        # Find the first missing sequence from the ledger, independent
+        # of the number of occupied response slots.
+        first = sent
+        while first in issued:
+            first += 1
         append,blocked = -1,0
         if ring and written<count and case.records[written][0]<=t:
             victim = written-case.capacity
@@ -148,7 +155,7 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
                 draining = any(owner < epoch and t - cancelled_at[owner] <= 7
                                for _, owner, _ in inflight.values())
             keep = int(policy in ('spare', 'cooldown'))
-            if available and issued and draining and (policy=='head' or len(free)<=keep):
+            if available and first != sent and draining and (policy=='head' or len(free)<=keep):
                 waits += 1
             elif available:
                 launch,port = first,free[0]

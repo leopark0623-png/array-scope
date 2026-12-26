@@ -22,6 +22,7 @@ class Capture:
     allow_edge: int | None = None
     sink_bits: int | None = None
     keep_head: bool = False
+    keep_slots: bool = False
 
     def prefix(self):
         edges = ','.join(map(str,schedule(self.resets))) or '-1'
@@ -66,7 +67,9 @@ def verify(job,baseline,cfg,*,installs=None):
     case = RingCase(tuple(records),capacity=cfg.words,ready=cfg.ready,resets=cfg.resets)
     waits = check(case,[r[:18] for r in trace],allow_idle=True,reader_tags=cfg.reader_tags,
                   recovery=cfg.recovery,guard_until=cfg.guard_until,allow_edge=cfg.allow_edge,
-                  sink_bits=cfg.sink_bits,keep_head=cfg.keep_head)
+                  sink_bits=cfg.sink_bits,keep_head=cfg.keep_head,keep_slots=cfg.keep_slots)
+    if ('keep_slots' in job) != cfg.keep_slots or job.get('keep_slots', True) is not True:
+        raise ValueError('incorrect slot retention contract')
     if ('keep_head' in job) != cfg.keep_head or job.get('keep_head', True) is not True:
         raise ValueError('incorrect sink reset contract')
     if cfg.recovery!='eager':
@@ -104,6 +107,7 @@ def verify(job,baseline,cfg,*,installs=None):
 def measure(args,opts,baseline,cfg,binary=BINARY):
     job = run(*args,**opts,observe='data',binary=binary,capture=cfg.prefix(),
               reader_tags=cfg.reader_tags,recovery=cfg.recovery,guard_until=cfg.guard_until,
-              allow_edge=cfg.allow_edge,sink_bits=cfg.sink_bits,keep_head=cfg.keep_head)
+              allow_edge=cfg.allow_edge,sink_bits=cfg.sink_bits,keep_head=cfg.keep_head,
+              keep_slots=cfg.keep_slots)
     verify(job,baseline,cfg)
     return job
