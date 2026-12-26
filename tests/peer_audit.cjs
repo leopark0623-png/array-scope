@@ -26,8 +26,20 @@ function choose(name) { select.value=name;select.onchange(); }
 let total=0;
 for(const name of cases) {
   choose(name);
-  const fault=name.endsWith('Fault');
-  const edge=name.startsWith('tiny')?(fault?3:95):(fault?53:410);
+  const planned=data[name].startsWith('AS2,');
+  const fault=name==='probed' || name.endsWith('Fault') || ['missingRetry','extraRetry'].includes(name);
+  if(name==='silent') assert.equal(+clock.value,27);
+  if(name==='probed') {
+    assert.match(el('diff').textContent,/reset expected 1, observed 0/);
+    assert.match(chart(),/Recorded reset/);
+  }
+  const edge=name==='silent'?95:name==='probed'?27:planned?(fault?7:103):name.startsWith('tiny')?(fault?3:95):(fault?53:410);
+  if(name==='missingRetry'){
+    assert.match(el('diff').textContent,/issue expected T0, observed –/);
+    const plot='examples/issue_plan.svg';
+    if(process.argv.includes('--write')) fs.writeFileSync(plot,chart()+'\n');
+    assert.equal(read(plot),chart()+'\n');
+  }
   assert.equal(+clock.max,edge);
   assert.equal(el('trim').disabled,!fault);
   assert.equal(el('result').hidden,false);
@@ -36,7 +48,7 @@ for(const name of cases) {
     clock.oninput();
     const rows=el('rows').innerHTML;
     assert.doesNotMatch(chart()+rows,/undefined|NaN|Infinity/);
-    assert.equal(rows.match(/<tr/g).length,16);
+    assert.equal(rows.match(/<tr/g).length,name==='probed'?19:planned?18:16);
     assert.equal(rows.includes('Mismatch'),fault && t===edge);
     assert.equal(el('prev').disabled,t===0);
     assert.equal(el('next').disabled,t===edge);
@@ -55,6 +67,13 @@ function open(text){
   return file.onchange();
 }
 async function files(){
+  choose('extraRetry');
+  el('trim').onclick();
+  const retry=await blob.text();
+  assert.match(retry,/^AS2,prefix,8,/);
+  await open(retry);
+  assert.match(el('diff').textContent,/issue expected –, observed T0/);
+  assert.match(el('params').textContent,/resets none/);
   choose('tinyFault');
   el('save').onclick();
   assert.equal(download,'capture.csv');

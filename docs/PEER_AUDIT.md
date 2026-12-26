@@ -6,6 +6,8 @@ Two reads share a return port with a matrix trace reader. When the port is close
 
 ![The port is closed on edges 2 and 3. The recorded offer switches from P1 to P0.](../examples/peer_audit.svg)
 
+For missing or extra requests, [check the producer schedule and reset probe](ISSUE_PLAN.md). The same inspector supports both formats.
+
 ## Try it offline
 
 Extract the [project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) and open `peer-audit.html`. Step back from edge 3 to 2. Both sides show P1. Step forward and inspect `return_id` and `return_fire`. Save the four-edge prefix and open it again. Select the original build to see the subsequent transfers. No server is required.

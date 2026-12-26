@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Would a missing reset show up in the request log?
+
+Open [the offline inspector](peer-audit.html) and select **Missing retry** to see why the reader owes a second request at edge 7. Then compare the two **Idle reset** examples. Across 96 single-reset positions in one synthetic workload, 59 changed the request history. Recording the reset bit exposed the other 37. [Reproduce the sweep](docs/ISSUE_PLAN.md) with `make peer-audit-check`.
+
+![Reset visibility for each of 96 planned edges](examples/reset_visibility.svg)
+
 ## Can a wrong response pass an output check?
 
 A temporary C++ build changes the read ID on a stalled port. The final matrix and every accepted consumer word and clock still agree. Open [the capture inspector](peer-audit.html) from the ZIP and replay edges 2 and 3. Only four of the 96 rows are needed to reproduce the first mismatch. [Rebuild both versions and check the CSV](docs/PEER_AUDIT.md) with `make peer-audit-check`.

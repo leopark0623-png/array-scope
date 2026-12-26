@@ -592,7 +592,9 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [First mismatch](PEER_AUDIT.md) checks 16 port signals against recorded issue inputs. Preserve the four-edge lock witness, the 54-edge burst prefix and the distinction between malformed logs, incomplete prefixes and drained histories.
 
-Prioritize external HDL comparison of enables and post-edge state. On the software side, verify the issue stream itself against an independent producer schedule. Carry resets and retries into a reproducible input, then test missing and extra issues that leave a consistent port history.
+[Issue plan](ISSUE_PLAN.md) predicts requests under eager recovery using workload-derived installation dates. Keep the missing and extra retries at 7, the silent reset at 27, all 96 placements and the AS1 port-only regression.
+
+Prioritize external HDL comparison of enables and post-edge state. For software, test whether each reset reaches the intended state. Compare a correct reset input against faulty cancellation and retention in temporary builds. Find a case where port activity hides a wrong trace beat and identify the smallest useful set of sink observations.
 
 ## Next experiment — hardware comparison and capture quality
 

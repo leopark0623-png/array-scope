@@ -27,6 +27,7 @@ tr.bad{background:#fff0e4;color:#8a300c;font-weight:bold}
 <nav><a href="peer-order.html">← Return order</a><a href="docs/PEER_AUDIT.md">Capture format and replay</a></nav>
 <h1>Find the first mismatch</h1>
 <p>Can a stalled response change while the port is closed? In the short example, a temporary C++ fault changes the offer without changing the final matrix or the words and clocks seen by the consumer.</p>
+<p>Try <strong>Missing retry</strong>. A reset at edge 6 should trigger a second request for T0 at edge 7. Compare <strong>Retry matches plan</strong> or try both <strong>Idle reset</strong> examples. <a href="docs/ISSUE_PLAN.md">Explore the 96 reset positions</a>.</p>
 <noscript><a href="examples/peer_audit.svg">See the first four clocks</a></noscript>
 <section>
 <div class="controls">
@@ -35,11 +36,16 @@ tr.bad{background:#fff0e4;color:#8a300c;font-weight:bold}
 <option value="tiny">Two reads · original</option>
 <option value="burstFault">Reset burst · lock removed</option>
 <option value="burst">Reset burst · original</option>
+<option value="missingRetry">Missing retry · reset planned</option>
+<option value="extraRetry">Extra retry · no reset planned</option>
+<option value="plannedRetry">Retry matches plan</option>
+<option value="silent">Idle reset · ports only</option>
+<option value="probed">Idle reset · reset probe</option>
 <option value="" disabled>Local capture</option>
 </select></label>
-<label>Or open a local AS1 file<input type="file" id="file" accept=".csv,text/csv"></label>
+<label>Or open a local AS1 or AS2 file<input type="file" id="file" accept=".csv,text/csv"></label>
 <button id="save">Save input CSV</button></div>
-<small>Up to 1 MiB. This page checks the shared ports from recorded issues. Files stay on this device.</small>
+<small>Up to 1 MiB. AS1 uses recorded requests. AS2 predicts them from a plan. Files stay on this device.</small>
 <div id="summary" role="status"></div>
 <div id="info"><p id="diff"></p><small id="params"></small></div>
 </section>

@@ -3,7 +3,7 @@
   const el=id=>document.getElementById(id);
   const scenario=el('scenario'), clock=el('clock'), file=el('file');
   const {fields,check,limit}=peerAudit;
-  const display=(key,n)=>n===-1?'–':['peer_id','return_id','sink_id'].includes(key)?'P'+n:String(n);
+  const display=(key,n)=>n===-1?'–':['peer_id','return_id','sink_id'].includes(key)?'P'+n:key==='issue'?'T'+n:String(n);
   let version=0, report=null, source='';
 
   function timeline(t) {
@@ -14,10 +14,13 @@
     function label(x,y,msg,color=ink,bold=false,anchor='start',size=15) {
       svg+=`<text x="${x}" y="${y}" font-size="${size}" font-weight="${bold?700:400}" fill="${color}" text-anchor="${anchor}">${msg}</text>`;
     }
-    label(20,31,'ArrayScope   /   Shared read port',ink,true,'start',19);
+    const plan=report.cfg.plan;
+    if(plan) svg=svg.replace('Peer return and consumer activity','Trace issue and planned reset');
+    label(20,31,plan?'ArrayScope   /   Trace requests':'ArrayScope   /   Shared read port',ink,true,'start',19);
     const failed=report.status==='mismatch' && t===report.edge;
     label(818,30,(failed?'First mismatch · edge ':'Selected edge ')+t,failed?rust:teal,true,'end');
-    const lanes=['Edge','Return port','Expected offer','Observed offer','Return transfer','Consumer head','Consumer accepts'];
+    const lanes=plan?['Edge','Planned reset','Expected request','Observed request','Expected tag','Observed tag',plan.record?'Recorded reset':'Trace grant (log)']:
+      ['Edge','Return port','Expected offer','Observed offer','Return transfer','Consumer head','Consumer accepts'];
     lanes.forEach((name,i)=>label(20,66+i*32,name,ink,i===2||i===3));
     const mask=report.cfg.ports[1];
     for(let j=start;j<=t;j++){
@@ -25,6 +28,18 @@
       svg+=`<rect x="${x+2}" y="44" width="${width-4}" height="224" rx="6" fill="${j===t?'#d7ecea':'#ffffff'}"/>`;
       const {expected,observed}=report.history[j];
       label(mid,66,j,teal,true,'middle');
+      if(plan) {
+        const {issue,tag,launch}=report.history[j];
+        const reset=plan.resets.has(j);
+        label(mid,98,reset?'RESET':'–',reset?teal:ink,reset,'middle');
+        [launch[0],issue,launch[1],tag,observed[plan.record?16:2]].forEach((n,i)=>{
+          const bad=(i===1 && n!==launch[0]) || (i===3 && n!==launch[1]) ||
+                    (i===4 && n!==expected[plan.record?16:2]);
+          const value=display(i<2?'issue':'tag',n);
+          label(mid,130+i*32,value.length>8?'see table':value,bad?rust:ink,bad||i<2,'middle',value.length>6?12:15);
+        });
+        continue;
+      }
       label(mid,98,mask[j%mask.length]==='1'?'open':'closed',ink,false,'middle');
       [7,7,8,11,13].forEach((k,i)=>{
         const y=130+i*32, diff=observed[k]!==expected[k], bad=diff && i!==0;
@@ -35,22 +50,27 @@
         label(mid,y,value,bad?rust:ink,i<2||bad,'middle',value.length>6?12:15);
       });
     }
-    label(20,294,'Transfer and consumer rows show recorded values. The table compares all 16 signals.',ink,false,'start',14);
+    label(20,294,plan?.record?'Compare the planned and recorded reset bits. A dash means idle. The table compares 19 signals.':plan?'The plan supplies reset dates. A dash means idle. The table compares 18 signals.':'Transfer and consumer rows show recorded values. The table compares all 16 signals.',ink,false,'start',14);
     return svg+'</g></svg>';
   }
 
   function show(t) {
     if(!report) return;
-    const {issue,tag,observed,expected}=report.history[t];
+    const {issue,tag,observed,expected,launch}=report.history[t];
+    const plan=report.cfg.plan;
     clock.value=String(t);
     el('position').textContent='Edge '+t+' of '+report.edge;
     el('prev').disabled=t===0;
     el('next').disabled=el('end').disabled=t===report.edge;
     el('inputs').textContent=issue<0?'No new trace request.':'Trace issue T'+issue+' on tag '+tag+'.';
     el('chart').innerHTML=timeline(t);
-    el('rows').innerHTML=fields.map((key,i)=>{
-      const ok=observed[i]===expected[i];
-      return `<tr${ok?'':' class="bad"'}><th scope="row">${key}</th><td>${display(key,expected[i])}</td><td>${display(key,observed[i])}</td><td>${ok?'OK':'Mismatch'}</td></tr>`;
+    const names=plan?['issue','tag',...fields]:fields;
+    if(plan?.record) names.push('reset');
+    const want=plan?[...launch,...expected]:expected;
+    const got=plan?[issue,tag,...observed]:observed;
+    el('rows').innerHTML=names.map((key,i)=>{
+      const ok=got[i]===want[i];
+      return `<tr${ok?'':' class="bad"'}><th scope="row">${key}</th><td>${display(key,want[i])}</td><td>${display(key,got[i])}</td><td>${ok?'OK':'Mismatch'}</td></tr>`;
     }).join('');
   }
   function clear(msg) {
@@ -65,19 +85,24 @@
     source=text;
     const {cfg,edge,length,status,changes,prefix}=report;
     const failed=status==='mismatch';
+    el('title').textContent=cfg.plan?'Trace request history':'Port history';
     el('summary').textContent=failed?'First mismatch at edge '+edge:
-      status==='prefix'?'Matching prefix · incomplete':'All recorded port signals match';
+      status==='prefix'?'Matching prefix · incomplete':cfg.plan?'Requests and port signals match the plan':'All recorded port signals match';
     el('diff').textContent=failed?Object.entries(changes).map(([key,[a,b]])=>
       key+' expected '+display(key,a)+', observed '+display(key,b)).join(' · '):
-      'All '+length+' edges agree for the supplied issue stream.';
+      'All '+length+' edges agree '+(cfg.plan?.record?'with the supplied plan and reset samples.':cfg.plan?'with the supplied plan. Identical requests can hide a reset.':'for the supplied issue stream.');
     el('params').textContent=`${edge+1} of ${length} edges checked · ${cfg.policy} / ${cfg.order} · depth ${cfg.depth} · delays ${cfg.pattern.join('/')} · return mask ${cfg.ports[1]}`;
+    if(cfg.plan) {
+      const resets=Array.from(cfg.plan.resets);
+      el('params').textContent+=(cfg.plan.record?' · AS2 with reset probe':' · AS2 ports only')+' · planned resets '+(resets.join(', ')||'none');
+    }
     el('diff').style.borderColor=failed?'#b04114':'#00685e';
     el('info').hidden=el('result').hidden=el('save').disabled=false;
     el('trim').disabled=!prefix;
     el('trim').textContent=failed?'Save '+(edge+1)+'-edge prefix':'No mismatch to save';
     el('end').textContent=failed?'First mismatch':'Last edge';
     clock.max=String(edge);
-    show(edge);
+    show(scenario.value==='silent'?27:edge);
   }
   scenario.onchange=()=>{
     version++;

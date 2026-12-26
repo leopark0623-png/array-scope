@@ -548,7 +548,9 @@ build/slot-prefix: tests/slot_prefix.cpp src/trace_port.hpp src/two_clients.hpp
 .PHONY: peer-audit-check
 peer-audit-check: build/coupled build/split-k
 	$(PYTHON) -B -m unittest discover -s tests -p test_peer_audit.py
+	$(PYTHON) -B -m unittest discover -s tests -p test_issue_plan.py
 	$(PYTHON) -B examples/peer_audit.py
+	$(PYTHON) -B examples/reset_visibility.py
 	node tests/peer_audit.cjs
 
 .PHONY: peer-order-check

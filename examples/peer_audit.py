@@ -1,5 +1,6 @@
 """Generate real model captures, inject a temporary lock fault, or audit local CSV."""
 import argparse
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -72,6 +73,28 @@ def generate():
                 accepted = lambda j: [(t,r[:2]) for t,r in enumerate(j['peer_sink']) if r[2]]
                 require(accepted(good)==accepted(bad),'sink changed')
             print(name,len(good['peer']),len(bad['peer']),report.edge,report.changes,flush=True)
+    # At edge 27 the trace reader is idle. Compare exactly the same
+    # no-reset run against a plan with a reset, with and without the probe.
+    idle = replace(TINY,resets=(27,))
+    plain = measure(*source,TINY)
+    for name in ('silent','probed'):
+        data[name] = export(plain,idle,workload=source[:2],record_reset=name=='probed')
+    require(audit(data['silent']).status=='match','unexpected port activity')
+    probe = audit(data['probed'])
+    require(probe.edge==27 and probe.changes=={'reset':[1,0]},'wrong reset witness')
+    reset = replace(TINY,resets=(6,))
+    for name,observed,plan in [('missingRetry',TINY,reset),('extraRetry',reset,TINY),
+                               ('plannedRetry',reset,reset)]:
+        job = measure(*source,observed,BINARY)
+        require(audit(export(job,observed)).status=='match','inconsistent port capture')
+        data[name] = export(job,plan,workload=source[:2])
+        report = audit(data[name])
+        if observed==plan:
+            require(report.status=='match','rejected planned retry')
+        else:
+            require(report.edge==7 and 'issue' in report.changes,'missed issue difference')
+            require(audit(report.prefix)==report,'plan lost in prefix')
+        print(name,report.status,report.edge,report.changes)
     return 'const peerAuditData = '+json.dumps(data,separators=(',',':'))+';\n'
 
 
@@ -80,7 +103,8 @@ def main():
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--write',action='store_true')
     action.add_argument('--check',type=Path)
-    action.add_argument('--export',choices=('tiny','burst','tinyFault','burstFault'))
+    action.add_argument('--export',choices=('tiny','burst','tinyFault','burstFault',
+                                            'missingRetry','extraRetry','plannedRetry','silent','probed'))
     parser.add_argument('--prefix',type=Path,help='create a new CSV ending at the first mismatch')
     args = parser.parse_args()
     if args.prefix and not args.check:
