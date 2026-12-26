@@ -17,6 +17,7 @@ inline Word pack(Word m, Word k, Word n, Word d, bool last) {
 class Reader {
     struct Request {
         int seq=-1, due=0;
+        int issued=0, latency=0;
         bool killed=false;
         unsigned remaining=0; // Seven post-cancellation edges, once per request.
     };
@@ -29,6 +30,22 @@ class Reader {
     // Cancelled reads still own a physical ID until their reply arrives.
     // Extra IDs do not increase the live response reservation limit.
     std::vector<Request> tags;
+    const std::string requests,returns;
+    std::array<int,5> sample{};
+    // Queued requests occupy their original tags. An issue may bypass an
+    // empty queue. A reset cannot retract a stalled physical transaction.
+    void serve(int t,int waiting) {
+        int front=-1,queued=0;
+        for (int j=0;j<int(tags.size());++j) {
+            const auto& r=tags[j];
+            if (r.seq<0 || r.due>=0) continue;
+            ++queued;
+            if (front<0 || r.issued<tags[front].issued) front=j;
+        }
+        bool fire=front>=0 && requests[t%requests.size()]=='1';
+        sample={front,front<0 ? -1 : tags[front].seq,int(fire),queued,waiting};
+        if (fire) tags[front].due=t+tags[front].latency;
+    }
     bool idle_tags() const {
         return std::all_of(tags.begin(),tags.end(),[](const Request& r) { return r.seq<0; });
     }
@@ -36,15 +53,21 @@ class Reader {
     int written=0,sent=0,next=0,buffered=0,frontier=0;
 public:
     Reader(int words,int responses,const std::string& release,const std::string& admission,
-           int ids=2,const std::string& guard="eager",int until=-1,int allow=-1,bool retain=false)
+           int ids=2,const std::string& guard="eager",int until=-1,int allow=-1,bool retain=false,
+           const std::string& req="1",const std::string& ret="1")
         : capacity(words),depth(responses),policy(release),mode(admission),recovery(guard),
-          guard_until(until),allow_edge(allow),keep_slots(retain),tags(ids),slots(depth),cells(capacity) {
+          guard_until(until),allow_edge(allow),keep_slots(retain),tags(ids),requests(req),returns(ret),
+          slots(depth),cells(capacity) {
+        for (const auto* m:{&requests,&returns})
+            if (m->size()>32 || m->find('1')==m->npos || m->find_first_not_of("01")!=m->npos)
+                throw std::invalid_argument("invalid service mask");
         if (retain && (depth!=2 || policy!="commit" || mode!="reserve"))
             throw std::invalid_argument("retention requires two reserved slots and commit release");
         if (guard!="eager" && guard!="head" && guard!="spare" && guard!="cooldown")
             throw std::invalid_argument("expected eager, head, spare or cooldown recovery");
     }
 
+    const std::array<int,5>& service() const { return sample; }
     int recovery_waits() const { return waits; }
 
     int appended() const { return written; }
@@ -62,14 +85,17 @@ public:
     // A nonzero word offers one record. The caller retains it until append.
     // Latencies refer to candidate() before this edge. Reset suppresses issue.
     Sample step(int t,bool reset,bool ready,Word input,int delay,int retry,bool keep_head=false) {
-        int grant=-1,reply=-1,free_ids=0;
+        int grant=-1,reply=-1,free_ids=0,waiting=0;
         for (int j=0;j<int(tags.size());++j) {
             if (tags[j].seq<0) {
                 ++free_ids;
                 if (grant<0) grant=j;
-            } else if (tags[j].due<=t && (reply<0 || tags[j].due<tags[reply].due))
-                reply=j;
+            } else if (tags[j].due>=0 && tags[j].due<=t) {
+                ++waiting;
+                if (reply<0 || tags[j].due<tags[reply].due) reply=j;
+            }
         }
+        if (returns[t%returns.size()]!='1') reply=-1;
         const bool idle=idle_tags();
         // Sample the old counters before decrementing. A reset on an
         // already cancelled request consumes time and never renews it.
@@ -164,9 +190,10 @@ public:
                 ++next;
                 const int latency=issue<frontier ? retry : delay;
                 if (issue==frontier) ++frontier;
-                tags[grant]={issue,t+latency,false};
+                tags[grant]={issue,-1,t,latency};
             }
         }
+        serve(t,waiting);
         if (overflow && mode!="blind") throw std::logic_error("reservation failed");
         return {reset,issue,issue<0?-1:grant,returned,reply,stale,offer,word,sent,
                 buffered,next-sent,overflow,append,written,observed.seq,observed.data,

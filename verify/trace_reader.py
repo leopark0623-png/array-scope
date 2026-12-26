@@ -40,7 +40,14 @@ def pack(fields,last):
     return (((int(last)*256+d)*32+n)*8192+k)*32+m
 
 
-def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None, sink_bits=None, keep_head=False, keep_slots=False):
+def validate_service(service):
+    if (type(service) is not tuple or len(service) != 2 or
+            any(type(m) is not str or len(m)>32 or '1' not in m or set(m)-set('01')
+                for m in service)):
+        raise ValueError('invalid service masks')
+
+
+def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None, sink_bits=None, keep_head=False, keep_slots=False, service=None, samples=None):
     """Use sequence numbers and issue epochs instead of a physical slot array."""
     if not isinstance(trace,list):
         raise ValueError('expected a trace')
@@ -62,6 +69,18 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
             or case.mode != 'reserve' or not isinstance(case, RingCase) or case.policy != 'commit')):
         raise ValueError('invalid slot retention')
     per_word = 32 // (sink_bits or 32)
+    req = ret = '1'
+    if service is not None:
+        validate_service(service)
+        req, ret = service
+        if not isinstance(samples, list) or len(samples) != len(trace):
+            raise ValueError('invalid service trace')
+    elif samples is not None:
+        raise ValueError('unexpected service trace')
+    # Reserve the next unused service date at issue. Unlike the C++ port,
+    # this reference never scans tag ages to select the FIFO head.
+    bookings = {}
+    cursor = 0
     transfers = 0
     waits = 0
     ids = set(range(reader_tags))
@@ -110,7 +129,7 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
         reply = tag = -1
         stale = overflow = False
         physical,observed,alias = -1,0,False
-        if due:
+        if due and ret[t % len(ret)] == '1':
             _,tag = min(due)
             _,owner,reply = inflight.pop(tag)
             stale = owner!=epoch
@@ -159,9 +178,20 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
                 waits += 1
             elif available:
                 launch,port = first,free[0]
-                inflight[port] = (t+(retry if first in attempted else latency),epoch,first)
+                grant = max(t, cursor)
+                grant += (req*2).index('1', grant % len(req)) - grant % len(req)
+                bookings[grant] = (port, first)
+                cursor = grant+1
+                inflight[port] = (grant+(retry if first in attempted else latency),epoch,first)
                 attempted.add(first)
                 issued.add(first)
+        if service is not None:
+            head = bookings[min(bookings)] if bookings else (-1, -1)
+            sample = [*head, int(t in bookings), len(bookings), len(due)]
+            actual = samples[t]
+            if actual != sample or any(type(v) is not int for v in actual):
+                raise ValueError(f'clock {t} expected service {sample} got {actual}')
+        bookings.pop(t, None)
         expected = [int(reset),launch,port,reply,tag,int(stale),offer,value,sent,
                     len(complete),len(issued),int(overflow)]
         if ring:

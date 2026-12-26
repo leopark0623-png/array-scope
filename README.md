@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## What happens when a memory grant moves by one clock?
+
+A single shift in request timing turns a 14-clock saving into a 14-clock loss at the same bandwidth. [Explore all 120 comparisons](port-phase.html), [view the phase map](examples/port_phase.svg) or [follow the cancelled read](docs/PORT_PHASE.md). The matrix is ready at clock count 132 in both highlighted pairs.
+
 ## Does saving a reply always save time?
 
 Keeping an out-of-order reply through reset cuts one trace from 306 to 252 clocks at the same two-slot capacity. Another trace takes 14 extra clocks with one fewer read. The matrix is ready after 132 clocks in all four runs. [Compare the timelines](examples/keep_slots.svg), [step through the cancellations](trace-reader.html#keep-slots) or [run the bounded checks](docs/KEEP_SLOTS.md).

@@ -545,6 +545,12 @@ build/slot-prefix: tests/slot_prefix.cpp src/trace_port.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
+.PHONY: port-phase-check
+port-phase-check: build/coupled build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_port_phase.py
+	$(PYTHON) -B examples/port_phase.py
+	node tests/port_phase.cjs
+
 .PHONY: keep-slots-check
 keep-slots-check: build/coupled build/split-k build/slot-prefix
 	./build/slot-prefix
@@ -630,7 +636,7 @@ spill-arrivals-check: build/coupled build/split-k
 	$(PYTHON) -B examples/spill_arrivals.py
 	node tests/spill_arrivals.cjs
 
-check: test keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+check: test port-phase-check keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

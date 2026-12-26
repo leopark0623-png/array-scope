@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shared port timing · ArrayScope</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#163347;font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1060px;margin:auto;padding:30px 18px}header,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a{color:#00675e}header{font-size:14px;font-weight:650}h1{font-size:clamp(31px,5vw,50px);line-height:1.08;letter-spacing:-.04em;margin:32px 0 12px}h2{font-size:21px;margin:0 0 10px}p{max-width:78ch;margin:10px 0 16px}
+section{border:1px solid #ccd9df;background:white;border-radius:14px;margin:18px 0;padding:clamp(10px,3vw,24px)}
+select,button{font:inherit;font-weight:600;color:inherit;border-radius:6px;border:1px solid #91a6b2;background:white;cursor:pointer;padding:7px}
+button:hover{box-shadow:inset 0 0 0 2px #296785}button[aria-pressed=true]{box-shadow:inset 0 0 0 3px #132e42}
+:focus-visible{outline:3px solid #aa5c00;outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:right}
+td,th{padding:7px;border-bottom:1px solid #e4ebef}th{font-weight:600}th:first-child{text-align:left}
+#matrix{min-width:460px;text-align:center}#matrix td,#matrix th{border:none;padding:4px}
+#matrix button{border:none;width:100%;min-width:37px;background:#eaf0f4;color:#465e70}
+#matrix .fast{background:#9bdfcc;color:#064d42}#matrix .slow{background:#ffd3b6;color:#7b3015}
+.scroll{overflow:auto;padding:3px}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:22px}
+small{display:block;color:#456174;font-size:14px;margin:10px 0}caption{text-align:left;font-size:17px;font-weight:bold;margin-bottom:8px}
+tr.cancel{color:#853519;background:#fff5ee}tr.cross{box-shadow:inset 3px 0 #a23e16;font-weight:700}
+#result{font-size:19px;color:#075f58;font-weight:650}noscript{color:#853519}
+</style>
+</head>
+<body>
+<main>
+<header><a href="trace-reader.html#keep-slots">← ArrayScope · Reply retention</a><a href="docs/PORT_PHASE.md">Experiment notes</a></header>
+<h1>One clock changes the winner</h1>
+<p>Two trace readers share the same service schedule. One protects only the next word during reset. The other saves both completed replies. Try request phases 0 and 1 with return phase 0. Both have the same bandwidth.</p>
+<noscript>Enable JavaScript to explore the captures or <a href="examples/port_phase.svg">view the static comparison</a>.</noscript>
+<section>
+<div class="controls"><h2>Finish difference in clocks</h2>
+<label>First read / retry <select id="timing"><option>12 / 103</option><option>12 / 12</option><option>103 / 103</option></select></label>
+<button id="flip">Compare phases 0 and 1</button></div>
+<p>Pick a cell. Columns set the request phase within eight clocks. Rows set the return phase within five. Negative values favour keeping both replies.</p>
+<div class="scroll" tabindex="0"><table id="matrix" aria-label="Finish with both slots minus head only"></table></div>
+<small id="totals"></small>
+</section>
+<section>
+<h2 id="selection"></h2>
+<p id="result" aria-live="polite"></p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Policy</th><th>Reads</th><th>Request wait</th><th>In service</th><th>Return wait</th><th>Matrix</th><th>Finish</th></tr></thead><tbody id="stats"></tbody></table></div>
+<small>Wait and service columns sum time across physical IDs. Intervals overlap. Matrix and finish count elapsed clocks.</small>
+<p id="why"></p>
+</section>
+<section>
+<h2>Follow the request IDs</h2>
+<p id="resets"></p>
+<div class="pair" id="ledger"></div>
+<small>Each row shows the word, physical ID, issue edge, grant, first eligible reply edge and actual return. Cancelled reads still consume both ports. A bold row crosses a reset before grant or on the grant edge.</small>
+</section>
+<p>Deterministic C++ simulation of a four-job matrix workload. The page reads local snapshots. Hardware timing and synthesis are outside this experiment.</p>
+</main>
+<script src="examples/port_phase-data.js"></script>
+<script src="examples/port_phase-view.js"></script>
+</body></html>

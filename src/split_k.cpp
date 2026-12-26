@@ -287,6 +287,13 @@ int main(int argc, char** argv) try {
     if (last=="--observe-reset") observe=Posted::Probe::reset;
     if (observe!=Posted::Probe::off) --argc;
 #ifdef ARRAYSCOPE_COUPLED
+    std::string req_mask,ret_mask;
+    if (argc>=4 && std::string(argv[argc-3])=="--service") {
+        req_mask=argv[argc-2];
+        ret_mask=argv[argc-1];
+        if (req_mask.empty() || ret_mask.empty()) throw std::invalid_argument("empty service mask");
+        argc-=3;
+    }
     const bool keep_slots=argc>=2 && std::string(argv[argc-1])=="--keep-slots";
     if (keep_slots) --argc;
     const bool keep_head=argc>=2 && std::string(argv[argc-1])=="--keep-head";
@@ -432,7 +439,7 @@ int main(int argc, char** argv) try {
     const auto trace_ready=mask();
     const auto trace_resets=reset_schedule();
     trace_port::Coupled capture(capacity,stage,first_latency,retry_latency,trace_ready,trace_resets,reader_tags,recovery,
-                                 guard_until,allow_edge,sink_bits,keep_head,keep_slots);
+                                 guard_until,allow_edge,sink_bits,keep_head,keep_slots,req_mask,ret_mask);
 #endif
     int m=number(1,16), k=number(1,4096), n=number(1,16);
     int d=number(1,std::min(k,128));

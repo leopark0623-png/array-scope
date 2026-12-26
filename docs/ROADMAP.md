@@ -574,7 +574,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Both-slot retention](KEEP_SLOTS.md) keeps registered replies, repairs a missing head and preserves byte order. Reproduce the 54-clock saving and the 14-clock loss with the same capacity within each pair. Keep the 104/105 collision test and the eight-edge bounded check. The cost of the extra tag check in hardware remains unknown.
 
-Next, prioritize external HDL comparison of enables and post-edge state. In software, check whether the six-reset loss survives more realistic memory service. Separate the effect of a fixed retry surcharge from contention on a shared request port. Use identical service opportunities across policies and check the request and return queues against an independent event ledger.
+## Shared request and return slots
+
+[Port timing](PORT_PHASE.md) separates request waiting, memory delay and return waiting. Keep the grant at 217 after reset 215 as a test for a stalled request. Preserve both equal-delay controls and the two 196-clock runs with different bottlenecks.
+
+Next, prioritize external HDL comparison of enables and post-edge state. In software, replace the implicit competing traffic with a finite second requester that holds valid until grant. Compare fixed slots with work-conserving round robin at equal capacity. Check fairness under sink stalls, reset ownership and bounded progress for both clients. Keep matrix publication separate from joint completion.
 
 ## Next experiment — hardware comparison and capture quality
 

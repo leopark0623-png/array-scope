@@ -51,7 +51,7 @@ def dimensions(jobs, depth, replace):
         yield m,k,n,d
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, observe=False, capture=None, return_buffer=None, capture_errors=False, reserve=None, dedicated=False, reply_burst=None, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None, sink_bits=None, keep_head=False, keep_slots=False):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, observe=False, capture=None, return_buffer=None, capture_errors=False, reserve=None, dedicated=False, reply_burst=None, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None, sink_bits=None, keep_head=False, keep_slots=False, service=None):
     shape = (len(a), len(b), len(b[0]))
     edges = schedule(reset)
     clocks = ','.join(map(str,edges)) or '-1'
@@ -125,6 +125,12 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         raise ValueError('keep_slots requires keep_head')
     if keep_slots:
         args.append('--keep-slots')
+    if service is not None:
+        from verify.trace_reader import validate_service
+        validate_service(service)
+        if capture is None:
+            raise ValueError('service requires coupled capture')
+        args.extend(['--service', *service])
     if observe=='data':
         args.append("--observe-data")
     elif observe=='reset':

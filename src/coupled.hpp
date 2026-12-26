@@ -7,6 +7,8 @@ namespace trace_port {
 // Reader clocks, including cancelled returns, continue during the hold.
 class Coupled {
     Reader reader;
+    const bool record_service;
+    std::vector<std::array<int,5>> service;
     const bool elastic,report_waits,keep_head,keep_slots;
     const int delay,retry,bits;
     int offset=0;
@@ -31,6 +33,7 @@ class Coupled {
         const bool final_part=!bits || offset+bits==32;
         auto row=reader.step(t,reset,accept && final_part,
                              pending ? pending : offer,delay,retry,keep_head);
+        if (record_service) service.push_back(reader.service());
         if (bits) {
             const bool valid=row[6]>=0;
             const Word part=(Word(row[7])>>offset) & (UINT32_MAX>>(32-bits));
@@ -51,10 +54,14 @@ class Coupled {
     }
 public:
     Coupled(int words,bool stage,int first,int again,const std::string& mask,
-            const std::vector<int>& reset_edges,int ids=2,const std::string& guard="eager",int until=-1,int allow=-1,int width=0,bool keep=false,bool retain=false)
-        : reader(words,2,"commit","reserve",ids,guard,until,allow,retain),elastic(stage),
+            const std::vector<int>& reset_edges,int ids=2,const std::string& guard="eager",int until=-1,int allow=-1,int width=0,bool keep=false,bool retain=false,
+            const std::string& req="",const std::string& ret="")
+        : reader(words,2,"commit","reserve",ids,guard,until,allow,retain,
+                 req.empty() ? "1" : req,ret.empty() ? "1" : ret),
+          record_service(!req.empty()),elastic(stage),
           report_waits(guard!="eager"),keep_head(keep),keep_slots(retain),delay(first),
           retry(again),bits(width),ready(mask),resets(reset_edges) {
+        if (req.empty()!=ret.empty()) throw std::invalid_argument("need two service masks");
         if (retain && !keep) throw std::invalid_argument("--keep-slots requires --keep-head");
         if (keep && !bits) throw std::invalid_argument("--keep-head requires --sink-bits");
         if (bits && bits!=8 && bits!=16 && bits!=32)
@@ -87,6 +94,18 @@ public:
             std::cout << e.local << ',' << e.advance << ',' << e.offered << ',' << e.held << ']';
         }
         std::cout << ']';
+        if (record_service) {
+            std::cout << ",\"service\":[";
+            bool sep=false;
+            for (const auto& row:service) {
+                if (sep) std::cout << ',';
+                sep=true;
+                std::cout << '[' << row[0];
+                for (int i=1;i<5;++i) std::cout << ',' << row[i];
+                std::cout << ']';
+            }
+            std::cout << ']';
+        }
         if (keep_slots) std::cout << ",\"keep_slots\":true";
         if (keep_head) std::cout << ",\"keep_head\":true";
         if (bits) {

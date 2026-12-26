@@ -11,7 +11,7 @@ def calendar(local, cfg):
     if (cfg.sink_bits is not None and (type(cfg.sink_bits) is not int
             or cfg.sink_bits not in (8,16,32))):
         raise ValueError('invalid sink width')
-    if (cfg.resets or type(cfg.words) is not int or cfg.words not in (1,2)
+    if (cfg.resets or cfg.service is not None or type(cfg.words) is not int or cfg.words not in (1,2)
             or type(cfg.stage) is not int or cfg.stage not in (0,1)
             or type(cfg.first) is not int or not 1<=cfg.first<=256
             or type(cfg.reader_tags) is not int or not 2<=cfg.reader_tags<=4
@@ -80,7 +80,7 @@ def account(job,cfg):
                 'response reservation')
     require(not active and len(accepted)==len(appended)==len(delivered)==len(local),
             'unfinished trace')
-    if not cfg.resets:
+    if not cfg.resets and cfg.service is None:
         require(list(zip(accepted,appended,delivered))==calendar(local,cfg),'calendar mismatch')
         require([i[0] for i in issues]==appended,'late issue')
     publish = job['publication_clocks']

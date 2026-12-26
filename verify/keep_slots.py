@@ -12,6 +12,9 @@ def audit(job, cfg):
     # After the last reset, budget one full delay for old IDs to drain,
     # one for the head, arbitration on both and one period per transfer.
     limit = 2*(max(cfg.first, cfg.retry)+cfg.reader_tags+1) + 32//cfg.sink_bits*len(cfg.ready)
+    if cfg.service is not None:
+        # Each physical ID can block one opportunity at each port.
+        limit += 2*cfg.reader_tags*sum(map(len, cfg.service))
     for t, (r, b) in enumerate(zip(job['coupled'], job['beats'], strict=True)):
         def check(condition, message):
             if not condition:
