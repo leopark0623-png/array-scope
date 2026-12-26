@@ -578,7 +578,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Port timing](PORT_PHASE.md) separates request waiting, memory delay and return waiting. Keep the grant at 217 after reset 215 as a test for a stalled request. Preserve both equal-delay controls and the two 196-clock runs with different bottlenecks.
 
-Next, prioritize external HDL comparison of enables and post-edge state. In software, replace the implicit competing traffic with a finite second requester that holds valid until grant. Compare fixed slots with work-conserving round robin at equal capacity. Check fairness under sink stalls, reset ownership and bounded progress for both clients. Keep matrix publication separate from joint completion.
+## Two active memory clients
+
+[Two readers](TWO_CLIENTS.md) compete for both grants and returns. Preserve the 214/215 intervention, the 28-read control and the single-ring case where publication becomes the last event. Check client fairness on open opportunities, independent of the final time.
+
+Next, prioritize external HDL comparison of enables and post-edge state. For software, test a peer with a bounded number of outstanding reads and backpressure on its sink. Separate arbiter fairness from per-request starvation and check order, credits and progress during cancellation. Retain the one-outstanding case as the compatibility reference.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -24,6 +24,7 @@ class Capture:
     keep_head: bool = False
     keep_slots: bool = False
     service: tuple | None = None
+    peer: tuple | None = None
 
     def prefix(self):
         edges = ','.join(map(str,schedule(self.resets))) or '-1'
@@ -68,10 +69,16 @@ def verify(job,baseline,cfg,*,installs=None):
     case = RingCase(tuple(records),capacity=cfg.words,ready=cfg.ready,resets=cfg.resets)
     if ('service' in job) != (cfg.service is not None):
         raise ValueError('missing or unexpected service samples')
+    windows, peer_end = None, 0
+    if cfg.peer is not None:
+        from verify.two_clients import replay
+        windows, peer_end = replay(job, cfg)
+    elif 'peer' in job:
+        raise ValueError('unexpected peer')
     waits = check(case,[r[:18] for r in trace],allow_idle=True,reader_tags=cfg.reader_tags,
                   recovery=cfg.recovery,guard_until=cfg.guard_until,allow_edge=cfg.allow_edge,
                   sink_bits=cfg.sink_bits,keep_head=cfg.keep_head,keep_slots=cfg.keep_slots,
-                  service=cfg.service,samples=job.get('service'))
+                  service=cfg.service,samples=job.get('service'),windows=windows)
     if ('keep_slots' in job) != cfg.keep_slots or job.get('keep_slots', True) is not True:
         raise ValueError('incorrect slot retention contract')
     if ('keep_head' in job) != cfg.keep_head or job.get('keep_head', True) is not True:
@@ -104,7 +111,7 @@ def verify(job,baseline,cfg,*,installs=None):
         reassemble(job,cfg,accepted)
     elif 'beats' in job or 'sink_bits' in job:
         raise ValueError('unexpected beat trace')
-    if len(trace)!=max(publish,last) or local!=baseline['cycles']:
+    if len(trace)!=max(publish,last,peer_end) or local!=baseline['cycles']:
         raise ValueError('incorrect joint completion')
 
 
@@ -112,6 +119,6 @@ def measure(args,opts,baseline,cfg,binary=BINARY):
     job = run(*args,**opts,observe='data',binary=binary,capture=cfg.prefix(),
               reader_tags=cfg.reader_tags,recovery=cfg.recovery,guard_until=cfg.guard_until,
               allow_edge=cfg.allow_edge,sink_bits=cfg.sink_bits,keep_head=cfg.keep_head,
-              keep_slots=cfg.keep_slots,service=cfg.service)
+              keep_slots=cfg.keep_slots,service=cfg.service,peer=cfg.peer)
     verify(job,baseline,cfg)
     return job

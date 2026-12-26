@@ -1,4 +1,5 @@
 #pragma once
+#include "two_clients.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -30,6 +31,7 @@ class Reader {
     // Cancelled reads still own a physical ID until their reply arrives.
     // Extra IDs do not increase the live response reservation limit.
     std::vector<Request> tags;
+    TwoClients ports;
     const std::string requests,returns;
     std::array<int,5> sample{};
     // Queued requests occupy their original tags. An issue may bypass an
@@ -42,7 +44,7 @@ class Reader {
             ++queued;
             if (front<0 || r.issued<tags[front].issued) front=j;
         }
-        bool fire=front>=0 && requests[t%requests.size()]=='1';
+        bool fire=ports.launch(t,requests[t%requests.size()]=='1',front>=0);
         sample={front,front<0 ? -1 : tags[front].seq,int(fire),queued,waiting};
         if (fire) tags[front].due=t+tags[front].latency;
     }
@@ -54,9 +56,9 @@ class Reader {
 public:
     Reader(int words,int responses,const std::string& release,const std::string& admission,
            int ids=2,const std::string& guard="eager",int until=-1,int allow=-1,bool retain=false,
-           const std::string& req="1",const std::string& ret="1")
+           const std::string& req="1",const std::string& ret="1",const PeerConfig& peer={})
         : capacity(words),depth(responses),policy(release),mode(admission),recovery(guard),
-          guard_until(until),allow_edge(allow),keep_slots(retain),tags(ids),requests(req),returns(ret),
+          guard_until(until),allow_edge(allow),keep_slots(retain),tags(ids),ports(peer),requests(req),returns(ret),
           slots(depth),cells(capacity) {
         for (const auto* m:{&requests,&returns})
             if (m->size()>32 || m->find('1')==m->npos || m->find_first_not_of("01")!=m->npos)
@@ -68,6 +70,7 @@ public:
     }
 
     const std::array<int,5>& service() const { return sample; }
+    const std::array<int,4>& peer_sample() const { return ports.sample(); }
     int recovery_waits() const { return waits; }
 
     int appended() const { return written; }
@@ -79,7 +82,7 @@ public:
         return next;
     }
     bool drained() const {
-        return written==sent && idle_tags();
+        return written==sent && idle_tags() && ports.done();
     }
 
     // A nonzero word offers one record. The caller retains it until append.
@@ -95,7 +98,7 @@ public:
                 if (reply<0 || tags[j].due<tags[reply].due) reply=j;
             }
         }
-        if (returns[t%returns.size()]!='1') reply=-1;
+        if (!ports.retire(t,returns[t%returns.size()]=='1',reply>=0)) reply=-1;
         const bool idle=idle_tags();
         // Sample the old counters before decrementing. A reset on an
         // already cancelled request consumes time and never renews it.

@@ -239,7 +239,7 @@ build/receiver: src/receiver.cpp src/tagged_fetch.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-build/coupled: src/coupled.hpp src/trace_port.hpp src/split_k.cpp src/tagged_fetch.hpp src/posted.hpp src/spill_port.hpp src/panel_queue.hpp src/model.hpp src/residue22.hpp
+build/coupled: src/coupled.hpp src/trace_port.hpp src/two_clients.hpp src/split_k.cpp src/tagged_fetch.hpp src/posted.hpp src/spill_port.hpp src/panel_queue.hpp src/model.hpp src/residue22.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_RESIDUE22 -DARRAYSCOPE_COUPLED src/split_k.cpp -o $@
 
@@ -519,7 +519,7 @@ capture-check: build/capture build/split-k
 	$(PYTHON) -B examples/capture_fifo.py
 	node tests/capture.cjs
 
-build/trace-reader: src/trace_reader.cpp src/trace_port.hpp
+build/trace-reader: src/trace_reader.cpp src/trace_port.hpp src/two_clients.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
@@ -541,9 +541,15 @@ coupled-check: build/coupled build/split-k
 	$(PYTHON) -B examples/coupled.py
 	node tests/coupled.cjs
 
-build/slot-prefix: tests/slot_prefix.cpp src/trace_port.hpp
+build/slot-prefix: tests/slot_prefix.cpp src/trace_port.hpp src/two_clients.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
+
+.PHONY: two-clients-check
+two-clients-check: build/coupled build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_two_clients.py
+	$(PYTHON) -B examples/two_clients.py
+	node tests/two_clients.cjs
 
 .PHONY: port-phase-check
 port-phase-check: build/coupled build/split-k
@@ -636,7 +642,7 @@ spill-arrivals-check: build/coupled build/split-k
 	$(PYTHON) -B examples/spill_arrivals.py
 	node tests/spill_arrivals.cjs
 
-check: test port-phase-check keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+check: test two-clients-check port-phase-check keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

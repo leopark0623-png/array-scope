@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who gets the next slot? · ArrayScope</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#153346;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:960px;margin:auto;padding:26px 16px}nav,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+a{color:#00685e}nav{font-size:14px;font-weight:650}h1{font-size:clamp(30px,5vw,46px);line-height:1.12;letter-spacing:-.04em;margin:32px 0 12px}
+h2{font-size:21px;margin:0 0 10px}p{max-width:78ch;margin:10px 0 16px}
+section{background:white;border:1px solid #cedadf;border-radius:14px;padding:clamp(12px,3vw,22px);margin:16px 0}
+select,button{border:1px solid #90a7b4;background:white;border-radius:7px;cursor:pointer;padding:8px;color:inherit;font:600 15px system-ui;max-width:100%}
+button{color:white;background:#00645c}button:disabled{background:#60717b;cursor:default}
+:focus-visible{outline:3px solid #c25619;outline-offset:2px}input{width:100%;accent-color:#00675c}
+svg{display:block;width:100%;height:auto;min-width:650px}label,output{font-weight:650}
+.scroll{overflow:auto;margin:14px 0}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:left}
+td,th{border-bottom:1px solid #dae4e8;padding:9px}thead{background:#eef4f6}
+small{color:#405b6e;font-size:14px}#story{border-left:4px solid #027468;padding-left:14px}
+</style>
+</head>
+<body><main>
+<nav><a href="port-phase.html">← ArrayScope · Memory ports</a><a href="docs/TWO_CLIENTS.md">Experiment notes</a></nav>
+<h1>Who gets the next slot?</h1>
+<p>Two clients compete for a memory port. The trace reader logs matrix jobs. A second reader requests 12 words, one at a time. Fixed slots alternate even when one client is idle. Round robin grants unused slots to the waiting client.</p>
+<noscript><a href="examples/two_clients.svg">View the comparison without scripts</a></noscript>
+<section>
+<div class="controls">
+<label>Scenario <select id="scenario">
+<option value="reset">Last reset at 215</option>
+<option value="earlier">Last reset at 214</option>
+<option value="clean">No reader resets</option>
+<option value="pressure">Single ring word</option>
+</select></label>
+<button id="swap">Move reset to 214</button>
+</div>
+<div id="chart" class="scroll" tabindex="0" aria-label="Completion and sweep comparison"></div>
+<p id="story" aria-live="polite"></p>
+<small>The bars show one run with request slots every four clocks and returns every three, both starting at zero. The sweep varies both phases and the second reader's start edge. Each comparison uses identical capacity.</small>
+</section>
+<section>
+<h2>Step through both schedules</h2>
+<div class="controls"><button id="back">Previous event</button>
+<label for="clock">Edge <output id="edge" for="clock"></output></label><button id="next">Next event</button></div>
+<input id="clock" type="range" min="0" value="215">
+<div class="scroll" tabindex="0"><table>
+<thead><tr><th>Policy</th><th>Trace issue</th><th>Request grant</th><th>Return grant</th><th>Sink delivery</th></tr></thead>
+<tbody id="events"></tbody></table></div>
+<small>All IDs here are zero-based word numbers. Issue queues the read. Grant starts memory service. A cancelled read must still return. The sink accepts only live words in order.</small>
+</section>
+<p>Local replay of synthetic C++ captures. The peer models read timing only. See the <a href="docs/TWO_CLIENTS.md">protocol, limits and tests</a>.</p>
+</main>
+<script src="examples/two_clients-data.js"></script>
+<script src="examples/two_clients-view.js"></script>
+</body></html>

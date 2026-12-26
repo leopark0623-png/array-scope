@@ -287,6 +287,16 @@ int main(int argc, char** argv) try {
     if (last=="--observe-reset") observe=Posted::Probe::reset;
     if (observe!=Posted::Probe::off) --argc;
 #ifdef ARRAYSCOPE_COUPLED
+    trace_port::PeerConfig peer;
+    if (argc>=7 && std::string(argv[argc-6])=="--peer") {
+        auto natural=[](const std::string& token,int limit) {
+            return token=="0" ? 0 : QueueConfig::positive(token,limit);
+        };
+        peer={argv[argc-5],QueueConfig::positive(argv[argc-4],128),
+              natural(argv[argc-3],512),QueueConfig::positive(argv[argc-2],256),
+              natural(argv[argc-1],128)};
+        argc-=6;
+    }
     std::string req_mask,ret_mask;
     if (argc>=4 && std::string(argv[argc-3])=="--service") {
         req_mask=argv[argc-2];
@@ -439,7 +449,7 @@ int main(int argc, char** argv) try {
     const auto trace_ready=mask();
     const auto trace_resets=reset_schedule();
     trace_port::Coupled capture(capacity,stage,first_latency,retry_latency,trace_ready,trace_resets,reader_tags,recovery,
-                                 guard_until,allow_edge,sink_bits,keep_head,keep_slots,req_mask,ret_mask);
+                                 guard_until,allow_edge,sink_bits,keep_head,keep_slots,req_mask,ret_mask,peer);
 #endif
     int m=number(1,16), k=number(1,4096), n=number(1,16);
     int d=number(1,std::min(k,128));

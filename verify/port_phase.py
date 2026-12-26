@@ -3,6 +3,9 @@
 
 def transactions(job, cfg):
     req, ret = cfg.service
+    if cfg.peer is not None:
+        from verify.two_clients import replay
+        (req, ret), _ = replay(job, cfg)
     opened, queued, due, seen = {}, [], {}, set()
     rows = []
     occupancy = [0, 0, 0]

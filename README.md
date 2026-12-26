@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can a faster reader make the system finish later?
+
+Try the [two-client replay](two-clients.html) from the extracted ZIP. Step back from reset at 215, then move the reset to 214. A 42-clock loss disappears. [See the experiment and verification](docs/TWO_CLIENTS.md) or run `make two-clients-check`.
+
+![The peer finishes 42 clocks earlier with round robin while the trace finishes 42 clocks later](examples/two_clients.svg)
+
 ## What happens when a memory grant moves by one clock?
 
 A single shift in request timing turns a 14-clock saving into a 14-clock loss at the same bandwidth. [Explore all 120 comparisons](port-phase.html), [view the phase map](examples/port_phase.svg) or [follow the cancelled read](docs/PORT_PHASE.md). The matrix is ready at clock count 132 in both highlighted pairs.

@@ -47,7 +47,7 @@ def validate_service(service):
         raise ValueError('invalid service masks')
 
 
-def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None, sink_bits=None, keep_head=False, keep_slots=False, service=None, samples=None):
+def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None, sink_bits=None, keep_head=False, keep_slots=False, service=None, samples=None, windows=None):
     """Use sequence numbers and issue epochs instead of a physical slot array."""
     if not isinstance(trace,list):
         raise ValueError('expected a trace')
@@ -77,6 +77,10 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
             raise ValueError('invalid service trace')
     elif samples is not None:
         raise ValueError('unexpected service trace')
+    if windows is not None:
+        req, ret = windows
+        if service is None or len(req)!=len(trace) or len(ret)!=len(trace):
+            raise ValueError('invalid arbitration windows')
     # Reserve the next unused service date at issue. Unlike the C++ port,
     # this reference never scans tag ages to select the FIFO head.
     bookings = {}
@@ -179,7 +183,10 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", gua
             elif available:
                 launch,port = first,free[0]
                 grant = max(t, cursor)
-                grant += (req*2).index('1', grant % len(req)) - grant % len(req)
+                if windows is None:
+                    grant += (req*2).index('1', grant % len(req)) - grant % len(req)
+                else:
+                    grant = req.index('1', grant)
                 bookings[grant] = (port, first)
                 cursor = grant+1
                 inflight[port] = (grant+(retry if first in attempted else latency),epoch,first)

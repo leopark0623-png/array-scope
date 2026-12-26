@@ -14,7 +14,9 @@ def audit(job, cfg):
     limit = 2*(max(cfg.first, cfg.retry)+cfg.reader_tags+1) + 32//cfg.sink_bits*len(cfg.ready)
     if cfg.service is not None:
         # Each physical ID can block one opportunity at each port.
-        limit += 2*cfg.reader_tags*sum(map(len, cfg.service))
+        # With a second client, at most one open slot in two is lost.
+        turns = 2 if cfg.peer is not None else 1
+        limit += 2*turns*cfg.reader_tags*sum(map(len, cfg.service))
     for t, (r, b) in enumerate(zip(job['coupled'], job['beats'], strict=True)):
         def check(condition, message):
             if not condition:
