@@ -520,7 +520,11 @@ The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin 
 
 [Independent returns](SPILL_ARRIVALS.md) let pending partial-sum traffic reach the controller while trace backpressure stops the array. In 450 paired simulations, 337 responses arrived on held clocks. A three-entry limit failed in 64 settings. The controller keeps each of four request reservations through retirement, bounding the backlog at four.
 
-Next, prioritize external HDL comparison of enables and post-edge state. For smaller buffers, reserve response space at issue. Compare this policy against limiting all outstanding requests. Check forward progress under resets and intermittent grants, then measure publication time against storage capacity.
+## Admission with limited response storage
+
+[Spill credits](SPILL_CREDITS.md) bound outstanding requests across resets. The three-slot overflow now completes in 178 clocks with recycling. In the staged reset example, changing delay assignment reverses the ranking of strict admission and recycling. Keep both assignments as controls.
+
+Next, prioritize external HDL comparison of enables and post-edge state. For the software model, separate write acknowledgements from read data. Test whether a completion bitmap for writes and a small read buffer can preserve ordering across reset. Compare equal payload budgets, account for metadata and check for head-of-line blocking.
 
 ## Next experiment — hardware comparison and capture quality
 

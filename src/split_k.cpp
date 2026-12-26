@@ -288,10 +288,16 @@ int main(int argc, char** argv) try {
     if (observe!=Posted::Probe::off) --argc;
 #ifdef ARRAYSCOPE_COUPLED
     int returns=-1;
+    std::string reservation;
     if (argc>=3 && std::string(argv[argc-2])=="--return-buffer") {
         const std::string value=argv[argc-1];
         returns=value=="0" ? 0 : QueueConfig::positive(value,32);
         argc-=2;
+        if (argc>=3 && std::string(argv[argc-2])=="--reserve") {
+            reservation=argv[argc-1];
+            if (reservation.empty()) throw std::invalid_argument("empty reservation policy");
+            argc-=2;
+        }
     }
 #endif
     TaggedFetch bank;
@@ -398,7 +404,7 @@ int main(int argc, char** argv) try {
         clk.port.posted=std::move(buffer);
     }
 #ifdef ARRAYSCOPE_COUPLED
-    if (returns>=0) clk.port.posted.independent(returns);
+    if (returns>=0) clk.port.posted.independent(returns,reservation);
 #endif
     clk.port.posted.capture(clk.trace,observe);
     if (delayed) clk.port.configure(argv[options+1],argv[options+2],argv[options+3]);

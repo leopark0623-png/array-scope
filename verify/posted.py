@@ -47,7 +47,8 @@ def spill_delay(delays, serial, generation, op, rank=None):
 
 
 class Calendar:
-    def __init__(self, config, reset, trace, arbitration=None, enabled=None):
+    def __init__(self, config, reset, trace, arbitration=None, enabled=None, credits=None):
+        self.credits = credits
         self.enabled = enabled
         self.policy, self.slots, self.latencies, mask = config
         self.phase = [(mask+mask).index('1', i)-i for i in range(len(mask))]
@@ -154,6 +155,15 @@ class Calendar:
         self.before(now)
         if len(self.due) >= self.slots:
             return 1
+        if self.credits:
+            depth,policy = self.credits
+            # A full credit ledger can release one entry on the current
+            # grant. Keep the pre-edge address and physical slot fences.
+            if len(self.due)>=depth:
+                first = max(self.lane,self.due[0][0],now)
+                grant = first+self.phase[first % len(self.phase)]
+                if policy=='strict' or grant>now or now in self.blocked:
+                    return 4
         if self.policy == 'global':
             conflict = self.stores and (op == 'R' or self.cancelled(min(self.stores.values()),now))
             return 3 if conflict else 0

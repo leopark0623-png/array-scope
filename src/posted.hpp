@@ -82,8 +82,20 @@ private:
         });
     }
 
-    int hazard(char op, int pos) const {
+    bool reserve_reply=false, recycle=false;
+
+    int hazard(char op, int pos, int local) const {
         if (int(pending.size())==cfg.slots) return 1;
+        // An issue attempt is outside panel and installation windows. No
+        // younger request can consume a credit while this offer is stalled.
+        // Reset aborts the offer before it can use a predicted retirement.
+        if (reserve_reply && int(pending.size())>=limit) {
+            if (!recycle || reserved==local || cfg.ready[local%cfg.ready.size()]!='1')
+                return 4;
+            if (std::none_of(pending.begin(),pending.end(),[&](const Entry& e) {
+                    return e.due<=local+paused;
+                })) return 4;
+        }
         for (const auto& e:pending) {
             if (!e.store) continue;
             if (by_address) {
@@ -94,7 +106,14 @@ private:
     }
 
 public:
-    void independent(int capacity) { limit=capacity; }
+    void independent(int capacity, const std::string& policy) {
+        limit=capacity;
+        if (policy.empty()) return;
+        if (limit<1 || (policy!="strict" && policy!="recycle"))
+            throw std::invalid_argument("expected --reserve strict|recycle and a positive return buffer");
+        reserve_reply=true;
+        recycle=policy=="recycle";
+    }
 
     void sample_ingress() {
         if (limit<0) return;
@@ -253,7 +272,7 @@ public:
                 return;
             }
         }
-        while (int reason=hazard(op,pos)) {
+        while (int reason=hazard(op,pos,clk.cycle)) {
             clk.check_reset();
             clk.log('H',base,pos,4*lanes,false,reason,int(pending.size()));
             ++clk.waits;
@@ -271,6 +290,8 @@ public:
         // A concurrent completion has already been applied by clk.issue.
         if (resident && ((store && resident->pos==pos) || int(pending.size())+1==cfg.slots))
             resident.reset();
+        if (reserve_reply && int(pending.size())>=limit)
+            throw std::logic_error("no reserved reply slot");
         pending.push_back(entry);
         if (int(pending.size())+int(resident.has_value())>cfg.slots)
             throw std::logic_error("spill storage exceeded");

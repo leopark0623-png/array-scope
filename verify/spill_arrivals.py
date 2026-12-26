@@ -6,14 +6,18 @@ from verify.posted import spill_delay
 from verify.split_k import expected,run
 
 
-def check(job,args,opts,cfg,capacity):
+def check(job,args,opts,cfg,capacity,reserve=None):
     # The coupled checker below independently constrains every enable from
     # installation offers, buffer capacity and the trace-reader ledger.
     trace = job['coupled']
     require(all(isinstance(r,list) and len(r)==22 for r in trace),'invalid trace')
     enabled = [t for t,r in enumerate(trace) if r[19]]
     require(len(enabled)==job['cycles'] and enabled,'missing producer edges')
-    ref = expected(*args,**opts,enabled=enabled)
+    credits = None
+    if reserve is not None:
+        require(reserve in ('strict','recycle') and 1<=capacity<=32,'bad reservation')
+        credits = (capacity,reserve)
+    ref = expected(*args,**opts,enabled=enabled,credits=credits)
     plan = make_plan(args,opts)
     installs = []
     deadlines = []
@@ -36,6 +40,8 @@ def check(job,args,opts,cfg,capacity):
             rank += 1
     require(len(installs)==len(plan['jobs']),'skipped installation')
     verify(job,ref,cfg,installs=installs)
+    if credits:
+        audit_credits(job,capacity,reserve)
     result = diagnose(job,slots,'both',plan,require_data=True)
     require('healthy' in result['candidates'],'invalid producer state')
 
@@ -67,8 +73,30 @@ def check(job,args,opts,cfg,capacity):
     require(fill==0,'nonempty return buffer')
 
 
-def simulate(args,opts,cfg,capacity,binary=BINARY):
+def audit_credits(job,capacity,policy):
+    """Conserve reservations from accepted requests and actual retirements."""
+    receipts = {r[0]:r[1] for r in job['returns']}
+    require(len(receipts)==len(job['returns']),'duplicate retirement edge')
+    live = set()
+    tag = 0
+    for t,event in enumerate(job['events']):
+        before = len(live)
+        if t in receipts:
+            require(receipts[t] in live and event[0]!='X',f'clock {t} unowned return')
+            live.remove(receipts[t])
+        used = before if policy=='strict' else len(live)
+        if event[0]=='H' and event[5]==4:
+            require(used==capacity and event[6]==before,f'clock {t} spurious credit wait')
+        if event[0] in ('W','R'):
+            require(used<capacity,f'clock {t} unreserved offer')
+            if event[4]:
+                live.add(tag)
+                tag += 1
+    require(not live and tag==job['completed'],'leaked reservation')
+
+
+def simulate(args,opts,cfg,capacity,binary=BINARY,reserve=None):
     job = run(*args,**opts,observe='data',binary=binary,capture=cfg.prefix(),
-              return_buffer=capacity)
-    check(job,args,opts,cfg,capacity)
+              return_buffer=capacity,reserve=reserve)
+    check(job,args,opts,cfg,capacity,reserve)
     return job

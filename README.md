@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can reusing a reply slot sooner make a matrix finish later?
+
+Reserving response space prevents overflow in the three-slot example below. Reusing a credit on the retirement edge usually saves time, but one extra write before reset changes which requests get the slow delays. [Switch the delay assignment](trace-reader.html#spill-credits) to see a 32-clock loss turn into a one-clock gain. [Compare the policies](examples/spill_credits.svg) or [run the checks](docs/SPILL_CREDITS.md).
+
 ## How many memory replies can arrive while the array is stopped?
 
 A cancelled job has four writes in flight. Its last reply overflows a three-entry buffer at clock 64, six clocks before the array can retire the first reply. [Change the buffer limit](trace-reader.html#ingress), [view the timing diagram](examples/spill_arrivals.svg) or [reproduce the 450 paired simulations](docs/SPILL_ARRIVALS.md).
