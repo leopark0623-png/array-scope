@@ -19,9 +19,12 @@ SETS = dict(contest=((10,1,16), (0,0,10), 12,10,10),
 def lifetimes(j):
     p, sink = j['peer'], j['peer_sink']
     grants = [t for t,v in enumerate(p) if v[1]]
-    replies = [t for t,v in enumerate(p) if v[3]]
+    transfers = sorted((v[2],t) for t,v in enumerate(p) if v[3])
+    require([seq for seq,t in transfers]==list(range(len(grants))), 'missing or repeated reply')
+    replies = [t for seq,t in transfers]
     accepted = [t for t,v in enumerate(sink) if v[2]]
     rows = list(zip(grants, replies, accepted, strict=True))
+    require(all(g<r<=a for g,r,a in rows), 'invalid lifetime')
     require(sum(s[3] for s in sink)==sum(a-g for g,r,a in rows), 'credit integral')
     require(sum(s[4] for s in sink)==sum(a-r for g,r,a in rows), 'buffer integral')
     for t, (seq, data, fire, live, held) in enumerate(sink):

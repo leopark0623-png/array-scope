@@ -586,7 +586,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Peer reservations](PEER_WINDOW.md) now last through sink acceptance. Preserve one-slot replay parity, per-word progress checks and the 150 request collision. Changing the trace ring from one word to two reverses a 21-clock loss into a nine-clock gain in the 12-read example.
 
-Next, prioritize external HDL comparison of enables and post-edge state. For software, vary peer delay by request. Compare ordered returns with tagged reordering at equal storage, check held data through wraparound and bound how long a younger response can wait behind a delayed head. Reproduce the fixed-delay results as a control.
+## Variable latency and ordered delivery
+
+[Return order](PEER_ORDER.md) compares three policies at equal data capacity. Preserve the locked offer at 48, the trace race at 65 and the reuse collision at 70. Keep the fixed-delay equivalence tests and the per-word progress bound.
+
+Prioritize external HDL comparison of enables and post-edge state. On the software side, connect a failing capture to the offline inspector. Validate its schema, locate the first disagreement with the independent ledger and show expected versus observed transfers with a small reproducible input. Keep imported data local and distinguish a faulty capture from a model discrepancy.
 
 ## Next experiment — hardware comparison and capture quality
 

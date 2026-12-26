@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Which response goes first?
+
+Open the [read timeline](peer-order.html) from the ZIP. Compare P0 and P3 at edge 66, then switch to the reset race. The same four data slots support three policies. Allowing replies to overtake can save 174 clocks in one case and cost 45 in another. [Reproduce the comparisons](docs/PEER_ORDER.md) with `make peer-order-check`.
+
+![The first four requests, from grant through response and final acceptance](examples/peer_order.svg)
+
 ## How many reads should be in flight?
 
 [Step through edge 150](peer-window.html) after extracting the ZIP. Giving the second reader four slots instead of one makes it finish 112 clocks earlier, yet the matrix takes 21 clocks longer. Switch the trace ring to two words and the system gains nine clocks. [Follow the holds and reproduce 930 paired runs](docs/PEER_WINDOW.md) with `make peer-window-check`.

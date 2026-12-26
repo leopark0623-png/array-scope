@@ -303,6 +303,22 @@ int main(int argc, char** argv) try {
         if (!peer.count || peer.ready.empty()) throw std::invalid_argument("invalid peer window");
         argc-=3;
     }
+    if (argc>=4 && std::string(argv[argc-3])=="--peer-order") {
+        const std::string mode=argv[argc-2], pattern=argv[argc-1];
+        using Order=trace_port::PeerConfig::Order;
+        if (peer.ready.empty()) throw std::invalid_argument("peer order requires a window");
+        if (mode=="tagged") peer.order=Order::tagged;
+        else if (mode=="oldest") peer.order=Order::oldest;
+        else if (mode!="ordered") throw std::invalid_argument("invalid peer order");
+        for (std::size_t pos=0;;) {
+            const auto end=pattern.find(',',pos);
+            if (peer.delays.size()==32) throw std::invalid_argument("peer pattern too long");
+            peer.delays.push_back(QueueConfig::positive(pattern.substr(pos,end-pos),256));
+            if (end==pattern.npos) break;
+            pos=end+1;
+        }
+        argc-=3;
+    }
     std::string req_mask,ret_mask;
     if (argc>=4 && std::string(argv[argc-3])=="--service") {
         req_mask=argv[argc-2];

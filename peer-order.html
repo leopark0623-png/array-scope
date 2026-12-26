@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Return order · ArrayScope</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#153346;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:960px;margin:auto;padding:26px 16px}nav,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+a{color:#00685e}nav{font-size:14px;font-weight:650}h1{font-size:clamp(30px,5vw,46px);line-height:1.12;letter-spacing:-.04em;margin:32px 0 12px}
+h2{font-size:21px;margin:0 0 10px}p{max-width:78ch;margin:10px 0 16px}
+section{background:white;border:1px solid #cedadf;border-radius:14px;padding:clamp(12px,3vw,22px);margin:16px 0}
+select,button{border:1px solid #90a7b4;background:white;border-radius:7px;cursor:pointer;padding:8px;color:inherit;font:600 15px system-ui;max-width:100%}
+button{color:white;background:#00645c}button:disabled{background:#60717b;cursor:default}
+:focus-visible{outline:3px solid #c25619;outline-offset:2px}input{width:100%;accent-color:#00675c}
+svg{display:block;width:100%;height:auto;min-width:650px}label,output{font-weight:650}
+.scroll{overflow:auto;margin:14px 0}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:left}
+td,th{border-bottom:1px solid #dae4e8;padding:9px}thead{background:#eef4f6}
+small{color:#405b6e;font-size:14px}#story{border-left:4px solid #027468;padding-left:14px}
+</style>
+</head>
+<body><main>
+<nav><a href="peer-window.html">← Read window</a><a href="docs/PEER_ORDER.md">Protocol and tests</a></nav>
+<h1>Which response goes first?</h1>
+<p>Up to four reads share four slots. Their delays vary. The consumer needs every word in sequence. Compare three ways to use a shared return port while the matrix engine logs results.</p>
+<noscript><a href="examples/peer_order.svg">See the first four reads</a></noscript>
+<section>
+<div class="controls">
+<label>Workload <select id="scenario">
+<option value="blocked">Slow head · 20 reads</option>
+<option value="reuse">Slot reuse · 8 reads</option>
+<option value="reset">Reset race · 8 reads</option>
+</select></label>
+<button id="focusEdge">Jump to decision</button>
+</div>
+<p id="story"></p>
+<div class="scroll" id="chart" tabindex="0" aria-label="Read lifetimes by return policy"></div>
+<div class="controls"><button id="prev">← Previous event</button><output id="edge" for="clock"></output><button id="next">Next event →</button></div>
+<input id="clock" type="range" min="0" step="1" aria-label="Clock edge">
+<p id="detail" aria-live="polite"></p>
+<div class="scroll" tabindex="0" aria-label="Three policies on the selected edge">
+<table><thead><tr><th>Policy</th><th>Peer offer</th><th>Port winner</th><th>Sink</th><th>Buffered after edge</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<small>P labels a peer read and T a trace read. The plot follows four consecutive reads at a time. A diamond marks a response crossing the shared port. A dark tick marks acceptance at the sink. Event buttons include resets and trace returns.</small>
+</section>
+<section>
+<h2>Where the clocks went</h2>
+<p>Ordered waits for the first missing response. Earliest due selects by maturity time. Oldest ready chooses the lowest sequence number among mature reads. Both allow overtaking. An offer stays locked until the port accepts it.</p>
+<div class="scroll" tabindex="0" aria-label="Completion times and storage">
+<table><thead><tr><th>Policy</th><th>Matrix</th><th>Peer</th><th>Overall</th><th>Buffered word-clocks</th></tr></thead>
+<tbody id="summary"></tbody></table></div>
+<p id="sweep"></p>
+<small>Times include the last edge. Buffered word-clocks sum the time each word waits between return and consumption. All runs reserve the same four data slots. Selection logic cost is unmeasured.</small>
+</section>
+<footer>ArrayScope · Synthetic C++ captures · <a href="README.md">Project guide</a></footer>
+</main>
+<script src="examples/peer_order-data.js"></script>
+<script src="examples/peer_order-view.js"></script>
+</body></html>
