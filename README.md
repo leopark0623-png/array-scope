@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## How many extra wires would you record?
+
+[Choose a set of sink probes](sink-probes.html) from the extracted ZIP. Across two synthetic workloads, four data wires catch all 122 byte-stream differences hidden from the port and reset log. Eight targeted inputs expose a blind spot in every four-wire choice. [Rebuild the three fault models](docs/SINK_PROBES.md) and check all 8,192 selections with `make sink-probes-check`.
+
+![Four probes cover both initial workloads and miss four of the eight single-bit challenges.](examples/sink_probes.svg)
+
 ## Would a missing reset show up in the request log?
 
 Open [the offline inspector](peer-audit.html) and select **Missing retry** to see why the reader owes a second request at edge 7. Then compare the two **Idle reset** examples. Across 96 single-reset positions in one synthetic workload, 59 changed the request history. Recording the reset bit exposed the other 37. [Reproduce the sweep](docs/ISSUE_PLAN.md) with `make peer-audit-check`.

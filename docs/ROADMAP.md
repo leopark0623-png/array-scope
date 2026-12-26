@@ -594,7 +594,9 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Issue plan](ISSUE_PLAN.md) predicts requests under eager recovery using workload-derived installation dates. Keep the missing and extra retries at 7, the silent reset at 27, all 96 placements and the AS1 port-only regression.
 
-Prioritize external HDL comparison of enables and post-edge state. For software, test whether each reset reaches the intended state. Compare a correct reset input against faulty cancellation and retention in temporary builds. Find a case where port activity hides a wrong trace beat and identify the smallest useful set of sink observations.
+[Sink probes](SINK_PROBES.md) compare three temporary C++ changes across two workloads and eight directed inputs. Preserve the held byte at edge 13, the four-wire minimum for the two workloads and the one-bit counterexamples that force eight data wires.
+
+Prioritize external HDL comparison of enables and post-edge state. For software, compare raw capture with a streaming receiver that checks payload and byte order against the original descriptor schedule. Measure how much history must be kept before the first failure. Include multi-bit changes that evade parity, control-only errors and reset during a stalled transfer. Distinguish extra logic from recorded wire count.
 
 ## Next experiment — hardware comparison and capture quality
 

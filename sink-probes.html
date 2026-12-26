@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sink probes · ArrayScope</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#153346;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:960px;margin:auto;padding:26px 16px}nav,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+a{color:#00685e}nav{font-size:14px;font-weight:650}h1{font-size:clamp(30px,5vw,46px);line-height:1.12;letter-spacing:-.04em;margin:32px 0 12px}
+h2{font-size:21px;margin:0 0 10px}p{max-width:78ch;margin:10px 0 16px}
+section{background:white;border:1px solid #cedadf;border-radius:14px;padding:clamp(12px,3vw,22px);margin:16px 0}
+select,button{border:1px solid #90a7b4;background:white;border-radius:7px;cursor:pointer;padding:8px;color:inherit;font:600 15px system-ui;max-width:100%}
+button{color:white;background:#00645c}button:disabled{background:#60717b;cursor:default}
+:focus-visible{outline:3px solid #c25619;outline-offset:2px}input{width:100%;accent-color:#00675c}
+svg{display:block;width:100%;height:auto;min-width:650px}label,output{font-weight:650}
+.scroll{overflow:auto;margin:14px 0}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:left}
+td,th{border-bottom:1px solid #dae4e8;padding:9px}thead{background:#eef4f6}
+small{color:#405b6e;font-size:14px}#story{border-left:4px solid #027468;padding-left:14px}
+#wires{display:flex;flex-wrap:wrap;gap:6px;margin:16px auto}
+#wires label{padding:5px 9px;border-radius:6px;background:#eef4f6}
+#wires input{width:auto}#wires label:has(:checked){background:#d3ede7;color:#075042}
+tr.bad{background:#fff0e4;color:#8a300c;font-weight:650}
+#result{font-weight:700}code{overflow-wrap:anywhere}
+</style></head>
+<body><main>
+<nav><a href="peer-audit.html">← Port inspector</a><a href="docs/SINK_PROBES.md">Reproduce the experiment</a></nav>
+<h1>Which wires would you record?</h1>
+<p>Three temporary changes to the C++ trace transmitter test what happens during reset. The port log misses 122 altered byte streams in two workloads. Select extra sink signals, then try eight inputs designed to isolate individual bits.</p>
+<noscript><a href="examples/sink_probes.svg">View the four-wire experiment</a></noscript>
+<section>
+<div class="controls"><h2>Extra probes</h2><button id="none">Clear</button><button id="four">Minimum for A + B</button><button id="eight">All data bits</button></div>
+<div id="wires"><label><input type="checkbox" id="w0">D0</label><label><input type="checkbox" id="w1">D1</label><label><input type="checkbox" id="w2">D2</label><label><input type="checkbox" id="w3">D3</label><label><input type="checkbox" id="w4">D4</label><label><input type="checkbox" id="w5">D5</label><label><input type="checkbox" id="w6">D6</label><label><input type="checkbox" id="w7">D7</label><label><input type="checkbox" id="w8">index0</label><label><input type="checkbox" id="w9">index1</label><label><input type="checkbox" id="w10">last</label><label><input type="checkbox" id="w11">valid</label><label><input type="checkbox" id="w12">fire</label></div>
+<small>D0 is the least significant data bit. The index selects a byte within a word. Fire means the receiver accepted the byte. Probes sample every edge, including stalls.</small>
+<div class="scroll" id="plot"></div>
+<p role="status" id="result"></p>
+<p>Detection requires a difference on any selected wire at any edge. Counts exclude all cases already visible in the port and reset log. Every row is a separate run against a matching control.</p>
+</section>
+<section>
+<h2>Inspect one reset</h2>
+<div class="controls">
+<label>Input<br><select id="group"><option value="base">A · original</option><option value="other">B · alternate</option><option value="bit">Single-bit challenge</option></select></label>
+<label>Injected change<br><select id="fault"><option value="mux">Wrong byte on reset</option><option value="restart">Restart retained word</option><option value="carry">Keep discarded index</option></select></label>
+<button id="stall">Stalled byte</button><button id="miss">Find missed case</button></div>
+<p><label id="position" for="clock">Reset edge</label><input type="range" min="0" max="91" value="13" id="clock"></p>
+<p id="story"></p>
+<div class="scroll"><table><thead><tr><th>Edge</th><th>Control</th><th>Injected</th><th>Different wires</th><th>Detected by selection</th></tr></thead><tbody id="rows"></tbody></table></div>
+<small>Each cell shows byte index, hexadecimal data, last marker and transfer state. Rows include the reset, context near the first difference and every changed edge. Gaps omit matching samples.</small>
+<p><code id="command"></code></p>
+</section>
+<p>These results describe synthetic runs. The minimum depends on the workload, the three injected changes and the available raw signals. No hardware area or timing measurements are implied.</p>
+</main><script src="examples/sink_probes-data.js"></script><script src="examples/sink_probes-view.js"></script></body></html>
