@@ -18,7 +18,7 @@ section{background:white;border:1px solid #c9d5d5;border-radius:15px;padding:18p
 select,button{font:600 15px system-ui,sans-serif;padding:9px;border-radius:7px;border:1px solid #90abaa;background:white;color:inherit;cursor:pointer}
 button{background:#006460;color:white}
 label{font-weight:bold}
-#subsetChart,#recoveryChart,#budgetChart,#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
+#pathChart,#subsetChart,#recoveryChart,#budgetChart,#burstChart,#laneChart,#boundedChart,#splitChart,#creditChart,#arrivalChart,#liveChart,#ringChart,#chart{overflow:auto;margin:18px 0;border-radius:9px}
 svg{display:block;width:100%;height:auto;min-width:640px}
 :focus-visible{outline:3px solid #007e80;outline-offset:3px}
 small{display:block;font-size:14px;color:#43616a}
@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a></p>
+<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -235,6 +235,29 @@ th:first-child,td:first-child{text-align:left}
 <div id="subsetChart" tabindex="0" aria-label="All sixteen reset schedules and clock differences"></div>
 <small>Four IDs · first read 79 clocks · retry 77 · sink ready once every seven clocks. The chart uses precomputed synthetic runs. <a href="docs/RESET_SUBSET.md">Run the reducer on your own schedule</a></small>
 </section>
+<section id="effects">
+<h2>Can one extra wait save 14 clocks?</h2>
+<p>Compare two runs with identical inputs. Both use Spare until the selected edge. On that edge one switches to Eager and the other waits one more clock before switching. The chart adds these changes in time order. The second line below the graph shows what happens if Spare stays active afterward.</p>
+<div class="controls">
+<label>Reset edges <select id="pathCase">
+<option value="2">19, 67, 136, 143</option>
+<option value="0">67 only</option>
+<option value="1">19, 67</option>
+</select></label>
+<label>Wait <input id="pathStep" type="range" min="1" max="42" value="12"></label>
+<button type="button" id="pathNext">Next change with Eager</button>
+</div>
+<div id="pathChart" tabindex="0" aria-label="Joint completion relative to Eager by successive waits"></div>
+<p id="pathStatus" aria-live="polite"></p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Record</th><th scope="col">Append</th><th scope="col">Useful issue</th><th scope="col">Reply</th><th scope="col">Delivery</th></tr></thead>
+<tbody id="pathRows"></tbody></table></div>
+<p>Each cell compares zero-based edges with and without the extra wait, in the order <strong>issue now → wait</strong>. The table follows the attempts that ultimately delivered data. A cancelled attempt can still occupy an ID.</p>
+<p id="pathGuarded"></p>
+<small>Precomputed C++ simulations of the same four jobs above. <a href="docs/RETRY_PATH.md">Inspect edge 142 and reproduce the sweep</a></small>
+</section>
+<script src="examples/retry_path-data.js"></script>
+<script src="examples/retry_path-view.js"></script>
 <script src="examples/reset_subset-data.js"></script>
 <script src="examples/reset_subset-view.js"></script>
 <script src="examples/retry_guard-data.js"></script>

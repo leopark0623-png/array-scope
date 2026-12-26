@@ -554,7 +554,11 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 [Exact subset replay](RESET_SUBSET.md) preserves matrix, delivery and drain rankings while checking the signed workload and trace on every run. Keep the four-to-one counterexample, the opposite rankings under Head and the tie-breaking case. Single-deletion checks alone cannot prove shortest length.
 
-Next, prioritize external HDL comparison of enables and post-edge state. In software, distinguish a shared timing symptom from a shared cause. Track the first differing admission, the dependencies that propagate it and the sink grant missed by the final useful read. Test whether a reduced witness still follows the same dependency path.
+## Timing effects of individual admission decisions
+
+[Guard cutoff replay](RETRY_PATH.md) separates the four changes behind a seven-clock loss from the single change behind the same loss on a shorter schedule. Preserve the dense cutoff comparison and the negative control at edge 142. The ordered effects depend on the Eager suffix.
+
+Next, prioritize external HDL comparison of enables and post-edge state. Waiting at edge 142 saves 35 clocks with a Spare suffix, compared with 14 under Eager. In software, investigate whether an implementable rule based on outstanding ID ages can reduce the worst delays. Freeze any rule before evaluating unseen schedules. Keep future resets and future grants out of the decision.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -42,6 +42,8 @@ A full trace buffer now stalls the live split-K engine. With 12-clock reads, one
 
 **Which resets matter?** Removing any one of four resets hides a slowdown. Keeping only edge 67 reproduces it. [Toggle the resets](trace-reader.html#subsets), [compare all 16 subsets](examples/reset_subset.svg) or [minimize your own schedule](docs/RESET_SUBSET.md).
 
+The shorter example hides a useful wait. [Isolate one decision](trace-reader.html#effects) to see how holding a request just before reset saves 14 clocks, even though the full retry policy loses seven. [See the graph](examples/retry_path.svg) or [replay the cutoff sweep](docs/RETRY_PATH.md).
+
 ## Can a trace address be reused before a cancelled read returns?
 
 One address can hold three successive jobs while the first read is still in flight. The safe reader delivers the final marker in 9 clocks and drains in 21. A separate failure returns the right bits from the wrong job. [Inspect the ring](trace-reader.html#ring), [see the timing diagram](examples/ring.svg) or [compare 2,832 matched cases](docs/RING.md).

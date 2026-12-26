@@ -40,7 +40,7 @@ def pack(fields,last):
     return (((int(last)*256+d)*32+n)*8192+k)*32+m
 
 
-def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager"):
+def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None):
     """Use sequence numbers and issue epochs instead of a physical slot array."""
     if not isinstance(trace,list):
         raise ValueError('expected a trace')
@@ -48,6 +48,12 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager"):
         raise ValueError('expected 2 to 4 reader tags')
     if recovery not in ('eager','head','spare'):
         raise ValueError('invalid recovery policy')
+    if guard_until is not None and (type(guard_until) is not int
+            or not 0<=guard_until<=100000 or recovery=='eager'):
+        raise ValueError('invalid guard cutoff')
+    if allow_edge is not None and (type(allow_edge) is not int or not 0<=allow_edge<100000
+            or guard_until is not None or recovery=='eager'):
+        raise ValueError('invalid single-edge release')
     waits = 0
     ids = set(range(reader_tags))
     count = len(case.records)
@@ -118,8 +124,10 @@ def check(case, trace, *, allow_idle=False, reader_tags=2, recovery="eager"):
             available = first<written if ring else release<=t
             # Count older epochs in the issue ledger after retirement.
             draining = any(owner<epoch for _,owner,_ in inflight.values())
-            keep = int(recovery=='spare')
-            if available and issued and draining and (recovery=='head' or len(free)<=keep):
+            unrestricted = t == allow_edge or (guard_until is not None and t>=guard_until)
+            policy = 'eager' if unrestricted else recovery
+            keep = int(policy=='spare')
+            if available and issued and draining and (policy=='head' or len(free)<=keep):
                 waits += 1
             elif available:
                 launch,port = first,free[0]

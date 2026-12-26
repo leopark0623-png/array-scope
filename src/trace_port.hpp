@@ -19,6 +19,7 @@ class Reader {
     struct Slot { int seq=-1; Word data=0; };
     const int capacity,depth;
     const std::string policy,mode,recovery;
+    const int guard_until,allow_edge;
     int waits=0;
     // Cancelled reads still own a physical ID until their reply arrives.
     // Extra IDs do not increase the live response reservation limit.
@@ -30,9 +31,9 @@ class Reader {
     int written=0,sent=0,next=0,buffered=0,frontier=0;
 public:
     Reader(int words,int responses,const std::string& release,const std::string& admission,
-           int ids=2,const std::string& guard="eager")
+           int ids=2,const std::string& guard="eager",int until=-1,int allow=-1)
         : capacity(words),depth(responses),policy(release),mode(admission),recovery(guard),
-          tags(ids),slots(depth),cells(capacity) {
+          guard_until(until),allow_edge(allow),tags(ids),slots(depth),cells(capacity) {
         if (guard!="eager" && guard!="head" && guard!="spare")
             throw std::invalid_argument("expected eager, head or spare recovery");
     }
@@ -122,7 +123,8 @@ public:
             (mode!="serial" || idle) && next<written) {
             // A cancelled reply stops exerting pressure when it returns.
             // Its physical ID cannot be reassigned until the next edge.
-            const bool defer=next!=sent && recovery!="eager" &&
+            const bool guarded=t!=allow_edge && (guard_until<0 || t<guard_until);
+            const bool defer=guarded && next!=sent && recovery!="eager" &&
                 (recovery=="head" || free_ids==1) &&
                 std::any_of(tags.begin(),tags.end(),[](const Request& r) { return r.killed; });
             if (defer) ++waits;

@@ -7,16 +7,27 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from examples.retry_guard import replay
+from examples.retry_guard import Capture, chain, measure, record, replay
+from verify.retry_path import refine
 from verify.reset_subset import Trial, reduce_trial
 
 DEMO = Trial(79, 77, '0000001', (19, 67, 136, 143), 4, 'spare')
 DATA = ROOT / 'examples' / 'reset_subset-data.js'
 
 
-def report(trial):
+def probe(trial, cutoff, allow=None):
+    cfg = Capture(2, 0, trial.first, trial.retry, trial.ready, trial.resets,
+                  trial.ids, trial.policy, cutoff, allow)
+    job, summary = measure(chain(), cfg)
+    return job, record(job, summary, cfg)
+
+
+def report(trial, path=False):
     inputs = dict(asdict(trial), resets=list(trial.resets))
-    return dict(inputs=inputs, **reduce_trial(trial, replay))
+    data = dict(inputs=inputs, **reduce_trial(trial, replay))
+    if path:
+        data['interventions'] = refine(trial, data['rows'], probe)
+    return data
 
 
 def encode(data):
@@ -41,7 +52,7 @@ def check(text):
         trial = Trial(**inputs)
     except (AttributeError, KeyError, TypeError) as exc:
         raise ValueError("invalid report inputs") from exc
-    if encode(report(trial)) != encode(data):
+    if encode(report(trial, 'interventions' in data)) != encode(data):
         raise ValueError("report does not match replay")
 
 
@@ -49,6 +60,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest='mode', required=True)
     run = modes.add_parser('reduce', help='print a reproducible JSON report')
+    run.add_argument('--path', action='store_true', help='compare timing effects of individual waits')
     run.add_argument('policy', choices=['head', 'spare'])
     run.add_argument('ids', type=int)
     run.add_argument('first', type=int)
@@ -56,22 +68,31 @@ def main():
     run.add_argument('ready')
     run.add_argument('resets', type=int, nargs='+')
     modes.add_parser('check').add_argument('report', type=Path)
-    modes.add_parser('demo').add_argument('--write', action='store_true')
+    demo = modes.add_parser('demo')
+    demo.add_argument('--write', action='store_true')
+    demo.add_argument('--path', action='store_true')
     args = parser.parse_args()
     try:
         if args.mode == 'reduce':
             case = Trial(args.first, args.retry, args.ready, tuple(args.resets),
                          args.ids, args.policy)
-            print(encode(report(case)))
+            print(encode(report(case, args.path)))
         elif args.mode == 'check':
             check(args.report.read_text())
             print("Verified all reset subsets against the model and reference checks")
         else:
-            data = report(DEMO)
-            script = 'const resetStudy = ' + encode(data) + ';\n'
+            data = report(DEMO, args.path)
+            if args.path:
+                dest = DATA.with_name('retry_path-data.js')
+                analysis = data['interventions']
+                script = 'const retryPath = ' + encode(analysis) + ';\n'
+                print('Shortest with matching timing effects', analysis['shortest'])
+            else:
+                dest = DATA
+                script = 'const resetStudy = ' + encode(data) + ';\n'
             if args.write:
-                DATA.write_text(script)
-            if DATA.read_text() != script:
+                dest.write_text(script)
+            if dest.read_text() != script:
                 raise ValueError("stale reset subset data")
             print(len(data['rows']), "subsets, greedy", data['greedy'],
                   "shortest", data['shortest'])

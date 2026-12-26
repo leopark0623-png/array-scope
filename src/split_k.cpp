@@ -287,11 +287,25 @@ int main(int argc, char** argv) try {
     if (last=="--observe-reset") observe=Posted::Probe::reset;
     if (observe!=Posted::Probe::off) --argc;
 #ifdef ARRAYSCOPE_COUPLED
+    // Diagnostic intervention. Change only retry admission at an absolute
+    // reader edge. Outstanding requests retain their original due dates.
+    int guard_until=-1,allow_edge=-1;
+    if (argc>=3 && std::string(argv[argc-2])=="--guard-until") {
+        const std::string limit=argv[argc-1];
+        guard_until=limit=="0" ? 0 : QueueConfig::positive(limit,100000);
+        argc-=2;
+    } else if (argc>=3 && std::string(argv[argc-2])=="--allow-edge") {
+        const std::string edge=argv[argc-1];
+        allow_edge=edge=="0" ? 0 : QueueConfig::positive(edge,99999);
+        argc-=2;
+    }
     std::string recovery="eager";
     if (argc>=3 && std::string(argv[argc-2])=="--recovery") {
         recovery=argv[argc-1];
         argc-=2;
     }
+    if ((guard_until>=0 || allow_edge>=0) && recovery=="eager")
+        throw std::invalid_argument("guard experiment requires head or spare");
     int reader_tags=2;
     if (argc>=3 && std::string(argv[argc-2])=="--reader-tags") {
         reader_tags=QueueConfig::positive(argv[argc-1],4);
@@ -408,7 +422,8 @@ int main(int argc, char** argv) try {
     const int first_latency=number(1,256),retry_latency=number(1,256);
     const auto trace_ready=mask();
     const auto trace_resets=reset_schedule();
-    trace_port::Coupled capture(capacity,stage,first_latency,retry_latency,trace_ready,trace_resets,reader_tags,recovery);
+    trace_port::Coupled capture(capacity,stage,first_latency,retry_latency,trace_ready,trace_resets,reader_tags,recovery,
+                                 guard_until,allow_edge);
 #endif
     int m=number(1,16), k=number(1,4096), n=number(1,16);
     int d=number(1,std::min(k,128));

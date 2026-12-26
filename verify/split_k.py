@@ -51,7 +51,7 @@ def dimensions(jobs, depth, replace):
         yield m,k,n,d
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, observe=False, capture=None, return_buffer=None, capture_errors=False, reserve=None, dedicated=False, reply_burst=None, reader_tags=2, recovery="eager"):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, observe=False, capture=None, return_buffer=None, capture_errors=False, reserve=None, dedicated=False, reply_burst=None, reader_tags=2, recovery="eager", guard_until=None, allow_edge=None):
     shape = (len(a), len(b), len(b[0]))
     edges = schedule(reset)
     clocks = ','.join(map(str,edges)) or '-1'
@@ -105,6 +105,14 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args.extend(['--reader-tags',str(reader_tags)])
     if recovery!='eager':
         args.extend(['--recovery',recovery])
+    if allow_edge is not None:
+        if guard_until is not None or type(allow_edge) is not int:
+            raise ValueError('expected one guard intervention')
+        args.extend(['--allow-edge',str(allow_edge)])
+    if guard_until is not None:
+        if type(guard_until) is not int:
+            raise ValueError('expected an integer guard cutoff')
+        args.extend(['--guard-until',str(guard_until)])
     if observe=='data':
         args.append("--observe-data")
     elif observe=='reset':
