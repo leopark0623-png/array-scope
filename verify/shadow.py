@@ -15,6 +15,8 @@ def setup_plan(args, opts):
         index,values = 'serial',list(latency)
     tags,port = opts.get('tags'),opts.get('setup_port')
     extra = {'dedicated':True} if opts.get('dedicated') else {}
+    if opts.get('reply_burst') is not None:
+        extra['reply_burst'] = opts['reply_burst']
     return dict(**extra,read=args[4][0] if len(args)>4 else '1', ack=ack, index=index, delays=values,
                 tags=list(tags) if tags is not None else None, fetch=opts.get('fetch'),
                 defer=opts.get('defer',False), forecast=opts.get('forecast'),
@@ -22,7 +24,7 @@ def setup_plan(args, opts):
 
 
 def decode(cfg, replace):
-    if not isinstance(cfg,dict) or set(cfg)-{'dedicated'}!={
+    if not isinstance(cfg,dict) or set(cfg)-{'dedicated','reply_burst'}!={
             'read','ack','index','delays','tags','fetch','defer','forecast','feedback','setup_port'}:
         raise ValueError('incomplete descriptor plan')
     for mask in (cfg['read'],cfg['ack']):
@@ -39,6 +41,10 @@ def decode(cfg, replace):
         pattern = LogicalDelays(tuple(values))
         delays = pattern if index=='logical' else pattern.values
     tags,fetch,port = cfg['tags'],cfg['fetch'],cfg['setup_port']
+    if 'reply_burst' in cfg and (type(cfg['reply_burst']) is not int or cfg['reply_burst'] not in (1,2)
+                                 or tags is None
+                                 or port is not None or 'dedicated' in cfg):
+        raise ValueError('invalid burst plan')
     if 'dedicated' in cfg and (cfg['dedicated'] is not True or tags is None or port is not None):
         raise ValueError('invalid dedicated reply plan')
     if fetch is not None and (type(fetch) is not int or not 1<=fetch<=64):

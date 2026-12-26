@@ -238,9 +238,18 @@ public:
         return ready && input;
     }
 
-    // Setup runs outside panel windows. An already due spill has
+    // Setup runs outside panel windows. By default an already due spill has
     // priority on each enabled edge, even if its owner was cancelled.
     const std::string& return_mask() const { return cfg.ready; }
+
+    // No new spill issues during tagged setup. The oldest due ID stays
+    // stable until accepted, including on closed edges.
+    int spill_offer(int local) {
+        auto it=earliest();
+        return it!=pending.end() && it->due<=local+paused ? it->id : -1;
+    }
+
+    void book_descriptor(int local) { reserved=local; }
 
     bool descriptor_grant(int local) {
         auto it=earliest();

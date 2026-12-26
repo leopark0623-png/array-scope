@@ -51,7 +51,7 @@ def dimensions(jobs, depth, replace):
         yield m,k,n,d
 
 
-def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, observe=False, capture=None, return_buffer=None, capture_errors=False, reserve=None, dedicated=False):
+def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary=BINARY, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, observe=False, capture=None, return_buffer=None, capture_errors=False, reserve=None, dedicated=False, reply_burst=None):
     shape = (len(a), len(b), len(b[0]))
     edges = schedule(reset)
     clocks = ','.join(map(str,edges)) or '-1'
@@ -93,6 +93,8 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         args.extend(['--setup-port', *setup_port])
     if dedicated:
         args.append('--dedicated-replies')
+    if reply_burst is not None:
+        args.extend(['--reply-burst',str(reply_burst)])
     if reserve is not None:
         args.extend(['--reserve',reserve])
     if return_buffer is not None:
@@ -112,7 +114,7 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
     return json.loads(raw)
 
 
-def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, enabled=None, credits=None, dedicated=False):
+def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, refill=None, queue=None, spill=None, posted=None, lane=None, replace=None, descriptor=False, fetch=None, tags=None, defer=False, forecast=None, feedback=None, setup_port=None, enabled=None, credits=None, dedicated=False, reply_burst=None):
     edges = schedule(reset)
     jobs = workloads(a,b,edges,posted,replace)
     if descriptor and (not replace or len(replace)!=4):
@@ -121,6 +123,9 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
         raise ValueError('invalid descriptor delay')
     from verify.tagged import validate_policy
     validate_policy(tags,defer,forecast,feedback)
+    if reply_burst is not None and (type(reply_burst) is not int or reply_burst not in (1,2)
+                                    or not tags or dedicated or setup_port is not None):
+        raise ValueError('expected reply burst 1 or 2 with tags and one ordinary reply port')
     if type(dedicated) is not bool or (dedicated and (not tags or setup_port is not None)):
         raise ValueError('dedicated replies require tags without a shared setup port')
     if setup_port is not None:
@@ -129,7 +134,7 @@ def expected(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, r
     if tags is not None:
         from verify.tagged import validate, Bookings
         validate(tags,descriptor,fetch)
-        bank = (Bookings(tags,defer,forecast,feedback,dedicated) if setup_port is None
+        bank = (Bookings(tags,defer,forecast,feedback,dedicated,reply_burst) if setup_port is None
                 else SharedBookings(tags, setup_port, feedback))
     blocked = frozenset(edges)
 

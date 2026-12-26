@@ -12,6 +12,10 @@ def audit_setup(job, args, opts):
     receipts = {r[0]:r[1] for r in job['returns']}
     tags = opts.get('tags')
     setup = opts.get('setup_port')
+    reply_burst = opts.get('reply_burst')
+    decisions = []
+    pinned = None
+    streak = 0
     last_read = False
     opportunities = 0
     live = {}
@@ -38,6 +42,8 @@ def audit_setup(job, args, opts):
         if (op=='X') != (t in resets):
             raise ValueError(f'clock {t} reset priority')
         if op=='X':
+            pinned = None
+            streak = 0
             held = None
             release = 0
             lost += offset
@@ -80,6 +86,21 @@ def audit_setup(job, args, opts):
                 due = sorted((r,i) for i,r in live.items() if r[0]<=t)
                 enabled = ack[t%len(ack)]=='1'
                 winner = min(((v,k) for k,v in spills.items() if v<=clocks[t]),default=None)
+                if reply_burst and (winner or due):
+                    spill = winner[1] if winner else -1
+                    desc = due[0][1] if due else -1
+                    if pinned is None:
+                        choice = desc>=0 and (spill<0 or streak<reply_burst)
+                        pinned = (choice,desc if choice else spill)
+                    choice,tag = pinned
+                    if (desc if choice else spill)!=tag:
+                        raise ValueError(f'clock {t} unstable reply')
+                    decisions.append([t,spill,desc,int(choice),int(enabled)])
+                    if enabled:
+                        streak = streak+1 if choice else 0
+                        pinned = None
+                    if choice:
+                        winner = None
                 if receipts.get(t)!=(winner[1] if enabled and winner else None):
                     raise ValueError(f'clock {t} spill priority')
                 if setup is not None:
@@ -175,3 +196,9 @@ def audit_setup(job, args, opts):
         raise ValueError('incomplete job')
     if (accepted,lost,installs)!=(job['descriptor_bytes'],job['aborted_bytes'],job['activations']):
         raise ValueError('descriptor accounting')
+    if reply_burst:
+        rows = job.get('reply_mux')
+        if rows!=decisions or any(type(v) is not int for row in rows for v in row):
+            raise ValueError('wrong reply arbitration')
+    elif 'reply_mux' in job:
+        raise ValueError('unexpected reply arbitration')

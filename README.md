@@ -10,6 +10,8 @@
 
 In 12 synthetic cases, giving reads priority slowed the accelerator. Separating descriptor replies from memory completions turned all 12 losses into ties. With two resets, a pending write can absorb the entire setup lead. [Move the latency slider](trace-reader.html#descriptor-lane) or [reproduce the four-way comparison](docs/DESCRIPTOR_LANE.md).
 
+**Can a single port close the gap?** Giving two setup words a turn recovers 42.6% of the extra port's aggregate clock savings across 640 matched inputs. It also slows 28 inputs. In one case the trace reader adds 18 held clocks while the producer saves nine. [Inspect the grants](trace-reader.html#reply-burst) or [replay the counterexample](docs/REPLY_BURST.md).
+
 ![One extra reply path saves up to 20 clocks, falling to zero when a store blocks address reuse](examples/descriptor_lane.svg)
 
 ## Can an earlier read make the result late?

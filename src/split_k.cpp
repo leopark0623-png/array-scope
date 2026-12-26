@@ -301,6 +301,10 @@ int main(int argc, char** argv) try {
     }
 #endif
     TaggedFetch bank;
+    if (argc>=3 && std::string(argv[argc-2])=="--reply-burst") {
+        bank.reply_burst=QueueConfig::positive(argv[argc-1],2);
+        argc-=2;
+    }
     if (argc>=2 && std::string(argv[argc-1])=="--dedicated-replies") {
         bank.dedicated=true;
         --argc;
@@ -358,6 +362,8 @@ int main(int argc, char** argv) try {
             throw std::invalid_argument("expected --replace drain|overlap ready");
         argc-=3;
     }
+    if (bank.reply_burst && (!tagged || setup_port || bank.dedicated))
+        throw std::invalid_argument("--reply-burst requires --tags and one ordinary reply port");
     if (bank.dedicated && (!tagged || setup_port))
         throw std::invalid_argument("--dedicated-replies requires --tags without --setup-port");
     if (setup_port && (!tagged || !drain || defer || !forecast.empty()))

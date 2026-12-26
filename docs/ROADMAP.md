@@ -536,7 +536,13 @@ The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin 
 
 [Separate descriptor replies](DESCRIPTOR_LANE.md) removed all 12 read-priority losses in a 640-case grid. Two resets expose the limit of that benefit. At first-write delays of 60–64 clocks the new job installs 15 clocks sooner and waits 15 clocks for its first address.
 
-Next, prioritize external HDL comparison of enables and post-edge state. In software, compare the extra reply path with a one-port arbiter that shares grants between descriptor and spill traffic. Preserve a stalled offer until acceptance or reset, check starvation in grant units and replay the two-reset address fence before claiming a benefit.
+## Bounded turns on one reply port
+
+[One shared lane](REPLY_BURST.md) can recover 1,736 of the 4,072 aggregate clocks saved by separate ports. The interface checker tracks the stalled winner and grant bounds. In 28 of 640 inputs the two-word policy delays publication relative to spill first. The trace reader can hold an early installation until the same elapsed edge while shifting the producer's grant phase.
+
+One staging entry reverses all 28 publication losses, but 24 joint completions still tie. A second trace word saves 18 clocks of joint completion in all 28 matched pairs.
+
+Next, prioritize external HDL comparison of enables and post-edge state. In software, compare trace staging with ring capacity at equal payload cost across the full input grid, including consecutive replacements. Track accepted records, occupied storage, producer holds and final drain separately.
 
 ## Next experiment — hardware comparison and capture quality
 

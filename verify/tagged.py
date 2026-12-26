@@ -32,7 +32,8 @@ class Request(NamedTuple):
 
 
 class Bookings:
-    def __init__(self,tags,defer=False,forecast=None,feedback=None,dedicated=False):
+    def __init__(self,tags,defer=False,forecast=None,feedback=None,dedicated=False,reply_burst=None):
+        self.reply_burst = reply_burst
         self.dedicated = dedicated
         self.feedback = feedback
         self.defer = defer or forecast is not None
@@ -43,19 +44,43 @@ class Bookings:
         self.peak = self.dropped = self.count = self.waits = 0
 
     def plan(self,start,pulse,owner,fields,read,port,events,trace):
-        # In shared mode spills have first claim until X.
+        # By default spills have first claim until X.
         # Dates beyond X are speculative and discarded with the calendar.
         port.before(start)
         occupied = set()
         cursor = start
         contenders = () if self.dedicated else sorted(port.due)
-        for due,*_ in contenders:
+        for due,*_ in (() if self.reply_burst else contenders):
             t = max(cursor,due)
             t += port.phase[t%len(port.phase)]
             occupied.add(t)
             cursor = t+1
 
+        def burst_dates():
+            # Jump from offer to grant. Compare the two earliest possible
+            # offer dates before rounding the winner to an open edge.
+            desc = sorted(requests,reverse=True)
+            spill = [entry[0] for entry in reversed(contenders)]
+            cursor = start
+            dates = {}
+            remaining = self.reply_burst
+            while desc:
+                d = max(cursor,desc[-1].due)
+                s = max(cursor,spill[-1]) if spill else float('inf')
+                first = min(s,d)
+                grant = first+port.phase[first%len(port.phase)]
+                if d<s or (d==s and remaining>0):
+                    remaining = max(0,remaining-1)
+                    dates[desc.pop()] = grant
+                else:
+                    remaining = self.reply_burst
+                    spill.pop()
+                cursor = grant+1
+            return dates
+
         def schedule():
+            if self.reply_burst:
+                return burst_dates()
             dates = {}
             cursor = start
             for q in sorted(requests):
@@ -112,6 +137,12 @@ class Bookings:
         dates = schedule()
         complete = len(requests)-len(self.old)==2
         end = min(pulse,max(dates.values())+1) if complete else pulse
+        if self.reply_burst:
+            # Commit only descriptor grants before the next reset.
+            for t in dates.values():
+                if t<end:
+                    port.before(t)
+                    port.lane = t+1
         replies = {}
         cursor = start
         self.old = []

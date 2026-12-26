@@ -65,7 +65,7 @@ def sweep():
     return dict(stats),losses
 
 
-def fence(delay):
+def fence_case(delay):
     from examples.payload import experiment
     args,opts = experiment([(2,4,4,2)]*3,(35,50),tags=(2,4,1))
     a,b = opts['replace'][2][1]
@@ -73,7 +73,12 @@ def fence(delay):
     # Only the first job and the last job issue stores. Keep subsequent
     # latencies at one even if the final job issues extra reads.
     opts['posted'] = ('guarded',4,(delay,32,29,30)+(1,)*12,'10000')
-    jobs = [simulate((*args[:3],44),dict(opts,dedicated=d),Capture(1,0,12),2,PROGRAM,'bounded')
+    return (*args[:3],44),opts
+
+
+def fence(delay):
+    args,opts = fence_case(delay)
+    jobs = [simulate(args,dict(opts,dedicated=d),Capture(1,0,12),2,PROGRAM,'bounded')
             for d in (False,True)]
     for j in jobs:
         require(j['c']==MATRIX,'stale data contamination')

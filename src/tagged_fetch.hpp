@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <algorithm>
 #include <vector>
 #include <iostream>
 #include <stdexcept>
@@ -117,6 +118,8 @@ class TaggedFetch {
 
 public:
     bool dedicated=false;
+    int reply_burst=0;
+    std::vector<std::array<int,5>> mux;
     int peak=0, dropped=0;
     void cancel() { receiver.edge(true,-1,0,false,-1,false); }
     void configure(int count, int first, int second, bool postpone=false,
@@ -149,6 +152,16 @@ public:
     }
 
     void report(bool observe=false) const {
+        if (reply_burst) {
+            std::cout << ",\"reply_mux\":[";
+            bool comma=false;
+            for (auto [t,s,d,choice,ready]:mux) {
+                if (comma) std::cout << ',';
+                std::cout << '[' << t << ',' << s << ',' << d << ',' << choice << ',' << ready << ']';
+                comma=true;
+            }
+            std::cout << ']';
+        }
         if (!samples.empty()) {
             std::cout << ",\"descriptor_state\":[";
             bool first=true;
@@ -181,6 +194,9 @@ public:
                            bool data, int selected, const std::array<int,4>& active) {
         std::array<int,4> shadow{};
         int next=0, offered=-1, filled=0, release=0;
+        // A reset unwinds load and drops this selection, not the requests.
+        int locked=-1;
+        int consecutive=0;
         while (next<2 || live) {
             clk.check_reset();
             const int t=clk.cycle, owner=clk.restarts;
@@ -195,11 +211,25 @@ public:
             bool take=tag>=0;
             if (service.empty()) {
                 send=send && clk.read[t%clk.read.size()]=='1';
-                // Duplicate the service opportunity, not the ready rate.
-                // The spill still retires normally in clk.tick().
+                // Pin a selected source through backpressure. Only accepted
+                // replies spend the burst budget. A spill restores it.
                 const auto& mask=clk.port.posted.return_mask();
-                take=take && (dedicated ? mask[t%mask.size()]=='1'
-                                        : clk.port.posted.descriptor_grant(t));
+                const bool ready=mask[t%mask.size()]=='1';
+                if (reply_burst) {
+                    const int spill=clk.port.posted.spill_offer(t);
+                    take=false;
+                    if (spill>=0 || tag>=0) {
+                        if (locked<0)
+                            locked=tag>=0 && (spill<0 || consecutive<reply_burst);
+                        if (clk.trace) mux.push_back({t,spill,tag,locked,int(ready)});
+                        if (ready) {
+                            take=locked==1;
+                            if (take) clk.port.posted.book_descriptor(t);
+                            consecutive=take ? std::min(reply_burst,consecutive+1) : 0;
+                            locked=-1;
+                        }
+                    }
+                } else take=take && (dedicated ? ready : clk.port.posted.descriptor_grant(t));
             } else arbitrate(t,send,take);
             if (clk.trace) {
                 std::cout << (t?",[":"[") << "\"G\"," << owner << ','
