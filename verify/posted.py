@@ -159,7 +159,10 @@ class Calendar:
             depth,policy = self.credits
             # A full credit ledger can release one entry on the current
             # grant. Keep the pre-edge address and physical slot fences.
-            if len(self.due)>=depth:
+            if policy=='split':
+                if op=='R' and sum(r[4]=='R' for r in self.due)>=depth:
+                    return 4
+            elif len(self.due)>=depth:
                 first = max(self.lane,self.due[0][0],now)
                 grant = first+self.phase[first % len(self.phase)]
                 if policy=='strict' or grant>now or now in self.blocked:

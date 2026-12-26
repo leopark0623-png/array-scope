@@ -63,6 +63,19 @@ private:
     std::vector<std::array<int,2>> arrivals;
     std::vector<int> backlog;
 
+    // Read tags point to payloads in the request table. Each store
+    // already has an arrived bit and retains its address and data.
+    bool split=false;
+    std::vector<int> ready_reads;
+    std::vector<std::array<int,3>> reply_state;
+
+    bool no_credit(char op) const {
+        if (!reserve_reply) return false;
+        if (!split) return int(pending.size())>=limit;
+        return op=='R' && std::count_if(pending.begin(),pending.end(),
+            [](const Entry& e){ return !e.store; })>=limit;
+    }
+
     void admit(int wall) {
         Entry* best=nullptr;
         for (auto& e:pending) {
@@ -70,6 +83,11 @@ private:
             if (!best || std::tie(e.due,e.id)<std::tie(best->due,best->id)) best=&e;
         }
         if (best) {
+            if (split && !best->store) {
+                if (int(ready_reads.size())>=limit)
+                    throw std::logic_error("unreserved read response");
+                ready_reads.push_back(best->id);
+            }
             best->arrived=true;
             arrivals.push_back({wall,best->id});
             ++occupancy;
@@ -89,7 +107,7 @@ private:
         // An issue attempt is outside panel and installation windows. No
         // younger request can consume a credit while this offer is stalled.
         // Reset aborts the offer before it can use a predicted retirement.
-        if (reserve_reply && int(pending.size())>=limit) {
+        if (no_credit(op)) {
             if (!recycle || reserved==local || cfg.ready[local%cfg.ready.size()]!='1')
                 return 4;
             if (std::none_of(pending.begin(),pending.end(),[&](const Entry& e) {
@@ -109,15 +127,23 @@ public:
     void independent(int capacity, const std::string& policy) {
         limit=capacity;
         if (policy.empty()) return;
-        if (limit<1 || (policy!="strict" && policy!="recycle"))
-            throw std::invalid_argument("expected --reserve strict|recycle and a positive return buffer");
+        split=policy=="split";
+        if (limit<1 || (!split && policy!="strict" && policy!="recycle"))
+            throw std::invalid_argument("expected --reserve strict|recycle|split and a positive return buffer");
         reserve_reply=true;
         recycle=policy=="recycle";
     }
 
     void sample_ingress() {
         if (limit<0) return;
-        if (occupancy>limit)
+        if (split) {
+            const int acks=std::count_if(pending.begin(),pending.end(),
+                [](const Entry& e){ return e.store && e.arrived; });
+            if (acks+int(ready_reads.size())!=occupancy)
+                throw std::logic_error("response accounting mismatch");
+            reply_state.push_back({acks,int(ready_reads.size()),
+                                   ready_reads.empty() ? -1 : ready_reads.front()});
+        } else if (occupancy>limit)
             throw std::overflow_error("return buffer overflow at clock "+std::to_string(backlog.size()));
         backlog.push_back(occupancy);
     }
@@ -227,6 +253,11 @@ public:
         if (it->due>t+paused) return;
         if (limit>=0) {
             if (!it->arrived) throw std::logic_error("retirement before arrival");
+            if (split && !it->store) {
+                if (ready_reads.empty() || ready_reads.front()!=it->id)
+                    throw std::logic_error("wrong read at retirement");
+                ready_reads.erase(ready_reads.begin());
+            }
             --occupancy;
         }
         held=Owner::idle;  // A stalled spill can retire outside the panel window.
@@ -290,7 +321,7 @@ public:
         // A concurrent completion has already been applied by clk.issue.
         if (resident && ((store && resident->pos==pos) || int(pending.size())+1==cfg.slots))
             resident.reset();
-        if (reserve_reply && int(pending.size())>=limit)
+        if (no_credit(op))
             throw std::logic_error("no reserved reply slot");
         pending.push_back(entry);
         if (int(pending.size())+int(resident.has_value())>cfg.slots)
@@ -335,6 +366,16 @@ public:
             for (int count:backlog) {
                 if (comma) std::cout << ',';
                 std::cout << count;
+                comma=true;
+            }
+            std::cout << ']';
+        }
+        if (split) {
+            std::cout << ",\"reply_state\":[";
+            bool comma=false;
+            for (auto row:reply_state) {
+                if (comma) std::cout << ',';
+                std::cout << '[' << row[0] << ',' << row[1] << ',' << row[2] << ']';
                 comma=true;
             }
             std::cout << ']';

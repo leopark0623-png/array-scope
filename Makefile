@@ -541,6 +541,12 @@ coupled-check: build/coupled build/split-k
 	$(PYTHON) -B examples/coupled.py
 	node tests/coupled.cjs
 
+.PHONY: split-reply-check
+split-reply-check: build/coupled
+	$(PYTHON) -B -m unittest discover -s tests -p test_split_reply.py
+	$(PYTHON) -B examples/split_reply.py
+	node tests/split_reply.cjs
+
 .PHONY: spill-credits-check
 spill-credits-check: build/coupled
 	$(PYTHON) -B -m unittest discover -s tests -p test_spill_credits.py
@@ -553,7 +559,7 @@ spill-arrivals-check: build/coupled build/split-k
 	$(PYTHON) -B examples/spill_arrivals.py
 	node tests/spill_arrivals.cjs
 
-check: test spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+check: test split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

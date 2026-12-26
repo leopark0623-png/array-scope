@@ -15,7 +15,7 @@ def check(job,args,opts,cfg,capacity,reserve=None):
     require(len(enabled)==job['cycles'] and enabled,'missing producer edges')
     credits = None
     if reserve is not None:
-        require(reserve in ('strict','recycle') and 1<=capacity<=32,'bad reservation')
+        require(reserve in ('strict','recycle','split') and 1<=capacity<=32,'bad reservation')
         credits = (capacity,reserve)
     ref = expected(*args,**opts,enabled=enabled,credits=credits)
     plan = make_plan(args,opts)
@@ -41,7 +41,11 @@ def check(job,args,opts,cfg,capacity,reserve=None):
     require(len(installs)==len(plan['jobs']),'skipped installation')
     verify(job,ref,cfg,installs=installs)
     if credits:
-        audit_credits(job,capacity,reserve)
+        if reserve=='split':
+            from verify.split_reply import audit_split
+            audit_split(job,capacity,slots,enabled)
+        else:
+            audit_credits(job,capacity,reserve)
     result = diagnose(job,slots,'both',plan,require_data=True)
     require('healthy' in result['candidates'],'invalid producer state')
 
@@ -65,10 +69,11 @@ def check(job,args,opts,cfg,capacity,reserve=None):
         delta[enabled[local]] -= 1
     backlog = job['backlog']
     require(len(backlog)==len(delta),'missing occupancy')
+    bound = slots if reserve=='split' else min(slots,capacity)
     fill = 0
     for t,(change,value) in enumerate(zip(delta,backlog,strict=True)):
         fill += change
-        require(type(value)==int and value==fill and 0<=fill<=min(slots,capacity),
+        require(type(value)==int and value==fill and 0<=fill<=bound,
                 f'clock {t} incorrect return occupancy')
     require(fill==0,'nonempty return buffer')
 

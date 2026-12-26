@@ -524,7 +524,11 @@ The [two-tag C++ gate](RECEIVER.md) drives the accelerator and a standalone pin 
 
 [Spill credits](SPILL_CREDITS.md) bound outstanding requests across resets. The three-slot overflow now completes in 178 clocks with recycling. In the staged reset example, changing delay assignment reverses the ranking of strict admission and recycling. Keep both assignments as controls.
 
-Next, prioritize external HDL comparison of enables and post-edge state. For the software model, separate write acknowledgements from read data. Test whether a completion bitmap for writes and a small read buffer can preserve ordering across reset. Compare equal payload budgets, account for metadata and check for head-of-line blocking.
+## Separate read credits and write acknowledgements
+
+[Split replies](SPLIT_REPLY.md) share one retirement lane. Two read credits match four shared credits with one reset in the matched grid. A second reset delays a new read by ten clocks. Older write acknowledgements take 23 grants while reads wait across 14 settings.
+
+Next, prioritize external HDL comparison of enables and post-edge state. In the software model, test whether a live read can safely pass older acknowledgements on unrelated addresses. Preserve stale write fences and bound write starvation. Compare grants and final publication time against the existing ordered lane.
 
 ## Next experiment — hardware comparison and capture quality
 

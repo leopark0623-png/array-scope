@@ -6,6 +6,10 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can two read credits match four shared credits?
+
+A write acknowledgement needs a flag. A read needs a place for its data. With four request slots and a single reset, two read credits matched the four-credit trace in all 300 settings. A second reset breaks the match. [Step through the queue](trace-reader.html#split-reply), [see two replies waiting](examples/split_reply.svg) or [replay the counterexample](docs/SPLIT_REPLY.md).
+
 ## Can reusing a reply slot sooner make a matrix finish later?
 
 Reserving response space prevents overflow in the three-slot example below. Reusing a credit on the retirement edge usually saves time, but one extra write before reset changes which requests get the slow delays. [Switch the delay assignment](trace-reader.html#spill-credits) to see a 32-clock loss turn into a one-clock gain. [Compare the policies](examples/spill_credits.svg) or [run the checks](docs/SPILL_CREDITS.md).
