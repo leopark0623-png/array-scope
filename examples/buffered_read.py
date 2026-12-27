@@ -17,12 +17,17 @@ PROBE = ROOT/'build/buffered-read'
 DATA = ROOT/'examples/buffered_read-data.js'
 
 
-def replay(reset, delay, policy):
+def inputs(reset):
     args, opts = experiment([(2, 4, 4, 2)]*3, (35, reset), tags=(2, 4, 1))
     x, b = opts['replace'][2][0]
     opts['replace'][2][0] = ([[-v for v in row] for row in x], b)
     opts['posted'] = ('guarded', 4, JobDelays(((1, 64), (1, 1), (1, 1))), '10000000001')
-    case = ((*args[:3], 44), opts, Capture(1, 0, delay), 2)
+    return (*args[:3], 44), opts
+
+
+def replay(reset, delay, policy):
+    args, opts = inputs(reset)
+    case = (args, opts, Capture(1, 0, delay), 2)
     job = simulate(*case, PROBE, policy)
     plain = simulate(*case, BINARY, policy)
     require(plain == {k: v for k, v in job.items() if k != 'buffered_reads'},

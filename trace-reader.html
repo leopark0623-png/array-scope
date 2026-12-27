@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
+<p><a href="#ringSize">Size the ring ↓</a> · <a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -102,6 +102,23 @@ th:first-child,td:first-child{text-align:left}
 <p id="cellRecord"></p>
 <small>Paced mode enables one in four mesh ticks and one in three stage writes. Zero-based wall clocks. Reset at 75 and 88 affects the reader. The record fault replaces the observed final word with idle after simulation. The arithmetic fault runs in a temporary C++ build. <a href="docs/CELL_TRACE.md">Read the checks</a> · <a href="#coupled">Compare ring layouts</a></small>
 <code id="cellCLI" style="overflow-wrap:anywhere"></code>
+</section>
+<section id="ringSize">
+<h2>How much trace storage prevents a stall?</h2>
+<p>Eight jobs share a trace ring. Each request mask opens two of every three clocks. Compare the rows at phase 1, then check the worst case if the sink phase is unknown.</p>
+<div class="controls">
+<label>Sink bits <select id="sizeBits"><option>32</option><option>16</option><option>8</option></select></label>
+<label>Stage words <select id="sizeStage"><option>0</option><option>1</option></select></label>
+<label>Return mask <select id="sizeReturn"><option>0011</option><option>0110</option><option>1100</option><option>1001</option></select></label>
+<label>Sink phase <select id="sizePhase"><option>0</option><option selected>1</option><option>2</option><option>3</option><option>4</option></select></label>
+</div>
+<p id="sizeChoice" aria-live="polite"></p>
+<div class="scroll" id="sizeChart" tabindex="0" aria-label="Ring depth by phase"></div>
+<p>The selected column compares the smallest stall-free ring with one fewer word. Finish includes both the matrix and the trace.</p>
+<div class="scroll" tabindex="0" aria-label="Selected phase timing">
+<table><thead><tr><th>Request</th><th>Min words</th><th>Finish</th><th>Smaller ring</th><th>Added stalls</th><th>New finish</th></tr></thead>
+<tbody id="sizeRows"></tbody></table></div>
+<small>Times in model clocks. Masks start at edge zero. Phase p accepts a beat at edges p, p+5, p+10 and so on. Green cells fit the best worst-case depth. Two response slots are separate. <a href="docs/RING_SIZE.md">Check the sizing rule</a></small>
 </section>
 <section id="bufferedRead">
 <h2>When does a 13-clock lead disappear?</h2>
@@ -513,6 +530,8 @@ th:first-child,td:first-child{text-align:left}
 <script src="examples/spill_arrivals-view.js"></script>
 <script src="examples/cell_trace-data.js"></script>
 <script src="examples/cell_trace-view.js"></script>
+<script src="examples/size_ring-data.js"></script>
+<script src="examples/size_ring-view.js"></script>
 <script src="examples/buffered_read-data.js"></script>
 <script src="examples/buffered_read-view.js"></script>
 <script src="examples/read_state-data.js"></script>

@@ -18,7 +18,7 @@ class TraceBudget(unittest.TestCase):
                          [(11,11,76),(46,46,111),(76,76,141)])
         self.assertEqual(calendar([0,1,2],Capture(2,0,1,ready='0001')),
                          [(0,0,3),(1,1,7),(3,3,11)])
-        for cfg in (replace(stage,resets=(1,)),replace(stage,words=3),
+        for cfg in (replace(stage,resets=(1,)),replace(stage,words=257),
                     replace(stage,first=0),replace(stage,ready='00')):
             with self.assertRaises(ValueError):
                 calendar([1],cfg)

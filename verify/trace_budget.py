@@ -1,45 +1,95 @@
 """Check fixed-latency trace service by record number and audit reset costs."""
+from dataclasses import dataclass, replace
+
 from verify.diagnose import require
+from verify.trace_reader import validate_service
 
 
-def calendar(local, cfg):
-    """Return (accept, append, deliver) dates without sampling intervening edges.
+@dataclass(frozen=True)
+class Record:
+    accept: int
+    append: int
+    issue: int
+    grant: int
+    reply: int
+    deliver: int
 
-    Assumes two response slots, at most two ring addresses and no reader
-    resets. Input edges count enabled producer clocks, starting at zero.
-    """
+
+def _opening(mask):
+    # One lookup per event even when the next service edge is far away.
+    gaps = [(mask*2).index('1', k)-k for k in range(len(mask))]
+    return lambda t: t+gaps[t % len(gaps)]
+
+
+def schedule_records(local, cfg):
+    """Predict six wall edges per record for an isolated, reset-free reader."""
     if (cfg.sink_bits is not None and (type(cfg.sink_bits) is not int
-            or cfg.sink_bits not in (8,16,32))):
+            or cfg.sink_bits not in (8, 16, 32))):
         raise ValueError('invalid sink width')
-    if (cfg.resets or cfg.service is not None or type(cfg.words) is not int or cfg.words not in (1,2)
-            or type(cfg.stage) is not int or cfg.stage not in (0,1)
-            or type(cfg.first) is not int or not 1<=cfg.first<=256
-            or type(cfg.reader_tags) is not int or not 2<=cfg.reader_tags<=4
-            or not isinstance(cfg.ready,str) or len(cfg.ready)>32
+    if (cfg.resets or cfg.peer is not None or type(cfg.words) is not int or not 1 <= cfg.words <= 256
+            or type(cfg.stage) is not int or cfg.stage not in (0, 1)
+            or type(cfg.first) is not int or not 1 <= cfg.first <= 256
+            or type(cfg.reader_tags) is not int or not 2 <= cfg.reader_tags <= 4
+            or not isinstance(cfg.ready, str) or len(cfg.ready) > 32
             or '1' not in cfg.ready or set(cfg.ready)-set('01')):
         raise ValueError('unsupported trace calendar')
-    period = len(cfg.ready)
-    wait = [(cfg.ready*2).index('1',k)-k for k in range(period)]
+    service = ('1', '1') if cfg.service is None else cfg.service
+    validate_service(service)
+    request, response, ready = map(_opening, (*service, cfg.ready))
     dates = []
     slip = 0
     previous = -1
-    for i,t in enumerate(local):
-        if type(t) is not int or t<=previous:
+    for i, t in enumerate(local):
+        if type(t) is not int or t <= previous:
             raise ValueError('expected increasing producer dates')
         previous = t
-        offered = t+slip
-        # A delivery frees its address for an append on the very same edge.
-        written = max(offered,dates[i-cfg.words][2]) if i>=cfg.words else offered
-        accepted = written if not cfg.stage else max(offered,dates[-1][1] if i else 0)
-        slip += accepted-offered
-        # At most two uncommitted records. A tag is available at append
-        # because a delivered word returned at least one edge earlier.
-        first = max(written+cfg.first+1,dates[-1][2]+1 if i else 0)
-        end = first+wait[first%period]
-        for _ in range(32//(cfg.sink_bits or 32)-1):
-            end += 1 + wait[(end+1)%period]
-        dates.append((accepted,written,end))
+        offer = t+slip
+        prior = dates[-1] if i else Record(*([-1]*6))
+        free = dates[i-cfg.words].deliver if i >= cfg.words else 0
+        append = max(offer, prior.append+1, free)
+        accept = max(offer, prior.append) if cfg.stage else append
+        slip = accept-t
+        # Two undelivered reads use both credits. Delivery frees a credit
+        # immediately and its physical ID was freed on an earlier edge.
+        credit = dates[i-2].deliver if i >= 2 else 0
+        issue = max(append, credit)
+        grant = request(max(issue, prior.grant+1))
+        reply = response(max(grant+cfg.first, prior.reply+1))
+        end = max(reply, prior.deliver)
+        for _ in range(32//(cfg.sink_bits or 32)):
+            end = ready(end+1)
+        dates.append(Record(accept, append, issue, grant, reply, end))
     return dates
+
+
+def calendar(local, cfg):
+    """Preserve the original three-date interface."""
+    return [(r.accept, r.append, r.deliver) for r in schedule_records(local, cfg)]
+
+
+def minimum_words(local, cfg):
+    """Minimum readable ring depth for zero producer holds at fixed staging.
+
+    With two or more addresses, the two live credits limit issue before
+    address reuse can delay it. Size from the unlimited no-hold stream.
+    A single address serializes reads and needs its own feasibility check.
+    """
+    local = tuple(local)
+    if not local or len(local) > 257:
+        raise ValueError('expected 1 to 257 installations')
+    single = schedule_records(local, replace(cfg, words=1))
+    if all(t == r.accept for t, r in zip(local, single, strict=True)):
+        return 1
+    full = schedule_records(local, replace(cfg, words=256, stage=1))
+    sent = peak = 0
+    for i, t in enumerate(local):
+        while sent < i and full[sent].deliver <= t:
+            sent += 1
+        peak = max(peak, i+1-sent)
+    needed = max(2, peak-cfg.stage)
+    if needed > 256:
+        raise ValueError('no feasible ring within 256 words')
+    return needed
 
 
 def account(job,cfg):
@@ -80,9 +130,16 @@ def account(job,cfg):
                 'response reservation')
     require(not active and len(accepted)==len(appended)==len(delivered)==len(local),
             'unfinished trace')
-    if not cfg.resets and cfg.service is None:
-        require(list(zip(accepted,appended,delivered))==calendar(local,cfg),'calendar mismatch')
-        require([i[0] for i in issues]==appended,'late issue')
+    if not cfg.resets and cfg.peer is None:
+        dates = schedule_records(local,cfg)
+        require(list(zip(accepted,appended,delivered))==
+                [(r.accept,r.append,r.deliver) for r in dates],'calendar mismatch')
+        require([i[0] for i in issues]==[r.issue for r in dates],'late issue')
+        grants = ([t for t,r in enumerate(job['service']) if r[2]]
+                  if cfg.service is not None else [i[0] for i in issues])
+        require(grants==[r.grant for r in dates],'grant mismatch')
+        require([t for t,r in enumerate(trace) if r[3]>=0]==[r.reply for r in dates],
+                'reply mismatch')
     publish = job['publication_clocks']
     return dict(publish=publish,joint=len(trace),holds=publish-job['cycles'],
                 tail=len(trace)-publish,peak=peak,ids=tag_peak,issues=issues,

@@ -628,7 +628,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Buffered reads](BUFFERED_READ.md) tracks post-edge writes and both response lanes through holds and cancellation. Read 8 changes ownership outcome across 11 reset positions. At fixed reset 88, all 128 delay pairs save 13 publication clocks and 74 save zero joint clocks.
 
-Prioritize external HDL validation. On the software side, test the limits of the single-word finish prediction with a second trace word or staging and a periodically stalled sink. Check whether the two schedules still share the final append time before applying a common trace tail.
+## Verified milestone — sizing a trace ring under periodic service
+
+[Ring sizing](RING_SIZE.md) predicts six dates per record and the smallest ring that avoids producer holds. All 360 predicted depths and their smaller neighbors were replayed. At equal two-word storage, a staged address and two direct addresses can publish together but drain 130 clocks apart.
+
+Prioritize external HDL validation. For software, determine when the no-reader-reset sizing bound breaks after a reader reset. Find the first invalidated credit or lost delivery, and compare the depth required for zero holds with the depth required for a joint deadline.
 
 ## Next experiment — hardware comparison and capture quality
 
