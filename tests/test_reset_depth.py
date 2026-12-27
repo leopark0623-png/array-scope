@@ -83,7 +83,7 @@ class ReaderReset(unittest.TestCase):
     def test_invalid(self):
         for kw in [dict(stage=1),dict(words=0),dict(first=True),dict(retry=257),
                    dict(ready='0'),dict(service=('1','')),dict(resets=(9,9)),
-                   dict(keep_head=True),dict(reader_tags=3),dict(sink_bits=16)]:
+                   dict(keep_slots=True),dict(reader_tags=5),dict(sink_bits=16)]:
             with self.assertRaises(ValueError):
                 predict(self.local, 92, replace(self.cfg,**kw))
         for local in ([], [0,0], [-1], [92], [5,4]):

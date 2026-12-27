@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#resetDepth">Test a deadline ↓</a> · <a href="#ringSize">Size the ring ↓</a> · <a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
+<p><a href="#recoveryGrid">Check late resets ↓</a> · <a href="#resetDepth">Test a deadline ↓</a> · <a href="#ringSize">Size the ring ↓</a> · <a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -102,6 +102,26 @@ th:first-child,td:first-child{text-align:left}
 <p id="cellRecord"></p>
 <small>Paced mode enables one in four mesh ticks and one in three stage writes. Zero-based wall clocks. Reset at 75 and 88 affects the reader. The record fault replaces the observed final word with idle after simulation. The arithmetic fault runs in a temporary C++ build. <a href="docs/CELL_TRACE.md">Read the checks</a> · <a href="#coupled">Compare ring layouts</a></small>
 <code id="cellCLI" style="overflow-wrap:anywhere"></code>
+</section>
+<section id="recoveryGrid">
+<h2>What happens after the matrix finishes?</h2>
+<p>Choose two reader reset edges. The dashed line marks the end of a 92-clock test. Resetting during trace delivery can still change completion. Use the sliders or select a cell on the map.</p>
+<div class="controls">
+<label>Read IDs <select id="rgIds"><option>2</option><option selected>3</option><option>4</option></select></label>
+<label>Keep <select id="rgMode"><option>Flush</option><option selected>Head</option><option>Both</option></select></label>
+<label>Deadline <select id="rgLimit"><option>127</option><option>137</option><option>142</option><option selected>147</option><option>152</option><option>162</option></select></label>
+<button type="button" id="rgFind">First miss</button>
+</div>
+<div class="controls">
+<label>First reset <span id="rgA"></span><br><input type="range" id="rgFirst" min="0" max="91" value="51"></label>
+<label>Second reset <span id="rgB"></span><br><input type="range" id="rgSecond" min="52" max="126" value="111"></label>
+</div>
+<p id="rgStatus" aria-live="polite"></p>
+<div class="scroll" id="rgMap" tabindex="0" aria-label="Deadline misses by reset pair"></div>
+<p>Flush drops completed replies. Head keeps the next completed word if available. Both keeps either occupied slot. Every design cancels in-flight requests and uses six ring words and two response credits.</p>
+<div class="scroll" tabindex="0" aria-label="Joint completion in clocks and deadline misses">
+<table><thead><tr><th>IDs / policy</th><th>Selected pair</th><th>Worst single</th><th>Worst pair</th><th>Misses through 91</th><th>Misses through 126</th></tr></thead><tbody id="rgRows"></tbody></table></div>
+<small>The first reset falls on edges 0–91. A second reset after completion has no effect. Counts use a common set of schedules across designs. <a href="docs/RECOVERY_GRID.md">Reproduce the late failures</a></small>
 </section>
 <section id="resetDepth">
 <h2>Can a deeper ring miss a deadline?</h2>
@@ -547,6 +567,8 @@ th:first-child,td:first-child{text-align:left}
 <script src="examples/spill_arrivals-view.js"></script>
 <script src="examples/cell_trace-data.js"></script>
 <script src="examples/cell_trace-view.js"></script>
+<script src="examples/grid_recovery-data.js"></script>
+<script src="examples/grid_recovery-view.js"></script>
 <script src="examples/depth_reset-data.js"></script>
 <script src="examples/depth_reset-view.js"></script>
 <script src="examples/size_ring-data.js"></script>

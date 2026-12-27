@@ -636,7 +636,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Reader reset and joint deadlines](RESET_DEPTH.md) separates a no-hold bound from deadline feasibility. An event predictor matched 2,976 C++ runs. Under open service with 32-clock retries, six direct words guarantee a 107-clock finish across the tested single resets. Eight prevent all producer holds. With reset at 57, only two words meet a 100-clock deadline.
 
-Prioritize external HDL validation. For software, test whether keeping completed responses or adding an ID reduces the worst joint finish at fixed ring depth. Separate resets that discard a completed word from those that leave both IDs busy. Recheck the deadline across the entire reset window.
+## Verified milestone — reset injection through trace delivery
+
+[Recovery grid](RECOVERY_GRID.md) covers nine designs and up to two reader resets. The 92-clock cutoff misses ten deadline violations for three IDs with head retention. Extending the second reset through edge 126 reveals a 152-clock worst finish even with four IDs and both slots retained.
+
+Prioritize external HDL validation. For software, check whether rotating request and return masks can meet 147 clocks at equal bandwidth. Recompute the reset window for each schedule and preserve the reply collision at 63 and 98 as a regression.
 
 ## Next experiment — hardware comparison and capture quality
 
