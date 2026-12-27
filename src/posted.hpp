@@ -28,6 +28,18 @@ private:
     bool guard_read=false, waiting_read=false;
     // A clean copy uses one of the unoccupied slots. It never delays allocation.
     std::optional<Entry> resident;
+    // In spare mode both clean entries occupy existing issue slots.
+    // Keep the oldest at the front. Any physical request takes priority.
+    bool two_copies=false;
+    std::optional<Entry> younger;
+    void compact() {
+        if (!resident && younger) resident.swap(younger);
+    }
+    void release(int pos) {
+        if (resident && resident->pos==pos) resident.reset();
+        if (younger && younger->pos==pos) younger.reset();
+        compact();
+    }
     std::vector<Entry> pending;
     std::vector<Receipt> receipts;
     Probe observe=Probe::off;
@@ -45,9 +57,20 @@ private:
     std::vector<Word> memory;
     // Accepted reload edge, word address, issuing store tag, source lane.
     std::vector<std::array<int,4>> sources;
+    std::vector<std::array<int,5>> occupancy_log;
 #else
     std::vector<int> memory;
 #endif
+    // For the spare-policy probe, sample post-edge state at each reset,
+    // hit, retirement or allocation. Later changes on this edge supersede it.
+    void snapshot([[maybe_unused]] int t) {
+#ifdef ARRAYSCOPE_SPILL_SOURCE
+        if (!trace || !two_copies) return;
+        if (!occupancy_log.empty() && occupancy_log.back()[0]==t) occupancy_log.pop_back();
+        occupancy_log.push_back({t,int(pending.size()),resident ? resident->id : -1,
+                                 younger ? younger->id : -1, cfg.slots});
+#endif
+    }
     int bank_offset=0;
     bool by_job=false, logical=false;
     std::size_t cursor=0;
@@ -192,8 +215,8 @@ public:
 
     void configure(std::string policy, const char* slots, const char* delays,
                    const char* ready) {
-        if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain" && policy!="first" && policy!="unused" && policy!="wide" && policy!="guarded" && policy!="alternate")
-            throw std::invalid_argument("expected address, global, forward, retain, first, unused, wide, guarded or alternate");
+        if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain" && policy!="first" && policy!="unused" && policy!="wide" && policy!="guarded" && policy!="spare" && policy!="alternate")
+            throw std::invalid_argument("expected address, global, forward, retain, first, unused, wide, guarded, spare or alternate");
         // Each job owns one write/read delay pair, including skipped jobs.
         const std::string list(delays);
         by_job=list.rfind("jobs:",0)==0;
@@ -203,7 +226,8 @@ public:
         by_address=policy!="global";
         guard_read=policy=="guarded";
         prefer_wide=guard_read || policy=="wide";
-        skip_used=prefer_wide || policy=="unused";
+        two_copies=policy=="spare";
+        skip_used=two_copies || prefer_wide || policy=="unused";
         keep_first=skip_used || policy=="first";
         retain=keep_first || policy=="retain";
         bypass=retain || policy=="forward";
@@ -283,6 +307,8 @@ public:
         held=Owner::idle;
         if (rotate) priority=Owner::panel;
         resident.reset();
+        younger.reset();
+        snapshot(t);
         for (auto& e:pending) e.stale=true;
         if (observe==Probe::reset) probes.push_back({t,int(waiting_read),-1});
         else sample(t);
@@ -317,6 +343,11 @@ public:
                                && !(guard_read && waiting_read);
             if (retain && !it->stale && !it->forwarded && (!keep_first || !resident || upgrade))
                 resident=*it;
+            else if (two_copies && !it->stale && !it->forwarded && !younger)
+                younger=*it;
+            // This response frees its own physical slot on the same edge.
+            if (int(pending.size())-1+int(bool(resident))+int(bool(younger))>cfg.slots)
+                throw std::logic_error("retirement exceeds spill storage");
             if (!it->stale) sample(t);
         } else if (!it->stale) {
             waiting_read=false;
@@ -327,6 +358,7 @@ public:
         if (it->stale) ++stale_count;
         if (trace) receipts.push_back({t,*it});
         pending.erase(it);
+        snapshot(t);
     }
 
     template<class Timer>
@@ -339,6 +371,7 @@ public:
                 return e.store && !e.stale && e.pos==pos;
             });
             bool live=hit!=pending.end();
+            if (!live && younger && younger->pos==pos) younger.swap(resident);
             if (live || (resident && resident->pos==pos)) {
                 auto data=live ? hit->data : resident->data;
                 std::copy_n(data.begin(),lanes,pair);
@@ -348,7 +381,8 @@ public:
 #endif
                 // Release on consumption before this edge can install a reply.
                 if (skip_used && live) hit->forwarded=true;
-                if (keep_first && !live) resident.reset();
+                if (keep_first && !live) release(pos);
+                snapshot(clk.cycle);
                 advance();
                 clk.log(live?'Y':'K',base,pos,4*lanes,true,pair[0],pair[1]);
                 return;
@@ -378,12 +412,15 @@ public:
         if (!store) std::copy_n(memory.begin()+pos,lanes,entry.data.begin());
 #endif
         // A concurrent completion has already been applied by clk.issue.
-        if (resident && ((store && resident->pos==pos) || int(pending.size())+1==cfg.slots))
-            resident.reset();
+        if (store) release(pos);
+        int free_after=cfg.slots-int(pending.size())-1;
+        if (free_after<2) younger.reset();
+        if (free_after<1) resident.reset();
         if (no_credit(op))
             throw std::logic_error("no reserved reply slot");
         pending.push_back(entry);
-        if (int(pending.size())+int(resident.has_value())>cfg.slots)
+        snapshot(clk.cycle-1);
+        if (int(pending.size())+int(resident.has_value())+int(younger.has_value())>cfg.slots)
             throw std::logic_error("spill storage exceeded");
         peak=std::max(peak,int(pending.size()));
         if (store) return;
@@ -411,6 +448,16 @@ public:
 
     void report() const {
 #ifdef ARRAYSCOPE_SPILL_SOURCE
+        if (two_copies) {
+            std::cout << ",\"occupancy_log\":[";
+            bool comma=false;
+            for (const auto& s:occupancy_log) {
+                std::cout << (comma?",[":"[") << s[0] << ',' << s[1] << ',' << s[2]
+                          << ',' << s[3] << ',' << s[4] << ']';
+                comma=true;
+            }
+            std::cout << ']';
+        }
         std::cout << ",\"sources\":[";
         bool separate=false;
         for (const auto& s:sources) {

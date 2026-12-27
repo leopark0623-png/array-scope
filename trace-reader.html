@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
+<p><a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -102,6 +102,21 @@ th:first-child,td:first-child{text-align:left}
 <p id="cellRecord"></p>
 <small>Paced mode enables one in four mesh ticks and one in three stage writes. Zero-based wall clocks. Reset at 75 and 88 affects the reader. The record fault replaces the observed final word with idle after simulation. The arithmetic fault runs in a temporary C++ build. <a href="docs/CELL_TRACE.md">Read the checks</a> · <a href="#coupled">Compare ring layouts</a></small>
 <code id="cellCLI" style="overflow-wrap:anywhere"></code>
+</section>
+<section id="spare">
+<h2>Can a spare request slot save a memory read?</h2>
+<p>Keep up to two returned pairs in idle request slots. New requests always have priority. All four schedules in a case share the same three slots and the same scratch budget.</p>
+<div class="controls">
+<label>Workload <select id="spGroup"><option value="0">Original grid</option><option value="1">New return masks</option><option value="2">New shapes</option><option value="3">Both changed</option></select></label>
+<button id="spWin">Avoid two reads</button><button id="spLoss">Fewer reads, slower</button>
+</div>
+<div class="scroll" id="spChart" tabindex="0" aria-label="Compare clocks and external reloads"></div>
+<div class="controls"><label for="spRow">Case <output id="spNumber"></output></label>
+<input id="spRow" type="range" min="1" max="366" value="14" style="flex:1;min-width:130px"></div>
+<p id="spWhy" aria-live="polite"></p>
+<small id="spStats"></small>
+<small>Mask bits repeat in order. A 1 opens the return lane. Shape is M × K × N with panel depth D. The one-copy control keeps the oldest eligible pair regardless of width. <a href="docs/SPARE.md">Design and assumptions</a> · <a href="#spillSource">Compare the original policies</a></small>
+<code id="spCLI" style="overflow-wrap:anywhere"></code>
 </section>
 <section id="spillSource">
 <h2>When does waiting finish sooner?</h2>
@@ -442,6 +457,8 @@ th:first-child,td:first-child{text-align:left}
 <script src="examples/spill_arrivals-view.js"></script>
 <script src="examples/cell_trace-data.js"></script>
 <script src="examples/cell_trace-view.js"></script>
+<script src="examples/spare-data.js"></script>
+<script src="examples/spare-view.js"></script>
 <script src="examples/spill_source-data.js"></script>
 <script src="examples/spill_source-view.js"></script>
 <script src="examples/generations-data.js"></script>
