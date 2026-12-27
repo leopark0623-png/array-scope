@@ -74,6 +74,17 @@ public:
     const std::array<int,4>& peer_sample() const { return ports.sample(); }
     int recovery_waits() const { return waits; }
 
+    // Sample after step(), including grants and returns on the reset edge.
+    // A spare tag alone is insufficient if an old request still needs a grant.
+    int retry_hint() const {
+        bool spare=false;
+        for (const auto& tag:tags) {
+            if (tag.seq<0) spare=true;
+            else if (tag.due<0) return int(ports.replies_complete());
+        }
+        return 2*int(spare)+int(ports.replies_complete());
+    }
+
     int appended() const { return written; }
     int candidate() const {
         // next-sent counts credits. With two slots the only possible gap

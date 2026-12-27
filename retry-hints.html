@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retry deadlines · ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff4f6;color:#183349;font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:928px;margin:auto;padding:22px 14px 44px}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a{color:#00685e}nav,small{font-size:14px;font-weight:600}small{color:#4e6574}
+h1{font-size:clamp(29px,5vw,44px);line-height:1.12;margin:28px 0 10px;letter-spacing:-.04em}
+h2{font-size:21px;margin:0}p{max-width:76ch;margin:10px 0 16px}
+section{background:white;border:1px solid #cedadf;border-radius:14px;padding:clamp(12px,3vw,22px);margin:18px 0}
+button,select{padding:8px 12px;border:1px solid #839aac;border-radius:7px;background:white;color:inherit;font:600 15px system-ui;cursor:pointer;max-width:100%}
+button[aria-pressed=true]{background:#963715;color:white;border-color:#963715}
+:focus-visible{outline:3px solid #db7526;outline-offset:2px}
+svg{display:block;width:100%;height:auto;min-width:660px}.scroll{overflow:auto;margin:16px 0}
+#bits{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}#bits button{font:600 20px monospace;min-width:44px}
+#verdict{border-left:4px solid #087368;padding:10px;background:#eff8f5}
+#verdict[data-fail=true]{border-color:#a74214;background:#fff2eb}
+code{overflow-wrap:anywhere;font-size:14px}label{font-weight:600}
+</style>
+</head>
+<body><main>
+<nav><a href="README.md">ArrayScope</a><a href="reset-origin.html#visibility">Capture duration</a><a href="docs/RETRY_HINTS.md">Method and limits</a></nav>
+<h1>When is a retry overdue?</h1>
+<p>Reset interrupts a four-byte transfer. The watchdog must wait long enough for old reads to drain. Try two observations that can shorten the wait, then damage the observation itself.</p>
+<section>
+<div class="row"><h2>Detect a silent output</h2>
+<label>Traffic <select id="profile"><option value="short">Short peer burst</option><option value="busy">Busy peer</option><option value="queued">Sparse requests</option><option value="fixed">Fixed turns</option></select></label></div>
+<p id="setup"></p>
+<div class="scroll" id="bars"></div>
+<p id="saving" aria-live="polite"></p>
+<small>Each simulation is replayed with the sink silenced after the final reset. Shorter bars mean earlier timeout detection. The workload itself runs at the same speed.</small>
+</section>
+<section>
+<div class="row"><h2>Can damaged bits cause a false alarm?</h2><label>Encoding <select id="width"><option value="3">3 bits · parity</option><option value="5">5 bits · distance 3</option></select></label></div>
+<p>Short peer burst, resets at 11 and 12. The clean sink offers byte zero at 41. Flip bits in the second reset sample. Rust marks changed bits.</p>
+<div class="row"><div id="bits"></div><div><button id="none">Restore bits</button> <button id="two">Flip low two</button></div></div>
+<small id="symbol"></small>
+<p id="verdict" aria-live="polite"></p>
+<p id="why"></p>
+<code id="command"></code>
+</section>
+<small>Offline replay of synthetic C++ traces checked against Python. Clock numbers start at zero.</small>
+</main><script src="examples/retry_hints-data.js"></script><script src="examples/retry_hints-view.js"></script></body></html>

@@ -36,18 +36,21 @@ class Watch:
         self.had_reset = False
         self.held = None
 
-    def limit(self, reset):
+    def limit(self, reset, *, direct=False, retired=False):
         req, ret = self.cfg.service
         issue = reset + 1
-        if self.had_reset:
+        # Fixed arbitration can waste a peer slot even when the peer is done.
+        stride = 1 if retired and self.cfg.peer[0] == 'rr' else 2
+        if self.had_reset and not direct:
             # Both tags can still hold old traffic. One request grant and
             # one reply grant suffice to free at least one of them.
-            due = opening(req, issue, 2) + max(self.cfg.first, self.cfg.retry)
-            issue = opening(ret, due, 2) + 1
+            due = opening(req, issue, stride) + max(self.cfg.first, self.cfg.retry)
+            issue = opening(ret, due, stride) + 1
         # At most one request ahead. By the time the retry is due, only
         # one other tag can precede it in oldest-due order.
-        retry_due = opening(req, issue, 4) + self.cfg.retry
-        return opening(ret, retry_due, 4) + 1
+        grants = 1 if direct else 2
+        retry_due = opening(req, issue, grants*stride) + self.cfg.retry
+        return opening(ret, retry_due, 2*stride) + 1
 
     def step(self, edge, reset, beat):
         if type(edge) != int or edge != self.edge or type(reset) != bool:

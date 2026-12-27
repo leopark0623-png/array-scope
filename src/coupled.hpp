@@ -13,6 +13,9 @@ class Coupled {
     std::vector<std::array<int,5>> service;
     const bool elastic,report_waits,keep_head,keep_slots;
     const int delay,retry,bits;
+#ifdef ARRAYSCOPE_RETRY_HINTS
+    std::vector<int> hints;
+#endif
     int offset=0;
     // Observation only. The response slot retains the entire offered word.
     struct Beat { int index; Word data; bool last,fire; };
@@ -35,6 +38,9 @@ class Coupled {
         const bool final_part=!bits || offset+bits==32;
         auto row=reader.step(t,reset,accept && final_part,
                              pending ? pending : offer,delay,retry,keep_head);
+#ifdef ARRAYSCOPE_RETRY_HINTS
+        if (reset) hints.push_back(reader.retry_hint());
+#endif
         if (record_sink) sinks.push_back(reader.peer_sink());
         if (record_peer) peers.push_back(reader.peer_sample());
         if (record_service) service.push_back(reader.service());
@@ -89,6 +95,12 @@ public:
         if (installed!=jobs) throw std::invalid_argument("expected every job to install");
         const auto publication=edges.size();
         while (pending || !reader.drained()) clock(local,false);
+#ifdef ARRAYSCOPE_RETRY_HINTS
+        std::cout << ",\"retry_hints\":[";
+        for (std::size_t i=0;i<hints.size();++i)
+            std::cout << (i ? "," : "") << hints[i];
+        std::cout << ']';
+#endif
         if (report_waits) std::cout << ",\"recovery_waits\":" << reader.recovery_waits();
         std::cout << ",\"publication_clocks\":" << publication << ",\"coupled\":[";
         bool comma=false;

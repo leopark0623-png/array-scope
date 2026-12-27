@@ -82,6 +82,7 @@ public:
             throw std::invalid_argument("invalid peer configuration");
     }
     bool enabled() const { return cfg.count>0; }
+    bool replies_complete() const { return returned==cfg.count; }
     bool done() const { return completed==cfg.count; }
     const std::array<int,4>& sample() const { return events; }
 

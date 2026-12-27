@@ -604,7 +604,9 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Capture duration](VISIBILITY.md) separates pending retries, protocol violations and timeouts. Preserve the 339 late alarms under eight-clock service, the 92-clock prefix and alarm at 105, and deadline renewal on 64 directed triples. Keep the clean comparison independent of observed timing.
 
-Prioritize external HDL comparison of enables and post-edge state. For software, quantify how much a trace grant or tag-occupancy observation can tighten the retry bound. Account for the bits required and test absent or inconsistent telemetry. Retain the sink-only deadline as a fallback when observations are unavailable.
+[Reset observations](RETRY_HINTS.md) compare two post-edge flags across 2,210 schedules. Preserve the fixed-turn control, the response at reset 88, and the two-bit false timeout at 33 before the valid offer at 41. Keep the three-bit corruption limit visible.
+
+Prioritize external HDL comparison of enables and post-edge state. For software, connect a failed trace to the arithmetic that produced it. Start with a compact end-to-end replay of one signed output through its partial sums, publication and capture of its descriptor. Distinguish a missing diagnostic record from a corrupt matrix. Reuse the existing viewers and independent references. Avoid adding another isolated traffic sweep.
 
 ## Next experiment — hardware comparison and capture quality
 

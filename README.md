@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## How soon can the watchdog report a missing retry?
+
+[Flip bits in the reset record](retry-hints.html) after extracting the ZIP. Two observations cut mean timeout delay from 60.09 to 32.36 clocks across 528 short-burst simulations. The worst case stayed at 65. Flip two bits to trigger a false alarm at 33 before a healthy offer at 41, then switch encoding to recover. [Compare four traffic profiles and reproduce the fault](docs/RETRY_HINTS.md) with `make hint-check`.
+
+![Simulated time to detect silence after reset](examples/retry_hints.svg)
+
 ## Can a correct matrix hide an output error?
 
 [Adjust the capture duration](reset-origin.html#visibility) in the extracted ZIP. With one response slot every eight clocks, 339 of 2,111 activated faults first appeared after matrix publication. A streaming watchdog can now tell an unfinished capture from a protocol failure. [Replay the 92-clock prefix and the alarm at clock 105](docs/VISIBILITY.md) with Python, or run `make visibility-check` to rebuild the comparison.
