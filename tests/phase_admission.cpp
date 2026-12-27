@@ -4,17 +4,21 @@
 
 int main(int argc, char** argv) {
     const bool slip = argc == 2 && std::string(argv[1]) == "--slip";
-    if (!slip && argc != 1) return 2;
+    const bool unknown = argc == 2 && std::string(argv[1]) == "--unknown";
+    if (!slip && !unknown && argc != 1) return 2;
     int arrival, count = 0;
     std::string ready;
     while ((std::cin >> std::ws).peek() != std::char_traits<char>::eof()) {
         if (!(std::cin >> arrival >> ready) || arrival < 0 || ready.size() != 61 ||
             ready.find_first_not_of("01") != std::string::npos) return 2;
         trace_port::PhaseAdmission controller(slip);
+        trace_port::UnknownSlipAdmission robust;
         int start = -1;
         try {
             for (int t = 0; t <= 60; ++t) {
-                if (!controller.step(t == arrival, ready[t] == '1')) continue;
+                const bool launch = unknown ? robust.step(t == arrival)
+                                            : controller.step(t == arrival, ready[t] == '1');
+                if (!launch) continue;
                 if (start != -1 || t < arrival) return 1;
                 start = t;
             }

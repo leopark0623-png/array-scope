@@ -1,7 +1,7 @@
 """Event calendar for the fixed eight-job, bounded peer experiment."""
 
 
-def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=None, duration=1, extra=False, second=None, stretch=False):
+def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=None, duration=1, extra=False, second=None, stretch=False, onset=None):
     """Return joint and peer clocks for validated sweep inputs.
 
     The calendar retains ID order for equal due dates. A younger first
@@ -9,13 +9,17 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=N
     """
     if type(stretch) is not bool or type(phase) is not int or not 0 <= phase < 5:
         raise ValueError('invalid trace clock')
-    # Schedule the first pulse strictly after edge 40 one clock later.
+    if onset is not None and (stretch or type(onset) is not int or not 1 <= onset <= 254):
+        raise ValueError('expected one inserted low edge')
+    gap = 41 if stretch else onset
+    # Delay the first opening on or after the gap by one clock.
     # All subsequent openings retain the five-clock spacing.
     def next_pulse(edge):
         first = edge + (phase-edge)%5
-        if not stretch or first <= 40:
+        if gap is None or first < gap:
             return first
-        return edge + (phase+1-edge)%5 if edge > 41 else 42 + (phase-41)%5
+        earliest = max(edge, gap+1)
+        return earliest + (phase+1-earliest)%5
 
     if type(depth) is not int or depth not in (1,2):
         raise ValueError('unsupported peer depth')

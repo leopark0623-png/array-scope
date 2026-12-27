@@ -41,4 +41,26 @@ public:
         return false;
     }
 };
+// One unknown delayed ready pulse, joint deadline 150. The caller starts
+// this clock at edge zero. Only the arrival pulse is needed.
+class UnknownSlipAdmission {
+    int edge_ = 0;
+    bool seen_ = false;
+    bool launched_ = false;
+public:
+    bool step(bool arrival) {
+        if (edge_ > 60 || (arrival && (seen_ || edge_ > 54)))
+            throw std::logic_error("outside single-burst admission contract");
+        seen_ |= arrival;
+        switch (edge_++) {
+        case 3: case 8: case 12: case 18: case 23: case 24: case 30:
+        case 33: case 38: case 42: case 44: case 48: case 50: case 54:
+            if (seen_ && !launched_) {
+                launched_ = true;
+                return true;
+            }
+        }
+        return false;
+    }
+};
 } // namespace trace_port

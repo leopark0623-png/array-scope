@@ -80,7 +80,7 @@ def windows(start, masks, *, depth, delays=None, pause=None, duration=1, output=
     return result.stdout.splitlines()
 
 
-def replay(src, start, phase, edges, masks=MASKS, *, depth=1, delays=None, ready="1", output=False, stretch=False):
+def replay(src, start, phase, edges, masks=MASKS, *, depth=1, delays=None, ready="1", output=False, stretch=False, onset=None):
     if type(depth) is not int or depth not in (1,2):
         raise ValueError('invalid peer depth')
     window = () if depth==1 else (2,ready)
@@ -92,10 +92,13 @@ def replay(src, start, phase, edges, masks=MASKS, *, depth=1, delays=None, ready
     latency = delays[0] if order else 5
     cfg = replace(setting((2,'Head',*masks),phase),resets=edges,
                   peer=('rr',8,start,latency,0,*window,*order))
-    if stretch:
+    if onset is not None and (stretch or type(onset) is not int or not 1 <= onset <= 254):
+        raise ValueError('expected one inserted low edge')
+    if stretch or onset is not None:
+        cut = 41 if stretch else onset
         # Explicit bits for the full run, including the inserted low edge.
         bits = cfg.ready * 52
-        cfg = replace(cfg, ready=bits[:41]+'0'+bits[41:255])
+        cfg = replace(cfg, ready=bits[:cut]+'0'+bits[cut:255])
         job = measure(*src,cfg,binary=ROOT/'build/long-trace')
         require(len(job['coupled']) <= len(cfg.ready),'finite stimulus exhausted')
     else:

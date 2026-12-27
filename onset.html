@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · The last safe launch</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f0;color:#162f35;font:16px/1.5 system-ui,sans-serif}
+main{max-width:940px;margin:auto;padding:28px 4%}h1{font-size:clamp(28px,5vw,46px);line-height:1.1;letter-spacing:-.04em;margin:22px 0 12px}
+h2{font-size:20px;margin-bottom:6px}a,small{color:#17655e}small{font-weight:700;letter-spacing:.08em}
+p{max-width:74ch;margin:8px 0 18px}.card{border:1px solid #c8d5cf;border-radius:14px;background:white;padding:20px;margin:20px 0}
+.controls,.stats{display:flex;gap:18px;flex-wrap:wrap;align-items:center}label{font-weight:600}input{display:block;accent-color:#00695d;width:100%}
+button,select{border:1px solid #9db4ae;background:#fff;font:inherit;color:inherit;padding:6px 12px;border-radius:6px;cursor:pointer}
+button:hover{background:#e3f4eb}.stats{justify-content:space-between;background:#123940;color:#eef9ed;padding:18px;border-radius:10px}
+strong{display:block;font-size:30px;font-variant-numeric:tabular-nums}.scroll{overflow:auto;max-height:320px}table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-collapse:collapse}
+th,td{padding:8px 12px;border-bottom:1px solid #e2ebe7;white-space:nowrap}th{position:sticky;top:0;background:#e8efec}
+.fail{color:#a3361b;font-weight:bold}.ok{color:#087057;font-weight:bold}.chosen{background:#e4f6f1}
+pre{background:#e5ebe9;padding:12px;overflow:auto;border-radius:8px}output{color:#076959}
+</style>
+<main>
+<small>ARRAYSCOPE &nbsp; / &nbsp; ADMISSION CONTROL</small>
+<h1>Can the next pulse arrive late?</h1>
+<p>Eight peer reads share a port with the matrix trace. One ready pulse and all later pulses may shift by a clock. The controller sees only the arrival. Try to beat its 49-clock guarantee while keeping the joint finish at or below 150.</p>
+<section class="card">
+<div class="controls">
+<label>Arrival &nbsp; <output id="arrival"></output><input id="a" type="range" min="0" max="54" value="25"></label>
+<label>Initial phase <select id="p"><option>0</option><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>
+<label>Peer budget <select id="b"><option selected>48</option><option>49</option><option>50</option></select></label>
+<button id="reset">Show the conflict</button>
+</div>
+<h2>Controller across all five phases</h2>
+<div class="stats" aria-live="polite">
+<div>Launch edge<strong id="launch"></strong></div>
+<div>Latest joint finish<strong id="joint"></strong></div>
+<div>Worst peer turnaround<strong id="peer"></strong></div>
+</div>
+<p>Turnaround includes the wait from arrival. The two maxima may come from different runs.</p>
+<h2>What could a controller with more information do?</h2>
+<p id="proof"></p>
+<div class="scroll" id="panel" tabindex="0">
+<table><thead><tr><th>Launch</th><th>Joint finish</th><th>Peer clocks</th><th>Both limits</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+<p>Each row keeps only the selected phase and runs with no delay visible before that launch. Even a controller watching every previous ready bit must pick a row on the unchanged clock. A passing row alone cannot guarantee success if an earlier pulse slips.</p>
+</section>
+<h2>Replay the evidence</h2>
+<p>Run these commands in the project folder after <code>make unknown-slip-check</code>. Each prints the control first, then the selected history. The first command reproduces a missed deadline under the earlier edge-41 rule. The others inspect the selected phase at the highlighted launch.</p>
+<pre id="commands"></pre>
+<p>Finite synthetic model · <a href="docs/UNKNOWN_SLIP.md">Assumptions and proof</a> · <a href="phase-slip.html">Earlier timing experiment</a></p>
+</main>
+<script src="examples/unknown_slip.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const openings = [3,8,12,18,23,24,30,33,38,42,44,48,50,54];
+function draw(){
+  const a = +el('a').value, p = +el('p').value, budget = +el('b').value;
+  const start = openings.find(s => s >= a);
+  const group = onsetGrid.find(row => row[0] === start).slice(1);
+  el('arrival').textContent = a;
+  el('launch').textContent = start;
+  el('joint').textContent = Math.max(...group.map(r => r[0]));
+  el('peer').textContent = Math.max(...group.map(r => r[6])) - a;
+  let count = 0, best = Infinity;
+  const choices = onsetGrid.filter(row => row[0] >= a);
+  el('rows').innerHTML = choices.map(row => {
+    const s = row[0], r = row[p+1], j = r[12], cost = r[18]-a;
+    const ok = j <= 150 && cost <= budget;
+    if(j <= 150) best = Math.min(best, cost);
+    if(ok) count++;
+    return '<tr class="'+(s===start?'chosen':'')+'"><td>'+s+'</td><td>'+j+
+      '</td><td>'+cost+'</td><td class="'+(ok?'ok">Pass':'fail">Miss')+'</td></tr>';
+  }).join('');
+  el('panel').scrollTop = 0;
+  el('proof').textContent = count+' of '+choices.length+' launches pass at phase '+p+
+    ' with a budget of '+budget+'. This prefix requires at least '+best+' peer clocks.';
+  el('commands').textContent = ['6 2 joint', start+' '+p+' late-joint', start+' '+p+' late-peer']
+    .map(args => 'python3 examples/unknown_slip.py --replay '+args).join('\n');
+}
+for (const id of ['a','p','b']) el(id).oninput = draw;
+el('reset').onclick = () => {
+  el('a').value = 25; el('p').value = 4; el('b').value = 48; draw();
+};
+draw();
+</script>
+</html>

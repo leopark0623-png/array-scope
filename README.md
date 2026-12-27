@@ -8,6 +8,10 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## What if the delayed pulse can be anywhere?
+
+[Try to beat 49 clocks](onset.html). One unpredictable delay can break the edge-41 policy below. At a joint deadline of 150, a controller using only arrival matches the [lower bound for controllers watching every past ready bit](docs/UNKNOWN_SLIP.md). Run `make unknown-slip-check` for the witness replays or `make unknown-slip-sweep` to regenerate and compare the search results.
+
 ## What if a ready interval stretches by one clock?
 
 [Try the two conflicting launches](phase-slip.html). At arrival 34, meeting a 49-clock peer budget requires deciding at 38 or 39, but the first distinguishing signal arrives at 43. With a joint limit of 148, a [causal controller](docs/PHASE_SLIP.md) achieves the tight 50-clock bound. Run `make phase-slip-check`.

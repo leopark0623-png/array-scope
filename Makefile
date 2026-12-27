@@ -93,7 +93,7 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/long-trace build/phase-admission build/recovery-grid build/buffered-read build/read-state build/spill-source build/origins build/cell-trace build/sink-trigger build/hinted build/coupled build/split-k build/receiver build/capture build/trace-reader build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/jitter-search build/long-trace build/phase-admission build/recovery-grid build/buffered-read build/read-state build/spill-source build/origins build/cell-trace build/sink-trigger build/hinted build/coupled build/split-k build/receiver build/capture build/trace-reader build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/residue-test
 	./build/flight-range
 	./build/lend-test
@@ -547,6 +547,15 @@ build/phase-admission: tests/phase_admission.cpp src/phase_admission.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -Isrc $< -o $@
 
+.PHONY: unknown-slip-check unknown-slip-sweep
+unknown-slip-check: build/jitter-search build/phase-admission build/coupled build/long-trace build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_unknown_slip.py
+	$(PYTHON) -B examples/unknown_slip.py
+	node tests/unknown_slip.cjs
+
+unknown-slip-sweep: build/jitter-search
+	$(PYTHON) -B examples/unknown_slip.py --sweep
+
 .PHONY: phase-slip-check
 phase-slip-check: build/jitter-search build/phase-admission build/coupled build/long-trace build/split-k
 	$(PYTHON) -B -m unittest discover -s tests -p test_phase_slip.py
@@ -822,7 +831,7 @@ spill-arrivals-check: build/coupled build/split-k
 	$(PYTHON) -B examples/spill_arrivals.py
 	node tests/spill_arrivals.cjs
 
-check: test phase-slip-check phase-admission-check split-stall-check output-buffer-check sink-stall-check latency-jitter-check dual-deadline-check shared-deadline-check service-search-check recovery-grid-check reset-depth-check ring-size-check buffered-read-check read-state-check reload-wait-check spare-check spill-source-check generation-check cell-check hint-check visibility-check reset-origin-check sink-trigger-check sink-probes-check peer-audit-check peer-order-check peer-window-check two-clients-check port-phase-check keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+check: test unknown-slip-check phase-slip-check phase-admission-check split-stall-check output-buffer-check sink-stall-check latency-jitter-check dual-deadline-check shared-deadline-check service-search-check recovery-grid-check reset-depth-check ring-size-check buffered-read-check read-state-check reload-wait-check spare-check spill-source-check generation-check cell-check hint-check visibility-check reset-origin-check sink-trigger-check sink-probes-check peer-audit-check peer-order-check peer-window-check two-clients-check port-phase-check keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

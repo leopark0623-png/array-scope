@@ -688,6 +688,12 @@ If HDL simulation remains unavailable, test a single phase slip after sampling. 
 
 Prioritize external HDL comparison. For the next timing study, relax the known stretch location. Check whether the launch rule can survive an unknown onset, with a shared stimulus before each divergence. Keep an independent unmerged subset for cross-checks.
 
+## Verified milestone — unknown delay location
+
+[Unknown onset](UNKNOWN_SLIP.md) allows any scheduled ready pulse after edge zero to move one clock late, shifting the remaining train. The previous policy can miss 148. At 150 the arrival-only rule achieves 49, matching the unchanged-prefix lower bound. At 149 the causal optimum remains between 50 and 54.
+
+Keep the external HDL comparison first. If unavailable, separate already-delayed prefixes at 149 by their first missing pulse and test whether observing the change can close that four-clock gap. Cross-check the resulting decision tree on an unmerged subset before claiming optimality.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

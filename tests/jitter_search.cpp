@@ -7,9 +7,9 @@
 namespace trace_port {
 struct JitterSearch {
     struct Path {
-        int a=-1,b=-1,slow=0,stall=-1;
+        int a=-1,b=-1,slow=0,stall=-1,onset=-1;
         bool operator<(const Path& other) const {
-            return std::tie(slow,stall,a,b)<std::tie(other.slow,other.stall,other.a,other.b);
+            return std::tie(slow,stall,a,b,onset)<std::tie(other.slow,other.stall,other.a,other.b,other.onset);
         }
         void reset(int t) { (a<0 ? a : b)=t; }
         int resets() const { return (a>=0)+(b>=0); }
@@ -91,13 +91,13 @@ struct JitterSearch {
             if (pauses) std::cout<<witness.stall<<' ';
         }
     };
-    static void run(int start,int phase,int limit,bool pauses,bool burst,bool extra,bool split,bool slip) {
+    static void run(int start,int phase,int limit,bool pauses,bool burst,bool extra,bool split,bool slip,bool unknown) {
         PeerConfig peer{"rr",8,start,5,0,2,"1"};
         peer.output_buffer=extra;
         State initial{Reader(6,2,"commit","reserve",2,"eager",-1,-1,false,"101","1010",peer),0,0,{},1};
         std::unordered_map<Key,State,Hash> states,next;
         states.emplace(key(initial,split),initial);
-        Peak joint,peer_end;
+        Peak joint,peer_end,late_joint,late_peer;
         long long histories=0,visits=0;
         int width=0;
         for (int t=0;!states.empty();++t) {
@@ -110,6 +110,10 @@ struct JitterSearch {
                 // Under a restricted fault budget, remaining choices
                 // depend on the number of slow reads already granted.
                 if (limit==1) k.back()=s.path.slow!=0;
+                // Unknown mode never uses the one-slow-read budget. Separate paths
+                // before and after the launch for the prefix certificate.
+                if (unknown && s.path.onset>=0)
+                    k.back()=s.path.onset<start ? 1 : 2;
                 auto result=next.try_emplace(k,s);
                 if (!result.second) {
                     auto& saved=result.first->second;
@@ -119,11 +123,16 @@ struct JitterSearch {
             };
             for (const auto& item:states) {
                 const auto& prior=item.second;
-                for (int reset=0;reset<=int(prior.path.b<0);++reset) {
+                // Only a scheduled pulse can expose a slip. Shift that
+                // pulse and all later ones, even if the sink has no offer.
+                const bool fork=unknown && prior.path.onset<0 && t>0 && t%5==phase;
+                for (int delay=0;delay<=int(fork);++delay)
+                for (int reset=0;reset<=int(unknown && !limit ? prior.path.a<0 : prior.path.b<0);++reset) {
                     // Re-run this edge with ready low only if it would
                     // otherwise transfer. Idle low edges have no effect.
                     auto advance=[&](int duration) {
                         State s=prior;
+                        if (delay) s.path.onset=t;
                         if (duration) {
                             // Each base-24 digit encodes a word and length.
                             // Bias the second digit by one to reserve zero for absence.
@@ -139,8 +148,10 @@ struct JitterSearch {
                         auto& r=s.port;
                         int i=r.appended();
                         bool offer=i<8 && s.local==5+7*i;
-                        // One extra idle clock at edge 41, then resume the sink clock.
-                        const int sink_time=(!slip || t<41) ? t : (t==41 ? -1 : t-1);
+                        // The fixed experiment always inserts its idle edge at 41.
+                        const int onset=slip ? 41 : s.path.onset;
+                        const int sink_time=(onset<0 || t<onset) ? t : (t==onset ? -1 : t-1);
+                        const bool late=unknown && (onset<0 || onset>=start);
                         auto row=r.step(t,reset,sink_time%5==phase,offer ? i+1 : 0,12,32,true,ready);
                         if (row[11] || row[16] || (row[8]>prior.port.sent &&
                             (row[6]!=prior.port.sent || row[7]!=prior.port.sent+1)))
@@ -157,11 +168,15 @@ struct JitterSearch {
                             (p.sample()[1] && before.granted-before.completed>=2))
                             throw std::logic_error("sink protocol");
                         const bool accepted=sink[2];
-                        if (accepted && p.done()) peer_end.update(t+1,s.path);
+                        if (accepted && p.done()) {
+                            peer_end.update(t+1,s.path);
+                            if (late) late_peer.update(t+1,s.path);
+                        }
                         if (s.local==92 && r.drained()) {
                             if (r.sent!=8) throw std::logic_error("incomplete");
                             histories+=s.weight;
                             joint.update(t+1,s.path);
+                            if (late) late_joint.update(t+1,s.path);
                         } else {
                             add(s);
                             if (p.sample()[1] && (limit==8 || (limit==1 && !s.path.slow))) {
@@ -185,8 +200,15 @@ struct JitterSearch {
             }
             states.swap(next);
         }
-        joint.print(pauses);
-        peer_end.print(pauses);
+        if (unknown) {
+            for (const auto& peak:{joint,peer_end,late_joint,late_peer}) {
+                peak.print(true);
+                std::cout<<peak.witness.onset<<' ';
+            }
+        } else {
+            joint.print(pauses);
+            peer_end.print(pauses);
+        }
         std::cout<<histories<<' '<<visits<<' '<<width<<'\n';
     }
 };
@@ -194,17 +216,20 @@ struct JitterSearch {
 
 int main(int argc,char** argv) {
     const std::string mode=argc==2 ? argv[1] : "";
+    // The audit configuration fixes latency and readiness and permits one reset.
+    const bool audit=mode=="--unknown-audit";
+    const bool unknown=audit || mode=="--unknown-slip";
     const bool slip=mode=="--phase-slip";
-    const bool split=slip || mode=="--split" || mode=="--split-buffer";
-    const bool extra=slip || mode=="--buffer" || mode=="--split-buffer";
+    const bool split=unknown || slip || mode=="--split" || mode=="--split-buffer";
+    const bool extra=unknown || slip || mode=="--buffer" || mode=="--split-buffer";
     const bool burst=split || extra || mode=="--burst";
     const bool pauses=burst || (argc==2 && std::string(argv[1])=="--stall");
     if (!pauses && argc!=1) return 2;
     int start,phase,limit,count=0;
     while ((std::cin>>std::ws).peek()!=std::char_traits<char>::eof()) {
         if (!(std::cin>>start>>phase>>limit) || start<0 || start>94 || phase<0 || phase>=5
-            || (limit!=0 && limit!=1 && limit!=8)) return 2;
-        trace_port::JitterSearch::run(start,phase,limit,pauses,burst,extra,split,slip);
+            || (unknown && limit!=(audit ? 0 : 8)) || (limit!=0 && limit!=1 && limit!=8)) return 2;
+        trace_port::JitterSearch::run(start,phase,limit,pauses && !audit,burst,extra,split,slip,unknown);
         ++count;
     }
     return count && std::cout ? 0 : 2;
