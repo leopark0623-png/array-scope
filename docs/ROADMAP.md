@@ -632,7 +632,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Ring sizing](RING_SIZE.md) predicts six dates per record and the smallest ring that avoids producer holds. All 360 predicted depths and their smaller neighbors were replayed. At equal two-word storage, a staged address and two direct addresses can publish together but drain 130 clocks apart.
 
-Prioritize external HDL validation. For software, determine when the no-reader-reset sizing bound breaks after a reader reset. Find the first invalidated credit or lost delivery, and compare the depth required for zero holds with the depth required for a joint deadline.
+## Verified milestone — ring depth across reader resets
+
+[Reader reset and joint deadlines](RESET_DEPTH.md) separates a no-hold bound from deadline feasibility. An event predictor matched 2,976 C++ runs. Under open service with 32-clock retries, six direct words guarantee a 107-clock finish across the tested single resets. Eight prevent all producer holds. With reset at 57, only two words meet a 100-clock deadline.
+
+Prioritize external HDL validation. For software, test whether keeping completed responses or adding an ID reduces the worst joint finish at fixed ring depth. Separate resets that discard a completed word from those that leave both IDs busy. Recheck the deadline across the entire reset window.
 
 ## Next experiment — hardware comparison and capture quality
 

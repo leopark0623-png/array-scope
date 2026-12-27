@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#ringSize">Size the ring ↓</a> · <a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
+<p><a href="#resetDepth">Test a deadline ↓</a> · <a href="#ringSize">Size the ring ↓</a> · <a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -102,6 +102,23 @@ th:first-child,td:first-child{text-align:left}
 <p id="cellRecord"></p>
 <small>Paced mode enables one in four mesh ticks and one in three stage writes. Zero-based wall clocks. Reset at 75 and 88 affects the reader. The record fault replaces the observed final word with idle after simulation. The arithmetic fault runs in a temporary C++ build. <a href="docs/CELL_TRACE.md">Read the checks</a> · <a href="#coupled">Compare ring layouts</a></small>
 <code id="cellCLI" style="overflow-wrap:anywhere"></code>
+</section>
+<section id="resetDepth">
+<h2>Can a deeper ring miss a deadline?</h2>
+<p>Eight matrix jobs share two read IDs. Start at reset edge 57 and compare two words with three. Then try edge 42 with a 121-clock deadline. Each row uses the same input and sink.</p>
+<div class="controls">
+<label>Port <select id="rdPort"><option>Open</option><option>101 / 0011</option></select></label>
+<label>Retry clocks <select id="rdRetry"><option>1</option><option selected>32</option></select></label>
+<label>Reset <span id="rdAt"></span><br><input id="rdEdge" type="range" min="-1" max="91" value="57"></label>
+<label>Deadline <span id="rdBy"></span><br><input id="rdLimit" type="range" min="92" max="194" value="100"></label>
+</div>
+<p id="rdVerdict" aria-live="polite"></p>
+<div class="scroll" id="rdPlot" tabindex="0" aria-label="Completion by ring depth"></div>
+<p id="rdRisk"></p>
+<div class="scroll" tabindex="0" aria-label="Read and completion evidence">
+<table><thead><tr><th>Words</th><th>Holds</th><th>First issue of record 7</th><th>Stale replies</th><th>Retries</th><th>Matrix</th><th>Joint</th><th>In time</th></tr></thead>
+<tbody id="rdRows"></tbody></table></div>
+<small>Clocks in a software model. Edge numbers start at zero. Slide reset fully left for no reset. The sink accepts a full word every five clocks starting at edge 1. Port masks control requests and returns. <a href="docs/RESET_DEPTH.md">Replay the missed deadline</a></small>
 </section>
 <section id="ringSize">
 <h2>How much trace storage prevents a stall?</h2>
@@ -530,6 +547,8 @@ th:first-child,td:first-child{text-align:left}
 <script src="examples/spill_arrivals-view.js"></script>
 <script src="examples/cell_trace-data.js"></script>
 <script src="examples/cell_trace-view.js"></script>
+<script src="examples/depth_reset-data.js"></script>
+<script src="examples/depth_reset-view.js"></script>
 <script src="examples/size_ring-data.js"></script>
 <script src="examples/size_ring-view.js"></script>
 <script src="examples/buffered_read-data.js"></script>
