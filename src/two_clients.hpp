@@ -89,7 +89,7 @@ public:
 
     const auto& sink_sample() const { return sink; }
 
-    bool retire(int t,bool open,bool trace) {
+    bool retire(int t,bool open,bool trace,bool sink_ready=true) {
         const int seq=candidate(t);
         const int winner=pick(open,trace,seq>=0,return_turn);
         held=winner==1 ? -1 : seq;
@@ -105,7 +105,7 @@ public:
         // The local sink runs even when both shared channels are closed.
         auto& head=slots[completed%cfg.depth];
         const bool offer=head.filled;
-        const bool fire=offer && (cfg.ready.empty() || cfg.ready[t%cfg.ready.size()]=='1');
+        const bool fire=offer && sink_ready && (cfg.ready.empty() || cfg.ready[t%cfg.ready.size()]=='1');
         sink={offer ? completed : -1,offer ? head.data : 0u,fire,0,0};
         if (fire) {
             head.filled=false;

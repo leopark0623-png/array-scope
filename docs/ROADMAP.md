@@ -656,7 +656,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Per-read latency](LATENCY_JITTER.md) exposes a deadline miss at edge 47 when only the seventh read slows. An arrival-only table covers all 256 mixes of five- and six-clock reads at 147 joint clocks and 48 clocks of peer turnaround. Preserve the collision and unmerged audit.
 
-Prioritize external HDL validation. For software, test the protected table when the peer sink misses one ready edge. Check held payload stability and delayed slot reuse independently. Include buffered replies and their ownership in the search state before merging histories.
+## Verified milestone — receiver backpressure
+
+[One missed transfer](SINK_STALL.md) separates memory return from receiver acceptance. At arrival 21, holding reply six changes joint completion from 147 to 152. The new start table protects both deadlines with worst peer turnaround 56. Preserve the 49-arrival lower bound and held-word checks.
+
+Prioritize external HDL validation. For software, test consecutive stalls long enough to fill both slots. Check head stability, ordered draining and concurrent return and acceptance before trusting merged states. Compare with a one-word output buffer that can release a read slot early, accounting for the extra storage.
 
 ## Next experiment — hardware comparison and capture quality
 

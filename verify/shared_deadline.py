@@ -1,7 +1,7 @@
 """Event calendar for the fixed eight-job, bounded peer experiment."""
 
 
-def finish(start, phase, resets, masks, depth=1, *, delays=None):
+def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=None):
     """Return joint and peer clocks for validated sweep inputs.
 
     The calendar retains ID order for equal due dates. A younger first
@@ -14,6 +14,10 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None):
     elif (type(delays) is not tuple or len(delays)!=8
           or any(type(v) is not int or v not in (5,6) for v in delays)):
         raise ValueError('expected eight five- or six-clock delays')
+    if type(pause) is not int or not -1<=pause<=7:
+        raise ValueError('invalid stall position')
+    if log is not None:
+        log.update(grants=[],returns=[],accepted=[],deliveries=[])
     request, response = masks
     def opening(mask, earliest):
         pos = earliest % len(mask)
@@ -24,6 +28,7 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None):
     queued, due, returned = [], [], set()
     peer_due, peer_end = [], None
     peer_left = 8
+    buffered = []
     last_request = last_reply = 'peer'
     epoch = written = sent = slip = frontier = 0
     t = -1
@@ -38,7 +43,9 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None):
             dates.append(next_edge+(phase-next_edge)%5)
         # A response frees capacity starting on the following edge.
         # Only the count before retirement can enable a request today.
-        can_send = len(peer_due) < min(depth,peer_left)
+        can_send = len(peer_due)+len(buffered) < min(depth,peer_left)
+        if buffered:
+            dates.append(max(next_edge,buffered[0]))
         if queued or can_send:
             dates.append(opening(request,next_edge if queued else max(next_edge,start)))
         if due or peer_due:
@@ -55,6 +62,8 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None):
             returned.intersection_update({sent})
             live = returned.copy()
         if sent in returned and t%5==phase:
+            if log is not None:
+                log['deliveries'].append(t)
             returned.remove(sent)
             live.remove(sent)
             sent += 1
@@ -63,16 +72,24 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None):
             peer = peer_due and peer_due[0]<=t
             if peer and (not trace or last_reply=='trace'):
                 last_reply = 'peer'
-                peer_left -= 1
                 peer_due.pop(0)
-                if not peer_left:
-                    peer_end = t+1
+                index = 8-peer_left+len(buffered)
+                buffered.append(t+int(index==pause))
+                if log is not None:
+                    log['returns'].append(t)
             elif trace:
                 last_reply = 'trace'
                 item = min(due)
                 due.remove(item)
                 if item[2]==epoch:
                     returned.add(item[3])
+        if buffered and buffered[0]<=t:
+            peer_left -= 1
+            buffered.pop(0)
+            if log is not None:
+                log['accepted'].append(t)
+            if not peer_left:
+                peer_end = t+1
         if written<8 and written-sent<6 and t>=5+7*written+slip:
             slip = t-5-7*written
             written += 1
@@ -85,7 +102,9 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None):
             if peer and (not queued or last_request=='trace'):
                 last_request = 'peer'
                 # Number granted = number retired + current occupancy.
-                index = 8-peer_left+len(peer_due)
+                index = 8-peer_left+len(peer_due)+len(buffered)
+                if log is not None:
+                    log['grants'].append(t)
                 peer_due.append(t+delays[index])
             elif queued:
                 last_request = 'trace'

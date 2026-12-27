@@ -44,13 +44,18 @@ def pattern(depth, delays):
     return ('ordered',delays)
 
 
-def windows(start, masks, *, depth, delays=None):
+def windows(start, masks, *, depth, delays=None, pause=None):
     if type(depth) is not int or depth not in (1,2):
         raise ValueError('invalid peer depth')
     if type(start) is not int or not 0 <= start <= 512:
         raise ValueError('invalid start')
     suffix = (' '+''.join(map(str,delays))) if pattern(depth,delays) else ''
     mode = '--jitter' if suffix else ('--shared' if depth==1 else '--paired')
+    if pause is not None:
+        if not suffix or type(pause) is not int or not -1<=pause<=7:
+            raise ValueError('invalid stall position')
+        mode = '--stall'
+        suffix += ' '+str(pause)
     words = [pack(shape,i==7) for i,shape in enumerate(SHAPES)]
     lines = [' '.join(map(str,words))]
     for phase in range(5):
@@ -61,10 +66,10 @@ def windows(start, masks, *, depth, delays=None):
     return result.stdout.splitlines()
 
 
-def replay(src, start, phase, edges, masks=MASKS, *, depth=1, delays=None):
+def replay(src, start, phase, edges, masks=MASKS, *, depth=1, delays=None, ready="1"):
     if type(depth) is not int or depth not in (1,2):
         raise ValueError('invalid peer depth')
-    window = () if depth==1 else (2,'1')
+    window = () if depth==1 else (2,ready)
     order = pattern(depth,delays)
     latency = delays[0] if order else 5
     cfg = replace(setting((2,'Head',*masks),phase),resets=edges,
@@ -82,7 +87,13 @@ def replay(src, start, phase, edges, masks=MASKS, *, depth=1, delays=None):
             if waiting and offered>=0 and mask[t%len(mask)]=='1':
                 collisions[ch].append([t,'peer' if won else 'trace'])
     require(len(grants)==len(returns)==8, 'incomplete burst')
-    return dict(matrix=info['publish'],joint=info['joint'],peer=returns[-1]+1,
+    accepted = ([t for t,v in enumerate(job['peer_sink']) if v[2]] if depth==2 else returns)
+    require(len(accepted)==8,'incomplete sink')
+    extra = {}
+    if ready!='1':
+        extra = dict(accepted=accepted,held=[t for t,v in enumerate(job['peer_sink'])
+                                             if v[0]>=0 and not v[2]])
+    return dict(**extra,matrix=info['publish'],joint=info['joint'],peer=accepted[-1]+1,
                 grants=grants,returns=returns,deliveries=info['delivered'],
                 stale=info['stale'],collisions=collisions)
 

@@ -11,6 +11,7 @@ struct Service {
     std::string request="101", response="0011";
     int phase=1;
     bool events=true;
+    int pause=-1;
     trace_port::PeerConfig peer{};
 };
 
@@ -38,11 +39,15 @@ static int replay(const std::array<Word,8>& words, int ids, int keep, int a, int
                   const Service& svc={}, PeerPeak* peak=nullptr) {
     trace_port::Reader port(6,2,"commit","reserve",ids,"eager",-1,-1,keep==2,svc.request,svc.response,svc.peer);
     int local=0, sent=0, publish=0;
-    int req_owed=0, ret_owed=0, peer_sent=0;
+    int req_owed=0, ret_owed=0, peer_sent=0, accepted=0, granted=0;
+    bool paused=false;
     for (int t=0; t<1000; ++t) {
         int i=port.appended();
         const bool offer=i<8 && local==5+7*i;
-        auto row=port.step(t,t==a || t==b,t%5==svc.phase,offer ? words.at(i) : 0,12,32,keep>0);
+        // Hold ready low for the selected word until its first offer.
+        // Earlier idle edges have no observable transfer.
+        const bool ready=paused || accepted!=svc.pause;
+        auto row=port.step(t,t==a || t==b,t%5==svc.phase,offer ? words.at(i) : 0,12,32,keep>0,ready);
         if (peak) {
             const auto& ch=port.service();
             const auto& p=port.peer_sample();
@@ -50,7 +55,19 @@ static int replay(const std::array<Word,8>& words, int ids, int keep, int a, int
             monitor(svc.response[t%4]=='1',ch[4]>0,p[2]>=0,row[3]>=0,p[3],ret_owed);
             if (p[3]) {
                 if (p[2]!=peer_sent) throw std::logic_error("peer order");
-                if (++peer_sent==svc.peer.count && t+1>peak->end) *peak={t+1,a,b};
+                ++peer_sent;
+            }
+            const auto& sink=port.peer_sink();
+            if (p[1] && (granted-accepted>=svc.peer.depth || p[0]!=granted++))
+                throw std::logic_error("premature slot reuse");
+            if (accepted<peer_sent) {
+                const auto data=0xa5000000u | (unsigned(accepted)<<8) | unsigned(255-accepted);
+                if (sink[0]!=accepted || sink[1]!=data || sink[2]!=ready)
+                    throw std::logic_error("unstable sink");
+                if (!ready) paused=true;
+                else if (++accepted==svc.peer.count && t+1>peak->end) *peak={t+1,a,b};
+            } else if (sink[0]!=-1 || sink[2]) {
+                throw std::logic_error("unexpected sink offer");
             }
         }
         if (row[11] || row[16]) throw std::logic_error("overflow or live alias");
@@ -72,7 +89,7 @@ static int replay(const std::array<Word,8>& words, int ids, int keep, int a, int
             if (local==92) publish=t+1;
         }
         if (publish && port.drained()) {
-            if (req_owed || ret_owed || peer_sent!=svc.peer.count)
+            if (req_owed || ret_owed || accepted!=svc.peer.count)
                 throw std::logic_error("unfinished traffic");
             if (sent!=8) throw std::logic_error("incomplete delivery");
             if (svc.events) std::cout<<publish<<' '<<t+1<<'\n';
@@ -105,7 +122,8 @@ int main(int argc, char** argv) try {
     std::ios::sync_with_stdio(false);
     std::array<Word,8> words{};
     for (auto& word:words) if (!(std::cin>>word) || !word) return 2;
-    const bool jitter=argc==2 && std::string(argv[1])=="--jitter";
+    const bool stall=argc==2 && std::string(argv[1])=="--stall";
+    const bool jitter=stall || (argc==2 && std::string(argv[1])=="--jitter");
     const bool paired=jitter || (argc==2 && std::string(argv[1])=="--paired");
     const bool shared=paired || (argc==2 && std::string(argv[1])=="--shared");
     if (shared || (argc==2 && std::string(argv[1])=="--windows")) {
@@ -137,6 +155,8 @@ int main(int argc, char** argv) try {
                         svc.peer.delays.clear();
                         for (char c:latency) svc.peer.delays.push_back(c-'0');
                         svc.peer.latency=svc.peer.delays.front();
+                        if (stall && (!(std::cin>>svc.pause) || svc.pause< -1 || svc.pause>7))
+                            return 2;
                     }
                 }
             }

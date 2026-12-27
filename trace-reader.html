@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#latencyJitter">Vary read latency ↓</a> · <a href="#dualDeadline">Check both deadlines ↓</a> · <a href="#sharedDeadline">Share the port ↓</a> · <a href="#serviceSearch">Choose port timing ↓</a> · <a href="#recoveryGrid">Check late resets ↓</a> · <a href="#resetDepth">Test a deadline ↓</a> · <a href="#ringSize">Size the ring ↓</a> · <a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
+<p><a href="#sinkStall">Hold one reply ↓</a> · <a href="#latencyJitter">Vary read latency ↓</a> · <a href="#dualDeadline">Check both deadlines ↓</a> · <a href="#sharedDeadline">Share the port ↓</a> · <a href="#serviceSearch">Choose port timing ↓</a> · <a href="#recoveryGrid">Check late resets ↓</a> · <a href="#resetDepth">Test a deadline ↓</a> · <a href="#ringSize">Size the ring ↓</a> · <a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -102,6 +102,18 @@ th:first-child,td:first-child{text-align:left}
 <p id="cellRecord"></p>
 <small>Paced mode enables one in four mesh ticks and one in three stage writes. Zero-based wall clocks. Reset at 75 and 88 affects the reader. The record fault replaces the observed final word with idle after simulation. The arithmetic fault runs in a temporary C++ build. <a href="docs/CELL_TRACE.md">Read the checks</a> · <a href="#coupled">Compare ring layouts</a></small>
 <code id="cellCLI" style="overflow-wrap:anywhere"></code>
+</section>
+<section id="sinkStall">
+<h2>What if the receiver misses one clock?</h2>
+<p>Eight reads share two slots with alternating ownership. Each line runs from a request grant to a reply. Hold one reply for a clock and follow the next use of that slot. The protected table delays the burst by three clocks in this example.</p>
+<div class="controls">
+<label>Hold reply <select id="ssRead"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></label>
+<button type="button" id="ssReset">Replay the deadline miss</button>
+</div>
+<p id="ssText" aria-live="polite"></p>
+<div class="scroll" id="ssPlot" tabindex="0" aria-label="Two-slot timeline for three simulated runs"></div>
+<p>All three runs use the same arrival, delays, phase and resets. The timeline shows the peer burst. Joint finish includes the longer trace drain.</p>
+<small><a href="docs/SINK_STALL.md">Reproduce the collision</a> and see why protecting all 55 arrivals costs six clocks of worst peer turnaround.</small>
 </section>
 <section id="latencyJitter">
 <h2>What if one read takes an extra clock?</h2>
@@ -641,6 +653,8 @@ th:first-child,td:first-child{text-align:left}
 <script src="examples/spill_arrivals-view.js"></script>
 <script src="examples/cell_trace-data.js"></script>
 <script src="examples/cell_trace-view.js"></script>
+<script src="examples/sink_stall-data.js"></script>
+<script src="examples/sink_stall-view.js"></script>
 <script src="examples/latency_jitter-data.js"></script>
 <script src="examples/latency_jitter-view.js"></script>
 <script src="examples/dual_limits-data.js"></script>

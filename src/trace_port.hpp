@@ -100,7 +100,8 @@ public:
 
     // A nonzero word offers one record. The caller retains it until append.
     // Latencies refer to candidate() before this edge. Reset suppresses issue.
-    Sample step(int t,bool reset,bool ready,Word input,int delay,int retry,bool keep_head=false) {
+    Sample step(int t,bool reset,bool ready,Word input,int delay,int retry,bool keep_head=false,
+                bool peer_ready=true) {
         int grant=-1,reply=-1,free_ids=0,waiting=0;
         for (int j=0;j<int(tags.size());++j) {
             if (tags[j].seq<0) {
@@ -111,7 +112,7 @@ public:
                 if (reply<0 || tags[j].due<tags[reply].due) reply=j;
             }
         }
-        if (!ports.retire(t,returns[t%returns.size()]=='1',reply>=0)) reply=-1;
+        if (!ports.retire(t,returns[t%returns.size()]=='1',reply>=0,peer_ready)) reply=-1;
         const bool idle=idle_tags();
         // Sample the old counters before decrementing. A reset on an
         // already cancelled request consumes time and never renews it.
