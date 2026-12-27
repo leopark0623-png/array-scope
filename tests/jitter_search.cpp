@@ -25,7 +25,19 @@ struct JitterSearch {
     // written determines every cell and a slot's sequence determines data.
     // Samples and pre-edge outputs are never used by the next step.
     using Key=std::array<int,33>;
-    static Key key(const State& s) {
+    // In split mode, a second hold can begin only after the first
+    // held word transfers. A register can own it after slot release.
+    static int allowance(const State& s,bool split) {
+        const auto& p=s.port.ports;
+        if (p.done()) return 0;
+        const int code=s.path.stall;
+        if (code<0) return 3;
+        if (!split || code>=24) return 0;
+        const int left=2-code/8;
+        // A negative allowance marks a mandatory intervening acceptance.
+        return p.completed-int(p.full)==code%8 ? -left : left;
+    }
+    static Key key(const State& s,bool split) {
         const auto& r=s.port;
         const auto& p=r.ports;
         Key k{s.local,s.path.resets(),r.written,r.sent,r.next,r.buffered,r.frontier,
@@ -58,7 +70,7 @@ struct JitterSearch {
             throw std::logic_error("output ownership");
         k.at(i++)=p.full;
         k.at(i++)=s.remaining;
-        k.at(i++)=!p.done() && s.path.stall>=0;
+        k.at(i++)=allowance(s,split);
         return k;
     }
     struct Hash {
@@ -79,12 +91,12 @@ struct JitterSearch {
             if (pauses) std::cout<<witness.stall<<' ';
         }
     };
-    static void run(int start,int phase,int limit,bool pauses,bool burst,bool extra) {
+    static void run(int start,int phase,int limit,bool pauses,bool burst,bool extra,bool split) {
         PeerConfig peer{"rr",8,start,5,0,2,"1"};
         peer.output_buffer=extra;
         State initial{Reader(6,2,"commit","reserve",2,"eager",-1,-1,false,"101","1010",peer),0,0,{},1};
         std::unordered_map<Key,State,Hash> states,next;
-        states.emplace(key(initial),initial);
+        states.emplace(key(initial,split),initial);
         Peak joint,peer_end;
         long long histories=0,visits=0;
         int width=0;
@@ -94,7 +106,7 @@ struct JitterSearch {
             visits+=states.size();
             next.clear();
             auto add=[&](const State& s) {
-                auto k=key(s);
+                auto k=key(s,split);
                 // Under a restricted fault budget, remaining choices
                 // depend on the number of slow reads already granted.
                 if (limit==1) k.back()=s.path.slow!=0;
@@ -113,9 +125,12 @@ struct JitterSearch {
                     auto advance=[&](int duration) {
                         State s=prior;
                         if (duration) {
-                            // Low three bits select the word. The upper bits
-                            // count additional consecutive blocked clocks.
-                            s.path.stall=prior.port.ports.completed+8*(duration-1);
+                            // Each base-24 digit encodes a word and length.
+                            // Bias the second digit by one to reserve zero for absence.
+                            const auto& peer=prior.port.ports;
+                            int digit=peer.completed-int(peer.full)+8*(duration-1);
+                            if (s.path.stall<0) s.path.stall=digit;
+                            else s.path.stall+=24*(digit+1);
                             s.remaining=duration;
                         }
                         const bool ready=s.remaining==0;
@@ -159,8 +174,11 @@ struct JitterSearch {
                         }
                         return accepted;
                     };
-                    if (advance(0) && pauses && prior.path.stall<0)
-                        for (int length=1;length<=(burst ? 3 : 1);++length) advance(length);
+                    if (advance(0) && pauses) {
+                        int budget=allowance(prior,split);
+                        if (!burst && budget>1) budget=1;
+                        for (int length=1;length<=budget;++length) advance(length);
+                    }
                 }
             }
             states.swap(next);
@@ -173,15 +191,17 @@ struct JitterSearch {
 } // namespace trace_port
 
 int main(int argc,char** argv) {
-    const bool extra=argc==2 && std::string(argv[1])=="--buffer";
-    const bool burst=extra || (argc==2 && std::string(argv[1])=="--burst");
+    const std::string mode=argc==2 ? argv[1] : "";
+    const bool split=mode=="--split" || mode=="--split-buffer";
+    const bool extra=mode=="--buffer" || mode=="--split-buffer";
+    const bool burst=split || extra || mode=="--burst";
     const bool pauses=burst || (argc==2 && std::string(argv[1])=="--stall");
     if (!pauses && argc!=1) return 2;
     int start,phase,limit,count=0;
     while ((std::cin>>std::ws).peek()!=std::char_traits<char>::eof()) {
         if (!(std::cin>>start>>phase>>limit) || start<0 || start>94 || phase<0 || phase>=5
             || (limit!=0 && limit!=1 && limit!=8)) return 2;
-        trace_port::JitterSearch::run(start,phase,limit,pauses,burst,extra);
+        trace_port::JitterSearch::run(start,phase,limit,pauses,burst,extra,split);
         ++count;
     }
     return count && std::cout ? 0 : 2;

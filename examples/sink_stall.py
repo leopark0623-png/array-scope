@@ -26,11 +26,11 @@ def merged(case,mode="--stall"):
     return rows
 
 
-def direct(case,duration=1,output=False):
+def direct(case,duration=1,output=False,second=None):
     start,mask,pause = case
     values = []
     for line in windows(start,MASKS,depth=2,delays=delays(mask),pause=pause,
-                        duration=duration,output=output):
+                        duration=duration,output=output,second=second):
         raw,summary = line.split('|')
         times = [end for _,end in decode(raw)]
         values.append((max(times),int(summary.split()[0]),len(times)))
@@ -52,24 +52,26 @@ def audit(workers):
             print(start,limit,total,'cumulative unmerged runs',flush=True)
 
 
-def verify(src,start,phase,edges,mask,pause,duration=1,output=False):
-    """Match the one-shot event calendar against a full split-K run."""
+def verify(src,start,phase,edges,mask,pause,duration=1,output=False,second=None):
+    """Match the event calendar against a full split-K run."""
     log = {}
     latency = delays(mask)
     j,p = finish(start,phase,edges,MASKS,2,delays=latency,pause=pause,log=log,
-                 duration=duration,extra=output)
+                 duration=duration,extra=output,second=second)
     # The full model accepts periodic input. Pick a period with no other
     # low edge outside the burst at any offer, then check all transfers.
     held = []
     ready = '1'
     if pause>=0:
-        edge = log['returns'][pause]
-        held = list(range(edge,edge+duration))
+        for index,length in [(pause,duration)]+([second] if second else []):
+            end = log['accepted'][index]
+            held.extend(range(end-length,end))
         for period in range(32,1,-1):
-            if all((t-edge)%period>=duration for t in log['accepted']):
-                ready = ''.join('0' if (t-edge)%period<duration else '1' for t in range(period))
+            low = {t%period for t in held}
+            if all(t%period not in low for t in log['accepted']):
+                ready = ''.join('0' if t in low else '1' for t in range(period))
                 break
-        require(ready!='1','cannot encode a single effective stall')
+        require(ready!='1','cannot encode effective stalls')
     run = replay(src,start,phase,edges,depth=2,delays=latency,ready=ready,output=output)
     if not held:
         run.update(accepted=run['returns'],held=[])

@@ -42,7 +42,7 @@ def witness(src,start,entry,output):
     return verify(src,start,phase,tuple(edges),mask,index,duration,output)
 
 
-def collect(src,grid,output):
+def collect(src,grid,output,*,check=witness,modes=MODES):
     table = []
     visits = 0
     for s,rows in zip(STARTS,grid,strict=True):
@@ -53,12 +53,12 @@ def collect(src,grid,output):
                 end,a,b,mask,code = row[k*5:k*5+5]
                 require(a==b==-1 or (0<=a<row[0] and (b==-1 or a<b<row[0])),'reset')
                 entry = [end,phase,mask,code,*[x for x in (a,b) if x>=0]]
-                run = witness(src,s,entry,output)
+                run = check(src,s,entry,output)
                 require(run[metric]==end,'incorrect extreme')
                 peaks[k].append(entry)
         table.append([s,*(max(items,key=lambda v:v[0]) for items in peaks),
                       sum(row[10] for row in rows)])
-    print(MODES[output],sum(r[3] for r in table),'histories',visits,'state visits')
+    print(modes[output],sum(r[3] for r in table),'histories',visits,'state visits')
     return table
 
 
@@ -87,7 +87,7 @@ def study(grids):
     return dict(tables=tables,cases=cases)
 
 
-def replay_case(data,mode,limit,arrival,metric):
+def replay_case(data,mode,limit,arrival,metric,*,check=witness):
     if (mode not in ('direct','buffer') or type(limit) is not int or not 145<=limit<=150
             or type(arrival) is not int or not 0<=arrival<=54 or metric not in ('joint','peer')):
         raise ValueError('expected direct or buffer, limit 145-150, arrival 0-54 and joint or peer')
@@ -97,7 +97,7 @@ def replay_case(data,mode,limit,arrival,metric):
     if row is None or row[2][0]-arrival>65:
         raise ValueError('no start meets both limits at this arrival')
     w = row[1 if metric=='joint' else 2]
-    run = witness(baseline(),row[0],w,output)
+    run = check(baseline(),row[0],w,output)
     require(run[metric]==w[0],'incorrect replay')
     return dict(mode=mode,arrival=arrival,turnaround=run['peer']-arrival,**run)
 

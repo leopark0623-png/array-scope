@@ -1,7 +1,7 @@
 """Event calendar for the fixed eight-job, bounded peer experiment."""
 
 
-def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=None, duration=1, extra=False):
+def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=None, duration=1, extra=False, second=None):
     """Return joint and peer clocks for validated sweep inputs.
 
     The calendar retains ID order for equal due dates. A younger first
@@ -18,6 +18,13 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=N
         raise ValueError('invalid stall position')
     if type(duration) is not int or not 1<=duration<=3 or type(extra) is not bool:
         raise ValueError('invalid receiver settings')
+    holds = {pause:duration}
+    if second is not None:
+        if (type(second) is not tuple or len(second)!=2 or
+                any(type(x) is not int for x in second) or
+                not 0<=pause<second[0]<8 or not 1<=second[1]<=3-duration):
+            raise ValueError('expected a later word and at most three blocked clocks')
+        holds[second[0]] = second[1]
     if log is not None:
         log.update(grants=[],returns=[],accepted=[],deliveries=[])
     request, response = masks
@@ -79,7 +86,10 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=N
                 last_reply = 'peer'
                 peer_due.pop(0)
                 index = 8-peer_left+len(buffered)
-                buffered.append(t+(duration if index==pause else 0))
+                # Queue acceptance dates. The next word can first be offered
+                # one edge after its predecessor, even if it returned earlier.
+                offer = max(t,buffered[-1]+1) if buffered else t
+                buffered.append(offer+holds.get(index,0))
                 if log is not None:
                     log['returns'].append(t)
             elif trace:

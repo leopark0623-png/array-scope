@@ -668,7 +668,13 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Storage probes](STORAGE_AUDIT.md) distinguish the word accepted now from the one retained for later. Preserve the 16-edge refill counterexample and the 16 incomplete endings after all reservations are released.
 
-Prioritize external HDL comparison. For software, extend the one-interruption deadline study to two separated holds. Bound the total hold budget, track the remaining budget and require an intervening acceptance. Check against fixed unmerged stimuli before reporting worst-case times.
+## Verified milestone — two interruptions
+
+[Split stalls](SPLIT_STALL.md) cover 109 hold choices under a three-clock budget. At starts 48, 56 and 68, slot retention now reaches 149 clocks instead of 148. The arrival-based guarantees survive. Preserve the delayed second offer and the shared-page chart isolation test.
+
+The paired replay test checks all latency patterns and subsets of resets 29 and 84. At start 48 and phase 3, the 148-clock miss in the selected split requires both resets and delays 6, 5, 6 on reads 4–6.
+
+Prioritize external HDL comparison. For software, test whether a controller that observes the peer receiver can improve the trade-off at a fixed deadline. Specify exactly what is visible before each decision, require identical decisions on indistinguishable histories and compare with the arrival-only bound.
 
 ## Next experiment — hardware comparison and capture quality
 

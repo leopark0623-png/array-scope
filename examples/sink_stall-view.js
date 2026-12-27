@@ -31,7 +31,7 @@
         svg+='<circle cx="'+x(a)+'" cy="'+yy+'" r="5.5" fill="'+green+'"/>';
       });
     });
-    el('Plot').innerHTML=svg+label(22,372,'■  Grant','#93bcff')+label(135,372,'■  Held',orange)+
+    el('HoldPlot').innerHTML=svg+label(22,372,'■  Grant','#93bcff')+label(135,372,'■  Held',orange)+
       label(237,372,'●  Accepted',green)+label(856,372,'Two slots per run   /   Joint limit 147',dim,15,'end')+'</g></svg>';
     const r=old[n];
     el('Text').textContent='Reply '+n+' returns at '+r.returns[n-1]+' and is accepted at '+r.accepted[n-1]+

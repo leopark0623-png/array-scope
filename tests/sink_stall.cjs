@@ -8,7 +8,7 @@ get('Read').value=html.match(/id="ssRead">.*?selected>(\d+)/)[1];
 const scripts=[...html.matchAll(/<script src="(examples\/sink_stall[^"]+)"/g)].map(m=>read(m[1]));
 assert.equal(scripts.length,2);
 const data=vm.runInNewContext(scripts.join('\n')+'\nsinkStall',{document:{getElementById:id=>nodes.get(id)}});
-const plot=()=>get('Plot').innerHTML+'\n';
+const plot=()=>get('HoldPlot').innerHTML+'\n';
 const filename='examples/sink_stall.svg';
 if(process.argv.includes('--write')) fs.writeFileSync(filename,plot());
 assert.equal(plot(),read(filename));

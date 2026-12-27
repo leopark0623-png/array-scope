@@ -44,7 +44,7 @@ def pattern(depth, delays):
     return ('ordered',delays)
 
 
-def windows(start, masks, *, depth, delays=None, pause=None, duration=1, output=False):
+def windows(start, masks, *, depth, delays=None, pause=None, duration=1, output=False, second=None):
     if type(depth) is not int or depth not in (1,2):
         raise ValueError('invalid peer depth')
     if type(start) is not int or not 0 <= start <= 512:
@@ -53,6 +53,10 @@ def windows(start, masks, *, depth, delays=None, pause=None, duration=1, output=
     mode = '--jitter' if suffix else ('--shared' if depth==1 else '--paired')
     if type(output) is not bool or type(duration) is not int or not 1<=duration<=3:
         raise ValueError('invalid output or duration')
+    if second is not None and (type(second) is not tuple or len(second)!=2 or
+            any(type(x) is not int for x in second) or type(pause) is not int or
+            not 0<=pause<second[0]<8 or not 1<=second[1]<=3-duration):
+        raise ValueError('invalid second hold')
     if pause is None and (output or duration!=1):
         raise ValueError('explicit pause position required')
     if pause is not None:
@@ -60,9 +64,12 @@ def windows(start, masks, *, depth, delays=None, pause=None, duration=1, output=
             raise ValueError('invalid stall position')
         mode = '--stall'
         suffix += ' '+str(pause)
-        if output or duration!=1:
+        if output or duration!=1 or second is not None:
             mode = '--burst'
             suffix += f' {duration} {int(output)}'
+            if second is not None:
+                mode = '--split'
+                suffix += f' {second[0]} {second[1]}'
     words = [pack(shape,i==7) for i,shape in enumerate(SHAPES)]
     lines = [' '.join(map(str,words))]
     for phase in range(5):

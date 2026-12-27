@@ -11,7 +11,7 @@ struct Service {
     std::string request="101", response="0011";
     int phase=1;
     bool events=true;
-    int pause=-1, duration=1;
+    int pause=-1, duration=1, second=-1, repeat=0;
     trace_port::PeerConfig peer{};
 };
 
@@ -46,7 +46,9 @@ static int replay(const std::array<Word,8>& words, int ids, int keep, int a, int
         const bool offer=i<8 && local==5+7*i;
         // Hold ready low for the selected word until its first offer.
         // Earlier idle edges have no observable transfer.
-        const bool ready=blocked==svc.duration || accepted!=svc.pause;
+        const int wait=accepted==svc.pause ? svc.duration :
+                       accepted==svc.second ? svc.repeat : 0;
+        const bool ready=blocked==wait;
         auto row=port.step(t,t==a || t==b,t%5==svc.phase,offer ? words.at(i) : 0,12,32,keep>0,ready);
         if (peak) {
             const auto& ch=port.service();
@@ -66,7 +68,10 @@ static int replay(const std::array<Word,8>& words, int ids, int keep, int a, int
                 if (sink[0]!=accepted || sink[1]!=data || sink[2]!=ready)
                     throw std::logic_error("unstable sink");
                 if (!ready) ++blocked;
-                else if (++accepted==svc.peer.count && t+1>peak->end) *peak={t+1,a,b};
+                else {
+                    blocked=0;
+                    if (++accepted==svc.peer.count && t+1>peak->end) *peak={t+1,a,b};
+                }
             } else if (sink[0]!=-1 || sink[2]) {
                 throw std::logic_error("unexpected sink offer");
             }
@@ -125,7 +130,8 @@ int main(int argc, char** argv) try {
     std::ios::sync_with_stdio(false);
     std::array<Word,8> words{};
     for (auto& word:words) if (!(std::cin>>word) || !word) return 2;
-    const bool burst=argc==2 && std::string(argv[1])=="--burst";
+    const bool split=argc==2 && std::string(argv[1])=="--split";
+    const bool burst=split || (argc==2 && std::string(argv[1])=="--burst");
     const bool stall=burst || (argc==2 && std::string(argv[1])=="--stall");
     const bool jitter=stall || (argc==2 && std::string(argv[1])=="--jitter");
     const bool paired=jitter || (argc==2 && std::string(argv[1])=="--paired");
@@ -166,6 +172,9 @@ int main(int argc, char** argv) try {
                             if (!(std::cin>>svc.duration>>output) || svc.duration<1 ||
                                 svc.duration>3 || output<0 || output>1) return 2;
                             svc.peer.output_buffer=output!=0;
+                            if (split && (!(std::cin>>svc.second>>svc.repeat) ||
+                                svc.pause<0 || svc.second<=svc.pause || svc.second>7 ||
+                                svc.repeat<1 || svc.repeat>3-svc.duration)) return 2;
                         }
                     }
                 }
