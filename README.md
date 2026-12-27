@@ -4,7 +4,15 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
-**Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
+**Start here** · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
+
+## Was the result wrong, or was the record lost?
+
+Extract the ZIP and open [Output replay](trace-reader.html#cell). Select **Both faults** and use **First difference**. At full rate the first wrong sum appears at clock 89. With **Paced** selected, the missing descriptor appears at 113 before the wrong sum at 115. The same output changes from −81 to 687 in both runs. Switch injections independently to see why a complete diagnostic record cannot certify a matrix.
+
+[Reproduce the signed-byte error and inspect the reference sums](docs/CELL_TRACE.md) with `make cell-check`.
+
+![Output C[1,1] and descriptor checked independently on the same clock axis](examples/cell_trace.svg)
 
 ## How soon can the watchdog report a missing retry?
 

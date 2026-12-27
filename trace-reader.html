@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
+<p><a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -76,6 +76,32 @@ th:first-child,td:first-child{text-align:left}
 <p id="ringEvent" aria-live="polite"></p>
 <div class="scroll"><table><thead><tr><th>Policy</th><th>Writer</th><th>Sent</th><th>First marker</th><th>Drained</th><th>Full replay</th></tr></thead><tbody id="ringRows"></tbody></table></div>
 <small>Times count clocks from the start. An early marker may be false. The full replay checks request ownership even if every delivered word matches. <a href="docs/RING.md">Model and limits</a></small>
+</section>
+<section id="cell">
+<h2>Did the matrix fail, or did the recorder miss a word?</h2>
+<p>Follow the final 3 × 7 by 7 × 2 multiplication. Each processing element starts a new sum for each panel. The diagnostic stream carries dimensions and panel depth. It contains no matrix values.</p>
+<div class="controls">
+<label>Injection <select id="cellMode">
+<option value="clean">None</option><option value="lane">Unsigned operand</option>
+<option value="gap">Lost record</option><option value="both" selected>Both faults</option>
+</select></label>
+<label>Ring <select id="cellRing"><option value="2">2 words</option><option value="8">8 words</option></select></label>
+<label>Compute <select id="cellPace"><option value="">Full rate</option><option value="p">Paced</option></select></label>
+<label>Output <select id="cellIndex"><option value="0">C[0,0]</option><option value="1">C[0,1]</option><option value="2">C[1,0]</option><option value="3" selected>C[1,1]</option><option value="4">C[2,0]</option><option value="5">C[2,1]</option></select></label>
+</div>
+<div class="scroll" id="cellChart" tabindex="0" aria-label="Matrix and descriptor verdicts"></div>
+<div class="controls">
+<label for="cellTime">Through clock <output id="cellClock">118</output></label>
+<input type="range" min="0" max="118" value="118" id="cellTime" style="flex:1;min-width:110px">
+<button id="cellFirst">First difference</button><button id="cellPublish">Publication</button><button id="cellEnd">End</button>
+</div>
+<p id="cellReason" aria-live="polite"></p>
+<div class="scroll"><table>
+<thead><tr><th>Clock</th><th>Action</th><th>Input</th><th>Expected</th><th>Observed</th><th>Delta</th></tr></thead>
+<tbody id="cellRows"></tbody></table></div>
+<p id="cellRecord"></p>
+<small>Paced mode enables one in four mesh ticks and one in three stage writes. Zero-based wall clocks. Reset at 75 and 88 affects the reader. The record fault replaces the observed final word with idle after simulation. The arithmetic fault runs in a temporary C++ build. <a href="docs/CELL_TRACE.md">Read the checks</a> · <a href="#coupled">Compare ring layouts</a></small>
+<code id="cellCLI" style="overflow-wrap:anywhere"></code>
 </section>
 <section id="coupled">
 <h2>How long does capture stall the matrix?</h2>
@@ -381,6 +407,8 @@ th:first-child,td:first-child{text-align:left}
 <script src="examples/spill_credits-view.js"></script>
 <script src="examples/spill_arrivals-data.js"></script>
 <script src="examples/spill_arrivals-view.js"></script>
+<script src="examples/cell_trace-data.js"></script>
+<script src="examples/cell_trace-view.js"></script>
 <script src="examples/coupled-data.js"></script>
 <script src="examples/coupled-view.js"></script>
 <script src="examples/ring-data.js"></script>

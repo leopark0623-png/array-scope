@@ -68,6 +68,11 @@ struct Clock {
     trace_port::Coupled* capture=nullptr;
 #endif
 
+#ifdef ARRAYSCOPE_CELL_TRACE
+    // local edge, output cell, absolute K, west, north, post-add panel sum
+    std::vector<std::array<int,6>> updates{};
+#endif
+
     bool resetting() const {
         return restarts < int(resets.size()) && cycle == resets[restarts];
     }
@@ -204,6 +209,10 @@ void refill(const Problem& p, int base, int d, const Tile& tile, Mesh& mesh,
 
 std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk, Mode mode, const QueueConfig& cfg) {
     const int count=p.m*p.n, size=std::max(p.m,p.n);
+#ifdef ARRAYSCOPE_CELL_TRACE
+    if (mode!=Mode::serial || cfg.slots)
+        throw std::invalid_argument("cell trace requires serial panel loads");
+#endif
     Mesh mesh(size);
     Tile tile{};
     tile.h=p.m;
@@ -242,6 +251,16 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
             for (int t=0; t<d+p.m+p.n-2; ++t) {
                 clk.issue('T',base,t,0);
                 mesh.tick_cached(d,tile,t,panels);
+#ifdef ARRAYSCOPE_CELL_TRACE
+                for (int cell=0;cell<count;++cell) {
+                    const auto& pe=mesh.cells()[(cell/p.n)*size+cell%p.n];
+                    if (pe.east.q<0) continue;
+                    if (clk.updates.size()>=100000)
+                        throw std::invalid_argument("cell trace exceeds 100000 updates");
+                    clk.updates.push_back({clk.cycle-1,cell,base+pe.east.q,
+                                           pe.east.value,pe.south.value,int(pe.sum)});
+                }
+#endif
             }
         }
         // One pair of signed 32-bit staging registers. First pass ignores stale SRAM.
@@ -596,6 +615,18 @@ int main(int argc, char** argv) try {
     std::cout << ']';
 #ifdef ARRAYSCOPE_COUPLED
     capture.finish(clk.cycle,int(jobs.size()));
+#ifdef ARRAYSCOPE_CELL_TRACE
+    std::cout << ",\"updates\":[";
+    bool first_update=true;
+    for (const auto& u:clk.updates) {
+        if (!first_update) std::cout << ',';
+        first_update=false;
+        std::cout << '[' << u[0];
+        for (int j=1;j<6;++j) std::cout << ',' << u[j];
+        std::cout << ']';
+    }
+    std::cout << ']';
+#endif
 #endif
     const auto& final_layout=active.layout;
     if (tagged) std::cout << ",\"stale_fetch\":" << bank.dropped

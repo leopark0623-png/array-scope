@@ -606,7 +606,9 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Reset observations](RETRY_HINTS.md) compare two post-edge flags across 2,210 schedules. Preserve the fixed-turn control, the response at reset 88, and the two-bit false timeout at 33 before the valid offer at 41. Keep the three-bit corruption limit visible.
 
-Prioritize external HDL comparison of enables and post-edge state. For software, connect a failed trace to the arithmetic that produced it. Start with a compact end-to-end replay of one signed output through its partial sums, publication and capture of its descriptor. Distinguish a missing diagnostic record from a corrupt matrix. Reuse the existing viewers and independent references. Avoid adding another isolated traffic sweep.
+[Output replay](CELL_TRACE.md) joins individual PE updates, panel merges, staging, publication and final descriptor offers. Preserve both orders of the arithmetic and recording faults under pacing, plus the clean word accepted at 118 before publication at 154.
+
+Prioritize external HDL comparison of enables and post-edge state. For software, remove the replay's assumption that all earlier jobs stop before computation. Inject a replacement during an active panel and between staging and publication. Check that cancelled arithmetic stays in its own generation even when the next job reuses the same coordinates. Extend the existing output replay and keep recorder loss independent.
 
 ## Next experiment — hardware comparison and capture quality
 
