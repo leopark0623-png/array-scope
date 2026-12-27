@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#dualDeadline">Check both deadlines ↓</a> · <a href="#sharedDeadline">Share the port ↓</a> · <a href="#serviceSearch">Choose port timing ↓</a> · <a href="#recoveryGrid">Check late resets ↓</a> · <a href="#resetDepth">Test a deadline ↓</a> · <a href="#ringSize">Size the ring ↓</a> · <a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
+<p><a href="#latencyJitter">Vary read latency ↓</a> · <a href="#dualDeadline">Check both deadlines ↓</a> · <a href="#sharedDeadline">Share the port ↓</a> · <a href="#serviceSearch">Choose port timing ↓</a> · <a href="#recoveryGrid">Check late resets ↓</a> · <a href="#resetDepth">Test a deadline ↓</a> · <a href="#ringSize">Size the ring ↓</a> · <a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -102,6 +102,24 @@ th:first-child,td:first-child{text-align:left}
 <p id="cellRecord"></p>
 <small>Paced mode enables one in four mesh ticks and one in three stage writes. Zero-based wall clocks. Reset at 75 and 88 affects the reader. The record fault replaces the observed final word with idle after simulation. The arithmetic fault runs in a temporary C++ build. <a href="docs/CELL_TRACE.md">Read the checks</a> · <a href="#coupled">Compare ring layouts</a></small>
 <code id="cellCLI" style="overflow-wrap:anywhere"></code>
+</section>
+<section id="latencyJitter">
+<h2>What if one read takes an extra clock?</h2>
+<p>Compare three admission tables for the same port and two peer slots. Each table chooses when to admit a burst using only its arrival edge. Change the actual delays after the table is built.</p>
+<div class="controls">
+<label>Actual delays <select id="ljTraffic"><option value="0">All five clocks</option><option value="1">At most one six</option><option value="8" selected>Any mix of five and six</option></select></label>
+<label>Arrival <input type="range" id="ljTime" min="0" max="54" value="47"> <output for="ljTime" id="ljEdge">47</output></label>
+<button type="button" id="ljCase">Show edge 47</button>
+</div>
+<p id="ljSummary" aria-live="polite"></p>
+<div class="scroll" id="ljPlot" tabindex="0" aria-label="Late arrivals by admission table"></div>
+<p>Each column represents one arrival. A miss means at least one allowed history exceeds 147 clocks overall or 65 clocks from burst arrival. The table below shows separate worst cases for the selected arrival.</p>
+<div class="scroll" tabindex="0" aria-label="Selected arrival">
+<table><thead><tr><th>Designed for</th><th>Start</th><th>Joint</th><th>Peer time</th><th>Delays at worst joint</th><th>Phase</th><th>Resets</th></tr></thead>
+<tbody id="ljRows"></tbody></table></div>
+<p>Replay the selected worst joint finishes in row order. Replace <code>joint</code> with <code>peer</code> for the longest peer turnaround.</p>
+<pre class="scroll" id="ljCommands" tabindex="0"></pre>
+<small>Simulated clocks. <a href="docs/LATENCY_JITTER.md">Inspect the collision at edge 76 and the state search</a></small>
 </section>
 <section id="dualDeadline">
 <h2>Can both clients meet their deadlines?</h2>
@@ -623,6 +641,8 @@ th:first-child,td:first-child{text-align:left}
 <script src="examples/spill_arrivals-view.js"></script>
 <script src="examples/cell_trace-data.js"></script>
 <script src="examples/cell_trace-view.js"></script>
+<script src="examples/latency_jitter-data.js"></script>
+<script src="examples/latency_jitter-view.js"></script>
 <script src="examples/dual_limits-data.js"></script>
 <script src="examples/dual_limits-view.js"></script>
 <script src="examples/deadline_shared-data.js"></script>

@@ -22,6 +22,7 @@ struct PeerConfig {
 // A read reserves its slot through sink acceptance. Reset is independent
 // of the trace reader. Each channel owns a separate turn bit.
 class TwoClients {
+    friend struct JitterSearch;
     PeerConfig cfg;
     struct Slot {
         int due=0, reusable=0;

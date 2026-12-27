@@ -16,6 +16,7 @@ inline Word pack(Word m, Word k, Word n, Word d, bool last) {
 }
 
 class Reader {
+    friend struct JitterSearch;
     struct Request {
         int seq=-1, due=0;
         int issued=0, latency=0;

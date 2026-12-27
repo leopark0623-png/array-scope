@@ -105,7 +105,8 @@ int main(int argc, char** argv) try {
     std::ios::sync_with_stdio(false);
     std::array<Word,8> words{};
     for (auto& word:words) if (!(std::cin>>word) || !word) return 2;
-    const bool paired=argc==2 && std::string(argv[1])=="--paired";
+    const bool jitter=argc==2 && std::string(argv[1])=="--jitter";
+    const bool paired=jitter || (argc==2 && std::string(argv[1])=="--paired");
     const bool shared=paired || (argc==2 && std::string(argv[1])=="--shared");
     if (shared || (argc==2 && std::string(argv[1])=="--windows")) {
         int ids,keep;
@@ -129,6 +130,14 @@ int main(int argc, char** argv) try {
                 if (paired) {
                     svc.peer.depth=2;
                     svc.peer.ready="1";
+                    if (jitter) {
+                        std::string latency;
+                        if (!(std::cin>>latency) || latency.size()!=8 ||
+                            latency.find_first_not_of("56")!=std::string::npos) return 2;
+                        svc.peer.delays.clear();
+                        for (char c:latency) svc.peer.delays.push_back(c-'0');
+                        svc.peer.latency=svc.peer.delays.front();
+                    }
                 }
             }
             window(words,ids,keep,svc);

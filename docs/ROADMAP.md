@@ -652,7 +652,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Dual deadlines](DUAL_DEADLINE.md) rules out all 18 fixed schedules with one outstanding peer read at joint and peer limits of 147 and 65 clocks. Two outstanding reads meet both at 101 / 1010. Keep the witnesses at arrivals 0, 34 and 48.
 
-Prioritize external HDL validation. For software, test the admission table against uncertain peer latency. Find a concrete failure or a verified margin before changing the table. Keep the arrival observable and the future latency hidden from the controller.
+## Verified milestone — variable peer latency
+
+[Per-read latency](LATENCY_JITTER.md) exposes a deadline miss at edge 47 when only the seventh read slows. An arrival-only table covers all 256 mixes of five- and six-clock reads at 147 joint clocks and 48 clocks of peer turnaround. Preserve the collision and unmerged audit.
+
+Prioritize external HDL validation. For software, test the protected table when the peer sink misses one ready edge. Check held payload stability and delayed slot reuse independently. Include buffered replies and their ownership in the search state before merging histories.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -1,7 +1,7 @@
 """Event calendar for the fixed eight-job, bounded peer experiment."""
 
 
-def finish(start, phase, resets, masks, depth=1):
+def finish(start, phase, resets, masks, depth=1, *, delays=None):
     """Return joint and peer clocks for validated sweep inputs.
 
     The calendar retains ID order for equal due dates. A younger first
@@ -9,6 +9,11 @@ def finish(start, phase, resets, masks, depth=1):
     """
     if type(depth) is not int or depth not in (1,2):
         raise ValueError('unsupported peer depth')
+    if delays is None:
+        delays = (5,)*8
+    elif (type(delays) is not tuple or len(delays)!=8
+          or any(type(v) is not int or v not in (5,6) for v in delays)):
+        raise ValueError('expected eight five- or six-clock delays')
     request, response = masks
     def opening(mask, earliest):
         pos = earliest % len(mask)
@@ -79,7 +84,9 @@ def finish(start, phase, resets, masks, depth=1):
             peer = can_send and start<=t
             if peer and (not queued or last_request=='trace'):
                 last_request = 'peer'
-                peer_due.append(t+5)
+                # Number granted = number retired + current occupancy.
+                index = 8-peer_left+len(peer_due)
+                peer_due.append(t+delays[index])
             elif queued:
                 last_request = 'trace'
                 delay,tag,owner,seq = queued.pop(0)

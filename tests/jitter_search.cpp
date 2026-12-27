@@ -1,0 +1,147 @@
+// Exact reachability over reader resets and per-read peer latency choices.
+#include "../src/trace_port.hpp"
+#include <iostream>
+#include <unordered_map>
+#include <tuple>
+
+namespace trace_port {
+struct JitterSearch {
+    struct Path {
+        int a=-1,b=-1,slow=0;
+        bool operator<(const Path& other) const {
+            return std::tie(slow,a,b)<std::tie(other.slow,other.a,other.b);
+        }
+        void reset(int t) { (a<0 ? a : b)=t; }
+        int resets() const { return (a>=0)+(b>=0); }
+    };
+    struct State {
+        Reader port;
+        int local=0;
+        Path path;
+        long long weight=1;
+    };
+    // The key is scoped to one clock, phase and start. All configurations
+    // are constant. Cells contain a fixed sequence of nonzero words, so
+    // written determines every cell and a slot's sequence determines data.
+    // Samples and pre-edge outputs are never used by the next step.
+    using Key=std::array<int,28>;
+    static Key key(const State& s) {
+        const auto& r=s.port;
+        const auto& p=r.ports;
+        Key k{s.local,s.path.resets(),r.written,r.sent,r.next,r.buffered,r.frontier,
+              r.slots[0].seq,r.slots[1].seq,p.granted,p.returned,p.completed,p.held,
+              p.request_turn,p.return_turn};
+        int i=15;
+        for (const auto& v:r.tags) {
+            k.at(i++)=v.seq;
+            k.at(i++)=v.due;
+            k.at(i++)=v.due<0 ? v.issued : 0;
+            k.at(i++)=v.latency;
+            k.at(i++)=v.killed;
+        }
+        for (int j=0;j<2;++j) {
+            const auto& v=p.slots[j];
+            // The always-ready sink consumes the ordered reply immediately.
+            if (v.filled) throw std::logic_error("unexpected held payload");
+            // Zero gap makes all retired slots reusable by the next
+            // clock. Only outstanding requests have relevant due dates.
+            const int pending=p.granted-p.completed;
+            const bool active=pending==2 || (pending==1 && p.completed%2==j);
+            k.at(i++)=active ? v.due : 0;
+        }
+        return k;
+    }
+    struct Hash {
+        std::size_t operator()(const Key& k) const {
+            std::size_t h=0;
+            for (int x:k) h=h*1000003u+unsigned(x);
+            return h;
+        }
+    };
+    struct Peak {
+        int end=0;
+        Path witness{};
+        void update(int e,Path w) {
+            if (e>end || (e==end && w<witness)) { end=e; witness=w; }
+        }
+        void print() const {
+            std::cout<<end<<' '<<witness.a<<' '<<witness.b<<' '<<witness.slow<<' ';
+        }
+    };
+    static void run(int start,int phase,int limit) {
+        PeerConfig peer{"rr",8,start,5,0,2,"1"};
+        State initial{Reader(6,2,"commit","reserve",2,"eager",-1,-1,false,"101","1010",peer),0,{},1};
+        std::unordered_map<Key,State,Hash> states,next;
+        states.emplace(key(initial),initial);
+        Peak joint,peer_end;
+        long long histories=0,visits=0;
+        int width=0;
+        for (int t=0;!states.empty();++t) {
+            if (t>=1000) throw std::logic_error("timeout");
+            width=std::max(width,int(states.size()));
+            visits+=states.size();
+            next.clear();
+            auto add=[&](const State& s) {
+                auto k=key(s);
+                // Under a restricted fault budget, remaining choices
+                // depend on the number of slow reads already granted.
+                if (limit==1) k.back()=s.path.slow!=0;
+                auto result=next.try_emplace(k,s);
+                if (!result.second) {
+                    auto& saved=result.first->second;
+                    saved.weight+=s.weight;
+                    if (s.path<saved.path) saved.path=s.path;
+                }
+            };
+            for (const auto& item:states) {
+                const auto& prior=item.second;
+                for (int reset=0;reset<=int(prior.path.b<0);++reset) {
+                    State s=prior;
+                    if (reset) s.path.reset(t);
+                    auto& r=s.port;
+                    int i=r.appended();
+                    bool offer=i<8 && s.local==5+7*i;
+                    auto row=r.step(t,reset,t%5==phase,offer ? i+1 : 0,12,32,true);
+                    if (row[11] || row[16] || (row[8]>prior.port.sent &&
+                        (row[6]!=prior.port.sent || row[7]!=prior.port.sent+1)))
+                        throw std::logic_error("delivery invariant");
+                    if (s.local<92 && (!offer || row[12]>=0)) ++s.local;
+                    auto& p=r.ports;
+                    if (p.sample()[3] && p.done()) peer_end.update(t+1,s.path);
+                    if (s.local==92 && r.drained()) {
+                        if (r.sent!=8) throw std::logic_error("incomplete");
+                        histories+=s.weight;
+                        joint.update(t+1,s.path);
+                    } else {
+                        add(s);
+                        if (p.sample()[1] && (limit==8 || (limit==1 && !s.path.slow))) {
+                            // Fork immediately after grant, before the due
+                            // date is first consulted. The other branch
+                            // already holds the nominal five-clock reply.
+                            const int seq=p.granted-1;
+                            s.path.slow|=1<<seq;
+                            ++p.slots[seq%2].due;
+                            add(s);
+                        }
+                    }
+                }
+            }
+            states.swap(next);
+        }
+        joint.print();
+        peer_end.print();
+        std::cout<<histories<<' '<<visits<<' '<<width<<'\n';
+    }
+};
+} // namespace trace_port
+
+int main() {
+    int start,phase,limit,count=0;
+    while ((std::cin>>std::ws).peek()!=std::char_traits<char>::eof()) {
+        if (!(std::cin>>start>>phase>>limit) || start<0 || start>94 || phase<0 || phase>=5
+            || (limit!=0 && limit!=1 && limit!=8)) return 2;
+        trace_port::JitterSearch::run(start,phase,limit);
+        ++count;
+    }
+    return count && std::cout ? 0 : 2;
+}
