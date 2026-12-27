@@ -78,6 +78,9 @@ struct Clock {
     }
 
     void tick() {
+#ifdef ARRAYSCOPE_READ_STATE
+        port.posted.sample_read(cycle);
+#endif
 #ifdef ARRAYSCOPE_COUPLED
         port.posted.ingress(cycle,capture->tick(cycle));
 #endif

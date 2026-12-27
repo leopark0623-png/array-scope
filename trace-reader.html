@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
+<p><a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -102,6 +102,30 @@ th:first-child,td:first-child{text-align:left}
 <p id="cellRecord"></p>
 <small>Paced mode enables one in four mesh ticks and one in three stage writes. Zero-based wall clocks. Reset at 75 and 88 affects the reader. The record fault replaces the observed final word with idle after simulation. The arithmetic fault runs in a temporary C++ build. <a href="docs/CELL_TRACE.md">Read the checks</a> · <a href="#coupled">Compare ring layouts</a></small>
 <code id="cellCLI" style="overflow-wrap:anywhere"></code>
+</section>
+<section id="readState">
+<h2>Can a cancelled read change a register?</h2>
+<p>Compare two C++ builds. A test-only change lets cancelled reads write the response register. Both runs still publish the same matrix. Move the cursor to see what changed inside.</p>
+<div class="controls">
+<label>Replay <select id="rsCase">
+<option value="nested">Three outstanding reads</option>
+<option value="collision">Reset on the due edge</option>
+<option value="later">Reset one clock later</option>
+<option value="busy">Old reply during a new wait</option>
+<option value="reserved">Descriptor first</option>
+<option value="priority">Read first</option>
+<option value="minimal">One-clock delay</option>
+</select></label>
+<button id="rsJump">First mismatch</button>
+</div>
+<div class="scroll" id="rsChart" tabindex="0" aria-label="Read slot occupancy and response register"></div>
+<div class="controls"><label for="rsEdge">Edge <output id="rsNumber"></output></label>
+<input id="rsEdge" type="range" min="0" max="79" value="61" style="flex:1;min-width:140px"></div>
+<p id="rsState" aria-live="polite"></p>
+<small id="rsCounts"></small>
+<small>Bars start after issue and include the reply. The cursor samples registers before the edge. A write on edge 60 first appears at 61. A dash means no response has been accepted into the register.</small>
+<p><code id="rsCLI" style="overflow-wrap:anywhere"></code></p>
+<a href="docs/READ_STATE.md">Reproduce the injected fault</a>
 </section>
 <section id="reloadWait">
 <h2>Why did fewer reads take longer?</h2>
@@ -477,6 +501,8 @@ th:first-child,td:first-child{text-align:left}
 <script src="examples/spill_arrivals-view.js"></script>
 <script src="examples/cell_trace-data.js"></script>
 <script src="examples/cell_trace-view.js"></script>
+<script src="examples/read_state-data.js"></script>
+<script src="examples/read_state-view.js"></script>
 <script src="examples/reload_wait-data.js"></script>
 <script src="examples/reload_wait-view.js"></script>
 <script src="examples/spare-data.js"></script>

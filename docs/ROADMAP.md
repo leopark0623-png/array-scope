@@ -620,7 +620,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Read wait replay](RELOAD_WAIT.md) attributes the seven losses to six fewer base clocks and twelve more alignment clocks. Contention totals do not change. All 105 fixed-delay comparisons favor evicting the younger return over evicting the older one. Keep the variable-delay reversal (277 versus 271) as a regression.
 
-Prioritize external HDL comparison of enables and post-edge state. Next extend the wait accounting to a read interrupted by reset. Split useful, discarded and overlapping work without charging the same clock twice. Check the boundary where reset coincides with an eligible reply and preserve a minimal failing trace.
+## Verified milestone — read state across cancellation
+
+[Read state replay](READ_STATE.md) detects 64 injected overwrites that leave all final matrices unchanged. A one-clock shift gives 64 clean controls. A separate three-read trace distinguishes 99 slot-clocks from 64 occupied clocks and exposes a stale reply after the live response.
+
+Prioritize external HDL comparison of enables and post-edge state. If the simulator is unavailable, extend the ownership checks to independent response ingress. Distinguish arrival from retirement under backpressure and test a reset between the two. Reconcile local steps with wall clocks before comparing throughput.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -82,6 +82,9 @@ private:
     }
     std::array<int,2> response{};
     int serial=0, peak=0, last_read=-1, completed=0, stale_count=0;
+#ifdef ARRAYSCOPE_READ_STATE
+    std::vector<std::array<int,5>> read_state;
+#endif
 
     enum class Owner { idle, panel, spill };
     Owner priority=Owner::idle, held=Owner::idle;
@@ -299,6 +302,13 @@ public:
     }
     int bytes() const { return 8*cfg.slots; }
 
+#ifdef ARRAYSCOPE_READ_STATE
+    // Sample before reset or retirement. A grant on t first appears on t+1.
+    void sample_read(int t) {
+        if (trace) read_state.push_back({t,int(waiting_read),last_read,response[0],response[1]});
+    }
+#endif
+
     void cancel(int t) {
         cursor=0;
         waiting_read=false;
@@ -452,6 +462,17 @@ public:
     }
 
     void report() const {
+#ifdef ARRAYSCOPE_READ_STATE
+        std::cout << ",\"read_state\":[";
+        bool first_sample=true;
+        for (const auto& row:read_state) {
+            std::cout << (first_sample?"[":",[") << row[0];
+            for (int i=1;i<5;++i) std::cout << ',' << row[i];
+            std::cout << ']';
+            first_sample=false;
+        }
+        std::cout << ']';
+#endif
 #ifdef ARRAYSCOPE_SPILL_SOURCE
         if (two_copies) {
             std::cout << ",\"occupancy_log\":[";
