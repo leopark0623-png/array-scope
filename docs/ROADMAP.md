@@ -682,6 +682,12 @@ Prioritize external HDL comparison. For software, test whether a controller that
 
 If HDL simulation remains unavailable, test a single phase slip after sampling. Compare an irrevocable decision with one that waits for a confirming observation. Enforce identical launches on identical observed prefixes and keep the clock independent of trace resets.
 
+## Verified milestone — one stretched ready interval
+
+[Phase slip](PHASE_SLIP.md) inserts an optional idle edge at 41. At joint limit 148 a single ready sample at 43 reaches the causal bound of 50. The phase-3 conflict at arrival 34 rules out 49. Preserve that pair and the ordinary 32-bit mask limit.
+
+Prioritize external HDL comparison. For the next timing study, relax the known stretch location. Check whether the launch rule can survive an unknown onset, with a shared stimulus before each divergence. Keep an independent unmerged subset for cross-checks.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

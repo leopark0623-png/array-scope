@@ -23,9 +23,9 @@ int number(int lo, int hi) {
     return x;
 }
 
-std::string mask() {
+std::string mask(std::size_t limit=32) {
     std::string s;
-    if (!(std::cin >> s) || s.size()>32 || s.find('1')==s.npos ||
+    if (!(std::cin >> s) || s.size()>limit || s.find('1')==s.npos ||
         s.find_first_not_of("01")!=s.npos) throw std::invalid_argument("invalid readiness mask");
     return s;
 }
@@ -507,7 +507,12 @@ int main(int argc, char** argv) try {
     if (!data) throw std::invalid_argument("coupled capture requires --observe-data");
     const int capacity=number(1,256),stage=number(0,1);
     const int first_latency=number(1,256),retry_latency=number(1,256);
+#ifdef ARRAYSCOPE_LONG_TRACE_MASK
+    // Replay a finite trace-ready stimulus. Other masks retain their limits.
+    const auto trace_ready=mask(256);
+#else
     const auto trace_ready=mask();
+#endif
     const auto trace_resets=reset_schedule();
     trace_port::Coupled capture(capacity,stage,first_latency,retry_latency,trace_ready,trace_resets,reader_tags,recovery,
                                  guard_until,allow_edge,sink_bits,keep_head,keep_slots,req_mask,ret_mask,peer);

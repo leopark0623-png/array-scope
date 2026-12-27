@@ -50,9 +50,9 @@ def solve(grid, labels, deadline=145):
     return result
 
 
-def launches(cases):
+def launches(cases, *, robust=False):
     data = ''.join(f'{a} {bits}\n' for a, bits in cases)
-    out = subprocess.run([BINARY], input=data, text=True, capture_output=True, check=True)
+    out = subprocess.run([BINARY, '--slip'] if robust else [BINARY], input=data, text=True, capture_output=True, check=True)
     return list(map(int, out.stdout.splitlines()))
 
 

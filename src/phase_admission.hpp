@@ -8,18 +8,33 @@ class PhaseAdmission {
     int edge_ = 0;
     bool seen_ = false;
     bool launched_ = false;
-    bool ready40_ = false;
+    bool sample_ = false;
+    bool tolerate_slip_;
+
+    bool open(int now) const {
+        if (!tolerate_slip_)
+            return now == 14 || now == 24 || now == 39 ||
+                   (now == 41 && !sample_) || now == 60;
+        // A low sample permits two extra openings. Keep the unconditional
+        // ones so a late arrival cannot miss the last chance to launch.
+        switch (now) {
+        case 6: case 12: case 18: case 23: case 27: case 33:
+        case 39: case 42: case 48: case 54: return true;
+        case 47: case 50: return !sample_;
+        default: return false;
+        }
+    }
 public:
+    explicit PhaseAdmission(bool tolerate_slip=false) : tolerate_slip_(tolerate_slip) {}
     // Returns a single launch pulse. Arrival is a pulse, not a level.
     bool step(bool arrival, bool trace_ready) {
         if (edge_ > 60 || (arrival && (seen_ || edge_ > 54)))
             throw std::logic_error("outside single-burst admission contract");
         const int now = edge_++;
-        if (now == 40) ready40_ = trace_ready;
+        if (now == (tolerate_slip_ ? 43 : 40)) sample_ = trace_ready;
         seen_ |= arrival;
         if (!seen_ || launched_) return false;
-        if (now == 14 || now == 24 || now == 39 ||
-            (now == 41 && !ready40_) || now == 60) {
+        if (open(now)) {
             launched_ = true;
             return true;
         }

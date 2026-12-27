@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · A decision before the evidence</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f5;color:#152e3a;font:16px/1.5 system-ui}
+main{max-width:940px;margin:32px auto;padding:0 18px}header{font-size:13px;letter-spacing:.12em;font-weight:bold;color:#03685a}
+h1{line-height:1.1;font-size:clamp(28px,5vw,44px);letter-spacing:-.04em;margin:.4em 0}
+p{max-width:76ch}section{margin:16px 0;background:white;border:1px solid #cddadd;padding:20px;border-radius:12px}
+h2{font-size:19px;margin:0 0 10px}button,select{background:white;padding:6px 9px;font:inherit;border:1px solid #a8b8be;color:inherit;border-radius:6px;cursor:pointer}
+button:hover{background:#e1f7ef}.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+input{vertical-align:middle;accent-color:#06725f;width:min(45vw,235px)}output{font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #e1e9eb;text-align:left;padding:10px 6px}td{vertical-align:top}
+tr td:first-child{font-weight:600}.good{color:#006755}.miss{color:#9c3808}small,footer{font-size:14px;color:#46616d}
+code{overflow-wrap:anywhere;font-size:14px}svg{width:100%;display:block;margin:8px 0}
+@media(max-width:590px){section{padding:12px}main{padding:0 9px}table{font-size:13px}th,td{padding:6px 3px}}
+</style>
+<main>
+<header>ARRAYSCOPE &nbsp; / &nbsp; MEMORY SCHEDULING</header>
+<h1>Can you decide before the signal changes?</h1>
+<p>One trace sink may pause its schedule for a clock at edge 41. Both clients must finish by clock 148. Try to keep the peer's turnaround within its budget in both cases.</p>
+<section>
+<div class="row"><button id="conflict">Why 49 fails</button><button id="sample">Where sampling helps</button></div>
+<p class="row">
+<label>Arrival <output for="arrival" id="value">34</output> <input id="arrival" type="range" min="0" max="54" value="34"></label>
+<label>Phase <select id="phase"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>
+<label>Budget <select id="cost"><option selected>49</option><option>50</option><option>51</option></select></label></p>
+<svg id="waves" viewBox="0 0 640 132" role="img" aria-label="Trace ready at edges 35 to 50, with edge 43 highlighted"></svg>
+<div id="explain" aria-live="polite"></div>
+</section>
+<section>
+<h2>Which launches survive?</h2>
+<table><thead><tr><th>Timing</th><th>Safe starts</th><th>Chosen</th><th>Joint</th><th>Peer</th></tr></thead><tbody id="rows"></tbody></table>
+<p><small>Safe starts assume the row is known. The implemented controller uses only arrival and the sample at edge 43. Each latency column is a separate worst case at the chosen start. The budget tests the same controller without retuning it.</small></p>
+<b>Replay a limiting history</b>
+<div id="commands"></div>
+</section>
+<footer>Run the commands in the extracted project after <code>make phase-slip-check</code>. Synthetic model with a shared port, two read slots and a one-word output register. <a href="phase-admission.html">Fixed-phase experiment</a></footer>
+</main>
+<script src="examples/phase_bounds.js"></script>
+<script src="examples/phase_slip.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+function ready(p,late,t){
+  if(late && t===41)return false;
+  return (t-Number(late && t>41))%5===p;
+}
+function pulse(a,high){
+  return [6,12,18,23,27,33,39,42,47,48,50,54].find(t=>t>=a&&(!high||(t!==47&&t!==50)));
+}
+function render(){
+  const a=+el('arrival').value,p=+el('phase').value,budget=+el('cost').value;
+  el('value').value=a;
+  let waves='<rect x="372" y="2" width="32" height="124" rx="4" fill="#ffdf9a"/>';
+  const label=(x,y,s)=>'<text x="'+x+'" y="'+y+'" font-size="17" fill="#163846">'+s+'</text>';
+  let replay='',rows='',choices=[];
+  for(let t=35;t<=50;t++)waves+=label(126+(t-35)*32,23,t);
+  for(const [late,grid] of [phaseBounds,slippedBounds].entries()){
+    const name=late?'Stretched':'Fixed';
+    const y=late?115:67;
+    waves+=label(4,y-6,name);
+    let d='M116 '+y;
+    for(let t=35;t<=50;t++)d+=' V'+(y-Number(ready(p,late,t))*25)+' h32';
+    waves+='<path d="'+d+'" fill="none" stroke-width="3" stroke="'+(late?'#235aa6':'#08765b')+'"/>';
+    const safe=grid.filter(r=>r[0]>=a&&r[1+p][0][0]<=148&&r[1+p][1][0]-a<=budget).map(r=>r[0]);
+    choices.push(safe);
+    const s=pulse(a,ready(p,late,43));
+    const [[j],[f]]=grid.find(r=>r[0]===s)[1+p],cost=f-a;
+    const cell=(v,limit)=>'<td class="'+(v>limit?'miss':'good')+'">'+v+(v>limit?' ✕':'')+'</td>';
+    rows+='<tr><td>'+name+'</td><td>'+(safe.join(', ')||'None')+'</td><td>'+s+'</td>'+cell(j,148)+cell(cost,budget)+'</tr>';
+    replay+='<p>'+name+'<br><code>python3 -B examples/phase_slip.py --replay '+s+' '+(p+5*late)+' '+(cost>budget?'peer':'joint')+'</code></p>';
+  }
+  const common=choices[0].filter(s=>choices[1].includes(s));
+  el('explain').textContent=a===34&&p===3&&budget===49?
+    'The two histories first differ at 43. The fixed sink requires start 39 and the stretched sink requires 38. Both choices expire before that difference is visible.':
+    'Common safe starts for these two rows only — '+(common.join(', ')||'none')+'. The highlighted sample can affect launches from edge 44 onward.';
+  el('waves').innerHTML=waves;
+  el('rows').innerHTML=rows;
+  el('commands').innerHTML=replay;
+}
+function preset(a,p,b){el('arrival').value=a;el('phase').value=p;el('cost').value=b;render()}
+el('arrival').oninput=el('phase').onchange=el('cost').onchange=render;
+el('conflict').onclick=()=>preset(34,3,49);
+el('sample').onclick=()=>preset(43,2,50);
+render();
+</script>
+</html>

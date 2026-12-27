@@ -52,12 +52,12 @@ def audit(workers):
             print(start,limit,total,'cumulative unmerged runs',flush=True)
 
 
-def verify(src,start,phase,edges,mask,pause,duration=1,output=False,second=None):
+def verify(src,start,phase,edges,mask,pause,duration=1,output=False,second=None,*,stretch=False):
     """Match the event calendar against a full split-K run."""
     log = {}
     latency = delays(mask)
     j,p = finish(start,phase,edges,MASKS,2,delays=latency,pause=pause,log=log,
-                 duration=duration,extra=output,second=second)
+                 duration=duration,extra=output,second=second,stretch=stretch)
     # The full model accepts periodic input. Pick a period with no other
     # low edge outside the burst at any offer, then check all transfers.
     held = []
@@ -72,7 +72,7 @@ def verify(src,start,phase,edges,mask,pause,duration=1,output=False,second=None)
                 ready = ''.join('0' if t in low else '1' for t in range(period))
                 break
         require(ready!='1','cannot encode effective stalls')
-    run = replay(src,start,phase,edges,depth=2,delays=latency,ready=ready,output=output)
+    run = replay(src,start,phase,edges,depth=2,delays=latency,ready=ready,output=output,stretch=stretch)
     if not held:
         run.update(accepted=run['returns'],held=[])
     require(run['held']==held and (j,p)==(run['joint'],run['peer'])

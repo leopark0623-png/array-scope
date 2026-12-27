@@ -1,12 +1,22 @@
 """Event calendar for the fixed eight-job, bounded peer experiment."""
 
 
-def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=None, duration=1, extra=False, second=None):
+def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=None, duration=1, extra=False, second=None, stretch=False):
     """Return joint and peer clocks for validated sweep inputs.
 
     The calendar retains ID order for equal due dates. A younger first
     read granted 20 clocks after a retry can share its due date.
     """
+    if type(stretch) is not bool or type(phase) is not int or not 0 <= phase < 5:
+        raise ValueError('invalid trace clock')
+    # Schedule the first pulse strictly after edge 40 one clock later.
+    # All subsequent openings retain the five-clock spacing.
+    def next_pulse(edge):
+        first = edge + (phase-edge)%5
+        if not stretch or first <= 40:
+            return first
+        return edge + (phase+1-edge)%5 if edge > 41 else 42 + (phase-41)%5
+
     if type(depth) is not int or depth not in (1,2):
         raise ValueError('unsupported peer depth')
     if delays is None:
@@ -49,7 +59,7 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=N
         if written<8 and written-sent<6:
             dates.append(max(next_edge,5+7*written+slip))
         if sent in returned:
-            dates.append(next_edge+(phase-next_edge)%5)
+            dates.append(next_pulse(next_edge))
         # A response frees capacity starting on the following edge.
         # Only the count before retirement can enable a request today.
         outstanding = len(peer_due)+len(buffered)
@@ -73,7 +83,7 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=N
             epoch += 1
             returned.intersection_update({sent})
             live = returned.copy()
-        if sent in returned and t%5==phase:
+        if sent in returned and t==next_pulse(t):
             if log is not None:
                 log['deliveries'].append(t)
             returned.remove(sent)

@@ -91,7 +91,7 @@ struct JitterSearch {
             if (pauses) std::cout<<witness.stall<<' ';
         }
     };
-    static void run(int start,int phase,int limit,bool pauses,bool burst,bool extra,bool split) {
+    static void run(int start,int phase,int limit,bool pauses,bool burst,bool extra,bool split,bool slip) {
         PeerConfig peer{"rr",8,start,5,0,2,"1"};
         peer.output_buffer=extra;
         State initial{Reader(6,2,"commit","reserve",2,"eager",-1,-1,false,"101","1010",peer),0,0,{},1};
@@ -139,7 +139,9 @@ struct JitterSearch {
                         auto& r=s.port;
                         int i=r.appended();
                         bool offer=i<8 && s.local==5+7*i;
-                        auto row=r.step(t,reset,t%5==phase,offer ? i+1 : 0,12,32,true,ready);
+                        // One extra idle clock at edge 41, then resume the sink clock.
+                        const int sink_time=(!slip || t<41) ? t : (t==41 ? -1 : t-1);
+                        auto row=r.step(t,reset,sink_time%5==phase,offer ? i+1 : 0,12,32,true,ready);
                         if (row[11] || row[16] || (row[8]>prior.port.sent &&
                             (row[6]!=prior.port.sent || row[7]!=prior.port.sent+1)))
                             throw std::logic_error("delivery invariant");
@@ -192,8 +194,9 @@ struct JitterSearch {
 
 int main(int argc,char** argv) {
     const std::string mode=argc==2 ? argv[1] : "";
-    const bool split=mode=="--split" || mode=="--split-buffer";
-    const bool extra=mode=="--buffer" || mode=="--split-buffer";
+    const bool slip=mode=="--phase-slip";
+    const bool split=slip || mode=="--split" || mode=="--split-buffer";
+    const bool extra=slip || mode=="--buffer" || mode=="--split-buffer";
     const bool burst=split || extra || mode=="--burst";
     const bool pauses=burst || (argc==2 && std::string(argv[1])=="--stall");
     if (!pauses && argc!=1) return 2;
@@ -201,7 +204,7 @@ int main(int argc,char** argv) {
     while ((std::cin>>std::ws).peek()!=std::char_traits<char>::eof()) {
         if (!(std::cin>>start>>phase>>limit) || start<0 || start>94 || phase<0 || phase>=5
             || (limit!=0 && limit!=1 && limit!=8)) return 2;
-        trace_port::JitterSearch::run(start,phase,limit,pauses,burst,extra,split);
+        trace_port::JitterSearch::run(start,phase,limit,pauses,burst,extra,split,slip);
         ++count;
     }
     return count && std::cout ? 0 : 2;
