@@ -610,7 +610,9 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Replacement replay](GENERATIONS.md) checks cancelled and surviving wavefronts through staging and publication. Preserve the 37/38 and 83/84 boundaries, 22 equal-valued stale returns and 22 sign-reversed controls across 264 clean and 264 injected runs.
 
-Prioritize external HDL comparison of enables and post-edge state. For software, extend ownership checks upstream to spilled partial sums. Force an outstanding write at cancellation, reuse the address with a different shape and compare guarded reuse against a draining baseline. Track the source of each accepted read and quantify added stalls at equal storage.
+[Spill source replay](SPILL_SOURCE.md) follows each accepted word through pending, retained and external reloads. Preserve the stale lane at 49, the same-edge exchange at 48 and the six losses in 366 equal-budget comparisons. Keep the earlier width-changing fault injection runnable with `make reshape-check`.
+
+Prioritize external HDL comparison of enables and post-edge state. For software, test whether a controller can avoid the two extra reads without knowing the future memory delay. Compare a decision based only on observable replies and return phase with always draining and always overlapping. Charge any added state, keep held-out masks and shapes separate, and report worst-case regressions as well as aggregate clocks.
 
 ## Next experiment — hardware comparison and capture quality
 

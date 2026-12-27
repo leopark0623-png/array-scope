@@ -93,7 +93,7 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/cell-trace build/sink-trigger build/hinted build/coupled build/split-k build/receiver build/capture build/trace-reader build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/spill-source build/origins build/cell-trace build/sink-trigger build/hinted build/coupled build/split-k build/receiver build/capture build/trace-reader build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/residue-test
 	./build/flight-range
 	./build/lend-test
@@ -243,9 +243,9 @@ build/coupled build/hinted build/cell-trace build/origins: src/coupled.hpp src/t
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $(if $(filter build/hinted,$@),-DARRAYSCOPE_RETRY_HINTS) $(if $(filter build/cell-trace build/origins,$@),-DARRAYSCOPE_CELL_TRACE) $(if $(filter build/origins,$@),-DARRAYSCOPE_ORIGINS) -DARRAYSCOPE_RESIDUE22 -DARRAYSCOPE_COUPLED src/split_k.cpp -o $@
 
-build/split-k: src/split_k.cpp src/tagged_fetch.hpp src/posted.hpp src/spill_port.hpp src/panel_queue.hpp src/model.hpp src/residue22.hpp
+build/split-k build/spill-source: src/split_k.cpp src/tagged_fetch.hpp src/posted.hpp src/spill_port.hpp src/panel_queue.hpp src/model.hpp src/residue22.hpp
 	mkdir -p build
-	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_RESIDUE22 $< -o $@
+	$(CXX) $(CXXFLAGS) $(if $(filter build/spill-source,$@),-DARRAYSCOPE_SPILL_SOURCE) -DARRAYSCOPE_RESIDUE22 $< -o $@
 .PHONY: split-check
 split-check: build/split-k
 	$(PYTHON) -B examples/split_k.py --check
@@ -535,6 +535,12 @@ ring-check: build/trace-reader build/split-k
 	$(PYTHON) -B examples/ring.py
 	node tests/ring.cjs
 
+.PHONY: spill-source-check
+spill-source-check: build/spill-source build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_spill_source.py
+	$(PYTHON) -B examples/spill_source.py
+	node tests/spill_source.cjs
+
 .PHONY: generation-check
 generation-check: build/origins build/coupled build/split-k
 	$(PYTHON) -B -m unittest discover -s tests -p test_generations.py
@@ -706,7 +712,7 @@ spill-arrivals-check: build/coupled build/split-k
 	$(PYTHON) -B examples/spill_arrivals.py
 	node tests/spill_arrivals.cjs
 
-check: test generation-check cell-check hint-check visibility-check reset-origin-check sink-trigger-check sink-probes-check peer-audit-check peer-order-check peer-window-check two-clients-check port-phase-check keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+check: test spill-source-check generation-check cell-check hint-check visibility-check reset-origin-check sink-trigger-check sink-probes-check peer-audit-check peer-order-check peer-window-check two-clients-check port-phase-check keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

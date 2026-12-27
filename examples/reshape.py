@@ -77,8 +77,8 @@ def mutation():
         header = src/'posted.hpp'
         s = header.read_text()
         for old,new in [
-            ('int hazard(char op, int pos)', 'int hazard(char op, int pos, int lanes)'),
-            ('hazard(op,pos)', 'hazard(op,pos,lanes)'),
+            ('int hazard(char op, int pos, int local)', 'int hazard(char op, int pos, int local, int lanes)'),
+            ('hazard(op,pos,clk.cycle)', 'hazard(op,pos,clk.cycle,lanes)'),
             ('if (e.pos==pos) return 2;', "if (e.pos==pos && (op=='R' || e.lanes==lanes)) return 2;")]:
             if s.count(old)!=1:
                 raise ValueError('review mutation site')

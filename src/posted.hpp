@@ -39,7 +39,15 @@ private:
     }
     // The external partial-sum address space is separate from tile scratch.
     static constexpr int bank_words=256;
+#ifdef ARRAYSCOPE_SPILL_SOURCE
+    // Keep the writer tag and lane attached to each external word.
+    struct Word { int value=0, tag=-1, lane=-1; };
+    std::vector<Word> memory;
+    // Accepted reload edge, word address, issuing store tag, source lane.
+    std::vector<std::array<int,4>> sources;
+#else
     std::vector<int> memory;
+#endif
     int bank_offset=0;
     bool by_job=false, logical=false;
     std::size_t cursor=0;
@@ -298,7 +306,12 @@ public:
         // Spill replies can also retire between panel windows.
         if (rotate_all) priority=Owner::panel;
         if (it->store) {
+#ifdef ARRAYSCOPE_SPILL_SOURCE
+            for (int lane=0;lane<it->lanes;++lane)
+                memory.at(it->pos+lane)=Word{it->data[lane],it->id,lane};
+#else
             std::copy_n(it->data.begin(),it->lanes,memory.begin()+it->pos);
+#endif
             // A full pair can displace a clipped tail. Ties keep the older copy.
             const bool upgrade=prefer_wide && resident && it->lanes>resident->lanes
                                && !(guard_read && waiting_read);
@@ -329,6 +342,10 @@ public:
             if (live || (resident && resident->pos==pos)) {
                 auto data=live ? hit->data : resident->data;
                 std::copy_n(data.begin(),lanes,pair);
+#ifdef ARRAYSCOPE_SPILL_SOURCE
+                if (trace) for (int lane=0;lane<lanes;++lane)
+                    sources.push_back({clk.cycle,pos+lane,live ? hit->id : resident->id,lane});
+#endif
                 // Release on consumption before this edge can install a reply.
                 if (skip_used && live) hit->forwarded=true;
                 if (keep_first && !live) resident.reset();
@@ -351,7 +368,15 @@ public:
         int due=clk.cycle-1+paused+cfg.delays.at(index);
         advance();
         Entry entry{due,id,pos,lanes,store,false,{pair[0],pair[1]}};
+#ifdef ARRAYSCOPE_SPILL_SOURCE
+        if (!store) for (int lane=0;lane<lanes;++lane) {
+            const auto& word=memory.at(pos+lane);
+            entry.data[lane]=word.value;
+            if (trace) sources.push_back({clk.cycle-1,pos+lane,word.tag,word.lane});
+        }
+#else
         if (!store) std::copy_n(memory.begin()+pos,lanes,entry.data.begin());
+#endif
         // A concurrent completion has already been applied by clk.issue.
         if (resident && ((store && resident->pos==pos) || int(pending.size())+1==cfg.slots))
             resident.reset();
@@ -385,6 +410,15 @@ public:
     }
 
     void report() const {
+#ifdef ARRAYSCOPE_SPILL_SOURCE
+        std::cout << ",\"sources\":[";
+        bool separate=false;
+        for (const auto& s:sources) {
+            std::cout << (separate?",[":"[") << s[0] << ',' << s[1] << ',' << s[2] << ',' << s[3] << ']';
+            separate=true;
+        }
+        std::cout << ']';
+#endif
         if (limit>=0) {
             if (occupancy || int(arrivals.size())!=completed)
                 throw std::logic_error("undrained ingress");
