@@ -36,7 +36,7 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body><main>
 <header><a href="capture.html">ARRAYSCOPE / DESCRIPTORS</a><a href="docs/TRACE_READER.md">Reproduce</a></header>
-<p><a href="#recoveryGrid">Check late resets ↓</a> · <a href="#resetDepth">Test a deadline ↓</a> · <a href="#ringSize">Size the ring ↓</a> · <a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
+<p><a href="#serviceSearch">Choose port timing ↓</a> · <a href="#recoveryGrid">Check late resets ↓</a> · <a href="#resetDepth">Test a deadline ↓</a> · <a href="#ringSize">Size the ring ↓</a> · <a href="#bufferedRead">Compare finish times ↓</a> · <a href="#readState">Reads across reset ↓</a> · <a href="#reloadWait">Explain a wait ↓</a> · <a href="#spare">Reuse idle slots ↓</a> · <a href="#cell">Output replay ↓</a> · <a href="#ring">Finite storage ↓</a> · <a href="#coupled">Matrix backpressure ↓</a> · <a href="#ingress">Independent returns ↓</a> · <a href="#spill-credits">Reserve space ↓</a> · <a href="#split-reply">Read queue ↓</a> · <a href="#bounded-reply">Read priority ↓</a> · <a href="#descriptor-lane">Port cost ↓</a> · <a href="#reply-burst">Share one port ↓</a> · <a href="#trace-budget">Reset recovery ↓</a> · <a href="#recovery">Retry timing ↓</a> · <a href="#subsets">Minimize resets ↓</a> · <a href="#effects">Isolate one wait ↓</a> · <a href="#cooldown">Limit the wait ↓</a> · <a href="#trace-link">Transfer width ↓</a> · <a href="#keep-head">Live receiver ↓</a> · <a href="#keep-slots">Reply retention ↓</a> · <a href="port-phase.html">Shared ports →</a> · <a href="two-clients.html">Two clients →</a></p>
 <h1>Can a free slot already be promised?</h1>
 <p>A trace reader fetches records from a retained log. The sink can stop accepting data, but memory replies keep arriving. Compare three ways of deciding when to issue another read.</p>
 <section>
@@ -102,6 +102,26 @@ th:first-child,td:first-child{text-align:left}
 <p id="cellRecord"></p>
 <small>Paced mode enables one in four mesh ticks and one in three stage writes. Zero-based wall clocks. Reset at 75 and 88 affects the reader. The record fault replaces the observed final word with idle after simulation. The arithmetic fault runs in a temporary C++ build. <a href="docs/CELL_TRACE.md">Read the checks</a> · <a href="#coupled">Compare ring layouts</a></small>
 <code id="cellCLI" style="overflow-wrap:anywhere"></code>
+</section>
+<section id="serviceSearch">
+<h2>Can the same bandwidth meet a tighter deadline?</h2>
+<p>Keep six ring words and two response credits. Every request mask opens twice in three clocks. Each return mask opens twice in four. Choose a fixed schedule before the sink phase is known.</p>
+<div class="controls">
+<label>IDs <select id="ssIds"><option>2</option><option>3</option></select></label>
+<label>Keep <select id="ssKeep"><option>Head</option><option>Both</option></select></label>
+<label>Request <select id="ssReq"><option>101</option><option>011</option><option>110</option></select></label>
+<label>Return <select id="ssRet"><option>0011</option><option>0110</option><option>1100</option><option>1001</option><option>0101</option><option selected>1010</option></select></label>
+<button type="button" id="ssBest">Best worst case</button>
+</div>
+<p id="ssResult" aria-live="polite"></p>
+<div class="scroll" id="ssPlot" tabindex="0" aria-label="Worst finish by sink phase"></div>
+<p>Each cell gives the latest joint finish for up to two reader resets. Green meets 147 clocks. The first four rows rotate adjacent openings. The last two spread them apart.</p>
+<div class="scroll" tabindex="0" aria-label="Selected service pattern">
+<table><thead><tr><th>Sink phase</th><th>Worst single</th><th>Worst pair</th><th>Late pairs</th><th>Active pairs</th><th>Worst reset edges</th></tr></thead>
+<tbody id="ssRows"></tbody></table></div>
+<p>Replay the selected schedule’s slowest case from the project root after building the model.</p>
+<pre class="scroll" tabindex="0" id="ssCommand"></pre>
+<small>Phase p accepts a full word at p, p+5 and so on. Only pairs whose second reset occurs before completion are counted. Head preserves the next registered word. Both preserves either completed slot. <a href="docs/SERVICE_SEARCH.md">Check the search and its limits</a></small>
 </section>
 <section id="recoveryGrid">
 <h2>What happens after the matrix finishes?</h2>
@@ -567,6 +587,8 @@ th:first-child,td:first-child{text-align:left}
 <script src="examples/spill_arrivals-view.js"></script>
 <script src="examples/cell_trace-data.js"></script>
 <script src="examples/cell_trace-view.js"></script>
+<script src="examples/search_service-data.js"></script>
+<script src="examples/search_service-view.js"></script>
 <script src="examples/grid_recovery-data.js"></script>
 <script src="examples/grid_recovery-view.js"></script>
 <script src="examples/depth_reset-data.js"></script>

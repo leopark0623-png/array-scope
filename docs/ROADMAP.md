@@ -640,7 +640,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Recovery grid](RECOVERY_GRID.md) covers nine designs and up to two reader resets. The 92-clock cutoff misses ten deadline violations for three IDs with head retention. Extending the second reset through edge 126 reveals a 152-clock worst finish even with four IDs and both slots retained.
 
-Prioritize external HDL validation. For software, check whether rotating request and return masks can meet 147 clocks at equal bandwidth. Recompute the reset window for each schedule and preserve the reply collision at 63 and 98 as a regression.
+## Verified milestone — fixed bandwidth and unknown sink phase
+
+[Service search](SERVICE_SEARCH.md) recomputes the reset window after each first reset. Among 72 designs, adjacent return slots reach 151 clocks at best and alternating slots reach 145. The independent model matched 1,876,208 reader completion times. Keep the collision at 63 and 98 and the 170-clock failure with resets at 30, 44 and 76.
+
+Prioritize external HDL validation. For software, test the 145-clock schedule with a second client on the same port. Bound the competing traffic, distinguish blocked requests from blocked replies and check both clients for starvation before comparing end-to-end timing.
 
 ## Next experiment — hardware comparison and capture quality
 
