@@ -44,18 +44,25 @@ def pattern(depth, delays):
     return ('ordered',delays)
 
 
-def windows(start, masks, *, depth, delays=None, pause=None):
+def windows(start, masks, *, depth, delays=None, pause=None, duration=1, output=False):
     if type(depth) is not int or depth not in (1,2):
         raise ValueError('invalid peer depth')
     if type(start) is not int or not 0 <= start <= 512:
         raise ValueError('invalid start')
     suffix = (' '+''.join(map(str,delays))) if pattern(depth,delays) else ''
     mode = '--jitter' if suffix else ('--shared' if depth==1 else '--paired')
+    if type(output) is not bool or type(duration) is not int or not 1<=duration<=3:
+        raise ValueError('invalid output or duration')
+    if pause is None and (output or duration!=1):
+        raise ValueError('explicit pause position required')
     if pause is not None:
         if not suffix or type(pause) is not int or not -1<=pause<=7:
             raise ValueError('invalid stall position')
         mode = '--stall'
         suffix += ' '+str(pause)
+        if output or duration!=1:
+            mode = '--burst'
+            suffix += f' {duration} {int(output)}'
     words = [pack(shape,i==7) for i,shape in enumerate(SHAPES)]
     lines = [' '.join(map(str,words))]
     for phase in range(5):
@@ -66,11 +73,15 @@ def windows(start, masks, *, depth, delays=None, pause=None):
     return result.stdout.splitlines()
 
 
-def replay(src, start, phase, edges, masks=MASKS, *, depth=1, delays=None, ready="1"):
+def replay(src, start, phase, edges, masks=MASKS, *, depth=1, delays=None, ready="1", output=False):
     if type(depth) is not int or depth not in (1,2):
         raise ValueError('invalid peer depth')
     window = () if depth==1 else (2,ready)
     order = pattern(depth,delays)
+    if type(output) is not bool or (output and not order):
+        raise ValueError('output buffer requires explicit ordered delays')
+    if output:
+        order += ('buffer',)
     latency = delays[0] if order else 5
     cfg = replace(setting((2,'Head',*masks),phase),resets=edges,
                   peer=('rr',8,start,latency,0,*window,*order))

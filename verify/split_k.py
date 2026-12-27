@@ -136,10 +136,11 @@ def run(a, b, depth, budget, masks=('1', '1', '1'), reset=-1, trace=True, binary
         validate(peer)
         if service is None:
             raise ValueError('peer requires service')
-        if len(peer)==9:
+        if len(peer)>=9:
             args.extend(['--peer-order',peer[7],','.join(map(str,peer[8]))])
         if len(peer)>=7:
-            args.extend(['--peer-window', str(peer[5]), peer[6]])
+            flag = '--peer-buffered-window' if len(peer)==10 else '--peer-window'
+            args.extend([flag, str(peer[5]), peer[6]])
         args.extend(['--peer', *map(str, peer[:5])])
     if observe=='data':
         args.append("--observe-data")

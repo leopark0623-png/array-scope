@@ -11,7 +11,7 @@ struct Service {
     std::string request="101", response="0011";
     int phase=1;
     bool events=true;
-    int pause=-1;
+    int pause=-1, duration=1;
     trace_port::PeerConfig peer{};
 };
 
@@ -40,13 +40,13 @@ static int replay(const std::array<Word,8>& words, int ids, int keep, int a, int
     trace_port::Reader port(6,2,"commit","reserve",ids,"eager",-1,-1,keep==2,svc.request,svc.response,svc.peer);
     int local=0, sent=0, publish=0;
     int req_owed=0, ret_owed=0, peer_sent=0, accepted=0, granted=0;
-    bool paused=false;
+    int blocked=0, released=0;
     for (int t=0; t<1000; ++t) {
         int i=port.appended();
         const bool offer=i<8 && local==5+7*i;
         // Hold ready low for the selected word until its first offer.
         // Earlier idle edges have no observable transfer.
-        const bool ready=paused || accepted!=svc.pause;
+        const bool ready=blocked==svc.duration || accepted!=svc.pause;
         auto row=port.step(t,t==a || t==b,t%5==svc.phase,offer ? words.at(i) : 0,12,32,keep>0,ready);
         if (peak) {
             const auto& ch=port.service();
@@ -58,17 +58,20 @@ static int replay(const std::array<Word,8>& words, int ids, int keep, int a, int
                 ++peer_sent;
             }
             const auto& sink=port.peer_sink();
-            if (p[1] && (granted-accepted>=svc.peer.depth || p[0]!=granted++))
+            if (p[1] && (granted-released>=svc.peer.depth || p[0]!=granted))
                 throw std::logic_error("premature slot reuse");
+            granted+=p[1];
             if (accepted<peer_sent) {
                 const auto data=0xa5000000u | (unsigned(accepted)<<8) | unsigned(255-accepted);
                 if (sink[0]!=accepted || sink[1]!=data || sink[2]!=ready)
                     throw std::logic_error("unstable sink");
-                if (!ready) paused=true;
+                if (!ready) ++blocked;
                 else if (++accepted==svc.peer.count && t+1>peak->end) *peak={t+1,a,b};
             } else if (sink[0]!=-1 || sink[2]) {
                 throw std::logic_error("unexpected sink offer");
             }
+            if (released<peer_sent && released<accepted+int(svc.peer.output_buffer))
+                ++released;
         }
         if (row[11] || row[16]) throw std::logic_error("overflow or live alias");
         if (row[8]>sent) {
@@ -122,7 +125,8 @@ int main(int argc, char** argv) try {
     std::ios::sync_with_stdio(false);
     std::array<Word,8> words{};
     for (auto& word:words) if (!(std::cin>>word) || !word) return 2;
-    const bool stall=argc==2 && std::string(argv[1])=="--stall";
+    const bool burst=argc==2 && std::string(argv[1])=="--burst";
+    const bool stall=burst || (argc==2 && std::string(argv[1])=="--stall");
     const bool jitter=stall || (argc==2 && std::string(argv[1])=="--jitter");
     const bool paired=jitter || (argc==2 && std::string(argv[1])=="--paired");
     const bool shared=paired || (argc==2 && std::string(argv[1])=="--shared");
@@ -157,6 +161,12 @@ int main(int argc, char** argv) try {
                         svc.peer.latency=svc.peer.delays.front();
                         if (stall && (!(std::cin>>svc.pause) || svc.pause< -1 || svc.pause>7))
                             return 2;
+                        if (burst) {
+                            int output;
+                            if (!(std::cin>>svc.duration>>output) || svc.duration<1 ||
+                                svc.duration>3 || output<0 || output>1) return 2;
+                            svc.peer.output_buffer=output!=0;
+                        }
                     }
                 }
             }

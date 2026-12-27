@@ -1,7 +1,7 @@
 """Event calendar for the fixed eight-job, bounded peer experiment."""
 
 
-def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=None):
+def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=None, duration=1, extra=False):
     """Return joint and peer clocks for validated sweep inputs.
 
     The calendar retains ID order for equal due dates. A younger first
@@ -16,6 +16,8 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=N
         raise ValueError('expected eight five- or six-clock delays')
     if type(pause) is not int or not -1<=pause<=7:
         raise ValueError('invalid stall position')
+    if type(duration) is not int or not 1<=duration<=3 or type(extra) is not bool:
+        raise ValueError('invalid receiver settings')
     if log is not None:
         log.update(grants=[],returns=[],accepted=[],deliveries=[])
     request, response = masks
@@ -43,7 +45,10 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=N
             dates.append(next_edge+(phase-next_edge)%5)
         # A response frees capacity starting on the following edge.
         # Only the count before retirement can enable a request today.
-        can_send = len(peer_due)+len(buffered) < min(depth,peer_left)
+        outstanding = len(peer_due)+len(buffered)
+        # The oldest returned word may be outside the reservation pool.
+        reserved = outstanding-int(extra and bool(buffered))
+        can_send = outstanding<peer_left and reserved<depth
         if buffered:
             dates.append(max(next_edge,buffered[0]))
         if queued or can_send:
@@ -74,7 +79,7 @@ def finish(start, phase, resets, masks, depth=1, *, delays=None, pause=-1, log=N
                 last_reply = 'peer'
                 peer_due.pop(0)
                 index = 8-peer_left+len(buffered)
-                buffered.append(t+int(index==pause))
+                buffered.append(t+(duration if index==pause else 0))
                 if log is not None:
                     log['returns'].append(t)
             elif trace:

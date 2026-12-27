@@ -660,7 +660,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [One missed transfer](SINK_STALL.md) separates memory return from receiver acceptance. At arrival 21, holding reply six changes joint completion from 147 to 152. The new start table protects both deadlines with worst peer turnaround 56. Preserve the 49-arrival lower bound and held-word checks.
 
-Prioritize external HDL validation. For software, test consecutive stalls long enough to fill both slots. Check head stability, ordered draining and concurrent return and acceptance before trusting merged states. Compare with a one-word output buffer that can release a read slot early, accounting for the extra storage.
+## Verified milestone — early slot release
+
+[One output word](OUTPUT_BUFFER.md) allows earlier issue under one pause of up to three clocks. With a 65-clock peer budget the tightest joint limit falls from 149 to 146. Preserve the two boundary failures, stable head checks and concurrent drain and refill cases.
+
+Prioritize external HDL validation. For software, extend the offline peer capture audit to distinguish receiver acceptance from slot release. Check the ownership of a buffered word on every edge and reject a missing final drain, early slot reuse and a changed held payload. Keep repeated interruptions outside the deadline claim until their history space is checked.
 
 ## Next experiment — hardware comparison and capture quality
 

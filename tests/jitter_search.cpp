@@ -16,7 +16,7 @@ struct JitterSearch {
     };
     struct State {
         Reader port;
-        int local=0;
+        int local=0,remaining=0;
         Path path;
         long long weight=1;
     };
@@ -24,7 +24,7 @@ struct JitterSearch {
     // are constant. Cells contain a fixed sequence of nonzero words, so
     // written determines every cell and a slot's sequence determines data.
     // Samples and pre-edge outputs are never used by the next step.
-    using Key=std::array<int,31>;
+    using Key=std::array<int,33>;
     static Key key(const State& s) {
         const auto& r=s.port;
         const auto& p=r.ports;
@@ -41,9 +41,10 @@ struct JitterSearch {
         }
         for (int j=0;j<2;++j) {
             const auto& v=p.slots[j];
-            // Ordered returns make the held word a function of completed.
-            if (v.filled && (p.completed%2!=j || v.data!=(0xa5000000u |
-                    (unsigned(p.completed)<<8) | unsigned(255-p.completed))))
+            // Both slots can fill. Sequence order fixes their payloads.
+            const int owner=p.completed+int(p.completed%2!=j);
+            if (v.filled!=(owner<p.returned) ||
+                (v.filled && v.data!=(0xa5000000u | (unsigned(owner)<<8) | unsigned(255-owner))))
                 throw std::logic_error("held word lost ownership");
             k.at(i++)=v.filled;
             // Zero gap makes all retired slots reusable by the next
@@ -52,6 +53,11 @@ struct JitterSearch {
             const bool active=pending==2 || (pending==1 && p.completed%2==j);
             k.at(i++)=active ? v.due : 0;
         }
+        if (p.full && p.output!=(0xa5000000u | (unsigned(p.completed-1)<<8) |
+                                   unsigned(256-p.completed)))
+            throw std::logic_error("output ownership");
+        k.at(i++)=p.full;
+        k.at(i++)=s.remaining;
         k.at(i++)=!p.done() && s.path.stall>=0;
         return k;
     }
@@ -73,9 +79,10 @@ struct JitterSearch {
             if (pauses) std::cout<<witness.stall<<' ';
         }
     };
-    static void run(int start,int phase,int limit,bool pauses) {
+    static void run(int start,int phase,int limit,bool pauses,bool burst,bool extra) {
         PeerConfig peer{"rr",8,start,5,0,2,"1"};
-        State initial{Reader(6,2,"commit","reserve",2,"eager",-1,-1,false,"101","1010",peer),0,{},1};
+        peer.output_buffer=extra;
+        State initial{Reader(6,2,"commit","reserve",2,"eager",-1,-1,false,"101","1010",peer),0,0,{},1};
         std::unordered_map<Key,State,Hash> states,next;
         states.emplace(key(initial),initial);
         Peak joint,peer_end;
@@ -103,9 +110,16 @@ struct JitterSearch {
                 for (int reset=0;reset<=int(prior.path.b<0);++reset) {
                     // Re-run this edge with ready low only if it would
                     // otherwise transfer. Idle low edges have no effect.
-                    auto advance=[&](bool ready) {
+                    auto advance=[&](int duration) {
                         State s=prior;
-                        if (!ready) s.path.stall=prior.port.ports.completed;
+                        if (duration) {
+                            // Low three bits select the word. The upper bits
+                            // count additional consecutive blocked clocks.
+                            s.path.stall=prior.port.ports.completed+8*(duration-1);
+                            s.remaining=duration;
+                        }
+                        const bool ready=s.remaining==0;
+                        if (!ready) --s.remaining;
                         if (reset) s.path.reset(t);
                         auto& r=s.port;
                         int i=r.appended();
@@ -118,11 +132,12 @@ struct JitterSearch {
                         auto& p=r.ports;
                         const auto& sink=p.sink_sample();
                         const auto& before=prior.port.ports;
-                        const int seq=before.completed;
-                        if ((!ready && (sink[0]!=seq || sink[2])) ||
-                            (before.slots[seq%2].filled && (!sink[2] || sink[0]!=seq ||
-                             sink[1]!=before.slots[seq%2].data)) ||
-                            (p.sample()[1] && before.granted-seq>=2))
+                        const int seq=before.completed-int(before.full);
+                        const bool valid=seq<p.returned;
+                        const unsigned data=0xa5000000u | (unsigned(seq)<<8) | unsigned(255-seq);
+                        if ((!ready && !valid) || sink[0]!=(valid ? seq : -1) ||
+                            sink[1]!=(valid ? data : 0u) || sink[2]!=(valid && ready) ||
+                            (p.sample()[1] && before.granted-before.completed>=2))
                             throw std::logic_error("sink protocol");
                         const bool accepted=sink[2];
                         if (accepted && p.done()) peer_end.update(t+1,s.path);
@@ -144,7 +159,8 @@ struct JitterSearch {
                         }
                         return accepted;
                     };
-                    if (advance(true) && pauses && prior.path.stall<0) advance(false);
+                    if (advance(0) && pauses && prior.path.stall<0)
+                        for (int length=1;length<=(burst ? 3 : 1);++length) advance(length);
                 }
             }
             states.swap(next);
@@ -157,13 +173,15 @@ struct JitterSearch {
 } // namespace trace_port
 
 int main(int argc,char** argv) {
-    const bool pauses=argc==2 && std::string(argv[1])=="--stall";
+    const bool extra=argc==2 && std::string(argv[1])=="--buffer";
+    const bool burst=extra || (argc==2 && std::string(argv[1])=="--burst");
+    const bool pauses=burst || (argc==2 && std::string(argv[1])=="--stall");
     if (!pauses && argc!=1) return 2;
     int start,phase,limit,count=0;
     while ((std::cin>>std::ws).peek()!=std::char_traits<char>::eof()) {
         if (!(std::cin>>start>>phase>>limit) || start<0 || start>94 || phase<0 || phase>=5
             || (limit!=0 && limit!=1 && limit!=8)) return 2;
-        trace_port::JitterSearch::run(start,phase,limit,pauses);
+        trace_port::JitterSearch::run(start,phase,limit,pauses,burst,extra);
         ++count;
     }
     return count && std::cout ? 0 : 2;

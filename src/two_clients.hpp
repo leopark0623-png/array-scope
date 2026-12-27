@@ -13,13 +13,15 @@ struct PeerConfig {
     enum class Order { ordered, tagged, oldest };
     Order order=Order::ordered;
     std::vector<int> delays{};
+    bool output_buffer=false;
 
     int delay(int seq) const {
         return delays.empty() ? latency : delays[seq%delays.size()];
     }
 };
 
-// A read reserves its slot through sink acceptance. Reset is independent
+// A slot stays reserved until the ordered word is accepted or copied
+// into the optional output register. Reset is independent
 // of the trace reader. Each channel owns a separate turn bit.
 class TwoClients {
     friend struct JitterSearch;
@@ -32,6 +34,9 @@ class TwoClients {
     std::array<Slot,8> slots{};
     std::array<std::int64_t,5> sink{};
     int granted=0, returned=0, completed=0, held=-1;
+    // completed counts released slots. A full register owns word completed-1.
+    bool full=false;
+    std::uint32_t output=0;
     bool request_turn=false, return_turn=false;
     std::array<int,4> events{};
 
@@ -68,6 +73,8 @@ class TwoClients {
 
 public:
     explicit TwoClients(const PeerConfig& config):cfg(config) {
+        if (cfg.output_buffer && (cfg.order!=PeerConfig::Order::ordered || cfg.ready.empty()))
+            throw std::invalid_argument("output buffer requires an ordered peer window");
         if ((cfg.order!=PeerConfig::Order::ordered && cfg.delays.empty()) || cfg.delays.size()>32 ||
             (!cfg.delays.empty() && (cfg.ready.empty() || cfg.delays.front()!=cfg.latency)))
             throw std::invalid_argument("invalid peer delays");
@@ -84,7 +91,7 @@ public:
     }
     bool enabled() const { return cfg.count>0; }
     bool replies_complete() const { return returned==cfg.count; }
-    bool done() const { return completed==cfg.count; }
+    bool done() const { return completed==cfg.count && !full; }
     const std::array<int,4>& sample() const { return events; }
 
     const auto& sink_sample() const { return sink; }
@@ -104,10 +111,18 @@ public:
         // An empty queue can forward the arriving word on this edge.
         // The local sink runs even when both shared channels are closed.
         auto& head=slots[completed%cfg.depth];
-        const bool offer=head.filled;
+        const bool offer=full || head.filled;
         const bool fire=offer && sink_ready && (cfg.ready.empty() || cfg.ready[t%cfg.ready.size()]=='1');
-        sink={offer ? completed : -1,offer ? head.data : 0u,fire,0,0};
-        if (fire) {
+        sink={offer ? completed-int(full) : -1,full ? output : (offer ? head.data : 0u),fire,0,0};
+        // A bypass consumes the head directly. A blocked bypass saves
+        // it. A drain can also replace the old register on this edge.
+        const bool bypass=!full && fire;
+        if (fire) full=false;
+        if (head.filled && (bypass || (cfg.output_buffer && !full))) {
+            if (!bypass) {
+                output=head.data;
+                full=true;
+            }
             head.filled=false;
             head.reusable=t+1+cfg.gap;
             ++completed;
@@ -125,8 +140,8 @@ public:
             tail.due=t+cfg.delay(granted);
             ++granted;
         }
-        sink[3]=granted-completed;
-        sink[4]=returned-completed;
+        sink[3]=granted-completed+int(full);
+        sink[4]=returned-completed+int(full);
         return winner==0;
     }
 };

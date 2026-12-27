@@ -4,7 +4,7 @@ from heapq import heappop, heappush
 
 
 def validate(peer):
-    if (type(peer) is not tuple or len(peer) not in (5, 7, 9) or peer[0] not in ('fixed', 'rr')
+    if (type(peer) is not tuple or len(peer) not in (5, 7, 9, 10) or peer[0] not in ('fixed', 'rr')
             or any(type(n) is not int or not lo <= n <= hi
                    for n, (lo, hi) in zip(peer[1:5], ((1,128),(0,512),(1,256),(0,128))))):
         raise ValueError('invalid peer configuration')
@@ -13,8 +13,10 @@ def validate(peer):
         if (type(depth) is not int or not 1<=depth<=8 or type(ready) is not str
                 or len(ready)>32 or '1' not in ready or set(ready)-set('01')):
             raise ValueError('invalid peer window')
-    if len(peer)==9:
-        order, pattern = peer[7:]
+    if len(peer)==10 and (peer[9]!='buffer' or peer[7]!='ordered'):
+        raise ValueError('buffer requires ordered replies')
+    if len(peer)>=9:
+        order, pattern = peer[7:9]
         if (order not in ('ordered','tagged','oldest') or type(pattern) is not tuple
                 or not 1<=len(pattern)<=32 or pattern[0]!=peer[3]
                 or any(type(d) is not int or not 1<=d<=256 for d in pattern)):
@@ -28,7 +30,7 @@ def predict(issues, cfg):
     validate(cfg.peer)
     mode, count, start, delay, gap = cfg.peer[:5]
     depth, ready = cfg.peer[5:7] or (1, "1")
-    order, pattern = cfg.peer[7:] or ('ordered',(delay,))
+    order, pattern = cfg.peer[7:9] or ('ordered',(delay,))
     # Schedule by absolute date or by request number. Physical slots and
     # their reuse are deliberately absent from this reference.
     calendar, deadlines, available = [], [], []
@@ -39,6 +41,8 @@ def predict(issues, cfg):
     losses = [[0, 0], [0, 0]]
     fifo, pending, seen = deque(), [], set()
     grants, replies, delivered = [], {}, []
+    releases = []
+    extra = int(len(cfg.peer)==10)
     for t, (issue, port) in enumerate(issues):
         def check(ok, message):
             if not ok:
@@ -52,10 +56,10 @@ def predict(issues, cfg):
         queued = len(fifo)
         front = fifo[0] if fifo else (-1, -1)
         # Grant k can reuse the reservation of k-depth only after its
-        # delivery. Reconstruct from event dates without a circular queue.
+        # release. Reconstruct from event dates without a circular queue.
         k = len(grants)
         eligible = start if k<depth else (
-            delivered[k-depth]+gap+1 if k-depth<len(delivered) else t+1)
+            releases[k-depth]+gap+1 if k-depth<len(releases) else t+1)
         offer = k if k<count and t>=eligible else -1
         if order=='oldest':
             while calendar and calendar[0][2]<=t:
@@ -118,11 +122,16 @@ def predict(issues, cfg):
         fire = int(head>=0 and ready[t % len(ready)]=='1')
         if fire:
             delivered.append(t)
-            bound = deadlines[head]+depth*(2*len(cfg.service[1])+len(ready))
+            bound = deadlines[head]+(depth+extra)*(2*len(cfg.service[1])+len(ready))
             check(t<bound, 'read starved')
+        # In-order service lets the release frontier lead the sink by
+        # one word at most. At most one reservation can retire per edge.
+        if len(releases)<len(delivered)+extra and len(releases) in replies:
+            releases.append(t)
+        check(0<=len(grants)-len(releases)<=depth, 'live slots')
         live = len(grants)-len(delivered)
         buffered = len(replies)-len(delivered)
-        check(0<=buffered<=live<=depth, 'reservation count')
+        check(0<=buffered<=live<=depth+extra, 'reservation count')
         yield ([*front, int(q==0), queued, len(due)],
                [offer, int(q==1), back, int(a==1)], response,
                [head, data, fire, live, buffered],

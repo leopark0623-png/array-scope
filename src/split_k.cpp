@@ -334,7 +334,9 @@ int main(int argc, char** argv) try {
               natural(argv[argc-1],128)};
         argc-=6;
     }
-    if (argc>=4 && std::string(argv[argc-3])=="--peer-window") {
+    if (argc>=4 && (std::string(argv[argc-3])=="--peer-window" ||
+                    std::string(argv[argc-3])=="--peer-buffered-window")) {
+        peer.output_buffer=std::string(argv[argc-3])=="--peer-buffered-window";
         peer.depth=QueueConfig::positive(argv[argc-2],8);
         peer.ready=argv[argc-1];
         if (!peer.count || peer.ready.empty()) throw std::invalid_argument("invalid peer window");
