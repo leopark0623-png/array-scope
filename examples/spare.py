@@ -48,11 +48,11 @@ def execute(args,opts):
     _,ready,rest,depths = opts['replace']
     publication(job,[args[:2],*rest],opts['reset'],ready)
     paths = check(job,[args[2],*depths])
-    if opts['posted'][0]=='spare':
+    if opts['posted'][0] in ('spare','recent'):
         plain = run(*args,**opts)
         require(plain=={k:v for k,v in job.items() if k not in ('sources','occupancy_log')},
                 'probe interference')
-        audit(job,opts['posted'][1])
+        audit(job,opts['posted'][1],'older' if opts['posted'][0]=='recent' else 'younger')
     return job,''.join(p[1] for p in paths)
 
 

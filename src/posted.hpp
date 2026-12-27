@@ -30,7 +30,7 @@ private:
     std::optional<Entry> resident;
     // In spare mode both clean entries occupy existing issue slots.
     // Keep the oldest at the front. Any physical request takes priority.
-    bool two_copies=false;
+    bool two_copies=false, evict_oldest=false;
     std::optional<Entry> younger;
     void compact() {
         if (!resident && younger) resident.swap(younger);
@@ -215,8 +215,8 @@ public:
 
     void configure(std::string policy, const char* slots, const char* delays,
                    const char* ready) {
-        if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain" && policy!="first" && policy!="unused" && policy!="wide" && policy!="guarded" && policy!="spare" && policy!="alternate")
-            throw std::invalid_argument("expected address, global, forward, retain, first, unused, wide, guarded, spare or alternate");
+        if (policy!="address" && policy!="global" && policy!="forward" && policy!="retain" && policy!="first" && policy!="unused" && policy!="wide" && policy!="guarded" && policy!="spare" && policy!="recent" && policy!="alternate")
+            throw std::invalid_argument("expected address, global, forward, retain, first, unused, wide, guarded, spare, recent or alternate");
         // Each job owns one write/read delay pair, including skipped jobs.
         const std::string list(delays);
         by_job=list.rfind("jobs:",0)==0;
@@ -226,7 +226,8 @@ public:
         by_address=policy!="global";
         guard_read=policy=="guarded";
         prefer_wide=guard_read || policy=="wide";
-        two_copies=policy=="spare";
+        evict_oldest=policy=="recent";
+        two_copies=policy=="spare" || evict_oldest;
         skip_used=two_copies || prefer_wide || policy=="unused";
         keep_first=skip_used || policy=="first";
         retain=keep_first || policy=="retain";
@@ -414,6 +415,10 @@ public:
         // A concurrent completion has already been applied by clk.issue.
         if (store) release(pos);
         int free_after=cfg.slots-int(pending.size())-1;
+        // Both policies reject a third clean return. Only a physical
+        // allocation displacing one of two saved entries changes victim.
+        if (free_after==1 && younger && evict_oldest)
+            resident.swap(younger);
         if (free_after<2) younger.reset();
         if (free_after<1) resident.reset();
         if (no_credit(op))

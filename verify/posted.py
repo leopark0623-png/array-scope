@@ -139,12 +139,15 @@ class Calendar:
         self.passed.discard(winner[2])
         return winner
 
-    def trim(self, edge, capacity):
+    def trim(self, edge, capacity, allocation=False):
         expired = [p for p,t in self.clean.items() if self.cancelled(t,edge)]
         for p in expired:
             del self.clean[p]
         while len(self.clean)>capacity:
-            self.clean.popitem()
+            if allocation and self.policy=='recent':
+                del self.clean[next(iter(self.clean))]
+            else:
+                self.clean.popitem()
 
     def before(self, end):
         """Allocate the next available return edge strictly before end."""
@@ -173,7 +176,7 @@ class Calendar:
                     blocked = self.policy == 'guarded' and any(
                         r[4]=='R' and not self.cancelled(r[3],t) for r in self.due)
                     admit = empty or (width > self.saved[2] and not blocked)
-                if self.policy=='spare' and not old and issued not in self.used_writes:
+                if self.policy in ('spare','recent') and not old and issued not in self.used_writes:
                     self.clean[pos] = t
                     self.trim(t,min(2,self.slots-len(self.due)))
                 if admit and not old and issued not in self.used_writes:
@@ -182,7 +185,7 @@ class Calendar:
             self.completed.add(tag)
 
     def source(self, pos, now):
-        if self.policy in ('forward','retain','first','unused','wide','guarded','spare'):
+        if self.policy in ('forward','retain','first','unused','wide','guarded','spare','recent'):
             if pos in self.stores and not self.cancelled(self.stores[pos],now):
                 return 'Y'
             if pos in self.clean and not self.cancelled(self.clean[pos],now):
@@ -194,9 +197,9 @@ class Calendar:
     def consume(self, source, pos):
         if source == 'K' and self.policy in ('first','unused','wide','guarded'):
             self.saved = None
-        if source == 'K' and self.policy=='spare':
+        if source == 'K' and self.policy in ('spare','recent'):
             del self.clean[pos]
-        if source == 'Y' and self.policy in ('unused','wide','guarded','spare'):
+        if source == 'Y' and self.policy in ('unused','wide','guarded','spare','recent'):
             self.used_writes.add(self.stores[pos])
 
     def reason(self, op, pos, now):
@@ -234,10 +237,10 @@ class Calendar:
             self.stores[pos] = t
         if len(self.due) == self.slots or (op == 'W' and self.saved and self.saved[0] == pos):
             self.saved = None
-        if self.policy=='spare':
+        if self.policy in ('spare','recent'):
             if op=='W':
                 self.clean.pop(pos,None)
-            self.trim(t,min(2,self.slots-len(self.due)))
+            self.trim(t,min(2,self.slots-len(self.due)),allocation=True)
         self.peak = max(self.peak, len(self.due))
         return tag
 

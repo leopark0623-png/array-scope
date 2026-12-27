@@ -616,7 +616,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Reusing idle request slots](SPARE.md) eliminates all 242 external pair reloads on the original 366 cases without a latency forecast. Across 525 additional mask and shape cases, two copies beat overlap 323 times, tie 195 times and lose seven times. The worst regression costs six clocks. The occupancy replay checks that clean copies and pending requests fit in the same table.
 
-Prioritize external HDL comparison of enables and post-edge state. For software, isolate the seven regressions by varying the return phase and which entry is reclaimed. Keep the same slot and metadata budget, test nonuniform per-request delays and report any new losses on separate workloads.
+## Verified milestone — accounting for read waits
+
+[Read wait replay](RELOAD_WAIT.md) attributes the seven losses to six fewer base clocks and twelve more alignment clocks. Contention totals do not change. All 105 fixed-delay comparisons favor evicting the younger return over evicting the older one. Keep the variable-delay reversal (277 versus 271) as a regression.
+
+Prioritize external HDL comparison of enables and post-edge state. Next extend the wait accounting to a read interrupted by reset. Split useful, discarded and overlapping work without charging the same clock twice. Check the boundary where reset coincides with an eligible reply and preserve a minimal failing trace.
 
 ## Next experiment — hardware comparison and capture quality
 

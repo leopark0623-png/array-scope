@@ -2,9 +2,10 @@
 from verify.diagnose import integers, require
 
 
-def audit(job, slots):
+def audit(job, slots, victim='younger'):
     """Compare post-edge IDs. Stale replies free slots but never create clean hits."""
     require(type(slots) is int and 1<=slots<=32,'invalid slot count')
+    require(victim in ('older','younger'),'invalid victim')
     replies = {r[0]:r for r in job['returns']}
     require(len(replies)==len(job['returns']),'duplicate response edge')
     trace = job.get('occupancy_log')
@@ -47,7 +48,7 @@ def audit(job, slots):
             serial += 1
             if len(saved)+len(pending)>slots:
                 require(saved,'overcommitted queue')
-                saved.pop()
+                saved.pop(0 if victim=='older' else -1)
                 evictions += 1
         count = len(pending)+len(saved)
         require(count<=slots,'too many payloads')
