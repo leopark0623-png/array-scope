@@ -92,6 +92,12 @@ private:
     int reserved=-1, contests=0;
     std::vector<std::array<int,5>> decisions;
 
+#ifdef ARRAYSCOPE_BUFFERED_READ
+    // After ingress and any retirement, including wall clocks with no local step.
+    std::vector<std::array<int,6>> buffered_reads;
+    int written=-1;
+#endif
+
     // Independent ingress writes a completion bit into the original reservation.
     // Entries stay fenced until retirement, including those cancelled by reset.
     int limit=-1, paused=0, occupancy=0;
@@ -203,6 +209,18 @@ public:
                                    ready_reads.empty() ? -1 : ready_reads.front()});
         } else if (occupancy>limit)
             throw std::overflow_error("return buffer overflow at clock "+std::to_string(backlog.size()));
+#ifdef ARRAYSCOPE_BUFFERED_READ
+        if (trace) {
+            int live=0, killed=0;
+            for (const auto& e:pending)
+                if (e.arrived && !e.store) {
+                    if (e.stale) ++killed;
+                    else ++live;
+                }
+            buffered_reads.push_back({live,killed,written,last_read,response[0],response[1]});
+            written=-1;
+        }
+#endif
         backlog.push_back(occupancy);
     }
 
@@ -364,6 +382,9 @@ public:
             waiting_read=false;
             response=it->data;
             last_read=it->id;
+#ifdef ARRAYSCOPE_BUFFERED_READ
+            written=it->id;
+#endif
         }
         ++completed;
         if (it->stale) ++stale_count;
@@ -462,6 +483,16 @@ public:
     }
 
     void report() const {
+#ifdef ARRAYSCOPE_BUFFERED_READ
+        std::cout << ",\"buffered_reads\":[";
+        for (std::size_t i=0;i<buffered_reads.size();++i) {
+            const auto& row=buffered_reads[i];
+            std::cout << (i ? ",[" : "[") << row[0];
+            for (std::size_t k=1;k<row.size();++k) std::cout << ',' << row[k];
+            std::cout << ']';
+        }
+        std::cout << ']';
+#endif
 #ifdef ARRAYSCOPE_READ_STATE
         std::cout << ",\"read_state\":[";
         bool first_sample=true;

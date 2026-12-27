@@ -624,7 +624,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Read state replay](READ_STATE.md) detects 64 injected overwrites that leave all final matrices unchanged. A one-clock shift gives 64 clean controls. A separate three-read trace distinguishes 99 slot-clocks from 64 occupied clocks and exposes a stale reply after the live response.
 
-Prioritize external HDL comparison of enables and post-edge state. If the simulator is unavailable, extend the ownership checks to independent response ingress. Distinguish arrival from retirement under backpressure and test a reset between the two. Reconcile local steps with wall clocks before comparing throughput.
+## Verified milestone — buffered reads and joint completion
+
+[Buffered reads](BUFFERED_READ.md) tracks post-edge writes and both response lanes through holds and cancellation. Read 8 changes ownership outcome across 11 reset positions. At fixed reset 88, all 128 delay pairs save 13 publication clocks and 74 save zero joint clocks.
+
+Prioritize external HDL validation. On the software side, test the limits of the single-word finish prediction with a second trace word or staging and a periodically stalled sink. Check whether the two schedules still share the final append time before applying a common trace tail.
 
 ## Next experiment — hardware comparison and capture quality
 
