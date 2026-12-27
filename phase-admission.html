@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · One ready bit</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f5f4;color:#142c35;margin:0;font:16px/1.48 system-ui}
+main{max-width:960px;margin:32px auto;padding:0 18px}header,section,footer{margin:20px 0}
+header,b,th{font-weight:650}header{letter-spacing:.16em;font-size:13px;color:#09685c}
+h1{font-size:clamp(29px,5vw,46px);letter-spacing:-.04em;line-height:1.1;margin:12px 0}
+h2{font-size:20px;margin:0 0 14px}p{max-width:74ch}
+section{background:white;border:1px solid #ccd9d7;border-radius:12px;padding:20px}
+.controls,.cards{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+button,select{font:inherit;border:1px solid #adc4c6;padding:6px 10px;border-radius:6px;color:inherit;background:white;cursor:pointer}
+button:hover{background:#def3ef}input{accent-color:#06786c;width:min(56vw,310px);vertical-align:middle}
+output{display:inline-block;min-width:3ch}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:10px 6px;border-bottom:1px solid #dee7e5}th:first-child,td:first-child{text-align:left}
+.ok{color:#076458;background:#e0f5ee}.bad{color:#9e370c;background:#fff0de}
+.cards div{padding:12px 16px;flex:1;min-width:150px;border-radius:8px}
+strong{display:block;font-size:26px}.picked{outline:2px solid #173e54;outline-offset:-2px}
+code{overflow-wrap:anywhere}footer,small{font-size:14px;color:#415865}
+@media(max-width:560px){section{padding:12px}th,td{font-size:13px;padding:8px 3px}main{padding:0 10px}.cards{gap:6px}.cards div{min-width:118px;padding:8px}}
+</style>
+<main>
+<header>ARRAYSCOPE &nbsp; / &nbsp; ADMISSION CONTROL</header>
+<h1>When should the burst start?</h1>
+<p>Two clients share memory. The trace and the peer must finish by clock 145. The peer also gets at most 65 clocks from arrival, including any wait.</p>
+<section>
+<div class="controls"><label>Arrival <output id="value" for="arrival">40</output>
+<input type="range" id="arrival" min="0" max="54" value="40"></label>
+<label>Trace phase <select id="phase"><option>0</option><option selected>1</option><option>2</option><option>3</option><option>4</option></select></label>
+<button id="reset">Reset example</button></div>
+<p id="hint"></p>
+<div class="cards" id="cards" aria-live="polite"></div>
+<p><small>Cards show the worst peer turnaround for the selected phase. Change phase to test the same arrival. The controller only sees the ready bit at edge 40.</small></p>
+</section>
+<section>
+<h2>Test both choices across all five phases</h2>
+<table><thead><tr><th>Start</th><th>P0</th><th>P1</th><th>P2</th><th>P3</th><th>P4</th></tr></thead><tbody id="matrix"></tbody></table>
+<p><small>Each cell shows worst joint finish / worst peer turnaround. These maxima can occur in separate runs. Orange means a missed limit. Outlines mark the sampled policy. A dash means the start has passed.</small></p>
+<b>Replay the outlined choice for this phase</b>
+<p><code id="cmd"></code></p>
+</section>
+<footer>Run from the extracted project after <code>make phase-admission-check</code>. Synthetic split-stall workload, two read slots and one output word. Reader resets leave the periodic trace-ready signal running.</footer>
+</main>
+<script src="examples/phase_bounds.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const grid=new Map(phaseBounds.map(([s,...rows])=>[s,rows]));
+function render(){
+ const a=+el('arrival').value,p=+el('phase').value;
+ el('value').value=a;
+ const blind=[14,24,39,60].find(s=>s>=a);
+ const choose=q=>a>=40&&a<=41&&q!==0?41:blind;
+ const choices=[...new Set([blind,41,60])].sort((x,y)=>x-y);
+ function costs(s,q){
+   const [j,f]=grid.get(s)[q];
+   const t=f[0]-a;
+   return {j:j[0],t,style:j[0]<=145&&t<=65?'ok':'bad'};
+ }
+ el('hint').textContent=a===40||a===41?
+   'Ready at edge 40 is '+(p===0?'high. Wait for edge 60 to protect the joint limit.':'low. Launch at edge 41 to avoid the long wait.') :
+   'Both rules agree. Try arrival 40 or 41 to see when the bit matters.';
+ el('cards').innerHTML=[['Arrival only',blind],['One sample',choose(p)]].map(([name,s])=>{
+   const c=costs(s,p);
+   return '<div class="'+c.style+'">'+name+' · start '+s+'<strong>'+c.t+' clocks</strong>'+(c.style==='ok'?'Both met':'Miss')+'</div>';
+ }).join('');
+ el('matrix').innerHTML=choices.map(s=>'<tr><th>'+s+'</th>'+[0,1,2,3,4].map(q=>{
+   if(s<a)return '<td>—</td>';
+   const c=costs(s,q);
+   return '<td class="'+c.style+(choose(q)===s?' picked':'')+'">'+c.j+' / '+c.t+'</td>';
+ }).join('')+'</tr>').join('');
+ el('cmd').textContent='python3 -B examples/phase_admission.py --replay '+[a,p,choose(p),'peer'].join(' ');
+}
+el('arrival').oninput=el('phase').onchange=render;
+el('reset').onclick=()=>{el('arrival').value=40;el('phase').value=1;render()};
+render();
+</script></html>

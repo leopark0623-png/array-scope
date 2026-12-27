@@ -676,6 +676,12 @@ The paired replay test checks all latency patterns and subsets of resets 29 and 
 
 Prioritize external HDL comparison. For software, test whether a controller that observes the peer receiver can improve the trade-off at a fixed deadline. Specify exactly what is visible before each decision, require identical decisions on indistinguishable histories and compare with the arrival-only bound.
 
+## Verified milestone — one sampled ready bit
+
+[Phase admission](PHASE_ADMISSION.md) meets joint limit 145 and peer budget 65 with two slots and one output word. The pulse controller reads trace ready at edge 40 and opens edge 41 only on a low sample. Keep the phase-0 and phase-1 conflict at arrival 40. At limit 148 the useful phase grouping changes.
+
+If HDL simulation remains unavailable, test a single phase slip after sampling. Compare an irrevocable decision with one that waits for a confirming observation. Enforce identical launches on identical observed prefixes and keep the clock independent of trace resets.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

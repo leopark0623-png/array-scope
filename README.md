@@ -8,6 +8,10 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can one ready sample meet both deadlines?
+
+At a joint limit of 145 clocks, [sample trace ready at edge 40](phase-admission.html) to cut worst peer turnaround from 66 to 64 clocks. The peer budget is 65. Only arrivals 40 and 41 need a different decision. [Replay the conflicting choices](docs/PHASE_ADMISSION.md) with `make phase-admission-check`.
+
 ## Does splitting a stall change completion time?
 
 [Move three blocked clocks between eight replies](trace-reader.html#splitStall). With the same read latencies and resets, one of 64 placements takes 149 clocks and the rest take 144. The [deadline study](docs/SPLIT_STALL.md) explains why the worst case changes at three starts while the best overall guarantee holds. Run `make split-stall-check` to reproduce it.

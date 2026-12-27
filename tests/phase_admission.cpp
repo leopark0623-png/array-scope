@@ -1,0 +1,27 @@
+#include "phase_admission.hpp"
+#include <iostream>
+#include <string>
+
+int main() {
+    int arrival, count = 0;
+    std::string ready;
+    while ((std::cin >> std::ws).peek() != std::char_traits<char>::eof()) {
+        if (!(std::cin >> arrival >> ready) || arrival < 0 || ready.size() != 61 ||
+            ready.find_first_not_of("01") != std::string::npos) return 2;
+        trace_port::PhaseAdmission controller;
+        int start = -1;
+        try {
+            for (int t = 0; t <= 60; ++t) {
+                if (!controller.step(t == arrival, ready[t] == '1')) continue;
+                if (start != -1 || t < arrival) return 1;
+                start = t;
+            }
+        } catch (const std::logic_error&) {
+            return 2;
+        }
+        if (start < 0) return 2;
+        std::cout << start << '\n';
+        ++count;
+    }
+    return count && std::cout ? 0 : 2;
+}

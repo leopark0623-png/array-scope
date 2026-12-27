@@ -16,6 +16,21 @@ PREFIX = 'const splitStudy = '
 MODES = ('--split','--split-buffer')
 
 
+PHASE_DATA = ROOT / 'examples' / 'phase_bounds.js'
+PHASE_PREFIX = 'const phaseBounds = '
+
+
+def encode(grid):
+    # Keep separate replayable witnesses for the two absolute finishes.
+    def entry(row, offset):
+        end, a, b, mask, code = row[offset:offset+5]
+        return [end, mask, code, *[x for x in (a, b) if x >= 0]]
+
+    return PHASE_PREFIX + '[\n' + ',\n'.join(
+        json.dumps([s, *[[entry(r, 0), entry(r, 5)] for r in rows]])
+        for s, rows in zip(STARTS, grid, strict=True)) + '\n];\n'
+
+
 def holds(code):
     if type(code) is not int or code < -1:
         raise ValueError('invalid hold code')
@@ -137,6 +152,8 @@ if __name__=='__main__':
             grids = [list(pool.map(query,product(STARTS,[output]))) for output in (False,True)]
         data = PREFIX+json.dumps(study(grids),separators=(',',':'))+';\n'
         if args.write:
+            PHASE_DATA.write_text(encode(grids[1]))
             DATA.write_text(data)
         else:
+            require(PHASE_DATA.read_text()==encode(grids[1]),'stale phase bounds')
             require(DATA.read_text()==data,'stale split stall study')
