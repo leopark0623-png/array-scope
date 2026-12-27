@@ -207,7 +207,17 @@ void refill(const Problem& p, int base, int d, const Tile& tile, Mesh& mesh,
     current.b.resize(p.n*width);
 }
 
-std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk, Mode mode, const QueueConfig& cfg) {
+#ifdef ARRAYSCOPE_ORIGINS
+// Probe metadata travels with the value through staging and publication.
+// The production model still stores just a signed output word.
+struct OutputWord {
+    int value=0, generation=-1, edge=-1, cell=-1;
+};
+#else
+using OutputWord=int;
+#endif
+
+std::vector<OutputWord> execute_tile(const Problem& p, int depth, int kept, Clock& clk, Mode mode, const QueueConfig& cfg) {
     const int count=p.m*p.n, size=std::max(p.m,p.n);
 #ifdef ARRAYSCOPE_CELL_TRACE
     if (mode!=Mode::serial || cfg.slots)
@@ -218,7 +228,8 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
     tile.h=p.m;
     tile.w=p.n;
     tile.early_a=tile.early_b=true;
-    std::vector<int> local(kept), external(count-kept), output(count);
+    std::vector<int> local(kept), external(count-kept);
+    std::vector<OutputWord> output(count);
     Panels panels;
     for (int base=0; base<p.k; base+=depth) {
         int d=std::min(depth,p.k-base);
@@ -287,7 +298,11 @@ std::vector<int> execute_tile(const Problem& p, int depth, int kept, Clock& clk,
             else if (spill && clk.port.enabled()) clk.port.transfer(clk,'W',base,j,lanes,pair);
             else if (spill) clk.issue('W',base,j,4*lanes,pair[0],pair[1]);
             for (int i=0;i<lanes;++i) {
+#ifdef ARRAYSCOPE_ORIGINS
+                if (last) output[j+i]=OutputWord{pair[i],clk.restarts,clk.cycle-1,j+i};
+#else
                 if (last) output[j+i]=pair[i];
+#endif
                 else if (!spill) local[j+i]=pair[i];
                 else if (!clk.port.enabled()) external[j+i-kept]=pair[i];
             }
@@ -548,7 +563,7 @@ int main(int argc, char** argv) try {
     std::string extra;
     if (std::cin>>extra) throw std::invalid_argument("unexpected input");
     std::cout << "{\"events\":[";
-    std::vector<int> result;
+    std::vector<OutputWord> result;
     struct Active { int generation; Layout layout; std::array<int,4> fields{}; };
     Active active{-1,{}};
     if (data) clk.reset_sample=[&bank,&active](int t,int generation) {
@@ -652,7 +667,16 @@ int main(int argc, char** argv) try {
     for (char op : std::string("ABRWC"))
         std::cout << (op=='A'?"":",") << '"' << op << "\":" << clk.bytes[op];
     std::cout << "},\"c\":[";
+#ifdef ARRAYSCOPE_ORIGINS
+    for (int j=0;j<words;++j) std::cout << (j?",":"") << result[j].value;
+    std::cout << "],\"origins\":[";
+    for (int j=0;j<words;++j) {
+        const auto& w=result[j];
+        std::cout << (j?",[":"[") << w.generation << ',' << w.edge << ',' << w.cell << ']';
+    }
+#else
     for (int j=0;j<words;++j) std::cout << (j?",":"") << result[j];
+#endif
     std::cout << "]}\n";
 } catch (const std::overflow_error& e) {
     std::cerr << e.what() << '\n';

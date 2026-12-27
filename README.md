@@ -4,7 +4,11 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
-**Start here** · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
+**Start here** · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
+
+## Can a cancelled job return the right number?
+
+Open [the replacement replay](trace-reader.html#generations) after extracting the ZIP. Move the replacement edge from 37 to 38. A temporary C++ fault now returns the old job’s 29. The correct answer is also 29. Across two schedules, final values missed all 22 equal-valued stale returns. Tracking the accepted write caught all 22. [See the plot, controls and limits](docs/GENERATIONS.md) or run `make generation-check`.
 
 ## Was the result wrong, or was the record lost?
 

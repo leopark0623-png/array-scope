@@ -103,6 +103,25 @@ th:first-child,td:first-child{text-align:left}
 <small>Paced mode enables one in four mesh ticks and one in three stage writes. Zero-based wall clocks. Reset at 75 and 88 affects the reader. The record fault replaces the observed final word with idle after simulation. The arithmetic fault runs in a temporary C++ build. <a href="docs/CELL_TRACE.md">Read the checks</a> · <a href="#coupled">Compare ring layouts</a></small>
 <code id="cellCLI" style="overflow-wrap:anywhere"></code>
 </section>
+<section id="generations">
+<h2>Can a cancelled job return the right number?</h2>
+<p>Both jobs write C[0,0]. Replace the first job on any edge after installation, including the edge when publication would succeed. Switch the operands to see when the final number gives away a stale write.</p>
+<div class="controls">
+<label>Staging <select id="genFault"><option value="fault" selected>Reuse first word</option><option value="clean">Normal</option></select></label>
+<label>Old result <select id="genMatch"><option value="equal">Same (+29)</option><option value="different">Opposite (−29)</option></select></label>
+<label>Compute <select id="genSpeed"><option value="full">Full rate</option><option value="paced">Paced</option></select></label>
+<label>Recorder <select id="genLoss"><option value="ok">Intact</option><option value="gap">Lose last byte</option></select></label>
+</div>
+<div class="scroll" id="genChart" tabindex="0" aria-label="Job lifetimes and published word"></div>
+<div class="controls">
+<label for="genCut">Replace at <output id="genTime">47</output></label>
+<input type="range" id="genCut" min="6" max="47" value="47" style="flex:1;min-width:105px">
+<button id="genMid">Mid-panel</button><button id="genFirst">First stale word</button><button id="genLast">Ready edge</button>
+</div>
+<p id="genReason" aria-live="polite"></p>
+<small>The chart shows the complete run. The slider changes when the model cancels Job 0. Dots mark accepted writes to C[0,0]. The temporary fault keeps the earliest such write. The recorder option alters only the saved bytes. <a href="docs/GENERATIONS.md">Experiment and limits</a></small>
+<code id="genCLI" style="overflow-wrap:anywhere"></code>
+</section>
 <section id="coupled">
 <h2>How long does capture stall the matrix?</h2>
 <p>The split-K engine needs 92 enabled clocks. Compare six ways to place trace storage between descriptor installation and a two-tag reader. A waiting register can absorb one installation. A second ring address lets the reader start another request.</p>
@@ -409,6 +428,8 @@ th:first-child,td:first-child{text-align:left}
 <script src="examples/spill_arrivals-view.js"></script>
 <script src="examples/cell_trace-data.js"></script>
 <script src="examples/cell_trace-view.js"></script>
+<script src="examples/generations-data.js"></script>
+<script src="examples/generations-view.js"></script>
 <script src="examples/coupled-data.js"></script>
 <script src="examples/coupled-view.js"></script>
 <script src="examples/ring-data.js"></script>

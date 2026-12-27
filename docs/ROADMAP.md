@@ -608,7 +608,9 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Output replay](CELL_TRACE.md) joins individual PE updates, panel merges, staging, publication and final descriptor offers. Preserve both orders of the arithmetic and recording faults under pacing, plus the clean word accepted at 118 before publication at 154.
 
-Prioritize external HDL comparison of enables and post-edge state. For software, remove the replay's assumption that all earlier jobs stop before computation. Inject a replacement during an active panel and between staging and publication. Check that cancelled arithmetic stays in its own generation even when the next job reuses the same coordinates. Extend the existing output replay and keep recorder loss independent.
+[Replacement replay](GENERATIONS.md) checks cancelled and surviving wavefronts through staging and publication. Preserve the 37/38 and 83/84 boundaries, 22 equal-valued stale returns and 22 sign-reversed controls across 264 clean and 264 injected runs.
+
+Prioritize external HDL comparison of enables and post-edge state. For software, extend ownership checks upstream to spilled partial sums. Force an outstanding write at cancellation, reuse the address with a different shape and compare guarded reuse against a draining baseline. Track the source of each accepted read and quantify added stalls at equal storage.
 
 ## Next experiment — hardware comparison and capture quality
 
