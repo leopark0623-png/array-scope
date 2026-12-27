@@ -4,7 +4,13 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+[Inspect a stale refill](peer-audit.html#refillFault) · [Reproduce the output register fault](docs/STORAGE_AUDIT.md)
+
 **Start here** · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
+
+## What if a register changes owners but keeps the old bits?
+
+In a temporary C++ build, edge 15 accepts the right word but stores the wrong data for the next transfer. The [capture inspector](peer-audit.html#refillFault) catches the error 16 clocks before the first incorrect acceptance. Run `make peer-audit-check` to [compare the Python and browser checks](docs/STORAGE_AUDIT.md).
 
 ## Can a single output word free a read slot early?
 

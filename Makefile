@@ -684,6 +684,7 @@ sink-probes-check: build/coupled build/split-k
 .PHONY: peer-audit-check
 peer-audit-check: build/coupled build/split-k
 	$(PYTHON) -B -m unittest discover -s tests -p test_peer_audit.py
+	$(PYTHON) -B -m unittest discover -s tests -p test_storage_audit.py
 	$(PYTHON) -B -m unittest discover -s tests -p test_issue_plan.py
 	$(PYTHON) -B examples/peer_audit.py
 	$(PYTHON) -B examples/reset_visibility.py

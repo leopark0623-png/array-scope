@@ -33,7 +33,16 @@ for(const name of cases) {
     assert.match(el('diff').textContent,/reset expected 1, observed 0/);
     assert.match(chart(),/Recorded reset/);
   }
-  const edge=name==='silent'?95:name==='probed'?27:planned?(fault?7:103):name.startsWith('tiny')?(fault?3:95):(fault?53:410);
+  const refill=name.startsWith('refill');
+  if(name==='refillFault') {
+    const image='examples/refill.svg';
+    if(process.argv.includes('--write')) fs.writeFileSync(image,chart()+'\n');
+    assert.equal(read(image),chart()+'\n');
+    assert.match(el('diff').textContent,/output_word expected 2768241150, observed 2768240895/);
+    assert.match(chart(),/A50001FE/);
+    assert.match(chart(),/A50000FF/);
+  }
+  const edge=refill?(fault?15:127):name==='silent'?95:name==='probed'?27:planned?(fault?7:103):name.startsWith('tiny')?(fault?3:95):(fault?53:410);
   if(name==='missingRetry'){
     assert.match(el('diff').textContent,/issue expected T0, observed –/);
     const plot='examples/issue_plan.svg';
@@ -48,7 +57,7 @@ for(const name of cases) {
     clock.oninput();
     const rows=el('rows').innerHTML;
     assert.doesNotMatch(chart()+rows,/undefined|NaN|Infinity/);
-    assert.equal(rows.match(/<tr/g).length,name==='probed'?19:planned?18:16);
+    assert.equal(rows.match(/<tr/g).length,refill?22:name==='probed'?19:planned?18:16);
     assert.equal(rows.includes('Mismatch'),fault && t===edge);
     assert.equal(el('prev').disabled,t===0);
     assert.equal(el('next').disabled,t===edge);
@@ -67,6 +76,21 @@ function open(text){
   return file.onchange();
 }
 async function files(){
+  // Opening the project index link selects the failing capture directly.
+  const deep={...context,location:{hash:'#refillFault'}};
+  select.value=cases[0];
+  vm.runInNewContext(scripts.join('\n'),deep);
+  assert.equal(select.value,'refillFault');
+  assert.equal(chart()+'\n',read('examples/refill.svg'));
+  choose('refillFault');
+  el('trim').onclick();
+  const handoff=await blob.text();
+  assert.match(handoff,/^AS2,prefix,16,/);
+  await open(handoff);
+  assert.equal(chart()+'\n',read('examples/refill.svg'));
+  await open(data.refill.replace(',full,128,',',full,127,').trim().split('\n').slice(0,-1).join('\n'));
+  assert.match(el('summary').textContent,/Unfinished full capture/);
+  assert.ok(el('result').hidden);
   choose('extraRetry');
   el('trim').onclick();
   const retry=await blob.text();

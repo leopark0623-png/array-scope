@@ -27,6 +27,7 @@ tr.bad{background:#fff0e4;color:#8a300c;font-weight:bold}
 <nav><a href="peer-order.html">← Return order</a><a href="sink-probes.html">Sink probes →</a><a href="docs/PEER_AUDIT.md">Capture format and replay</a></nav>
 <h1>Find the first mismatch</h1>
 <p>Can a stalled response change while the port is closed? In the short example, a temporary C++ fault changes the offer without changing the final matrix or the words and clocks seen by the consumer.</p>
+<p>Select <strong>Stale word on refill</strong> to see why the consumer accepts the correct word at edge 15 while the register already contains incorrect data for the next transfer. <a href="docs/STORAGE_AUDIT.md">Follow the handoff</a>.</p>
 <p>Try <strong>Missing retry</strong>. A reset at edge 6 should trigger a second request for T0 at edge 7. Compare <strong>Retry matches plan</strong> or try both <strong>Idle reset</strong> examples. <a href="docs/ISSUE_PLAN.md">Explore the 96 reset positions</a>.</p>
 <noscript><a href="examples/peer_audit.svg">See the first four clocks</a></noscript>
 <section>
@@ -41,6 +42,8 @@ tr.bad{background:#fff0e4;color:#8a300c;font-weight:bold}
 <option value="plannedRetry">Retry matches plan</option>
 <option value="silent">Idle reset · ports only</option>
 <option value="probed">Idle reset · reset probe</option>
+<option value="refillFault">Stale word on refill · output probe</option>
+<option value="refill">Correct refill · output probe</option>
 <option value="" disabled>Local capture</option>
 </select></label>
 <label>Or open a local AS1 or AS2 file<input type="file" id="file" accept=".csv,text/csv"></label>
@@ -58,7 +61,7 @@ tr.bad{background:#fff0e4;color:#8a300c;font-weight:bold}
 <p id="inputs"></p>
 <div class="scroll"><table><thead><tr><th>Signal</th><th>Expected</th><th>Observed</th><th>Check</th></tr></thead>
 <tbody id="rows"></tbody></table></div>
-<small>IDs start at zero. A dash means no offer. Live and buffered counts include transfers on this edge. Replay stops at the first disagreement. A bad log or configuration can also cause a mismatch.</small>
+<small>IDs start at zero. A dash means no offer. Live and buffered counts include the output register after transfers. Replay stops at the first disagreement. A bad log or configuration can also cause a mismatch.</small>
 </section>
 <p>Replay a saved prefix with <code>python3 examples/peer_audit.py --check prefix.csv</code>. A prefix with no differences cannot certify the rest of the run.</p>
 </main>

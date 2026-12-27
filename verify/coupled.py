@@ -73,7 +73,7 @@ def verify(job,baseline,cfg,*,installs=None):
     if cfg.peer is not None:
         from verify.two_clients import replay
         windows, peer_end = replay(job, cfg)
-    elif 'peer' in job or 'peer_sink' in job:
+    elif 'peer' in job or 'peer_sink' in job or 'peer_storage' in job:
         raise ValueError('unexpected peer')
     waits = check(case,[r[:18] for r in trace],allow_idle=True,reader_tags=cfg.reader_tags,
                   recovery=cfg.recovery,guard_until=cfg.guard_until,allow_edge=cfg.allow_edge,

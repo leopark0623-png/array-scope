@@ -3,7 +3,7 @@
   const el=id=>document.getElementById(id);
   const scenario=el('scenario'), clock=el('clock'), file=el('file');
   const {fields,check,limit}=peerAudit;
-  const display=(key,n)=>n===-1?'–':['peer_id','return_id','sink_id'].includes(key)?'P'+n:key==='issue'?'T'+n:String(n);
+  const display=(key,n)=>n===-1?'–':['peer_id','return_id','sink_id','output_id'].includes(key)?'P'+n:key==='issue'?'T'+n:String(n);
   let version=0, report=null, source='';
 
   function timeline(t) {
@@ -15,11 +15,13 @@
       svg+=`<text x="${x}" y="${y}" font-size="${size}" font-weight="${bold?700:400}" fill="${color}" text-anchor="${anchor}">${msg}</text>`;
     }
     const plan=report.cfg.plan;
-    if(plan) svg=svg.replace('Peer return and consumer activity','Trace issue and planned reset');
-    label(20,31,plan?'ArrayScope   /   Trace requests':'ArrayScope   /   Shared read port',ink,true,'start',19);
+    const buffer=report.cfg.buffer;
+    if(buffer) svg=svg.replace('Peer return and consumer activity','Register contents and slot release');
+    else if(plan) svg=svg.replace('Peer return and consumer activity','Trace issue and planned reset');
+    label(20,31,buffer?'ArrayScope   /   Output storage':plan?'ArrayScope   /   Trace requests':'ArrayScope   /   Shared read port',ink,true,'start',19);
     const failed=report.status==='mismatch' && t===report.edge;
     label(818,30,(failed?'First mismatch · edge ':'Selected edge ')+t,failed?rust:teal,true,'end');
-    const lanes=plan?['Edge','Planned reset','Expected request','Observed request','Expected tag','Observed tag',plan.record?'Recorded reset':'Trace grant (log)']:
+    const lanes=buffer?['Edge','Consumer head','Accepted','Total releases','Output owner','Expected word','Observed word']:plan?['Edge','Planned reset','Expected request','Observed request','Expected tag','Observed tag',plan.record?'Recorded reset':'Trace grant (log)']:
       ['Edge','Return port','Expected offer','Observed offer','Return transfer','Consumer head','Consumer accepts'];
     lanes.forEach((name,i)=>label(20,66+i*32,name,ink,i===2||i===3));
     const mask=report.cfg.ports[1];
@@ -28,6 +30,16 @@
       svg+=`<rect x="${x+2}" y="44" width="${width-4}" height="224" rx="6" fill="${j===t?'#d7ecea':'#ffffff'}"/>`;
       const {expected,observed}=report.history[j];
       label(mid,66,j,teal,true,'middle');
+      if(buffer) {
+        const hex=n=>n<0?'invalid':n.toString(16).toUpperCase().padStart(8,'0');
+        [11,13,16,17,18,18].forEach((k,i)=>{
+          const n=i===4?expected[k]:observed[k];
+          const bad=n!==expected[k];
+          const v=k===18?hex(n):display(report.cfg.fields[k],n);
+          label(mid,98+i*32,v.length>8?'see table':v,bad?rust:ink,bad||k===18,'middle',v.length>6?13:15);
+        });
+        continue;
+      }
       if(plan) {
         const {issue,tag,launch}=report.history[j];
         const reset=plan.resets.has(j);
@@ -50,7 +62,7 @@
         label(mid,y,value,bad?rust:ink,i<2||bad,'middle',value.length>6?12:15);
       });
     }
-    label(20,294,plan?.record?'Compare the planned and recorded reset bits. A dash means idle. The table compares 19 signals.':plan?'The plan supplies reset dates. A dash means idle. The table compares 18 signals.':'Transfer and consumer rows show recorded values. The table compares all 16 signals.',ink,false,'start',14);
+    label(20,294,buffer?'Head and acceptance describe the transfer. Released is cumulative. Output words are post-edge hex values.':plan?.record?'Compare the planned and recorded reset bits. A dash means idle. The table compares 19 signals.':plan?'The plan supplies reset dates. A dash means idle. The table compares 18 signals.':'Transfer and consumer rows show recorded values. The table compares all 16 signals.',ink,false,'start',14);
     return svg+'</g></svg>';
   }
 
@@ -64,8 +76,7 @@
     el('next').disabled=el('end').disabled=t===report.edge;
     el('inputs').textContent=issue<0?'No new trace request.':'Trace issue T'+issue+' on tag '+tag+'.';
     el('chart').innerHTML=timeline(t);
-    const names=plan?['issue','tag',...fields]:fields;
-    if(plan?.record) names.push('reset');
+    const names=plan?['issue','tag',...report.cfg.fields]:report.cfg.fields;
     const want=plan?[...launch,...expected]:expected;
     const got=plan?[issue,tag,...observed]:observed;
     el('rows').innerHTML=names.map((key,i)=>{
@@ -85,7 +96,7 @@
     source=text;
     const {cfg,edge,length,status,changes,prefix}=report;
     const failed=status==='mismatch';
-    el('title').textContent=cfg.plan?'Trace request history':'Port history';
+    el('title').textContent=cfg.buffer?'Output register history':cfg.plan?'Trace request history':'Port history';
     el('summary').textContent=failed?'First mismatch at edge '+edge:
       status==='prefix'?'Matching prefix · incomplete':cfg.plan?'Requests and port signals match the plan':'All recorded port signals match';
     el('diff').textContent=failed?Object.entries(changes).map(([key,[a,b]])=>
@@ -137,5 +148,6 @@
   el('prev').onclick=()=>show(+clock.value-1);
   el('next').onclick=()=>show(+clock.value+1);
   el('end').onclick=()=>show(report.edge);
+  if(globalThis.location?.hash==='#refillFault') scenario.value='refillFault';
   scenario.onchange();
 })();

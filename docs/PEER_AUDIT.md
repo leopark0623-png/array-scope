@@ -54,11 +54,13 @@ edge,issue,tag,request_tag,request_id,trace_grant,queued,due,peer_id,peer_grant,
 
 The header gives version, extent (`full` or `prefix`), row count, arbitration (`rr` or `fixed`), peer read count (1–128), start (0–512), slot cooldown (0–128), depth (1–8), sink-ready mask, [order](PEER_ORDER.md), slash-separated delay pattern, request and return masks, then first and retry trace latencies. Masks repeat from edge zero, contain 1–32 bits and must open at least once. The 1–32 peer delays repeat by read ID. All latencies are 1–256 clocks.
 
-Edges are consecutive from zero. Inputs are the trace issue ID (0–8191) and tag (0–3), both −1 when idle. A tag must be free before issue. Each of the remaining 16 samples admits −1 or any unsigned 32-bit value so that even an incorrect flag or ID can be diagnosed. Expected IDs and tags use −1 for absence, flags use 0 or 1.
+Edges are consecutive from zero. Inputs are the trace issue ID (0–8191) and tag (0–3), both −1 when idle. A tag must be free before issue. Each of the 16 base observations admits −1 or any unsigned 32-bit value so that even an incorrect flag or ID can be diagnosed. Expected IDs and tags use −1 for absence, flags use 0 or 1.
 
 - The request tag and ID identify the trace queue front after issue. The next three fields are trace request grant, queue size and number of mature trace replies before service.
 - Peer request ID and grant precede the offered return ID and its transfer flag. The next two fields identify a transferred trace reply.
-- Sink ID, word (zero when idle) and acceptance include same-edge forwarding. The final two counts are reserved and filled slots after the edge. See the [slot protocol](PEER_WINDOW.md).
+- Sink ID, word (zero when idle) and acceptance include same-edge forwarding. The live and buffered counts include the optional output word after the edge. See the [slot protocol](PEER_WINDOW.md).
+
+For an ordered peer with an output register, set the order field to `buffered` and include the [three mandatory storage probes](STORAGE_AUDIT.md) after the base observations. Place any AS2 reset bit last.
 
 The [Python reader](../verify/peer_audit.py) checks framing for the entire file first. The ledger predicts from the input stream and configuration using event dates and heaps. The browser independently walks outstanding records. Neither updates its state from observed grants. Both stop after reporting every differing field at the first bad edge. Tag use is checked only up to that point. A matching full capture must finish the peer reads and drain outstanding trace requests.
 

@@ -12,6 +12,7 @@ LIMIT = 1 << 20
 FIELDS = ('request_tag','request_id','trace_grant','queued','due',
           'peer_id','peer_grant','return_id','return_fire','trace_reply','reply_tag',
           'sink_id','word','accepted','live','buffered')
+STORAGE = ('released','output_id','output_word')
 HEADER = ','.join(('edge','issue','tag',*FIELDS))
 
 
@@ -30,7 +31,8 @@ def integer(token, low=0, high=256):
 
 
 def columns(meta):
-    return HEADER+',reset' if meta[0]=='AS2' and meta[-1]=='reset' else HEADER
+    header = HEADER+','+','.join(STORAGE) if meta[9]=='buffered' else HEADER
+    return header+',reset' if meta[0]=='AS2' and meta[-1]=='reset' else header
 
 
 def parse(text):
@@ -50,6 +52,8 @@ def parse(text):
     pattern = tuple(integer(d,1) for d in meta[10].split('/'))
     peer = (meta[3],integer(meta[4],1,128),integer(meta[5],0,512),pattern[0],
             integer(meta[6],0,128),integer(meta[7],1,8),meta[8],meta[9],pattern)
+    if meta[9]=='buffered':
+        peer = (*peer[:7],'ordered',pattern,'buffer')
     validate(peer)
     validate_service(tuple(meta[11:13]))
     cfg = Capture(1,0,integer(meta[13],1),integer(meta[14],1),
@@ -64,7 +68,7 @@ def parse(text):
         issue, tag = integer(cells[1],-1,8191), integer(cells[2],-1,3)
         if (issue<0)!=(tag<0):
             raise ValueError(f'edge {t} inconsistent issue pair')
-        if width==20:
+        if meta[0]=='AS2' and meta[-1]=='reset':
             integer(cells[-1],0,1)
         rows.append((issue,tag,[integer(x,-1,4294967295) for x in cells[3:]]))
     return meta,cfg,rows
@@ -81,8 +85,15 @@ def pack(meta, rows):
 def export(job,cfg,*,workload=None,record_reset=False):
     if record_reset and workload is None:
         raise ValueError("recorded reset needs a plan")
-    mode,count,start,delay,gap,depth,ready,order,pattern = cfg.peer
     validate(cfg.peer)
+    mode,count,start,delay,gap,depth,ready,order,pattern = cfg.peer[:9]
+    storage = job.get('peer_storage')
+    if len(cfg.peer)==10:
+        order = 'buffered'
+        if type(storage) is not list or len(storage)!=len(job['coupled']):
+            raise ValueError('missing storage samples')
+    elif 'peer_storage' in job:
+        raise ValueError('unexpected storage samples')
     meta = ['AS1','full','',mode,str(count),str(start),str(gap),str(depth),ready,order,
             '/'.join(map(str,pattern)),*cfg.service,str(cfg.first),str(cfg.retry)]
     if workload is not None:
@@ -94,6 +105,8 @@ def export(job,cfg,*,workload=None,record_reset=False):
         if len(r)!=22 or len(s)!=5 or len(p)!=4 or len(h)!=5:
             raise ValueError('invalid sample width')
         signals = [*s,*p,*r[3:5],*h]
+        if storage is not None:
+            signals.extend(storage[len(rows)])
         if record_reset:
             signals.append(r[0])
         rows.append((r[1],r[2],signals))
@@ -107,13 +120,15 @@ def audit(text):
     producer = Producer(decode(meta,integer)) if meta[0]=='AS2' else None
 
     fields = ('issue','tag',*FIELDS)
+    if len(cfg.peer)==10:
+        fields += STORAGE
     if producer and meta[-1]=='reset':
         fields += ('reset',)
     # Consume both iterators in lockstep. Each issue depends on all prior
     # predicted replies. No input from the measured ports drives AS2.
     launches,issues = tee(producer.issue(t) if producer else (i,tag)
                           for t,(i,tag,_) in enumerate(rows))
-    for t,(launch,(s,p,r,h,drained)) in enumerate(zip(launches,predict(issues,cfg),strict=True)):
+    for t,(launch,(s,p,r,h,drained)) in enumerate(zip(launches,predict(issues,cfg,storage=True),strict=True)):
         if producer:
             producer.retire(*r)
         issue,tag,signals = rows[t]

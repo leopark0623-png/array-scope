@@ -23,7 +23,7 @@ def validate(peer):
             raise ValueError('invalid peer delays')
 
 
-def predict(issues, cfg):
+def predict(issues, cfg, *, storage=False):
     """Yield service, peer, trace return, sink and drain from issue inputs alone."""
     from verify.trace_reader import validate_service
     validate_service(cfg.service)
@@ -132,9 +132,14 @@ def predict(issues, cfg):
         live = len(grants)-len(delivered)
         buffered = len(replies)-len(delivered)
         check(0<=buffered<=live<=depth+extra, 'reservation count')
+        sink = [head, data, fire, live, buffered]
+        if storage and extra:
+            owner = len(delivered) if len(releases)>len(delivered) else -1
+            word = int.from_bytes(bytes([165,0,owner,255-owner]), 'big') if owner>=0 else 0
+            sink.extend([len(releases),owner,word])
         yield ([*front, int(q==0), queued, len(due)],
                [offer, int(q==1), back, int(a==1)], response,
-               [head, data, fire, live, buffered],
+               sink,
                len(delivered)==count and not fifo and not pending and not calendar and not available and held<0)
 
 
@@ -149,10 +154,16 @@ def replay(job, cfg):
             raise ValueError('incomplete sink history')
     elif 'peer_sink' in job:
         raise ValueError('unexpected sink history')
+    storage = job.get('peer_storage')
+    if len(cfg.peer)==10:
+        if type(storage) is not list or len(storage)!=len(trace):
+            raise ValueError('incomplete storage history')
+    elif 'peer_storage' in job:
+        raise ValueError('unexpected storage history')
     windows = [[], []]
     end, drained = 0, False
     for t, (s, expected, response, out, drained) in enumerate(
-            predict(((r[1],r[2]) for r in trace),cfg)):
+            predict(((r[1],r[2]) for r in trace),cfg,storage=True)):
         def check(ok, message):
             if not ok:
                 raise ValueError(f'clock {t} {message}')
@@ -166,7 +177,10 @@ def replay(job, cfg):
         check(trace[t][3:5]==response, 'wrong trace response')
         if sink is not None:
             check(type(sink[t]) is list and all(type(v) is int for v in sink[t])
-                  and sink[t]==out, 'peer sink')
+                  and sink[t]==out[:5], 'peer sink')
+        if storage is not None:
+            check(type(storage[t]) is list and all(type(v) is int for v in storage[t])
+                  and storage[t]==out[5:], 'peer storage')
         windows[0].append(str(s[2]))
         windows[1].append(str(int(response[0]>=0)))
         if out[2]:

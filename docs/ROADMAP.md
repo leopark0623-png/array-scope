@@ -664,7 +664,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [One output word](OUTPUT_BUFFER.md) allows earlier issue under one pause of up to three clocks. With a 65-clock peer budget the tightest joint limit falls from 149 to 146. Preserve the two boundary failures, stable head checks and concurrent drain and refill cases.
 
-Prioritize external HDL validation. For software, extend the offline peer capture audit to distinguish receiver acceptance from slot release. Check the ownership of a buffered word on every edge and reject a missing final drain, early slot reuse and a changed held payload. Keep repeated interruptions outside the deadline claim until their history space is checked.
+## Verified milestone — output ownership
+
+[Storage probes](STORAGE_AUDIT.md) distinguish the word accepted now from the one retained for later. Preserve the 16-edge refill counterexample and the 16 incomplete endings after all reservations are released.
+
+Prioritize external HDL comparison. For software, extend the one-interruption deadline study to two separated holds. Bound the total hold budget, track the remaining budget and require an intervening acceptance. Check against fixed unmerged stimuli before reporting worst-case times.
 
 ## Next experiment — hardware comparison and capture quality
 

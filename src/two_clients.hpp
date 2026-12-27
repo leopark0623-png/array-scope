@@ -94,6 +94,11 @@ public:
     bool done() const { return completed==cfg.count && !full; }
     const std::array<int,4>& sample() const { return events; }
 
+    // Observe post-edge ownership separately from the pre-transfer sink.
+    std::array<std::int64_t,3> storage_sample() const {
+        return {completed, full ? completed-1 : -1, full ? output : 0u};
+    }
+
     const auto& sink_sample() const { return sink; }
 
     bool retire(int t,bool open,bool trace,bool sink_ready=true) {

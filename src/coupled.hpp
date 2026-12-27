@@ -7,7 +7,8 @@ namespace trace_port {
 // Reader clocks, including cancelled returns, continue during the hold.
 class Coupled {
     Reader reader;
-    const bool record_service,record_peer,record_sink;
+    const bool record_service,record_peer,record_sink,record_storage;
+    std::vector<std::array<std::int64_t,3>> storage;
     std::vector<std::array<std::int64_t,5>> sinks;
     std::vector<std::array<int,4>> peers;
     std::vector<std::array<int,5>> service;
@@ -41,6 +42,7 @@ class Coupled {
 #ifdef ARRAYSCOPE_RETRY_HINTS
         if (reset) hints.push_back(reader.retry_hint());
 #endif
+        if (record_storage) storage.push_back(reader.peer_storage());
         if (record_sink) sinks.push_back(reader.peer_sink());
         if (record_peer) peers.push_back(reader.peer_sample());
         if (record_service) service.push_back(reader.service());
@@ -69,7 +71,7 @@ public:
         : reader(words,2,"commit","reserve",ids,guard,until,allow,retain,
                  req.empty() ? "1" : req,ret.empty() ? "1" : ret,peer),
           record_service(!req.empty()),record_peer(peer.count>0),
-          record_sink(!peer.ready.empty()),elastic(stage),
+          record_sink(!peer.ready.empty()),record_storage(peer.output_buffer),elastic(stage),
           report_waits(guard!="eager"),keep_head(keep),keep_slots(retain),delay(first),
           retry(again),bits(width),ready(mask),resets(reset_edges) {
         if (req.empty()!=ret.empty()) throw std::invalid_argument("need two service masks");
@@ -121,6 +123,16 @@ public:
                 std::cout << '[' << row[0];
                 for (int i=1;i<5;++i) std::cout << ',' << row[i];
                 std::cout << ']';
+            }
+            std::cout << ']';
+        }
+        if (record_storage) {
+            std::cout << ",\"peer_storage\":[";
+            bool sep=false;
+            for (const auto& r:storage) {
+                if (sep) std::cout << ',';
+                sep=true;
+                std::cout << '[' << r[0] << ',' << r[1] << ',' << r[2] << ']';
             }
             std::cout << ']';
         }
