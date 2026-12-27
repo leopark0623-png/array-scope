@@ -32,18 +32,29 @@ def admission(rows, arrival, limit=LIMIT):
 def query(start, masks=MASKS):
     if type(start) is not int or start not in ARRIVALS:
         raise ValueError('invalid start')
+    return windows(start,masks,depth=1)
+
+
+def windows(start, masks, *, depth):
+    if type(depth) is not int or depth not in (1,2):
+        raise ValueError('invalid peer depth')
+    if type(start) is not int or not 0 <= start <= 512:
+        raise ValueError('invalid start')
     words = [pack(shape,i==7) for i,shape in enumerate(SHAPES)]
     lines = [' '.join(map(str,words))]
     for phase in range(5):
         cfg = setting((2,'Head',*masks),phase)
         lines.append(' '.join(map(str,(2,1,*cfg.service,phase,start))))
-    result = subprocess.run([BINARY,'--shared'],input='\n'.join(lines)+'\n',text=True,
+    result = subprocess.run([BINARY,'--shared' if depth==1 else '--paired'],input='\n'.join(lines)+'\n',text=True,
                             capture_output=True,check=True)
     return result.stdout.splitlines()
 
 
-def replay(src, start, phase, edges, masks=MASKS):
-    cfg = replace(setting((2,'Head',*masks),phase),resets=edges,peer=('rr',8,start,5,0))
+def replay(src, start, phase, edges, masks=MASKS, *, depth=1):
+    if type(depth) is not int or depth not in (1,2):
+        raise ValueError('invalid peer depth')
+    window = () if depth==1 else (2,'1')
+    cfg = replace(setting((2,'Head',*masks),phase),resets=edges,peer=('rr',8,start,5,0,*window))
     job = measure(*src,cfg)
     info = account(job,cfg)
     grants, returns, collisions = [], [], [[],[]]

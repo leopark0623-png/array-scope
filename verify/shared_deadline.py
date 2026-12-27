@@ -1,12 +1,14 @@
-"""Event calendar for the fixed eight-job, single-outstanding peer experiment."""
+"""Event calendar for the fixed eight-job, bounded peer experiment."""
 
 
-def finish(start, phase, resets, masks):
+def finish(start, phase, resets, masks, depth=1):
     """Return joint and peer clocks for validated sweep inputs.
 
     The calendar retains ID order for equal due dates. A younger first
     read granted 20 clocks after a retry can share its due date.
     """
+    if type(depth) is not int or depth not in (1,2):
+        raise ValueError('unsupported peer depth')
     request, response = masks
     def opening(mask, earliest):
         pos = earliest % len(mask)
@@ -15,7 +17,7 @@ def finish(start, phase, resets, masks):
     # A queued transaction has its issue edge and latency. An accepted
     # transaction has a reply deadline instead. Epochs determine ownership.
     queued, due, returned = [], [], set()
-    peer_request, peer_due, peer_end = start, None, None
+    peer_due, peer_end = [], None
     peer_left = 8
     last_request = last_reply = 'peer'
     epoch = written = sent = slip = frontier = 0
@@ -29,10 +31,13 @@ def finish(start, phase, resets, masks):
             dates.append(max(next_edge,5+7*written+slip))
         if sent in returned:
             dates.append(next_edge+(phase-next_edge)%5)
-        if queued or peer_request is not None:
-            dates.append(opening(request,next_edge if queued else max(next_edge,peer_request)))
-        if due or peer_due is not None:
-            earliest = min([d[0] for d in due]+([] if peer_due is None else [peer_due]))
+        # A response frees capacity starting on the following edge.
+        # Only the count before retirement can enable a request today.
+        can_send = len(peer_due) < min(depth,peer_left)
+        if queued or can_send:
+            dates.append(opening(request,next_edge if queued else max(next_edge,start)))
+        if due or peer_due:
+            earliest = min([d[0] for d in due]+peer_due)
             dates.append(opening(response,max(next_edge,earliest)))
         busy = {v[1] for v in queued+due}
         live = returned | {v[3] for v in queued+due if v[2]==epoch}
@@ -50,14 +55,12 @@ def finish(start, phase, resets, masks):
             sent += 1
         if response[t%4]=='1':
             trace = due and min(due)[0]<=t
-            peer = peer_due is not None and peer_due<=t
+            peer = peer_due and peer_due[0]<=t
             if peer and (not trace or last_reply=='trace'):
                 last_reply = 'peer'
                 peer_left -= 1
-                peer_due = None
-                if peer_left:
-                    peer_request = t+1
-                else:
+                peer_due.pop(0)
+                if not peer_left:
                     peer_end = t+1
             elif trace:
                 last_reply = 'trace'
@@ -73,11 +76,10 @@ def finish(start, phase, resets, masks):
             queued.append((32 if seq<frontier else 12,int(0 in busy),epoch,seq))
             frontier = max(frontier,seq+1)
         if request[t%3]=='1':
-            peer = peer_request is not None and peer_request<=t
+            peer = can_send and start<=t
             if peer and (not queued or last_request=='trace'):
                 last_request = 'peer'
-                peer_request = None
-                peer_due = t+5
+                peer_due.append(t+5)
             elif queued:
                 last_request = 'trace'
                 delay,tag,owner,seq = queued.pop(0)

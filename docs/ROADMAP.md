@@ -648,7 +648,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Bounded peer admission](SHARED_DEADLINE.md) meets 147 clocks for arrivals 0 through 54 with one eight-read burst. The independent calendar matched 1,901,970 joint finishes. Preserve the return collision at edge 36 and request collision at 75. Worst peer turnaround increases from 65 to 71 clocks.
 
-Prioritize external HDL validation. For software, impose a simultaneous 65-clock peer turnaround limit and test whether a fixed mask pair and arrival-based admission can meet both limits. Keep the same traffic and reset scope. If infeasible, identify a failing arrival and quantify the smallest relaxation.
+## Verified milestone — simultaneous service limits
+
+[Dual deadlines](DUAL_DEADLINE.md) rules out all 18 fixed schedules with one outstanding peer read at joint and peer limits of 147 and 65 clocks. Two outstanding reads meet both at 101 / 1010. Keep the witnesses at arrivals 0, 34 and 48.
+
+Prioritize external HDL validation. For software, test the admission table against uncertain peer latency. Find a concrete failure or a verified margin before changing the table. Keep the arrival observable and the future latency hidden from the controller.
 
 ## Next experiment — hardware comparison and capture quality
 

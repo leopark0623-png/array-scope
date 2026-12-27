@@ -105,7 +105,8 @@ int main(int argc, char** argv) try {
     std::ios::sync_with_stdio(false);
     std::array<Word,8> words{};
     for (auto& word:words) if (!(std::cin>>word) || !word) return 2;
-    const bool shared=argc==2 && std::string(argv[1])=="--shared";
+    const bool paired=argc==2 && std::string(argv[1])=="--paired";
+    const bool shared=paired || (argc==2 && std::string(argv[1])=="--shared");
     if (shared || (argc==2 && std::string(argv[1])=="--windows")) {
         int ids,keep;
         Service svc;
@@ -125,6 +126,10 @@ int main(int argc, char** argv) try {
                 svc.peer.policy="rr";
                 svc.peer.count=8;
                 svc.peer.latency=5;
+                if (paired) {
+                    svc.peer.depth=2;
+                    svc.peer.ready="1";
+                }
             }
             window(words,ids,keep,svc);
             ++count;
