@@ -25,7 +25,7 @@ small{color:#405b6e;font-size:14px}#story{border-left:4px solid #027468;padding-
 select{width:76px}code{overflow-wrap:anywhere}
 </style></head>
 <body><main>
-<nav><a href="sink-trigger.html">← Single reset</a><a href="docs/RESET_ORIGIN.md">Experiment notes</a></nav>
+<nav><a href="#visibility">Capture duration ↓</a><a href="sink-trigger.html">← Single reset</a><a href="docs/RESET_ORIGIN.md">Experiment notes</a></nav>
 <h1>Which reset mattered?</h1>
 <p>One faulty byte counter keeps its position when a partially read word is discarded. Try two resets in an INT8 accelerator trace. Compare each reset alone with both together.</p>
 <section>
@@ -51,4 +51,25 @@ select{width:76px}code{overflow-wrap:anywhere}
 <p>Adding a second reset exposes 246 failures that neither reset produces alone. Another 246 pairs hide a failure seen in isolation. The totals cancel even though the failing inputs change.</p>
 <small>Synthetic C++ runs, one workload, one injected fault. A reset is necessary here if deleting it makes the comparison pass. In 496 failing pairs either reset alone produces a failure. Those pairs are excluded from the necessary-reset metric.</small>
 </section>
-</main><script src="examples/reset_origin-data.js"></script><script src="examples/reset_origin-view.js"></script></body></html>
+<section id="visibility">
+<h2>How long should capture continue?</h2>
+<p>Start at a reset that interrupts a partial word. A retry can wait for old tags and shared bandwidth. Move the cutoff to see how many errors are still invisible.</p>
+<div class="controls">
+<label>Reset sequence <select id="group" style="width:auto"><option value="pairs">All pairs</option><option value="triples">Directed triples</option></select></label>
+<label for="budget">Capture through +<output id="elapsed">16</output> clocks</label>
+<button id="cover">Cover both samples</button>
+</div>
+<input type="range" id="budget" min="0" max="50" value="16">
+<div class="scroll" id="curve"></div>
+<p id="missing" aria-live="polite"></p>
+<small id="scope"></small>
+<h2>Replay the longest delay</h2>
+<label>Response slot every <select id="period"><option>8</option><option>5</option></select> clocks</label>
+<p id="verdict"></p>
+<div class="scroll"><table><thead><tr><th>Reset clock</th><th>Watchdog deadline</th><th>Inside capture?</th></tr></thead><tbody id="changes"></tbody></table></div>
+<p id="sample"></p>
+<code id="cli" style="overflow-wrap:anywhere"></code>
+<p>The monitor updates its deadline when another reset interrupts recovery. A short capture can leave the answer pending. The button covers the observed sample only.</p>
+<a href="docs/VISIBILITY.md">Bound and reproduction</a> · <a href="examples/late_sink.csv" download>Late alarm CSV</a>
+</section>
+</main><script src="examples/reset_origin-data.js"></script><script src="examples/reset_origin-view.js"></script><script src="examples/visibility-data.js"></script><script src="examples/visibility-view.js"></script></body></html>

@@ -5,7 +5,9 @@ const page=read('reset-origin.html');
 const dom=new Map([...page.matchAll(/ id="(\w+)"/g)].map(m=>[m[1],{}]));
 const el=id=>dom.get(id);
 const scripts=[...page.matchAll(/<script src="([^"]+)"/g)].map(m=>read(m[1]));
-assert.equal(scripts.length,2);
+assert.equal(scripts.length,4);
+// The independent duration panel has its own fixture in visibility.cjs.
+scripts.splice(2);
 const ctx={document:{getElementById:el}};
 const {single,pairs,analyze}=vm.runInNewContext(scripts.join('\n')+'\n({single,pairs,analyze})',ctx);
 const svg='examples/reset_origin.svg';

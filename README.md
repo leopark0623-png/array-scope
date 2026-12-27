@@ -6,6 +6,12 @@
 
 **Start here** · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can a correct matrix hide an output error?
+
+[Adjust the capture duration](reset-origin.html#visibility) in the extracted ZIP. With one response slot every eight clocks, 339 of 2,111 activated faults first appeared after matrix publication. A streaming watchdog can now tell an unfinished capture from a protocol failure. [Replay the 92-clock prefix and the alarm at clock 105](docs/VISIBILITY.md) with Python, or run `make visibility-check` to rebuild the comparison.
+
+![Share of simulated sink faults still hidden at each cutoff](examples/visibility.svg)
+
 ## Can two passing reset tests fail together?
 
 [Replay two resets](reset-origin.html) in the extracted ZIP. Combining individual reset failures misses 246 failing pairs and flags 246 passing ones under the default response schedule. Reusing clean byte histories predicts the first skipped offset clear across 8,372 cases under two response schedules. [Rebuild all 4,186 pairs](docs/RESET_ORIGIN.md) with `make reset-origin-check` and compare three ways to spend five capture slots.

@@ -602,7 +602,9 @@ One staging entry reverses all 28 publication losses, but 24 joint completions s
 
 The prefix predictor matches the first skipped clear and stale byte count for both response masks using 60 clean histories per mask. Preserve the 67 missed activations and 372 false alarms from single-reset OR under the slower mask.
 
-Prioritize external HDL comparison of enables and post-edge state. For software, test whether a skipped clear reaches the sink within a fixed capture horizon. Distinguish a late alarm from a clean run. Compare a fixed timeout with a service-dependent bound under shared return bandwidth, including runs with a third reset. Keep internal activation, first visible mismatch and matrix completion separate.
+[Capture duration](VISIBILITY.md) separates pending retries, protocol violations and timeouts. Preserve the 339 late alarms under eight-clock service, the 92-clock prefix and alarm at 105, and deadline renewal on 64 directed triples. Keep the clean comparison independent of observed timing.
+
+Prioritize external HDL comparison of enables and post-edge state. For software, quantify how much a trace grant or tag-occupancy observation can tighten the retry bound. Account for the bits required and test absent or inconsistent telemetry. Retain the sink-only deadline as a fallback when observations are unavailable.
 
 ## Next experiment — hardware comparison and capture quality
 
