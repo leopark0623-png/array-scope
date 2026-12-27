@@ -644,7 +644,11 @@ The prefix predictor matches the first skipped clear and stale byte count for bo
 
 [Service search](SERVICE_SEARCH.md) recomputes the reset window after each first reset. Among 72 designs, adjacent return slots reach 151 clocks at best and alternating slots reach 145. The independent model matched 1,876,208 reader completion times. Keep the collision at 63 and 98 and the 170-clock failure with resets at 30, 44 and 76.
 
-Prioritize external HDL validation. For software, test the 145-clock schedule with a second client on the same port. Bound the competing traffic, distinguish blocked requests from blocked replies and check both clients for starvation before comparing end-to-end timing.
+## Verified milestone — sharing a port under a joint deadline
+
+[Bounded peer admission](SHARED_DEADLINE.md) meets 147 clocks for arrivals 0 through 54 with one eight-read burst. The independent calendar matched 1,901,970 joint finishes. Preserve the return collision at edge 36 and request collision at 75. Worst peer turnaround increases from 65 to 71 clocks.
+
+Prioritize external HDL validation. For software, impose a simultaneous 65-clock peer turnaround limit and test whether a fixed mask pair and arrival-based admission can meet both limits. Keep the same traffic and reset scope. If infeasible, identify a failing arrival and quantify the smallest relaxation.
 
 ## Next experiment — hardware comparison and capture quality
 

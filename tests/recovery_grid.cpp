@@ -11,16 +11,48 @@ struct Service {
     std::string request="101", response="0011";
     int phase=1;
     bool events=true;
+    trace_port::PeerConfig peer{};
 };
 
+struct PeerPeak {
+    int end=0, first=-1, second=-1;
+};
+
+// Check round robin at open slots only. An unserved client must
+// remain valid and win the next opening on that channel.
+static void monitor(bool open, bool trace, bool peer, bool trace_win, bool peer_win, int& owed) {
+    if ((owed==1 && !trace) || (owed==2 && !peer))
+        throw std::logic_error("dropped demand");
+    if (!open) {
+        if (trace_win || peer_win) throw std::logic_error("closed port");
+        return;
+    }
+    if ((trace_win && !trace) || (peer_win && !peer) ||
+        int(trace_win)+int(peer_win)!=int(trace || peer) ||
+        (owed==1 && !trace_win) || (owed==2 && !peer_win))
+        throw std::logic_error("unfair grant");
+    owed=trace && !trace_win ? 1 : peer && !peer_win ? 2 : 0;
+}
+
 static int replay(const std::array<Word,8>& words, int ids, int keep, int a, int b,
-                  const Service& svc={}) {
-    trace_port::Reader port(6,2,"commit","reserve",ids,"eager",-1,-1,keep==2,svc.request,svc.response);
+                  const Service& svc={}, PeerPeak* peak=nullptr) {
+    trace_port::Reader port(6,2,"commit","reserve",ids,"eager",-1,-1,keep==2,svc.request,svc.response,svc.peer);
     int local=0, sent=0, publish=0;
+    int req_owed=0, ret_owed=0, peer_sent=0;
     for (int t=0; t<1000; ++t) {
         int i=port.appended();
         const bool offer=i<8 && local==5+7*i;
         auto row=port.step(t,t==a || t==b,t%5==svc.phase,offer ? words.at(i) : 0,12,32,keep>0);
+        if (peak) {
+            const auto& ch=port.service();
+            const auto& p=port.peer_sample();
+            monitor(svc.request[t%3]=='1',ch[3]>0,p[0]>=0,ch[2],p[1],req_owed);
+            monitor(svc.response[t%4]=='1',ch[4]>0,p[2]>=0,row[3]>=0,p[3],ret_owed);
+            if (p[3]) {
+                if (p[2]!=peer_sent) throw std::logic_error("peer order");
+                if (++peer_sent==svc.peer.count && t+1>peak->end) *peak={t+1,a,b};
+            }
+        }
         if (row[11] || row[16]) throw std::logic_error("overflow or live alias");
         if (row[8]>sent) {
             if (sent>=8 || row[6]!=sent || row[7]!=words.at(sent))
@@ -40,6 +72,8 @@ static int replay(const std::array<Word,8>& words, int ids, int keep, int a, int
             if (local==92) publish=t+1;
         }
         if (publish && port.drained()) {
+            if (req_owed || ret_owed || peer_sent!=svc.peer.count)
+                throw std::logic_error("unfinished traffic");
             if (sent!=8) throw std::logic_error("incomplete delivery");
             if (svc.events) std::cout<<publish<<' '<<t+1<<'\n';
             return t+1;
@@ -51,14 +85,19 @@ static int replay(const std::array<Word,8>& words, int ids, int keep, int a, int
 // Enumerate only reset edges that can change the current execution.
 // Emit joint clocks in prefix order, including the no-reset root.
 static void window(const std::array<Word,8>& words, int ids, int keep, const Service& svc) {
-    const int base=replay(words,ids,keep,-1,-1,svc);
+    PeerPeak peak;
+    auto run=[&](int a,int b) {
+        return replay(words,ids,keep,a,b,svc,svc.peer.count ? &peak : nullptr);
+    };
+    const int base=run(-1,-1);
     std::cout<<base;
     for (int a=0; a<base; ++a) {
-        const int first=replay(words,ids,keep,a,-1,svc);
+        const int first=run(a,-1);
         std::cout<<' '<<first;
         for (int b=a+1; b<first; ++b)
-            std::cout<<' '<<replay(words,ids,keep,a,b,svc);
+            std::cout<<' '<<run(a,b);
     }
+    if (svc.peer.count) std::cout<<" | "<<peak.end<<' '<<peak.first<<' '<<peak.second;
     std::cout<<'\n';
 }
 
@@ -66,7 +105,8 @@ int main(int argc, char** argv) try {
     std::ios::sync_with_stdio(false);
     std::array<Word,8> words{};
     for (auto& word:words) if (!(std::cin>>word) || !word) return 2;
-    if (argc==2 && std::string(argv[1])=="--windows") {
+    const bool shared=argc==2 && std::string(argv[1])=="--shared";
+    if (shared || (argc==2 && std::string(argv[1])=="--windows")) {
         int ids,keep;
         Service svc;
         svc.events=false;
@@ -79,6 +119,13 @@ int main(int argc, char** argv) try {
             if (!(std::cin>>ids>>keep>>svc.request>>svc.response>>svc.phase)
                 || ids<2 || ids>3 || keep<1 || keep>2 || svc.phase<0 || svc.phase>4
                 || !valid(svc.request,3) || !valid(svc.response,4)) return 2;
+            if (shared) {
+                if (!(std::cin>>svc.peer.start) || svc.peer.start<0 || svc.peer.start>512)
+                    return 2;
+                svc.peer.policy="rr";
+                svc.peer.count=8;
+                svc.peer.latency=5;
+            }
             window(words,ids,keep,svc);
             ++count;
         }
