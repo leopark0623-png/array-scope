@@ -75,8 +75,8 @@ Each entry is in clocks from arrival. The first two columns minimize
 the worst peer finish over feasible starts for each input, subtract
 arrival, then take the worst input. The last column repeats the phase
 calculation with only the indistinguishable histories above. At 149 this
-relaxation leaves the optimum between 50 and 54. It does not supply a
-50-clock policy.
+relaxation alone leaves a gap from 50 to 54. The [conditional search](SAMPLE38.md)
+resolves it at 52 by checking what happens after the first missing pulse.
 
 ## Search contract
 

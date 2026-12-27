@@ -8,6 +8,10 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## When is one ready bit as useful as the entire history?
+
+[Switch between two launch decisions](sample38.html). At a joint deadline of 149, observing edge 38 cuts worst peer turnaround from 54 to 52 clocks. [See why no other single sample helps](docs/SAMPLE38.md) or run `make sample38-check`.
+
 ## What if the delayed pulse can be anywhere?
 
 [Try to beat 49 clocks](onset.html). One unpredictable delay can break the edge-41 policy below. At a joint deadline of 150, a controller using only arrival matches the [lower bound for controllers watching every past ready bit](docs/UNKNOWN_SLIP.md). Run `make unknown-slip-check` for the witness replays or `make unknown-slip-sweep` to regenerate and compare the search results.

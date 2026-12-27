@@ -91,7 +91,7 @@ struct JitterSearch {
             if (pauses) std::cout<<witness.stall<<' ';
         }
     };
-    static void run(int start,int phase,int limit,bool pauses,bool burst,bool extra,bool split,bool slip,bool unknown) {
+    static void run(int start,int phase,int limit,bool pauses,bool burst,bool extra,bool split,int gap,bool unknown,bool audit) {
         PeerConfig peer{"rr",8,start,5,0,2,"1"};
         peer.output_buffer=extra;
         State initial{Reader(6,2,"commit","reserve",2,"eager",-1,-1,false,"101","1010",peer),0,0,{},1};
@@ -127,7 +127,7 @@ struct JitterSearch {
                 // pulse and all later ones, even if the sink has no offer.
                 const bool fork=unknown && prior.path.onset<0 && t>0 && t%5==phase;
                 for (int delay=0;delay<=int(fork);++delay)
-                for (int reset=0;reset<=int(unknown && !limit ? prior.path.a<0 : prior.path.b<0);++reset) {
+                for (int reset=0;reset<=int(audit ? prior.path.a<0 : prior.path.b<0);++reset) {
                     // Re-run this edge with ready low only if it would
                     // otherwise transfer. Idle low edges have no effect.
                     auto advance=[&](int duration) {
@@ -148,8 +148,8 @@ struct JitterSearch {
                         auto& r=s.port;
                         int i=r.appended();
                         bool offer=i<8 && s.local==5+7*i;
-                        // The fixed experiment always inserts its idle edge at 41.
-                        const int onset=slip ? 41 : s.path.onset;
+                        // Fixed runs share one waveform and need no extra state.
+                        const int onset=gap>=0 ? gap : s.path.onset;
                         const int sink_time=(onset<0 || t<onset) ? t : (t==onset ? -1 : t-1);
                         const bool late=unknown && (onset<0 || onset>=start);
                         auto row=r.step(t,reset,sink_time%5==phase,offer ? i+1 : 0,12,32,true,ready);
@@ -217,9 +217,10 @@ struct JitterSearch {
 int main(int argc,char** argv) {
     const std::string mode=argc==2 ? argv[1] : "";
     // The audit configuration fixes latency and readiness and permits one reset.
-    const bool audit=mode=="--unknown-audit";
-    const bool unknown=audit || mode=="--unknown-slip";
-    const bool slip=mode=="--phase-slip";
+    const bool audit=mode=="--unknown-audit" || mode=="--fixed-audit";
+    const bool unknown=mode=="--unknown-audit" || mode=="--unknown-slip";
+    const bool fixed=mode=="--fixed-pulse" || mode=="--fixed-audit";
+    const bool slip=fixed || mode=="--phase-slip";
     const bool split=unknown || slip || mode=="--split" || mode=="--split-buffer";
     const bool extra=unknown || slip || mode=="--buffer" || mode=="--split-buffer";
     const bool burst=split || extra || mode=="--burst";
@@ -228,8 +229,12 @@ int main(int argc,char** argv) {
     int start,phase,limit,count=0;
     while ((std::cin>>std::ws).peek()!=std::char_traits<char>::eof()) {
         if (!(std::cin>>start>>phase>>limit) || start<0 || start>94 || phase<0 || phase>=5
-            || (unknown && limit!=(audit ? 0 : 8)) || (limit!=0 && limit!=1 && limit!=8)) return 2;
-        trace_port::JitterSearch::run(start,phase,limit,pauses && !audit,burst,extra,split,slip,unknown);
+            || ((unknown || fixed) && limit!=(audit ? 0 : 8)) || (limit!=0 && limit!=1 && limit!=8)) return 2;
+        int gap=slip ? 41 : -1;
+        // An earlier missing pulse identifies a branch that was observable
+        // at launch. The unknown search already covers later onsets.
+        if (fixed && (!(std::cin>>gap) || gap<=0 || gap>=start || gap%5!=phase)) return 2;
+        trace_port::JitterSearch::run(start,phase,limit,pauses && !audit,burst,extra,split,gap,unknown,audit);
         ++count;
     }
     return count && std::cout ? 0 : 2;

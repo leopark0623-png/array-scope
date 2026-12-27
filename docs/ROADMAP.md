@@ -694,6 +694,12 @@ Prioritize external HDL comparison. For the next timing study, relax the known s
 
 Keep the external HDL comparison first. If unavailable, separate already-delayed prefixes at 149 by their first missing pulse and test whether observing the change can close that four-clock gap. Cross-check the resulting decision tree on an unmerged subset before claiming optimality.
 
+## Verified milestone — deciding after a missing pulse
+
+[The edge-38 decision](SAMPLE38.md) resolves the 149-clock case at 52 peer clocks. Only a raw ready sample at 38 can improve on the arrival-only guarantee of 54. The lower bound also applies to a controller watching the entire past ready history.
+
+Prioritize external simulation. If unavailable, move from admission search to trace diagnosis. Preserve the first mismatched transfer and its preceding ready and valid history when comparing a captured stream with the C++ model. Test missing, duplicated and shifted samples against synthetic fixtures before using HDL traces.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

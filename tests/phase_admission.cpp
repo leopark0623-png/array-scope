@@ -5,13 +5,16 @@
 int main(int argc, char** argv) {
     const bool slip = argc == 2 && std::string(argv[1]) == "--slip";
     const bool unknown = argc == 2 && std::string(argv[1]) == "--unknown";
-    if (!slip && !unknown && argc != 1) return 2;
+    const bool sampled = argc == 2 && std::string(argv[1]) == "--sample38";
+    if (!slip && !unknown && !sampled && argc != 1) return 2;
     int arrival, count = 0;
     std::string ready;
     while ((std::cin >> std::ws).peek() != std::char_traits<char>::eof()) {
         if (!(std::cin >> arrival >> ready) || arrival < 0 || ready.size() != 61 ||
             ready.find_first_not_of("01") != std::string::npos) return 2;
-        trace_port::PhaseAdmission controller(slip);
+        using trace_port::Timing;
+        trace_port::PhaseAdmission controller(sampled ? Timing::UnknownGap149 :
+                                              slip ? Timing::GapAt41 : Timing::Periodic);
         trace_port::UnknownSlipAdmission robust;
         int start = -1;
         try {

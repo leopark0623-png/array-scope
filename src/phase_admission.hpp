@@ -4,15 +4,27 @@
 namespace trace_port {
 // One burst per experiment. The caller clocks from edge zero, even before
 // arrival. Reader resets do not reset this peer or its free-running clock.
+enum class Timing { Periodic, GapAt41, UnknownGap149 };
+
 class PhaseAdmission {
     int edge_ = 0;
     bool seen_ = false;
     bool launched_ = false;
     bool sample_ = false;
-    bool tolerate_slip_;
+    Timing timing_;
 
     bool open(int now) const {
-        if (!tolerate_slip_)
+        if (timing_ == Timing::UnknownGap149) {
+            // At 39 only a high sample permits launch. The next
+            // unconditional slot at 41 covers the low branch.
+            switch (now) {
+            case 8: case 15: case 23: case 32: case 33:
+            case 41: case 48: case 54: return true;
+            case 39: return sample_;
+            default: return false;
+            }
+        }
+        if (timing_ == Timing::Periodic)
             return now == 14 || now == 24 || now == 39 ||
                    (now == 41 && !sample_) || now == 60;
         // A low sample permits two extra openings. Keep the unconditional
@@ -25,13 +37,17 @@ class PhaseAdmission {
         }
     }
 public:
-    explicit PhaseAdmission(bool tolerate_slip=false) : tolerate_slip_(tolerate_slip) {}
+    explicit PhaseAdmission(Timing timing) : timing_(timing) {}
+    explicit PhaseAdmission(bool tolerate_slip=false)
+        : PhaseAdmission(tolerate_slip ? Timing::GapAt41 : Timing::Periodic) {}
     // Returns a single launch pulse. Arrival is a pulse, not a level.
     bool step(bool arrival, bool trace_ready) {
         if (edge_ > 60 || (arrival && (seen_ || edge_ > 54)))
             throw std::logic_error("outside single-burst admission contract");
         const int now = edge_++;
-        if (now == (tolerate_slip_ ? 43 : 40)) sample_ = trace_ready;
+        const int sample_edge = timing_ == Timing::UnknownGap149 ? 38 :
+                                timing_ == Timing::GapAt41 ? 43 : 40;
+        if (now == sample_edge) sample_ = trace_ready;
         seen_ |= arrival;
         if (!seen_ || launched_) return false;
         if (open(now)) {

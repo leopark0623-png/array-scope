@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · The decision at edge 38</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f4ec;color:#183735;font:16px/1.5 system-ui,sans-serif}
+main{max-width:950px;margin:auto;padding:32px 4%}a{color:#126658}h1{font-size:clamp(32px,5vw,55px);letter-spacing:-.045em;line-height:1.06;margin:15px 0}
+h2{font-size:21px;margin:0 0 6px}p{max-width:72ch;margin:8px 0 18px}small{font-weight:750;letter-spacing:.1em}
+header{background:#103c39;color:#fff;border-radius:18px;padding:24px}header p{color:#cce3da}
+header strong{color:#fde6a8}label{font-weight:600}select{font:inherit;max-width:100%;background:white;color:#103c39;padding:8px;border:0;border-radius:5px;margin:4px 0}
+section{background:white;border:1px solid #c6d7cf;border-radius:15px;padding:18px;margin:16px 0}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{padding:9px;border-bottom:1px solid #d4dfd8}th:first-child,td:first-child{text-align:left}
+.hit,.pass{background:#d7f1df;color:#105640;font-weight:bold}.miss{background:#ffe1d7;color:#902e11;font-weight:bold}
+#clock td,#clock th{padding:7px;text-align:center}#clock th:first-child{text-align:left}
+.sample{outline:2px solid #bd771a;outline-offset:-2px}#verdict{font-weight:700}
+details{margin-top:14px}summary{cursor:pointer}li{margin-bottom:8px}
+</style>
+<main>
+<header>
+<small>ARRAYSCOPE &nbsp; / &nbsp; SHARED MEMORY</small>
+<h1>One clock to choose a launch</h1>
+<p>Eight reads arrive at edge 34. The trace sink can delay one pulse. Keep both clients within <strong>149 clocks</strong> and give the peer at most <strong>52 clocks from arrival</strong>. Try each fixed launch, then let the ready bit decide.</p>
+<label>Launch rule<br><select id="rule">
+<option value="39">Always launch at 39</option>
+<option value="41">Always launch at 41</option>
+<option value="auto" selected>Read edge 38, then choose</option>
+</select></label>
+</header>
+<section>
+<h2>Two possible ready signals</h2>
+<p>Both start in phase 3. The first missing pulse is at 38 or 68. The gold column marks the last observation available for a launch at 39.</p>
+<div class="scroll"><table id="clock" aria-label="Raw ready bits by edge"></table></div>
+<p id="decision"></p>
+</section>
+<section aria-live="polite">
+<h2>Which deadline breaks?</h2>
+<p>Each workload runs twice. Only the sink waveform and the selected launch can change within a pair. Finish counts include the final transfer edge.</p>
+<div class="scroll"><table>
+<thead><tr><th>Workload</th><th>Delayed pulse</th><th>Launch</th><th>Joint ≤ 149</th><th>Peer ≤ 52</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<p id="verdict"></p>
+<details><summary>Inspect the eight transfer edges in each run</summary><ul id="events"></ul></details>
+</section>
+<section>
+<h2>Can any controller guarantee 51?</h2>
+<p>Launch by 38 and a later slip can push the joint finish to 150. Wait for the bit and see a missing pulse at 38. Launching at 39 can still take 150 clocks. From 41 onward a third workload needs at least 52 peer clocks. Edge 40 is closed to requests.</p>
+<p>These four examples illustrate the choice. The <a href="docs/SAMPLE38.md">full proof and replay commands</a> cover 55 arrival times, all five phases and any one delayed pulse after edge zero.</p>
+</section>
+Synthetic model · <a href="onset.html">Compare the 150-clock deadline</a>
+</main>
+<script src="examples/sample38.js"></script>
+<script>
+const get = id => document.getElementById(id);
+const bit = (gap, t) => Number(t !== gap && (t - Number(t > gap)) % 5 === 3);
+const edges = Array.from({length:13}, (_,i) => i+32);
+get('clock').innerHTML = '<thead><tr><th>Edge</th>'+edges.map(t=>'<th>'+t+'</th>').join('')+
+  '</tr></thead><tbody>'+[38,68].map(gap=>'<tr><th>Delay '+gap+'</th>'+
+  edges.map(t=>'<td class="'+(bit(gap,t)?'hit ':'')+(t===38?'sample':'')+'">'+bit(gap,t)+'</td>').join('')+
+  '</tr>').join('')+'</tbody>';
+function render(){
+  const mode = get('rule').value;
+  const launch = gap => mode === 'auto' ? (bit(gap,38) ? 39 : 41) : Number(mode);
+  const runs = decisionCases.filter(r=>r.start === launch(r.onset));
+  get('decision').textContent = 'Low at 38 → launch at '+launch(38)+'. High at 38 → launch at '+launch(68)+'.';
+  const cell = (value,limit) => '<td class="'+(value>limit?'miss':'pass')+'">'+value+'</td>';
+  get('rows').innerHTML = runs.map(r=>'<tr><td>'+r.name+'</td><td>'+r.onset+'</td><td>'+
+    r.start+'</td>'+cell(r.joint,149)+cell(r.peer-34,52)+'</tr>').join('');
+  const fails = runs.filter(r=>r.joint>149 || r.peer-34>52);
+  get('verdict').textContent = fails.length ?
+    'One miss. '+(fails[0].joint>149?'The trace finishes one clock late.':'The peer takes two extra clocks.') :
+    'All four pass. The high sample opens an earlier slot for the peer.';
+  get('events').innerHTML = runs.map(r=>'<li>'+r.name+' · delay '+r.onset+
+    '<br>Trace deliveries &nbsp; '+r.deliveries.join(', ')+'<br>Peer acceptances &nbsp; '+r.accepted.join(', ')+'</li>').join('');
+}
+get('rule').onchange = render;
+render();
+</script>
+</html>
