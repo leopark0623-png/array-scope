@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · The error that disappeared</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f3;color:#142e3a;font:16px/1.5 system-ui,sans-serif}
+main{width:min(990px,94%);margin:auto;padding:27px 0}
+header,.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+header{justify-content:space-between;border-bottom:1px solid #bdccca;padding-bottom:14px}
+a{color:#00675e}
+small,header b{font-weight:750;letter-spacing:.1em;color:#08695e;font-size:12px;text-transform:uppercase}
+h1,h2,p{margin:0 0 12px}h1{font-size:clamp(32px,5.3vw,52px);line-height:1.12;letter-spacing:-.045em;margin:24px 0 12px}
+h2{font-size:23px;letter-spacing:-.02em;line-height:1.3;margin-top:5px}
+p{max-width:80ch}section{background:white;border:1px solid #d2deda;border-radius:16px;padding:clamp(14px,3vw,26px);margin:17px 0}
+button{padding:9px 13px;border-radius:7px;cursor:pointer;background:#fff;border:1px solid #becfca;color:#143844;font:600 14px system-ui}
+button[aria-pressed=true]{color:white;background:#143844;border-color:#143844}
+button:focus-visible,input:focus-visible{outline:3px solid #3181cc;outline-offset:3px}
+button:disabled{opacity:1;cursor:default}button:hover:not(:disabled){border-color:#007167}
+#evidence{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#39535c;overflow:hidden;border-radius:12px;margin-top:20px}
+#evidence div{background:#143340;color:#dbe9ea;padding:17px;font-size:14px}#evidence b{display:block;color:#fff;font-size:26px}
+#evidence div:nth-child(2) b{color:#ffbd93}
+#time{font-weight:680;display:block;margin-top:18px}
+input{accent-color:#006b61;display:block;width:100%;margin:12px 0 15px}
+#layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:20px;align-items:center}
+#chart{width:100%;display:block}
+#mesh{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#mesh button{padding:8px 1px;border:2px solid transparent;background:#e5f4ef;color:#065850}
+#mesh button.bad{background:#ffe2cb;color:#933211}
+#mesh [aria-pressed=true]{border-color:#143340}
+#mesh button:disabled{background:#f1f3f4;color:#677984}
+#mesh span{font:12px system-ui;display:block}
+#info,#verdict{padding:13px 15px;border-left:4px solid #087265;background:#eaf4f1;margin:14px 0;max-width:none}
+#info.bad,#verdict.bad{border-color:#ba4a18;background:#fff1e6}
+.legend{font-size:14px;display:flex;flex-wrap:wrap;gap:12px;font-weight:650}
+.legend span:first-child{color:#006a62}.legend span:nth-child(2){color:#a33b0c}
+#terms{margin:15px 0;display:flex;gap:6px;flex-wrap:wrap}
+#terms button{min-width:44px}#terms button:disabled{background:#08695e}
+#errors{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}
+#errors div{padding:10px;background:#e5f4ef;text-align:center;font-weight:650}
+#errors .bad{color:#933211;background:#ffe2cb}
+#question{font-weight:650;margin-top:15px}
+footer{font-size:14px}
+@media(max-width:690px){#layout{grid-template-columns:1fr;gap:10px}#evidence div{font-size:12px;padding:10px}#evidence b{font-size:21px}button{padding:9px}#terms button{min-width:39px}}
+</style>
+<main>
+<header><b>ArrayScope &nbsp; / &nbsp; Register replay</b><a href="https://github.com/leopark0623-png/array-scope/blob/main/docs/MASKED.md">Reproduce this experiment ↗</a></header>
+<h1>The error that disappeared</h1>
+<p>A 5 × 9 matrix times a 9 × 5 matrix gives 25 correct outputs. Inside the 3 × 3 mesh, a temporary C++ variant reads a negative operand as unsigned. Follow the error through the bottom-right tile.</p>
+<div id="evidence"><div><b>25 / 25</b>correct final outputs</div><div><b>25 / 549</b>incorrect register samples</div><div><b>100</b>first bad stream clock</div></div>
+<section>
+<small>01 &nbsp; / &nbsp; Synthetic C++ captures</small>
+<h2>Where did the sums separate?</h2>
+<div class="row" id="views"><button>Original · 9 terms</button><button>False lead · 2 terms</button><button>Shortest · 3 terms</button></div>
+<label id="time" for="seek"></label><input type="range" id="seek" min="0" step="1">
+<div class="row"><button id="first">First error</button><button id="prev">← Back</button><button id="next">Next →</button><button id="last">Final edge</button></div>
+<div id="layout">
+<div><svg id="chart" viewBox="0 0 500 218" role="img" aria-label="Accumulator values by local clock"></svg>
+<div class="legend"><span>━ Python reference</span><span>┄ Injected C++</span><span>Local clock →</span></div></div>
+<div><p>Select a processing element to see its sum error.</p><div id="mesh"></div></div>
+</div>
+<p id="info" aria-live="polite"></p>
+<p id="why"></p>
+</section>
+<section>
+<small>02 &nbsp; / &nbsp; 256 recorded subsets</small>
+<h2>Which terms make the error cancel?</h2>
+<p>Keep term 1, which triggers the original error. Toggle other depth indices to inspect each final sum minus its own reference. The four active cells must all return to zero.</p>
+<div id="terms"></div>
+<div class="row"><button id="pair">Try 1, 2</button><button id="three">Try 1, 4, 6</button><button id="all">All terms</button></div>
+<p id="question"></p><div id="errors"></div>
+<p id="verdict" aria-live="polite"></p>
+<p>Only one of the 28 three-term choices succeeds. The search keeps the tile shape, term order and original failing operands. It removes holds and recomputes each smaller product.</p>
+</section>
+<footer>All captures come from software. The stream includes memory waits. Local replay inserts resets and omits memory-only clocks. No RTL simulation or physical measurements are shown.</footer>
+</main>
+<script src="examples/masked-data.js"></script>
+<script src="examples/masked-view.js"></script>
+</html>

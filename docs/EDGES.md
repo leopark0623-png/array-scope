@@ -6,6 +6,8 @@ A matrix can be correct even when intermediate values are wrong. This experiment
 
 For packed signals and a known clock period, [import VCD changes](WAVE.md) to check both the stimulus and the resulting register CSV.
 
+[Follow a signed multiply through a full stream](MASKED.md) to compare the first failure prefix with a shorter, fully drained example that also reproduces cancellation.
+
 ## Reproduce a failure
 
 From the project directory, run the following commands with new output paths. The tool refuses to overwrite files.

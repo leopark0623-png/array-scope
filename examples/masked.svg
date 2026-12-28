@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 484" width="1000" height="484" role="img" aria-labelledby="title desc">
+<title id="title">How a signed multiply fault disappears</title>
+<desc id="desc">At stream clock 100 the injected sum is 260 and the reference is minus 252. At clock 111 both are minus 194. Among 48 reduced cases that agree at this cell, 16 fail elsewhere.</desc>
+<rect width="1000" height="484" rx="18" fill="#f1f6f5"/>
+<g font-family="DejaVu Sans,sans-serif">
+<text x="32" y="35" font-size="15" font-weight="700" fill="#06685e" text-anchor="start">ARRAYSCOPE   /   SYNTHETIC C++ REPLAY</text>
+<text x="965" y="35" font-size="15" font-weight="700" fill="#06685e" text-anchor="end">OUTPUT C[3,3]   /   PE (0,0)</text>
+<text x="32" y="81" font-size="29" font-weight="700" fill="#153544" text-anchor="start">All 25 outputs match. The registers tell a different story.</text>
+<text x="32" y="117" font-size="16" font-weight="700" fill="#153544" text-anchor="start">Accumulator</text>
+<path d="M512 111h45" stroke="#06685e" stroke-width="5" stroke-dasharray="none" fill="none"/>
+<text x="568" y="117" font-size="15" font-weight="600" fill="#153544" text-anchor="start">Python reference</text>
+<path d="M757 111h45" stroke="#ac3b0b" stroke-width="4" stroke-dasharray="8 4" fill="none"/>
+<text x="814" y="117" font-size="15" font-weight="600" fill="#153544" text-anchor="start">Injected C++</text>
+<text x="87" y="162.0" font-size="14" font-weight="500" fill="#153544" text-anchor="end">300</text>
+<path d="M104 157.0H932" stroke="#cad7d5" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="87" y="216.0" font-size="14" font-weight="500" fill="#153544" text-anchor="end">0</text>
+<path d="M104 211.0H932" stroke="#cad7d5" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="87" y="270.0" font-size="14" font-weight="500" fill="#153544" text-anchor="end">-300</text>
+<path d="M104 265.0H932" stroke="#cad7d5" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="87" y="324.0" font-size="14" font-weight="500" fill="#153544" text-anchor="end">-600</text>
+<path d="M104 319.0H932" stroke="#cad7d5" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<path d="M173 150V355" stroke="#a4765f" stroke-width="1.5" stroke-dasharray="4 4" fill="none"/>
+<text x="104" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">99</text>
+<text x="173" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">100</text>
+<text x="242" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">101</text>
+<text x="311" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">102</text>
+<text x="380" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">103</text>
+<text x="449" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">104</text>
+<text x="518" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">105</text>
+<text x="587" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">106</text>
+<text x="656" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">107</text>
+<text x="725" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">108</text>
+<text x="794" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">109</text>
+<text x="863" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">110</text>
+<text x="932" y="377" font-size="14" font-weight="600" fill="#153544" text-anchor="middle">111</text>
+<path d="M104 210.28H173V256.36H242V256.36H311V253.84H380V253.3H449V252.4H518V249.16H587V247.72H656V247.72H725V248.07999999999998H794V245.92000000000002H863V245.92000000000002H932V245.92000000000002" stroke="#06685e" stroke-width="5" stroke-dasharray="none" fill="none"/>
+<path d="M104 210.28H173V164.2H242V164.2H311V253.84H380V253.3H449V298.48H518V295.24H587V339.88H656V339.88H725V248.07999999999998H794V245.92000000000002H863V245.92000000000002H932V245.92000000000002" stroke="#ac3b0b" stroke-width="4" stroke-dasharray="9 5" fill="none"/>
+<circle cx="173" cy="164.2" r="6" fill="#ac3b0b"/>
+<text x="184" y="153.2" font-size="15" font-weight="700" fill="#ac3b0b" text-anchor="start">260</text>
+<circle cx="173" cy="256.36" r="6" fill="#06685e"/>
+<text x="184" y="278.36" font-size="15" font-weight="700" fill="#06685e" text-anchor="start">−252</text>
+<text x="782" y="229" font-size="16" font-weight="700" fill="#153544" text-anchor="start">Both reach −194</text>
+<text x="520" y="403" font-size="15" font-weight="650" fill="#153544" text-anchor="middle">Stream clock</text>
+<path d="M32 424H968" stroke="#c4d3d1" stroke-width="1" stroke-dasharray="none" fill="none"/>
+<text x="32" y="459" font-size="17" font-weight="700" fill="#06685e" text-anchor="start">Subset search</text>
+<text x="185" y="459" font-size="18" font-weight="500" fill="#153544" text-anchor="start">48 choices recover this cell. Only 32 recover the entire tile.</text>
+</g></svg>

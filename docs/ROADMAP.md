@@ -760,7 +760,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [Shared phase](SHARED_PHASE.md) uses three logical phase bits on the 8-byte example. Preserve the [aborted prefix](../tile-origin.html#sharedPhase), all 416 injections and the 556 selector configurations. Require sufficient completed largest tiles before claiming offset coverage.
 
-If external HDL simulation is unavailable, connect the existing edge comparison and fault replay tools into a short end-to-end walkthrough. Start from a signed, clipped workload, expose a first divergent clock and keep a reproducible failing input. Clearly label injected software failures and any external captures.
+## Verified milestone — a masked error from stream to isolated tile
+
+[The signed multiply replay](MASKED.md) connects stream clock 100 to replay clock 34 and local clock 2. Preserve the 256 ordered subset results, the two-term false pass and the shortest three-term cancellation in `make masked-check`.
+
+If an external simulator is unavailable, extend the [walkthrough](../masked.html) to compare a separately supplied capture against the six-edge reference. Detect malformed data before reporting numerical results, distinguish a changed drive from a register discrepancy and never infer capture provenance from its values.
 
 ## Next experiment — hardware comparison and capture quality
 
