@@ -65,6 +65,16 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 #scVerdict{background:#eff5f4;border-left:4px solid #157967;padding:14px;margin:14px 0}
 #scVerdict strong{display:block;font-size:19px}
 #scBudget{accent-color:#087c6b}
+#awPanel{display:grid;grid-template-columns:minmax(186px,1fr) 2fr;gap:18px;margin:18px 0}
+#awGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;align-self:start}
+#awGrid button{padding:9px 2px;font-size:17px}
+#awGrid span{display:block;font-size:11px;font-weight:400}
+#awResult{border-left:4px solid #087664;background:#eff5f4;padding:12px 16px}
+#awResult strong{font-size:19px}
+#awModes{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums;font-size:14px}
+#awModes td,#awModes th{border-bottom:1px solid #dce8e5;padding:9px;white-space:nowrap}
+#awModes .hit{color:#006457;font-weight:bold}
+@media(max-width:720px){#awPanel{grid-template-columns:1fr}#awGrid{max-width:340px}}
 </style>
 <main>
 <small>ARRAYSCOPE &nbsp; / &nbsp; MULTI-TILE DEBUGGING</small>
@@ -181,7 +191,26 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 <p>Orange cells differ from the reference. Purple borders mark changes after acceptance.</p>
 <p id="scTruth"></p></details>
 <p>All seven replays use synthetic C++ runs. Equal values can trade places without leaving a data difference.</p>
-<a href="docs/SNAPSHOT_CHECK.md">Run the 120 swaps and derive the bounds</a>
+<a href="docs/SNAPSHOT_CHECK.md">Run the 120 swaps and derive the bounds</a> · <a href="#addressWatch">Track equal words</a>
+</section>
+<section id="addressWatch">
+<small>06 &nbsp; / &nbsp; WRITE DESTINATIONS</small>
+<h2>What if both words are 5?</h2>
+<p>The two selected words have equal values but different addresses. Switch the fault from a redirected write to a swap after writing. The data stays the same. What can an address tap see?</p>
+<div class="row">
+<button id="awEarly">Redirect writes</button><button id="awLate">Swap after writing</button>
+<label for="awWidth">Port width</label><select id="awWidth"><option value="3">3 B</option><option value="8" selected>8 B</option><option value="16">16 B</option></select>
+</div>
+<div id="awPanel">
+<div id="awGrid" role="group" aria-label="Select output words"></div>
+<div id="awResult" aria-live="polite">
+<strong id="awPair"></strong><p id="awOutcome"></p><p id="awExample"></p>
+<button id="awEqual">Two equal words</button> <button id="awDifferent">Two unequal words</button>
+</div></div>
+<p>Select two cells in succession to try another pair. The grid shows the original word values and their byte addresses. Each row below uses the same write sequence.</p>
+<div style="overflow:auto"><table id="awModes"><thead><tr><th>Compare</th><th>Checks</th><th>Pairs caught</th><th>First mismatch in this pair</th></tr></thead><tbody id="awRows"></tbody></table></div>
+<p>The sweep covers all 120 pairs of whole words. A single byte can still slip through. On the 8 B port the word-start policy detects 888 of 2,016 possible byte swaps. Checking every address detects all 2,016 at the write boundary.</p>
+<a href="docs/ADDRESS_WATCH.md">Reproduce the address and byte sweeps</a>
 </section>
 </main>
 <script src="examples/tile_origin.js"></script>
@@ -482,6 +511,55 @@ el('One').onclick();
       ' | Bank swap · '+(sample.swap.map(coord).join(' ↔ ')||'none');
   }
   el('Budget').oninput = event => { budget = Number(event.target.value); render(); };
+  render();
+}
+</script>
+<script src="examples/address_watch.js"></script>
+<script>
+{
+  const el = key => document.getElementById('aw'+key);
+  const coord = i => 'C['+Math.floor(i/4)+','+i%4+']';
+  const values = snapshotStudy.expected.flat();
+  let selected = [1,13], width = 8, late = false;
+  const grid = values.map((value,i) => {
+    const cell = document.createElement('button');
+    cell.setAttribute('aria-label',coord(i)+', value '+value+', address '+4*i);
+    cell.innerHTML = value+'<span>@'+4*i+'</span>';
+    cell.onclick = () => {
+      if (selected[1]!==i) selected = [selected[1],i];
+      render();
+    };
+    el('Grid').appendChild(cell);
+    return cell;
+  });
+  function render() {
+    const entry = addressStudy.find(e=>e.width===width);
+    const [a,b] = [...selected].sort((x,y)=>x-y);
+    const row = entry.pairs.find(r=>r[0]===a && r[1]===b);
+    grid.forEach((button,i)=>button.setAttribute('aria-pressed',String(selected.includes(i))));
+    el('Early').setAttribute('aria-pressed',String(!late));
+    el('Late').setAttribute('aria-pressed',String(late));
+    el('Pair').textContent = coord(a)+' ↔ '+coord(b)+' · '+values[a]+' ↔ '+values[b];
+    el('Outcome').textContent = entry.cycles+' model clocks · '+row[2]+' changed bytes at publication. '+
+      (late ? 'The swap happens after the last address observation.' :
+       'Eight byte writes land at the wrong addresses.');
+    el('Example').textContent = late ?
+      (row[2] ? 'Only the snapshot reveals this change.' : 'Neither observation reveals this swap.') :
+      (row[4] ? 'The beat-start check sees at least one redirected byte.' :
+       'Both words fall between sampled beat starts.');
+    el('Rows').innerHTML = ['Every byte','Beat start','Word start'].map((name,i)=>{
+      const hit = !late && row[i+3];
+      const count = late ? 0 : entry.pairs.filter(r=>r[i+3]).length;
+      const detail = hit ? 'Clock '+hit[0]+' · expected '+hit[1]+', saw '+hit[2] : 'None';
+      return '<tr><td>'+name+'</td><td>'+entry.costs[i]+'</td><td>'+count+
+        ' / 120</td><td class="'+(hit?'hit':'')+'">'+detail+'</td></tr>';
+    }).join('');
+  }
+  el('Early').onclick = () => { late=false; render(); };
+  el('Late').onclick = () => { late=true; render(); };
+  el('Equal').onclick = () => { selected=[1,13]; render(); };
+  el('Different').onclick = () => { selected=[0,1]; render(); };
+  el('Width').onchange = e => { width=Number(e.target.value); render(); };
   render();
 }
 </script>

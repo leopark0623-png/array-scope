@@ -748,7 +748,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [Snapshot checking](SNAPSHOT_CHECK.md) distinguishes producer errors from changes across the output bank. Preserve the [two identical results](../tile-origin.html#snapshotCheck), 120 swaps and 26,244 small-domain interval checks in `make port-capture-check`.
 
-If external simulation remains unavailable, address the four equal-value swaps. Compare expected write destinations with observed bank addresses on each accepted byte without retaining a full address trace. Separate a wrong address during a write from a later silent exchange inside the bank. Check clipped and reversed rows, reset before publication and diagnostic storage costs.
+## Verified milestone — write destinations
+
+[AddressWatch](ADDRESS_WATCH.md) observes actual byte writes without retaining an address trace. Preserve the [equal-value counterexample](../tile-origin.html#addressWatch) and the independent 6,048-case byte experiment. A word-start tap sees every whole-word exchange during writing. An exchange after writing bypasses every address tap.
+
+If external simulation remains unavailable, evaluate fault coverage under a limited number of address comparisons per clock. A wide beat may need several checks at once. Compare fixed and rotating lane selection on repeated tile streams, bound discovery time for persistent faults, and construct misses under periodic backpressure or reset. Account separately for accepted transfers and elapsed clocks.
 
 ## Next experiment — hardware comparison and capture quality
 

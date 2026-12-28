@@ -126,3 +126,36 @@ for (const [i,b] of sc('Cases').children.entries()) {
     if (i===4 && j===1) assert.match(sc('Witness').textContent,/C\[0,1\], byte 0 · 5 → 4/);
   }
 }
+
+const aw = id => nodes['aw'+id];
+assert.equal(aw('Grid').children.length,16);
+assert.match(aw('Pair').textContent,/5 ↔ 5/);
+assert.match(aw('Outcome').textContent,/39 model clocks · 0 changed bytes/);
+assert.match(aw('Rows').innerHTML,/Clock 8 · expected 4, saw 52/);
+assert.match(aw('Rows').innerHTML,/92 \/ 120/);
+aw('Late').onclick();
+assert.match(aw('Example').textContent,/Neither/);
+aw('Different').onclick();
+assert.match(aw('Example').textContent,/Only the snapshot/);
+aw('Equal').onclick();
+for (const [width,hits] of [[3,120],[8,92],[16,54]]) {
+  aw('Width').onchange({target:{value:String(width)}});
+  for(const late of [false,true]) {
+    aw(late?'Late':'Early').onclick();
+    const found = [0,0,0];
+    let invisible=0;
+    for(let a=0;a<16;a++) for(let b=a+1;b<16;b++) {
+      for(const z of [a,b]) aw('Grid').children[z].onclick();
+      assert.deepEqual(aw('Grid').children.flatMap((cell,k)=>cell['aria-pressed']==='true'?[k]:[]),[a,b]);
+      const rows = aw('Rows').innerHTML.split('<tr>').slice(1);
+      assert.equal(rows.length,3);
+      rows.forEach((r,i)=>{
+        found[i]+=Number(r.includes('class="hit"'));
+        assert.ok(r.includes('<td>'+(late?0:[120,hits,120][i])+' / 120</td>'));
+      });
+      invisible+=Number(aw('Outcome').textContent.includes('· 0 changed bytes'));
+    }
+    assert.deepEqual(found,late?[0,0,0]:[120,hits,120]);
+    assert.equal(invisible,4);
+  }
+}

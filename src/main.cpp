@@ -166,6 +166,7 @@ Config options(int argc, char** argv) {
         else if (key == "--tap") c.tap = number(s,0,1,key);
         else if (key == "--snapshot-extra") c.snapshot_extra = number(s,0,64,key);
         else if (key == "--check-store") c.check_store = number(s,0,2,key);
+        else if (key == "--watch-address") c.watch_address = number(s,0,3,key);
         else if (key == "--watch-store") c.watch_store = number(s,0,2,key);
         else if (key == "--inspect") c.inspect = number(s,0,1,key);
         else if (key == "--trace") c.trace = number(s,0,1,key);
@@ -288,6 +289,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--snapshot-extra needs --check-store 1 or 2");
     if (c.check_store && !c.resume)
         throw std::invalid_argument("--check-store needs --resume 1");
+    if (c.watch_address && !c.resume)
+        throw std::invalid_argument("--watch-address needs --resume 1");
     if (c.watch_store && !c.resume)
         throw std::invalid_argument("--watch-store needs --resume 1");
     if (c.audit_output && !(c.replace && c.trace))

@@ -207,6 +207,7 @@ class Stream {
     struct Restart {};
     Problem p;
     OutputSink sink;
+    AddressWatch address_watch;
     StoreWatch store_watch;
     StoreReference store_reference;
     int discarded = 0, generation = 0;
@@ -1417,7 +1418,8 @@ class Stream {
             if (!fire) ++s.store_waits;
             if (fire) {
                 sink.accept(port.generation,port.tile,port.offset,port.bytes,
-                            cfg.audit_output ? &stores : nullptr,s.cycles);
+                            cfg.audit_output ? &stores : nullptr,s.cycles,
+                            cfg.watch_address ? &address_watch : nullptr);
                 if (cfg.check_store)
                     store_reference.accept(p,cfg,s.cycles,port.generation,port.tile,port.offset,port.bytes);
                 if (generation==1 && cfg.reset_after) {
@@ -1491,6 +1493,7 @@ class Stream {
 
     Matrix attempt() {
         sink.begin(generation,p.m,p.n,tiles);
+        if (cfg.watch_address) address_watch.begin(generation,p.m,p.n);
         if (cfg.check_store) store_reference.begin();
         // The new layout takes effect at entry. Setup blocks transfers, but
         // masks keep advancing and a reset can still abort this generation.
@@ -1594,7 +1597,7 @@ class Stream {
 public:
     Stream(const Problem& problem, const Config& config, const Plan& plan,
            Allocation mode=Allocation::cyclic, unsigned extra=0)
-        : p(problem), store_watch(config.watch_store==2), reset_clock(config.reset_at), retry_delay(config.retry_wait),
+        : p(problem), address_watch(config), store_watch(config.watch_store==2), reset_clock(config.reset_at), retry_delay(config.retry_wait),
           cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots,extra),
           allocation(mode) {
         if (extra && mode!=Allocation::pool)
@@ -2112,6 +2115,10 @@ public:
             o << R"(,"store_reference":)";
             store_reference.report(o,cfg.check_store);
             if (cfg.snapshot_extra >= 0) store_reference.snapshots(o,cfg.snapshot_extra);
+        }
+        if (cfg.watch_address) {
+            o << R"(,"address_watch":)";
+            address_watch.report(o);
         }
         if (cfg.watch_store) {
             o << R"(,"store_watch":)";

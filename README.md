@@ -8,6 +8,14 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## How can a correct result hide a routing fault?
+
+[Redirect two writes](tile-origin.html#addressWatch) · [Reproduce the address sweeps](docs/ADDRESS_WATCH.md)
+
+Two words both hold 5. Swapping their destinations leaves the matrix unchanged. On the 8 B port, checking the first address of each INT32 word caught all 120 word swaps with 16 comparisons. The same policy caught only 888 of 2,016 individual byte swaps. Switch the timing in the replay to see which faults occur beyond the address tap.
+
+![Write-address coverage across two fault models](examples/address_watch.svg)
+
 ## Can two different faults produce the same output?
 
 [Compare the two replays](tile-origin.html#snapshotCheck) · [Run the bank experiment](docs/SNAPSHOT_CHECK.md)

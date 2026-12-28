@@ -1,5 +1,6 @@
 #pragma once
 #include "model.hpp"
+#include "address_watch.hpp"
 
 namespace arrayscope {
 
@@ -52,7 +53,8 @@ public:
     }
 
     void accept(int generation, int id, int start, const std::vector<int>& bytes,
-                std::vector<Store>* audit = nullptr, int clock = 0) {
+                std::vector<Store>* audit = nullptr, int clock = 0,
+                AddressWatch* watch = nullptr) {
         check(generation);
         if (tile >= int(route.size()) || id != tile || start != offset || bytes.empty())
             throw std::logic_error("unexpected output beat");
@@ -65,8 +67,13 @@ public:
             const int word = offset/4;
             const int addr = (t.i+word/t.w)*pending.cols + t.j+word%t.w;
             const int index = 4*addr+offset%4;
-            pending.data[index] = std::uint8_t(x);
-            if (audit) audit->push_back({clock,index,pending.data[index]});
+            auto& destination = pending.data.at(index);
+            destination = std::uint8_t(x);
+            if (watch || audit) {
+                const int actual = int(&destination - pending.data.data());
+                if (watch) watch->observe(clock,offset==start,actual);
+                if (audit) audit->push_back({clock,actual,destination});
+            }
             ++offset;
             ++count;
         }
