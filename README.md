@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can the final matrix hide a one-clock error?
+
+[Step through the capture](flight.html) · [Run the experiment](docs/FLIGHT.md)
+
+A C++ recorder caught 6059 becoming 6060 at clock 368, even though the next advance cancelled the error. The five saved frames cross a 36-clock gap between tiles. On this synthetic job, continuous signatures plus the window use 2,872 calculated payload bits versus 10,400 for continuous inspection. Switch to +257 to see a real miss in the same model.
+
 ## Can a rerun point to the wrong pair?
 
 [Switch faults between executions](compact.html) · [Reproduce the 36-bit recording](docs/COMPACT.md)

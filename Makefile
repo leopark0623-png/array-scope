@@ -2,7 +2,7 @@ CXX ?= c++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
 .PHONY: all test demo check clean viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
-all: build/arrayscope build/late build/probe build/replay
+all: build/arrayscope build/flight build/late build/probe build/replay
 build/phase-filter: tests/phase_filter.cpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
@@ -36,6 +36,9 @@ build/probe: src/probe.cpp src/model.hpp
 build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/main.cpp -o $@
+build/flight: src/flight.hpp src/compact.hpp src/main.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_FLIGHT src/main.cpp -o $@
 build/probe22: src/probe.cpp src/model.hpp src/residue22.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_RESIDUE22 src/probe.cpp -o $@
@@ -608,8 +611,14 @@ compact-check: pair-faults-check
 	$(PYTHON) -B examples/compact.py
 	node tests/compact.cjs
 
+.PHONY: flight-check
+flight-check: compact-check build/flight
+	$(PYTHON) -B -m unittest discover -s tests -p test_flight.py
+	$(PYTHON) -B examples/flight.py
+	node tests/flight.cjs
+
 .PHONY: masked-check
-masked-check: compact-check
+masked-check: flight-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py
@@ -980,4 +989,4 @@ check: test masked-check port-capture-check tile-origin-check write-capture-chec
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/flight build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

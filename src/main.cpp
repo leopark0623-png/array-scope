@@ -295,6 +295,10 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--watch-store needs --resume 1");
     if (c.audit_output && !(c.replace && c.trace))
         throw std::invalid_argument("output audit requires --replace 1 --trace 1");
+#ifdef ARRAYSCOPE_FLIGHT
+    if (!c.resume || !c.trace)
+        throw std::invalid_argument("flight requires --resume 1 --trace 1");
+#endif
     if (c.tap && !c.inspect)
         throw std::invalid_argument("input tap requires --inspect 1");
     if (c.inspect && !(c.resume && c.trace))

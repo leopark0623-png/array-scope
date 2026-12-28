@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · The missing clock</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f5ee;color:#162f33;font:16px/1.5 system-ui,sans-serif;margin:0}
+main{max-width:990px;margin:auto;padding:32px 20px}header,.row,.controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+header,small,.label{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:#486660}
+header{border-bottom:1px solid #b6c7be;padding-bottom:14px}
+h1{font-size:clamp(32px,5vw,56px);letter-spacing:-.05em;line-height:1.05;margin:28px 0 12px}p{max-width:76ch;margin:10px 0 20px}
+section{background:white;border:1px solid #d5ded9;border-radius:14px;padding:20px;margin:15px 0}
+button,select{font:inherit;border-radius:8px;border:1px solid #adc4bb;padding:9px;background:white;color:inherit;cursor:pointer}
+select,#jump{background:#143d40;color:white}button:disabled{opacity:.45;cursor:default}button:hover{border-color:#08786f}
+#status{font-weight:700;color:#984321}input{accent-color:#09685d;width:100%;margin:12px 0}
+#strip{display:flex;gap:2px;align-items:end;height:55px;margin-top:14px}
+#strip span{flex:1;background:#90b9b0;height:68%;border-radius:3px 3px 0 0}
+#strip .held{height:33%}#strip .kept{background:#06695d}#strip .fault{background:#be4a18}
+#strip .selected{outline:2px solid #0b2d31;outline-offset:1px}
+b,output{font-variant-numeric:tabular-nums}#clock{font-weight:750;font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(182px,1fr));gap:14px}
+.grid b{font-size:22px;display:block;font-family:ui-monospace,monospace}
+#registers{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#registers div{background:#e4f3ee;border-radius:8px;padding:12px;font:14px/1.6 ui-monospace,monospace}
+#registers .changed{background:#ffeadc}h2{font-size:20px;margin:0}#note{margin-bottom:0}
+@media(max-width:530px){main{padding:16px 12px}section{padding:14px}#registers{grid-template-columns:1fr}#strip{gap:1px}}
+</style>
+<main>
+<header><span>ArrayScope / Trace lab</span><span>02 × 02 · INT8 · C++ model</span></header>
+<h1>The final matrix looks right.</h1>
+<p>At clock 368 a single accumulator can change for one step. The next step cancels the error. Switch the injection and see what a 36-bit recorder keeps from the original run.</p>
+<div class="row"><label>Injection <select id="choice"><option value="1">+1 · detected</option><option value="2">+257 · hidden</option><option value="0">Clean control</option></select></label>
+<span id="status" role="status"></span></div>
+<section>
+<div class="row"><output id="clock"></output><span id="tag"></span></div>
+<div id="strip" aria-hidden="true"></div>
+<input id="time" type="range" min="0" max="51" value="40" aria-label="Mesh observation">
+<div class="controls"><div><button id="prev">← Back</button> <button id="next">Next →</button></div>
+<span id="gap"></span><button id="jump">Go to 368</button></div>
+<p>Each bar is a mesh observation. Short bars are holds. Dark green marks saved context and orange marks a trigger. Load, store and reset gaps are omitted. Reset occurs at clock 282.</p>
+<div class="grid">
+<div><small>Expected word</small><b id="gold"></b></div>
+<div><small>Recorded word</small><b id="actual"></b></div>
+<div><small>Full audit · PE (0,0)</small><b id="audit"></b></div>
+</div>
+<p id="note"></p>
+</section>
+<section>
+<div class="row"><h2>Saved registers</h2><span id="kept"></span></div>
+<div id="registers"></div>
+<div class="grid"><div><small>All full frames</small><b>10,400 bits</b></div>
+<div><small>Words + saved frames</small><b id="cost"></b></div>
+<div><small>Final matrix</small><b>Unchanged</b></div></div>
+</section>
+<p>The separate full audit shows the clean and injected sums even when the recorder saved no window. All four fields use remainders modulo 257, so adding 257 is invisible. The recorder compares sums only. A matching word cannot certify every register.</p>
+<p>Calculated trace payload for 52 observations in 485 simulated clocks. Each full frame has four 50-bit PE records. Counts exclude timing tags, storage overhead and the software reference computation. Synthetic data only.</p>
+</main>
+<script src="examples/flight-data.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), {tags,cases}=flightData;
+const hex=x=>'0x'+x.toString(16).padStart(9,'0');
+function render(){
+  const i=Number(el('time').value), trial=cases[Number(el('choice').value)];
+  const [t,g,k,go]=tags[i], saved=trial.window.find(x=>x.cycle===t);
+  el('status').textContent=trial.trigger>=0?'Triggered at clock '+trial.trigger:
+    trial.delta?'No trigger · full audit found an error':'No trigger · clean control';
+  el('clock').textContent='Clock '+t+' / '+(flightData.cycles-1);
+  el('tag').textContent='Generation '+g+' · Tile '+k+' · '+(go?'Advance':'Hold');
+  el('gap').textContent=i?'+'+(t-tags[i-1][0])+' clocks since last sample':'First sample';
+  el('prev').disabled=i===0;
+  el('next').disabled=i===tags.length-1;
+  el('strip').replaceChildren();
+  tags.forEach(([clock,,,advance],j)=>{
+    const bar=document.createElement('span');
+    bar.className=[advance?'':'held',trial.window.some(x=>x.cycle===clock)?'kept':'',
+      clock===trial.trigger?'fault':'',i===j?'selected':''].join(' ');
+    el('strip').appendChild(bar);
+  });
+  el('gold').textContent=hex(cases[0].words[i]);
+  el('actual').textContent=hex(trial.words[i]);
+  el('audit').textContent=cases[0].sums[i]+' → '+trial.sums[i];
+  el('note').textContent=trial.words[i]!==cases[0].words[i]?'A residue changed on this edge.':
+    trial.sums[i]!==cases[0].sums[i]?'The two sums differ by 257. Every recorded field still matches.':
+    'The recorded word and the audited sum both match here.';
+  el('kept').textContent=trial.window.length?'Clocks '+trial.window.map(f=>f.cycle).join(' · '):'No window';
+  const grid=el('registers');
+  grid.replaceChildren();
+  if(saved) saved.cells.forEach(([ev,e,sv,s,sum],j)=>{
+    const cell=document.createElement('div');
+    cell.className=j===0 && sum!==cases[0].sums[i]?'changed':'';
+    cell.textContent='PE ('+Math.floor(j/2)+','+j%2+') · Sum '+sum+' · East '+(ev?e:'—')+' · South '+(sv?s:'—');
+    grid.appendChild(cell);
+  });
+  else grid.textContent='No full frame saved for this clock.';
+  el('cost').textContent=(tags.length*36+trial.window.length*200).toLocaleString('en-US')+' bits';
+}
+function seek(i){el('time').value=String(Math.max(0,Math.min(i,tags.length-1)));render()}
+el('choice').onchange=el('time').oninput=render;
+el('prev').onclick=()=>seek(Number(el('time').value)-1);
+el('next').onclick=()=>seek(Number(el('time').value)+1);
+el('jump').onclick=()=>seek(tags.findIndex(x=>x[0]===368));
+render();
+</script>
+</html>

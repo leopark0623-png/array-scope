@@ -800,7 +800,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [Four residues](COMPACT.md) identify every tested pair in 97,920 trials. Keep the [switched rerun](../compact.html), zero-product control, three-as-two alias and five-cell cancellation in `make compact-check`. A change bit on a repeat describes that execution only.
 
-Next, connect the recorder to a multi-tile run with memory stalls and output backpressure. Compare continuous capture with triggering a short full-register window. Check reset, trace alignment and the chance of losing the first divergence across a tile boundary.
+## Verified milestone — trigger across tile boundaries
+
+The [stream recorder](FLIGHT.md) keeps 36-bit observations plus a five-frame window across blocked transfers. It caught the transient at controller clock 368 with 2,872 calculated bits against 10,400 for full capture. Preserve the [hidden +257 case](../flight.html), held samples and first-trigger test in `make flight-check`.
+
+Next, test an independent low-cost parity channel against single-cell aliases and paired cancellations. Compare its marginal capture cost with the faults still missed. Check the advance schedule separately so a shared control error cannot silently move both references.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -1,6 +1,9 @@
 #pragma once
 #include <algorithm>
 #include "sink.hpp"
+#ifdef ARRAYSCOPE_FLIGHT
+#include "flight.hpp"
+#endif
 #include "store_reference.hpp"
 #include "flight_range.hpp"
 #include "wire.hpp"
@@ -1149,8 +1152,14 @@ class Stream {
         std::vector<Token> inputs;
     };
     std::vector<Capture> captures;
+#ifdef ARRAYSCOPE_FLIGHT
+    Flight flight;
+#endif
 
     void observe(const Mesh& mesh, const Tile& t, int id, int resident, bool advance) {
+#ifdef ARRAYSCOPE_FLIGHT
+        flight.sample(mesh,p,t,cfg.size,s.cycles,generation,id,advance);
+#endif
         if (!cfg.inspect) return;
         if ((captures.size()+1)*mesh.cells().size()>200000)
             throw std::invalid_argument("inspection exceeds 200000 PE samples");
@@ -2124,6 +2133,9 @@ public:
             o << R"(,"store_watch":)";
             store_watch.report(o);
         }
+#ifdef ARRAYSCOPE_FLIGHT
+        flight.report(o);
+#endif
         if (cfg.inspect) inspection(o);
         o << R"(,"trace":[)";
         const char* digits = "0123456789abcdef";
