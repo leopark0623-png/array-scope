@@ -30,11 +30,18 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 #matrix .line{margin-bottom:3px}#matrix .tile{background:#82cfc0}#matrix .hit{background:#b74210}
 #matrix .cancel{background:repeating-linear-gradient(135deg,#a4bbcf,#a4bbcf 4px,#e2eaf2 4px,#e2eaf2 7px)}
 @media(max-width:720px){main{padding:18px 3%}.cols{grid-template-columns:1fr}section{padding:13px}#strip{grid-template-columns:repeat(8,1fr)}#modes button{font-size:13px;padding:8px}strong{font-size:18px}}
+#pcBars button{width:100%;display:grid;grid-template-columns:min(38%,152px) 1fr 34px;align-items:center;gap:7px;margin:4px 0;text-align:left}
+.pcTrack{display:flex;background:#eaf0ef;height:17px;border:1px solid white}
+#pcDetail{font:600 15px/1.5 monospace;margin:14px 0;overflow-wrap:anywhere}
+#pcTable{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:left}
+#pcTable td,#pcTable th{padding:6px;border-bottom:1px solid #e4ece9}
+#pcTable .focus{background:#d1f4e7;color:#114338;font-weight:700}
 </style>
 <main>
 <small>ARRAYSCOPE &nbsp; / &nbsp; MULTI-TILE DEBUGGING</small>
 <h1>Which tile left this trace?</h1>
 <p>A 14 × 11 result spans twelve tiles and two interrupted attempts. You have one 15-byte frame and no tile number. Locate the late writes using the frame alone.</p>
+<a href="#port">Jump to the memory and backpressure experiment ↓</a>
 <section>
 <h2>Change the reset byte</h2>
 <div id="modes">
@@ -71,6 +78,30 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 <p>Choose <b>Two late writes</b>, then <b>Protected rank</b>. Move the slider to case 0, the clean frame. Change the first byte from 19 to 1A and decode. Two flipped bits make attempt 2 look like attempt 4 with a single bad bit.</p>
 <p>Assume a known job with aligned frames, odd products and at most one incident per frame. The decoder considers a single bit flip or one or two writes delayed together. The reset byte carries a counter within each tile shape.</p>
 <a href="docs/TILE_ORIGIN.md">Reproduce the C++ experiment</a> · <a href="write-capture.html">Single-tile monitor</a>
+</section>
+<section id="port">
+<small>02 &nbsp; / &nbsp; C++ TRANSFER MODEL</small>
+<h2>Why did a wider port take 18 more clocks?</h2>
+<p>The same matrices now run through the memory model. Each bar groups clocks by phase. Select a run, then inspect the actual order below. Width and stage capacity are in bytes.</p>
+<div id="pcBars"></div>
+<p><b style="color:#2461a1">Load</b> · <b style="color:#09685d">Advance</b> · <b style="color:#8c5700">Mesh hold</b> · <b style="color:#6a4696">Drain</b> · <b>Store</b> · <b style="color:#ad301b">Reset</b></p>
+<p id="pcStats"></p>
+<p id="pcWhy"></p>
+<div class="row">
+<button id="pcWrite">Held write</button><button id="pcRead">Overlapping read</button>
+<button id="pcDrain">Drain</button><button id="pcReset">Reset in drain</button>
+</div>
+<div class="row" style="margin-top:16px">
+<button id="pcPrev" aria-label="Previous clock">−</button>
+<input id="pcTime" type="range" min="0" value="0" aria-label="Transfer clock" style="flex:1;min-width:70px;accent-color:#09685d">
+<button id="pcNext" aria-label="Next clock">+</button>
+</div>
+<div id="pcDetail" aria-live="polite"></div>
+<div style="overflow-x:auto">
+<table id="pcTable"><thead><tr><th>Clock</th><th>Tile</th><th>Rank</th><th>Phase</th><th>Step</th><th>Byte</th><th>Port offer</th><th>Action</th><th>Fill</th></tr></thead><tbody id="pcRows"></tbody></table>
+</div>
+<p>Rank counts tiles of the same shape from zero after each reset. Byte is the mesh signature. Fill counts staged bytes after the edge. Steps start at zero. A denied transfer retains its offset and payload until acceptance or reset. The full port log is separate from the compact mesh record.</p>
+<a href="docs/PORT_CAPTURE.md">Reproduce the timing comparison and held-write fault</a>
 </section>
 </main>
 <script src="examples/tile_origin.js"></script>
@@ -166,6 +197,81 @@ el('abort').onclick=()=>selectCase(8,e=>e.t===14&&e.cells?.length===2);
 el('tail').onclick=()=>selectCase(13,e=>e.cells?.includes(6));
 el('pair').onclick();
 setMode('raw');
+}
+</script>
+<script src="examples/port_capture.js"></script>
+<script>
+{
+const get=id=>document.getElementById('pc'+id);
+const {runs,beats}=portData;
+const labels=['8 / 8','9 / 8','9 / 9','8 / 8 · fast sink','8 / 32 · drain','8 / 32 · reset'];
+const why=[
+  'Eight bytes fit. At clock 43 the read is blocked while tile 1 advances. At 44 the same beat is accepted.',
+  'A nine-byte beat cannot enter an eight-byte stage. Demand loads cost 20 extra clocks. Store timing saves two.',
+  'One more byte of storage restores the original mesh timing. The transfers have different payload boundaries.',
+  'The sink accepts every write. Store time falls from 223 clocks to 77 and the read phase shifts by one clock.',
+  'A read is still pending after the last advance of tile 2. At 115 the port accepts it before stores begin.',
+  'A reset at 113 cancels the pending read. The job starts again at 114 with empty slots and fresh ranks.'
+];
+const colors={load:'#2461a1',mac:'#09685d',stall:'#d19732',drain:'#6a4696',store:'#153744',reset:'#ad301b'};
+const phase={l:'Load',m:'Advance',h:'Hold',d:'Drain',s:'Store',r:'Reset'};
+const hex=v=>v<0?'—':v.toString(16).padStart(2,'0').toUpperCase();
+const buttons=runs.map((run,i)=>{
+  const btn=document.createElement('button');
+  const bars=Object.entries(colors).map(([name,color])=>
+    '<span style="background:'+color+';width:'+100*(run.phases[name]||0)/573+'%"></span>').join('');
+  btn.innerHTML='<span>'+labels[i]+'</span><span class="pcTrack">'+bars+'</span><b>'+run.rows.length+'</b>';
+  btn.onclick=()=>select(i,Number(get('Time').value));
+  get('Bars').appendChild(btn);
+  return btn;
+});
+let current,ranks;
+function select(i,t){
+  current=runs[i];
+  const seen=new Map();
+  ranks=current.rows.map(([kind,tile,step])=>{
+    if(kind==='r')seen.clear();
+    if(step<0)return '—';
+    const shape=(tile>=9?2:4)+'x'+(tile%3===2?3:4);
+    if(step===0)seen.set(shape,(seen.get(shape)||0)+1);
+    return seen.get(shape)-1;
+  });
+  buttons.forEach((btn,k)=>btn.setAttribute('aria-pressed',String(i===k)));
+  const {job,stats,phases:p,length}=current;
+  get('Stats').textContent='Read '+job.read+' · Write '+job.write+' · '+stats.cycles+' clocks = '+
+    [p.load,p.mac,p.stall,p.drain||0,p.store,p.reset||0].join(' + ')+
+    ' in legend order. Prefetched '+stats.prefetched+' B of '+stats.read_bytes+' B read. Wrote '+
+    stats.write_bytes+' B. Mesh record '+length+' B.';
+  get('Why').textContent=why[i];
+  get('Time').max=current.rows.length-1;
+  show(t);
+}
+function show(t){
+  const rows=current.rows;
+  t=Math.max(0,Math.min(rows.length-1,t));
+  get('Time').value=t;
+  get('Prev').disabled=t===0;
+  get('Next').disabled=t===rows.length-1;
+  const [kind,,,ref]=rows[t];
+  get('Detail').textContent='Clock '+t+' · '+phase[kind]+' · '+(ref?
+    (ref>0?'Accepted ':'Held ')+beats[Math.abs(ref)][3].toUpperCase():'No transfer');
+  let html='';
+  for(let q=Math.max(0,t-3);q<=Math.min(t+3,rows.length-1);q++){
+    const [code,tile,step,id,fill,value]=rows[q], beat=beats[Math.abs(id)];
+    const fields=[q,tile<0?'—':tile,ranks[q],phase[code],step<0?'—':step,hex(value),
+      beat?beat[0]+' → T'+beat[1]+' +'+beat[2]:'—',id>0?'Accept':id<0?'Wait':'—',fill];
+    html+='<tr'+(q===t?' class="focus"':'')+'><td>'+fields.join('</td><td>')+'</td></tr>';
+  }
+  get('Rows').innerHTML=html;
+}
+get('Time').oninput=e=>show(Number(e.target.value));
+get('Prev').onclick=()=>show(Number(get('Time').value)-1);
+get('Next').onclick=()=>show(Number(get('Time').value)+1);
+get('Read').onclick=()=>select(0,43);
+get('Write').onclick=()=>select(0,19);
+get('Drain').onclick=()=>select(4,112);
+get('Reset').onclick=()=>select(5,113);
+select(0,43);
 }
 </script>
 </html>

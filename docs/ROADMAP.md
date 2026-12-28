@@ -734,7 +734,11 @@ If external simulation is still unavailable, test the byte stream across consecu
 
 The [origin experiment](TILE_ORIGIN.md) uses the same mesh for 12 tiles and two cancellations. The [interactive replay](../tile-origin.html) compares untagged, binary and protected reset bytes. Run `make tile-origin-check` for the 5,136 cases, the wrong-attempt counterexample and the reset mutation at clocks 14–16.
 
-If RTL tools remain unavailable, connect the monitor to the actual transfer timeline. Compare equal jobs with different bandwidth and output stalls. Check that holding a request never advances a mesh or a rank twice. Distinguish traffic overhead from observation overhead and preserve failures under clipped or interrupted transfers.
+## Verified milestone — timed mesh capture under port backpressure
+
+The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte queues and geometric PE states. Run `make port-capture-check` to replay the [six timelines](../tile-origin.html#port), capacity sweep, reset sweep and transient output mutation. Keep the 381 → 399 → 381 clock comparison and the clock 19 failure as separate regressions.
+
+If an external simulator remains unavailable, address the held-write blind spot. Compare an online previous-offer checker with full logging. Include cancellation during a wait, same-offset retries, partial stores and data changes that disappear before acceptance. Account for retained bits and the earliest observable failure.
 
 ## Next experiment — hardware comparison and capture quality
 

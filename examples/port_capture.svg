@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 324" font-family="sans-serif" fill="#183747" font-size="16">
+<rect width="900" height="324" rx="14" fill="#eef4f3"/>
+<text x="28" y="40" font-size="24" font-weight="bold">A wider port can delay the next tile</text>
+<text x="28" y="68">ArrayScope  /  Synthetic C++ replay  ·  Read 101  ·  Write 001  ·  First tile transition</text>
+<g text-anchor="middle" font-weight="bold"><text x="101" y="111">Port / Stage</text>
+<text x="818" y="111">Job clocks</text>
+<text x="212" y="111">41</text>
+<text x="281" y="111">42</text>
+<text x="350" y="111">43</text>
+<text x="419" y="111">44</text>
+<text x="488" y="111">45</text>
+<text x="557" y="111">46</text>
+<text x="626" y="111">47</text>
+<text x="695" y="111">48</text>
+<text x="101" y="148">8 B / 8 B</text>
+<rect x="179" y="124" width="66" height="37" rx="5" fill="#344e60"/>
+<text x="212" y="148" fill="white">Store</text>
+<rect x="248" y="124" width="66" height="37" rx="5" fill="#265ea4"/>
+<text x="281" y="148" fill="white">Load</text>
+<rect x="317" y="124" width="66" height="37" rx="5" fill="#076458"/>
+<text x="350" y="148" fill="white">MAC</text>
+<rect x="386" y="124" width="66" height="37" rx="5" fill="#076458"/>
+<text x="419" y="148" fill="white">MAC</text>
+<rect x="455" y="124" width="66" height="37" rx="5" fill="#8a5400"/>
+<text x="488" y="148" fill="white">Hold</text>
+<rect x="524" y="124" width="66" height="37" rx="5" fill="#076458"/>
+<text x="557" y="148" fill="white">MAC</text>
+<rect x="593" y="124" width="66" height="37" rx="5" fill="#076458"/>
+<text x="626" y="148" fill="white">MAC</text>
+<rect x="662" y="124" width="66" height="37" rx="5" fill="#076458"/>
+<text x="695" y="148" fill="white">MAC</text>
+<text x="818" y="148" font-size="21">381</text>
+<text x="101" y="198">9 B / 8 B</text>
+<rect x="179" y="174" width="66" height="37" rx="5" fill="#344e60"/>
+<text x="212" y="198" fill="white">Store</text>
+<rect x="248" y="174" width="66" height="37" rx="5" fill="#265ea4"/>
+<text x="281" y="198" fill="white">Load</text>
+<rect x="317" y="174" width="66" height="37" rx="5" fill="#265ea4"/>
+<text x="350" y="198" fill="white">Load</text>
+<rect x="386" y="174" width="66" height="37" rx="5" fill="#265ea4"/>
+<text x="419" y="198" fill="white">Load</text>
+<rect x="455" y="174" width="66" height="37" rx="5" fill="#076458"/>
+<text x="488" y="198" fill="white">MAC</text>
+<rect x="524" y="174" width="66" height="37" rx="5" fill="#076458"/>
+<text x="557" y="198" fill="white">MAC</text>
+<rect x="593" y="174" width="66" height="37" rx="5" fill="#8a5400"/>
+<text x="626" y="198" fill="white">Hold</text>
+<rect x="662" y="174" width="66" height="37" rx="5" fill="#076458"/>
+<text x="695" y="198" fill="white">MAC</text>
+<text x="818" y="198" font-size="21">399</text>
+<text x="101" y="248">9 B / 9 B</text>
+<rect x="179" y="224" width="66" height="37" rx="5" fill="#344e60"/>
+<text x="212" y="248" fill="white">Store</text>
+<rect x="248" y="224" width="66" height="37" rx="5" fill="#265ea4"/>
+<text x="281" y="248" fill="white">Load</text>
+<rect x="317" y="224" width="66" height="37" rx="5" fill="#076458"/>
+<text x="350" y="248" fill="white">MAC</text>
+<rect x="386" y="224" width="66" height="37" rx="5" fill="#076458"/>
+<text x="419" y="248" fill="white">MAC</text>
+<rect x="455" y="224" width="66" height="37" rx="5" fill="#8a5400"/>
+<text x="488" y="248" fill="white">Hold</text>
+<rect x="524" y="224" width="66" height="37" rx="5" fill="#076458"/>
+<text x="557" y="248" fill="white">MAC</text>
+<rect x="593" y="224" width="66" height="37" rx="5" fill="#076458"/>
+<text x="626" y="248" fill="white">MAC</text>
+<rect x="662" y="224" width="66" height="37" rx="5" fill="#076458"/>
+<text x="695" y="248" fill="white">MAC</text>
+<text x="818" y="248" font-size="21">381</text>
+</g><text x="28" y="299">At clock 43, only the middle run is still loading tile 1. Its first nine-byte beat did not fit ahead.</text></svg>

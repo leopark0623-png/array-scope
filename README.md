@@ -8,6 +8,14 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Why did a wider port slow down the mesh?
+
+[Inspect clock 43](tile-origin.html#port) · [Run the port audit](docs/PORT_CAPTURE.md)
+
+With an 8-byte stage, widening the port from 8 to 9 bytes raises the synthetic job from 381 to 399 clocks. A 9-byte stage restores 381. The full transfer audit also catches a held write that changes and recovers before acceptance. The result matrix and compact mesh record miss it.
+
+![The first tile transition with three port and staging configurations](examples/port_capture.svg)
+
 ## Which output tile left the trace?
 
 [Find the missing tile number](tile-origin.html) · [Reproduce the reset failure](docs/TILE_ORIGIN.md)

@@ -1,0 +1,48 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('tile-origin.html','utf8');
+function element(){
+  return {children:[],appendChild(child){this.children.push(child)},setAttribute(k,v){this[k]=v}};
+}
+const nodes={};
+for(const [,id] of html.matchAll(/ id="(\w+)"/g)){
+  assert(!nodes[id]);
+  nodes[id]=element();
+}
+const ctx=vm.createContext({document:{getElementById:id=>nodes[id],createElement:element}});
+for(const [,src,code] of html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)){
+  vm.runInContext(src?fs.readFileSync(src,'utf8'):code,ctx);
+}
+const n=id=>nodes['pc'+id], buttons=n('Bars').children;
+assert.equal(buttons.length,6);
+assert.match(n('Detail').textContent,/43 · Advance · Held 1B1917050301EFED/);
+assert.match(n('Rows').innerHTML, /<td>43<\/td><td>1<\/td><td>1<\/td>/);
+assert.match(n('Rows').innerHTML, /<td>44<\/td><td>1<\/td><td>1<\/td>/);
+n('Next').onclick();
+assert.match(n('Detail').textContent,/44 · Advance · Accepted 1B1917050301EFED/);
+n('Write').onclick();
+assert.match(n('Detail').textContent,/19 · Store · Held 04F7FFFFA4F8FFFF/);
+n('Drain').onclick();
+assert.match(n('Detail').textContent,/112 · Drain · Held/);
+n('Reset').onclick();
+assert.match(n('Detail').textContent,/113 · Reset · No transfer/);
+n('Next').onclick();
+assert.match(n('Detail').textContent,/114 · Load/);
+const counts=[381,399,381,234,457,573];
+buttons.forEach((btn,i)=>{
+  btn.onclick();
+  assert.equal(btn['aria-pressed'],'true');
+  assert.equal(buttons.filter(b=>b['aria-pressed']==='true').length,1);
+  assert.equal(n('Time').max,counts[i]-1);
+  assert(n('Stats').textContent.includes(counts[i]+' clocks'));
+  for(let t=0;t<counts[i];t++){
+    n('Time').oninput({target:{value:String(t)}});
+    assert(n('Rows').innerHTML.includes('<tr class="focus"><td>'+t+'</td>'));
+    assert(n('Detail').textContent.startsWith('Clock '+t+' ·'));
+    assert(!/undefined|NaN/.test(n('Rows').innerHTML+n('Detail').textContent));
+  }
+  assert(n('Next').disabled);
+});
+n('Read').onclick();
+n('Prev').onclick();
+assert.match(n('Detail').textContent,/42 · Load/);
+console.log('Port viewer checked',counts.reduce((x,y)=>x+y),'clocks');
