@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Where did a sample go?</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4ee;color:#193943;font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;padding:32px 4%;margin:auto}h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.045em;line-height:1.05;margin:14px 0}
+h2{font-size:21px;margin:0 0 12px}a{color:#006759}p{max-width:74ch;margin:10px 0 16px}
+small{font-weight:bold;letter-spacing:.09em;color:#116a61}section{background:white;border:1px solid #dae0d6;border-radius:15px;margin:18px 0;padding:18px}
+.controls,.stats{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between}
+label{font-weight:600}input{display:block;accent-color:#087264;max-width:100%}
+select,button{background:#fff;padding:7px 10px;font:inherit;color:inherit;border:1px solid #afc0bd;border-radius:6px;cursor:pointer}
+button:hover{background:#def4e8}button{margin:10px 4px 4px 0}output{color:#007062}
+.stats{background:#113641;color:#dbefea;border-radius:10px;margin-top:14px;padding:14px}
+strong{display:block;font-size:25px;color:white;font-variant-numeric:tabular-nums}
+.scroll{max-height:310px;overflow:auto}table{width:100%;white-space:nowrap;border-collapse:collapse;text-align:right;font:14px/1.45 monospace}
+th,td{padding:6px 10px;border-bottom:1px solid #e4e8de}th{position:sticky;top:0;background:#e4eee7}
+.warn{color:#9d3613;background:#ffead6;font-weight:bold}.bar{height:16px;background:#e5eae4;border-radius:4px;display:flex;overflow:hidden}
+.bar span{background:#00796b}.bar i{background:#e6ac3f}.bar b{background:#8b97a5}
+#chart p{max-width:none;margin-bottom:4px;font-variant-numeric:tabular-nums}
+#reason{overflow-wrap:anywhere}#invalid{color:#963002;font-weight:bold}
+</style>
+<main>
+<small>ARRAYSCOPE &nbsp; / &nbsp; CAPTURE INTEGRITY</small>
+<h1>Where did a sample go?</h1>
+<p>One row disappeared and another was recorded twice. The log still has 128 rows. A stalled memory response can look identical for 15 clocks. Can the recording tell you which row went missing?</p>
+<section>
+<h2>Inject a recorder error</h2>
+<div class="controls">
+<label>Drop edge &nbsp;<output id="d"></output><input id="drop" type="range" min="0" max="127" value="5"></label>
+<label>Repeat edge &nbsp;<output id="r"></output><input id="repeat" type="range" min="0" max="127" value="10"></label>
+<label>Source marker<br><select id="bits"><option value="0">None</option><option value="1" selected>1 bit · toggle</option><option value="2">2 bits · Gray code</option></select></label>
+</div>
+<button id="hold">Inside a hold</button><button id="cross">Across a transfer</button><button id="back">Repeat first</button>
+<div id="invalid" role="alert"></div>
+<div id="report" aria-live="polite">
+<div class="stats">
+<div>Possible edit pairs<strong id="number"></strong></div>
+<div>First different row<strong id="sample"></strong></div>
+<div>First transfer mismatch<strong id="fire"></strong></div>
+</div>
+<p id="reason"></p>
+<div class="scroll" tabindex="0" id="window"><table>
+<thead><tr><th>Row</th><th>Source edge</th><th>Expected V R · word · tag</th><th>Recorded V R · word · tag</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<p>V means valid and R means ready. A transfer requires both. The source edge column reveals the injected edit for teaching. The decoder sees only the recorded signals and the reference.</p>
+</div>
+</section>
+<section>
+<h2>All 16,256 ordered pairs</h2>
+<p>Each bar covers every way to choose two different source edges in this C++ run. Green means one explanation, gold means several, and gray means no visible change.</p>
+<div id="chart"></div>
+<p>A toggle reveals a shift but can hide its direction. With the repeating sequence 00, 01, 11, 10, each marker has distinct neighbors. The first changed row then shows which way the samples moved.</p>
+</section>
+<p>Synthetic C++ recording · <a href="docs/SAMPLE_GAP.md">Reproduce the sweep</a> · <a href="peer-audit.html#refillFault">Inspect a refill fault</a></p>
+</main>
+<script src="examples/sample_gap.js"></script>
+<script>
+const get = id => document.getElementById(id);
+const {rows:source,results} = sampleGap;
+function rowAt(index,drop,repeat){
+  if(drop < repeat && index >= drop && index < repeat) return index+1;
+  if(drop > repeat && index > repeat && index <= drop) return index-1;
+  return index;
+}
+function label([v,r,w,g],bits){
+  const tag = bits===2 ? g.toString(2).padStart(2,'0') : bits===1 ? (g&1)^(g>>1) : '–';
+  return v+' '+r+' · '+w.toString(16).padStart(8,'0')+' · '+tag;
+}
+// Independently enumerate every pair. A complete encoded string is the key.
+function encode(bits){
+  const labels = source.map(r=>label(r,bits));
+  const codes = labels.map(s=>String.fromCharCode(65+labels.indexOf(s))).join('');
+  const groups = new Map();
+  for(let i=0;i<codes.length;i++) for(let j=0;j<codes.length;j++){
+    if(i===j) continue;
+    const cut = codes.slice(0,i)+codes.slice(i+1);
+    const pos = j-Number(j>i);
+    const key = cut.slice(0,pos)+codes[j]+cut.slice(pos);
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push([i,j]);
+  }
+  return {labels,codes,groups};
+}
+const tables = [0,1,2].map(encode);
+function transfer([v,r,w]){return v&&r ? w : null;}
+function render(){
+  const d = +get('drop').value, r = +get('repeat').value, bits = +get('bits').value;
+  get('d').textContent=d;
+  get('r').textContent=r;
+  get('invalid').textContent=d===r?'Choose two different edges.':'';
+  get('report').hidden=d===r;
+  if(d===r) return;
+  const {labels,codes,groups}=tables[bits];
+  const map=source.map((_,i)=>rowAt(i,d,r));
+  const observed=map.map(k=>codes[k]).join('');
+  const pairs=groups.get(observed);
+  const first=map.findIndex((k,i)=>codes[k]!==codes[i]);
+  const fire=map.findIndex((k,i)=>transfer(source[i])!==transfer(source[k]));
+  get('number').textContent=pairs.length.toLocaleString('en-US');
+  get('sample').textContent=first<0?'None':first;
+  get('fire').textContent=fire<0?'None':fire;
+  get('reason').textContent=first<0?'The clean trace also matches. The edit is invisible.':
+    (pairs.length===1?'Unique under this model. ':'Several pairs give the same recording. ')+
+    pairs.slice(0,3).map(([i,j])=>'Drop '+i+', repeat '+j).join(' / ')+(pairs.length>3?' …':'');
+  get('rows').innerHTML=map.map((k,i)=>'<tr><td>'+i+'</td><td>'+k+'</td><td>'+labels[i]+
+      '</td><td class="'+(codes[k]===codes[i]?'':'warn')+'">'+labels[k]+'</td></tr>').join('');
+  const height = get('rows').firstElementChild?.offsetHeight || 32;
+  get('window').scrollTop=Math.max(0,(first<0?Math.min(d,r):first)-3)*height;
+}
+get('chart').innerHTML=results.map(([hidden,many,one],b)=>{
+  const pct = v=>100*v/(hidden+many+one)+'%';
+  return '<p><b>'+['None','Toggle','Gray code'][b]+'</b> · '+one+' unique / '+many+' ambiguous / '+hidden+
+    ' invisible</p><div class="bar"><span style="width:'+pct(one)+'"></span><i style="width:'+pct(many)+
+    '"></i><b style="width:'+pct(hidden)+'"></b></div>';
+}).join('');
+function preset(d,r){get('drop').value=d;get('repeat').value=r;render();}
+get('hold').onclick=()=>preset(5,10);
+get('cross').onclick=()=>preset(5,17);
+get('back').onclick=()=>preset(17,5);
+for(const k of ['drop','repeat','bits']) get(k).oninput=render;
+render();
+</script>
+</html>

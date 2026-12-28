@@ -33,6 +33,9 @@ class TwoClients {
     };
     std::array<Slot,8> slots{};
     std::array<std::int64_t,5> sink{};
+#ifdef ARRAYSCOPE_SINK_PROBE
+    bool sampled_ready=false;
+#endif
     int granted=0, returned=0, completed=0, held=-1;
     // completed counts released slots. A full register owns word completed-1.
     bool full=false;
@@ -100,6 +103,9 @@ public:
     }
 
     const auto& sink_sample() const { return sink; }
+#ifdef ARRAYSCOPE_SINK_PROBE
+    bool ready_sample() const { return sampled_ready; }
+#endif
 
     bool retire(int t,bool open,bool trace,bool sink_ready=true) {
         const int seq=candidate(t);
@@ -117,7 +123,11 @@ public:
         // The local sink runs even when both shared channels are closed.
         auto& head=slots[completed%cfg.depth];
         const bool offer=full || head.filled;
-        const bool fire=offer && sink_ready && (cfg.ready.empty() || cfg.ready[t%cfg.ready.size()]=='1');
+        const bool ready=sink_ready && (cfg.ready.empty() || cfg.ready[t%cfg.ready.size()]=='1');
+#ifdef ARRAYSCOPE_SINK_PROBE
+        sampled_ready=ready;
+#endif
+        const bool fire=offer && ready;
         sink={offer ? completed-int(full) : -1,full ? output : (offer ? head.data : 0u),fire,0,0};
         // A bypass consumes the head directly. A blocked bypass saves
         // it. A drain can also replace the old register on this edge.

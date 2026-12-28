@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 436" role="img" aria-labelledby="caption">
+<title id="caption">Exact localization of a lost and repeated sample</title>
+<rect width="900" height="436" rx="16" fill="#102f39"/>
+<g font-family="system-ui,sans-serif" fill="#f9fcfa" font-size="18">
+<text x="36" y="45" fill="#82dfcc" font-size="15" letter-spacing="2">ARRAYSCOPE  /  SINK CAPTURE</text>
+<text x="36" y="89" font-size="30" font-weight="bold">Can we locate both recorder errors?</text>
+<text x="36" y="123" fill="#d0dce0">128 synthetic clocks · 16,256 ordered pairs per marker</text>
+<text x="36" y="178">No marker</text>
+<rect x="190.000" y="159" width="46.068" height="23" fill="#b0beca"/>
+<rect x="236.068" y="159" width="412.347" height="23" fill="#f8bf56"/>
+<rect x="648.415" y="159" width="1.585" height="23" fill="#65e0c3"/>
+<text x="674" y="178" font-weight="bold">56 unique</text>
+<text x="36" y="253">1-bit toggle</text>
+<rect x="190.000" y="234" width="0.000" height="23" fill="#b0beca"/>
+<rect x="190.000" y="234" width="39.786" height="23" fill="#f8bf56"/>
+<rect x="229.786" y="234" width="420.214" height="23" fill="#65e0c3"/>
+<text x="674" y="253" font-weight="bold">14,850 unique</text>
+<text x="36" y="328">2-bit Gray</text>
+<rect x="190.000" y="309" width="0.000" height="23" fill="#b0beca"/>
+<rect x="190.000" y="309" width="0.000" height="23" fill="#f8bf56"/>
+<rect x="190.000" y="309" width="460.000" height="23" fill="#65e0c3"/>
+<text x="674" y="328" font-weight="bold">16,256 unique</text>
+<circle cx="44" cy="390" r="8" fill="#b0beca"/>
+<text x="61" y="396">Invisible</text>
+<circle cx="239" cy="390" r="8" fill="#f8bf56"/>
+<text x="256" y="396">Ambiguous</text>
+<circle cx="434" cy="390" r="8" fill="#65e0c3"/>
+<text x="451" y="396">Unique</text>
+</g></svg>

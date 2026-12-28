@@ -8,6 +8,12 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can a recorder hide a lost clock?
+
+[Try the offline demo](sample-gap.html) · [See the proof and reproduce the sweep](docs/SAMPLE_GAP.md)
+
+Drop one sample and repeat another during a stalled read. Even the accepted transfers can look perfect. In a synthetic 128-clock trace, a one-bit toggle flagged every edit but left 1,406 pairs ambiguous. A two-bit Gray marker located both positions for all 16,256 pairs. Run `make sample-gap-check` to compare the C++ probe against the independent ledger and replay the edits.
+
 ## When is one ready bit as useful as the entire history?
 
 [Switch between two launch decisions](sample38.html). At a joint deadline of 149, observing edge 38 cuts worst peer turnaround from 54 to 52 clocks. [See why no other single sample helps](docs/SAMPLE38.md) or run `make sample38-check`.

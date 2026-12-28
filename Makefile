@@ -93,7 +93,7 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/jitter-search build/long-trace build/phase-admission build/recovery-grid build/buffered-read build/read-state build/spill-source build/origins build/cell-trace build/sink-trigger build/hinted build/coupled build/split-k build/receiver build/capture build/trace-reader build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/sink-probe build/jitter-search build/long-trace build/phase-admission build/recovery-grid build/buffered-read build/read-state build/spill-source build/origins build/cell-trace build/sink-trigger build/hinted build/coupled build/split-k build/receiver build/capture build/trace-reader build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/residue-test
 	./build/flight-range
 	./build/lend-test
@@ -239,7 +239,8 @@ build/receiver: src/receiver.cpp src/tagged_fetch.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-build/long-trace build/coupled build/buffered-read build/hinted build/cell-trace build/origins: src/coupled.hpp src/trace_port.hpp src/two_clients.hpp src/split_k.cpp src/tagged_fetch.hpp src/posted.hpp src/spill_port.hpp src/panel_queue.hpp src/model.hpp src/residue22.hpp
+build/sink-probe: override CXXFLAGS += -DARRAYSCOPE_SINK_PROBE
+build/sink-probe build/long-trace build/coupled build/buffered-read build/hinted build/cell-trace build/origins: src/coupled.hpp src/trace_port.hpp src/two_clients.hpp src/split_k.cpp src/tagged_fetch.hpp src/posted.hpp src/spill_port.hpp src/panel_queue.hpp src/model.hpp src/residue22.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $(if $(filter build/long-trace,$@),-DARRAYSCOPE_LONG_TRACE_MASK) $(if $(filter build/buffered-read,$@),-DARRAYSCOPE_BUFFERED_READ) $(if $(filter build/hinted,$@),-DARRAYSCOPE_RETRY_HINTS) $(if $(filter build/cell-trace build/origins,$@),-DARRAYSCOPE_CELL_TRACE) $(if $(filter build/origins,$@),-DARRAYSCOPE_ORIGINS) -DARRAYSCOPE_RESIDUE22 -DARRAYSCOPE_COUPLED src/split_k.cpp -o $@
 
@@ -547,6 +548,12 @@ build/phase-admission: tests/phase_admission.cpp src/phase_admission.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -Isrc $< -o $@
 
+.PHONY: sample-gap-check
+sample-gap-check: build/sink-probe build/coupled build/split-k
+	$(PYTHON) -B -m unittest discover -s tests -p test_sample_gap.py
+	$(PYTHON) -B examples/sample_gap.py
+	node tests/sample_gap.cjs
+
 .PHONY: sample38-check
 sample38-check: build/jitter-search build/phase-admission build/coupled build/long-trace build/split-k
 	$(PYTHON) -B -m unittest discover -s tests -p test_sample38.py
@@ -837,7 +844,7 @@ spill-arrivals-check: build/coupled build/split-k
 	$(PYTHON) -B examples/spill_arrivals.py
 	node tests/spill_arrivals.cjs
 
-check: test sample38-check unknown-slip-check phase-slip-check phase-admission-check split-stall-check output-buffer-check sink-stall-check latency-jitter-check dual-deadline-check shared-deadline-check service-search-check recovery-grid-check reset-depth-check ring-size-check buffered-read-check read-state-check reload-wait-check spare-check spill-source-check generation-check cell-check hint-check visibility-check reset-origin-check sink-trigger-check sink-probes-check peer-audit-check peer-order-check peer-window-check two-clients-check port-phase-check keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+check: test sample-gap-check sample38-check unknown-slip-check phase-slip-check phase-admission-check split-stall-check output-buffer-check sink-stall-check latency-jitter-check dual-deadline-check shared-deadline-check service-search-check recovery-grid-check reset-depth-check ring-size-check buffered-read-check read-state-check reload-wait-check spare-check spill-source-check generation-check cell-check hint-check visibility-check reset-origin-check sink-trigger-check sink-probes-check peer-audit-check peer-order-check peer-window-check two-clients-check port-phase-check keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py
@@ -854,4 +861,4 @@ check: test sample38-check unknown-slip-check phase-slip-check phase-admission-c
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

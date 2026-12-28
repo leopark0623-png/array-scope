@@ -700,6 +700,12 @@ Keep the external HDL comparison first. If unavailable, separate already-delayed
 
 Prioritize external simulation. If unavailable, move from admission search to trace diagnosis. Preserve the first mismatched transfer and its preceding ready and valid history when comparing a captured stream with the C++ model. Test missing, duplicated and shifted samples against synthetic fixtures before using HDL traces.
 
+## Verified milestone — distinguish a recording error from a held word
+
+The [sink probe](SAMPLE_GAP.md) records ready independently of acceptance. On 128 synthetic clocks the two-bit source marker resolves all 16,256 drop/repeat pairs, including 1,628 invisible without a marker. Keep the stale refill as a negative control. Run `make sample-gap-check` and `make peer-audit-check`. The [offline demo](../sample-gap.html) shows how two directions can fit one toggle trace.
+
+Preserve the external HDL comparison as the priority. While awaiting a simulator, test how a marker restart or a second error can mimic a valid single pair and identify which conclusions require a trusted capture boundary.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

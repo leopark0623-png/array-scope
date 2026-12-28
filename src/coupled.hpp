@@ -11,6 +11,10 @@ class Coupled {
     std::vector<std::array<std::int64_t,3>> storage;
     std::vector<std::array<std::int64_t,5>> sinks;
     std::vector<std::array<int,4>> peers;
+#ifdef ARRAYSCOPE_SINK_PROBE
+    int gray=0;
+    std::vector<std::array<std::int64_t,4>> probe;
+#endif
     std::vector<std::array<int,5>> service;
     const bool elastic,report_waits,keep_head,keep_slots;
     const int delay,retry,bits;
@@ -44,6 +48,14 @@ class Coupled {
 #endif
         if (record_storage) storage.push_back(reader.peer_storage());
         if (record_sink) sinks.push_back(reader.peer_sink());
+#ifdef ARRAYSCOPE_SINK_PROBE
+        // Clock the source marker even on idle, held and reader-reset edges.
+        if (record_sink) {
+            const auto& h=reader.peer_sink();
+            probe.push_back({h[0]>=0,reader.peer_ready_sample(),h[1],gray});
+            gray=((gray & 1)<<1) | (1-(gray>>1));
+        }
+#endif
         if (record_peer) peers.push_back(reader.peer_sample());
         if (record_service) service.push_back(reader.service());
         if (bits) {
@@ -147,6 +159,18 @@ public:
             }
             std::cout << ']';
         }
+#ifdef ARRAYSCOPE_SINK_PROBE
+        if (record_sink) {
+            std::cout << ",\"sink_probe\":[";
+            bool sep=false;
+            for (const auto& r:probe) {
+                if (sep) std::cout << ',';
+                sep=true;
+                std::cout << '[' << r[0] << ',' << r[1] << ',' << r[2] << ',' << r[3] << ']';
+            }
+            std::cout << ']';
+        }
+#endif
         if (record_peer) {
             std::cout << ",\"peer\":[";
             bool sep=false;
