@@ -8,6 +8,14 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## What if the first byte is already wrong?
+
+[Replay a split write](tile-origin.html#storeReference) · [Reproduce the fault sweep](docs/STORE_REFERENCE.md)
+
+On a three-byte port, a wrong byte stays stable through two waits. The arithmetic monitor catches it on acceptance at clock 35. Moving reset from 35 to 36 leaves the same final matrix but changes which bytes were accepted. Keeping up to three expected bytes cuts reference dot products from 308 to 154 on the clean synthetic run. Both modes take 846 accelerator clocks.
+
+![Accepted write and reference work](examples/store_reference.svg)
+
 ## Can a bad write leave the right answer?
 
 [Change one clock of a held write](tile-origin.html#storeWatch) · [Run the live C++ checks](docs/STORE_WATCH.md)

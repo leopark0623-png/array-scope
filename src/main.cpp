@@ -164,6 +164,7 @@ Config options(int argc, char** argv) {
         else if (key == "--stage") c.stage = number(s,0,4096,key);
         else if (key == "--audit-output") c.audit_output = number(s,0,1,key);
         else if (key == "--tap") c.tap = number(s,0,1,key);
+        else if (key == "--check-store") c.check_store = number(s,0,2,key);
         else if (key == "--watch-store") c.watch_store = number(s,0,2,key);
         else if (key == "--inspect") c.inspect = number(s,0,1,key);
         else if (key == "--trace") c.trace = number(s,0,1,key);
@@ -282,6 +283,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--switch-cost requires layout controls");
     if (c.capacity>=0 && !c.retain)
         throw std::invalid_argument("capacity requires --retain 1");
+    if (c.check_store && !c.resume)
+        throw std::invalid_argument("--check-store needs --resume 1");
     if (c.watch_store && !c.resume)
         throw std::invalid_argument("--watch-store needs --resume 1");
     if (c.audit_output && !(c.replace && c.trace))

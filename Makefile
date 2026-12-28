@@ -3,25 +3,25 @@ CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 PYTHON ?= python3
 .PHONY: all test demo check clean viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 all: build/arrayscope build/late build/probe build/replay
-build/phase-filter: tests/phase_filter.cpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/phase-filter: tests/phase_filter.cpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-build/watch: tests/watch.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/watch: tests/watch.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-build/live: tests/live.cpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/live: tests/live.cpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-build/epoch: tests/epoch.cpp src/phase_epoch.hpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/epoch: tests/epoch.cpp src/phase_epoch.hpp tests/phase_fixture.hpp src/live_phase.hpp src/phase_filter.hpp src/issue_window.hpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-build/history: tests/history.cpp src/history_gate.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/history: tests/history.cpp src/history_gate.hpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-build/pause: tests/pause.cpp src/issue_window.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/pause: tests/pause.cpp src/issue_window.hpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-build/preview: tests/preview.cpp src/deployment.hpp src/issue_window.hpp src/policy_port.hpp src/policy_rom.hpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/preview: tests/preview.cpp src/deployment.hpp src/issue_window.hpp src/policy_port.hpp src/policy_rom.hpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 build/late: src/late.cpp src/model.hpp
@@ -33,13 +33,13 @@ build/replay: src/replay.cpp src/model.hpp
 build/probe: src/probe.cpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/probe.cpp -o $@
-build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/main.cpp -o $@
 build/probe22: src/probe.cpp src/model.hpp src/residue22.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_RESIDUE22 src/probe.cpp -o $@
-build/arrayscope22: src/main.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp src/residue22.hpp
+build/arrayscope22: src/main.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp src/residue22.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_RESIDUE22 src/main.cpp -o $@
 build/residue-test: tests/residue.cpp src/model.hpp src/residue22.hpp
@@ -51,16 +51,16 @@ build/sink-test: tests/sink.cpp src/sink.hpp src/model.hpp
 build/envelope: src/envelope.cpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/envelope.cpp -o $@
-build/holes: tests/holes.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/holes: tests/holes.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/holes.cpp -o $@
-build/blind: tests/blind.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/blind: tests/blind.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/blind.cpp -o $@
-build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/enumerate: tests/enumerate.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/enumerate.cpp -o $@
-build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/waits: tests/waits.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/waits.cpp -o $@
 build/wire-test: tests/wire.cpp src/wire.hpp
@@ -558,7 +558,7 @@ build/local-write: tests/local_write.cpp tests/byte_signature.hpp build/deferred
 build/tile-origin: tests/tile_origin.cpp tests/byte_signature.hpp build/deferred_mesh.hpp
 	$(CXX) $(CXXFLAGS) -Ibuild $< -o $@
 
-build/store-watch: tests/store_watch.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+build/store-watch: tests/store_watch.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -Isrc $< -o $@
 
@@ -567,6 +567,8 @@ port-capture-check: build/arrayscope build/store-watch
 	$(PYTHON) -B -m unittest discover -s tests -p test_port_capture.py
 	$(PYTHON) -B examples/port_capture.py
 	$(PYTHON) -B examples/store_watch.py
+	$(PYTHON) -B -m unittest discover -s tests -p test_store_reference.py
+	$(PYTHON) -B examples/store_reference.py
 	node tests/port_capture.cjs
 
 .PHONY: tile-origin-check

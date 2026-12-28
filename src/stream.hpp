@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include "sink.hpp"
+#include "store_reference.hpp"
 #include "flight_range.hpp"
 #include "wire.hpp"
 #include "return_monitor.hpp"
@@ -207,6 +208,7 @@ class Stream {
     Problem p;
     OutputSink sink;
     StoreWatch store_watch;
+    StoreReference store_reference;
     int discarded = 0, generation = 0;
     Matrix previous;
     struct Usage { int cache, visible, reserved, live; };
@@ -1416,6 +1418,8 @@ class Stream {
             if (fire) {
                 sink.accept(port.generation,port.tile,port.offset,port.bytes,
                             cfg.audit_output ? &stores : nullptr,s.cycles);
+                if (cfg.check_store)
+                    store_reference.accept(p,cfg,s.cycles,port.generation,port.tile,port.offset,port.bytes);
                 if (generation==1 && cfg.reset_after) {
                     if (sink.buffered()>cfg.reset_after)
                         throw std::invalid_argument("reset byte count splits a beat");
@@ -1487,6 +1491,7 @@ class Stream {
 
     Matrix attempt() {
         sink.begin(generation,p.m,p.n,tiles);
+        if (cfg.check_store) store_reference.begin();
         // The new layout takes effect at entry. Setup blocks transfers, but
         // masks keep advancing and a reset can still abort this generation.
         if (generation && split(generation)!=split(generation-1)) {
@@ -2099,6 +2104,10 @@ public:
                 o << "]]";
             }
             o << ']';
+        }
+        if (cfg.check_store) {
+            o << R"(,"store_reference":)";
+            store_reference.report(o,cfg.check_store);
         }
         if (cfg.watch_store) {
             o << R"(,"store_watch":)";

@@ -44,6 +44,17 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 #swStrip mark{background:#ffda84;font-weight:bold}
 #swVerdict{font-weight:650;color:#076458}
 #swVerdict.collision{color:#a3370a}
+#storeReference button[aria-pressed=true]{background:#135a51;color:white}
+#srTable{width:100%;border-collapse:collapse;text-align:left;font:14px/1.5 monospace;white-space:nowrap}
+#srTable td,#srTable th{padding:5px 9px;border-bottom:1px solid #dce8e5}
+#srTable .take{background:#e3f6ef}
+#srTable .cancel{background:#eee9fc}
+#srTable mark{background:#ffdabd;color:#822900;font-weight:700}
+#srReport{margin:16px 0;padding:12px 16px;background:#eff5f4;border-left:4px solid #157967}
+#srChart{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 14px;font-variant-numeric:tabular-nums}
+#srChart span{height:12px;background:#50618c;border-radius:2px}
+#srChart span:last-of-type{background:#087c6b}
+#srWidth{accent-color:#087c6b;width:min(400px,100%)}
 </style>
 <main>
 <small>ARRAYSCOPE &nbsp; / &nbsp; MULTI-TILE DEBUGGING</small>
@@ -124,7 +135,27 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 <p>Toggle bit positions at clock 19. Each row holds one byte, low bit first. The small monitor compares the XOR of the changed positions and their count modulo two.</p>
 <div id="swBits"></div>
 <p>All 43,744 changes of one to three bits are visible. Of the 635,376 four-bit changes, 10,416 leave the same signature. Counts apply to this eight-byte offer. Both monitors assume a correct initial value when used to detect data corruption.</p>
-<a href="docs/STORE_WATCH.md">Run the live checker and reproduce the exhaustive comparison</a> · <a href="#port" id="swSource">Inspect the original transfer</a>
+<a href="docs/STORE_WATCH.md">Run the live checker and reproduce the exhaustive comparison</a> · <a href="#port" id="swSource">Inspect the original transfer</a> · <a href="#storeReference">Check a stable value</a>
+</section>
+<section id="storeReference">
+<small>04 &nbsp; / &nbsp; ACCEPTED DATA</small>
+<h2>What if the write starts wrong and stays wrong?</h2>
+<p>Follow tile 0 on a three-byte port. The second offer spans two words. Its middle byte should be A4, the low byte of C[0,1]. Orange marks a changed byte. Green rows show accepted writes.</p>
+<div class="row" id="srCases"></div>
+<div id="srReport" aria-live="polite"></div>
+<div style="overflow:auto"><table id="srTable">
+<thead><tr><th>Clock</th><th>Phase</th><th>Offset</th><th>Bytes →</th><th>Action</th></tr></thead>
+<tbody id="srRows"></tbody></table></div>
+<p>Compare the two resets. A reset cancels the offer on that clock. The new job repeats the same inputs. A correct final matrix can hide an earlier bad transfer.</p>
+<h3>How much reference work can three bytes save?</h3>
+<p>Separate clean runs with 154 output words. Recompute starts a fresh dot product for each word fragment in a transfer. Carry retains any unused high bytes until the next transfer.</p>
+<div class="row"><label for="srWidth">Port width</label><input id="srWidth" type="range" min="1" max="16" value="3"><strong id="srValue"></strong></div>
+<p>Reference dot products · common scale from 0 to 616</p>
+<div id="srChart"><b>Recompute</b><span id="srFull"></span><strong id="srCount"></strong>
+<b>Carry</b><span id="srCarry"></span><strong id="srKept"></strong></div>
+<p id="srCost" aria-live="polite"></p>
+<p>These are recorded C++ runs on synthetic inputs. Both checks are passive. The work counts exclude control logic, and the clocks describe the simulated accelerator.</p>
+<a href="docs/STORE_REFERENCE.md">Reproduce the faults and width sweep</a>
 </section>
 </main>
 <script src="examples/tile_origin.js"></script>
@@ -337,6 +368,46 @@ el('Miss').onclick=()=>preset([0,1,2,3]);
 el('Clear').onclick=()=>preset([]);
 el('Source').onclick=()=>document.getElementById('pcWrite').onclick();
 el('One').onclick();
+}
+</script>
+<script src="examples/store_reference.js"></script>
+<script>
+{
+  const el = key => document.getElementById('sr'+key);
+  const hex = x => x.toString(16).padStart(2,'0').toUpperCase();
+  const alarm = f => f ? 'clock '+f.clock+' ('+hex(f.expected)+' → '+hex(f.actual)+')' : 'no mismatch';
+  const buttons = storeStudy.samples.map(sample => {
+    const button = document.createElement('button');
+    button.textContent = sample.label;
+    button.onclick = () => {
+      for (const b of buttons) b.setAttribute('aria-pressed',String(b===button));
+      el('Report').textContent = 'Held data · '+alarm(sample.stable)+' | Accepted data · '+alarm(sample.error)
+        +' | Final job · '+alarm(sample.final)+' | C[0,1] = '+sample.result
+        +' | Discarded partial word · '+sample.discarded+' B';
+      el('Rows').innerHTML = sample.rows.map(([clock,phase,offset,data,ready]) => {
+        const reset = phase==='reset';
+        const style = reset ? 'cancel' : phase==='store' && ready ? 'take' : '';
+        const bytes = (data.toUpperCase().match(/../g)||[]).map((byte,i) =>
+          phase==='store' && offset+i===4 && byte!=='A4' ? '<mark>'+byte+'</mark>' : byte);
+        const cells = [clock,phase,reset?'—':offset,bytes.join(' ')||'—',reset?'Cancel':ready?'Accept':'Wait'];
+        return '<tr class="'+style+'"><td>'+cells.join('</td><td>')+'</td></tr>';
+      }).join('');
+    };
+    el('Cases').appendChild(button);
+    return button;
+  });
+  function compare(width) {
+    const [w,clocks,full,carry,peak] = storeStudy.costs[width-1];
+    el('Value').textContent = w+' B';
+    el('Count').textContent = String(full);
+    el('Kept').textContent = String(carry);
+    el('Full').setAttribute('style','width:'+100*full/616+'%');
+    el('Carry').setAttribute('style','width:'+100*carry/616+'%');
+    el('Cost').textContent = (full-carry)+' fewer dot products · '+peak+' B peak suffix · '+clocks+' model clocks in either mode';
+  }
+  el('Width').oninput = event => compare(Number(event.target.value));
+  compare(3);
+  buttons[1].onclick();
 }
 </script>
 </html>

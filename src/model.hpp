@@ -48,6 +48,7 @@ struct Config {
     std::vector<int> path;
     bool scripted = false;
     std::vector<int> read_waits, write_waits;
+    int check_store = 0;  // off, recompute, keep suffix
     int watch_store = 0;  // off, exact, indexed parity
 };
 struct Problem {

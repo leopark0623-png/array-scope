@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="492" viewBox="0 0 1024 492" role="img" aria-labelledby="title desc">
+<title id="title">Checking a split INT32 write with a three-byte port</title>
+<desc id="desc">A stable wrong byte A5 replaces A4 at offset four. It waits on clocks 33 and 34 and transfers at 35. Retaining up to three expected bytes halves reference dot products with the same modeled latency.</desc>
+<rect width="1024" height="492" fill="#f0f5f3" rx="18"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#143543">
+<g font-weight="bold">
+<text x="40" y="43" fill="#076557" font-size="15" letter-spacing="2">ARRAYSCOPE   /   SYNTHETIC C++ REPLAY</text>
+<text x="38" y="91" font-size="34">A stable write can still be wrong</text>
+</g>
+<rect x="36" y="122" width="446" height="312" fill="white" rx="14"/>
+<rect x="500" y="122" width="488" height="312" fill="white" rx="14"/>
+<g font-size="20" font-weight="bold">
+<text x="58" y="161">Tile 0 · bytes 3 to 5</text>
+<text x="523" y="161">Reference dot products</text>
+</g>
+<g font-size="16">
+<text x="58" y="192">Expected</text><text x="345" y="192">Action</text>
+<text x="58" y="235">Clock 33</text><text x="58" y="277">Clock 34</text><text x="58" y="319">Clock 35</text>
+<text x="345" y="235">Wait</text><text x="345" y="277">Wait</text><text x="345" y="319" font-weight="bold" fill="#06735e">Accept</text>
+<text x="58" y="372">Held value unchanged for two waits.</text>
+<text x="58" y="400">First mismatch at clock 35 in C[0,1].</text>
+</g>
+<rect x="223" y="210" width="40" height="120" rx="8" fill="#ffeadb"/>
+<g font-family="DejaVu Sans Mono, monospace" font-size="20" font-weight="bold">
+<text x="182" y="192">FF<tspan x="231">A4</tspan><tspan x="280">F8</tspan></text>
+<text x="182" y="235">FF<tspan x="231" fill="#9f3a00">A5</tspan><tspan x="280">F8</tspan></text>
+<text x="182" y="277">FF<tspan x="231" fill="#9f3a00">A5</tspan><tspan x="280">F8</tspan></text>
+<text x="182" y="319">FF<tspan x="231" fill="#9f3a00">A5</tspan><tspan x="280">F8</tspan></text>
+</g>
+<g font-size="17">
+<text x="523" y="202">Recompute across transfers</text>
+<rect x="523" y="215" width="368" height="27" rx="4" fill="#50618c"/>
+<text x="904" y="235" font-weight="bold">308</text>
+<text x="523" y="283">Carry up to three expected bytes</text>
+<rect x="523" y="296" width="184" height="27" rx="4" fill="#087c6b"/>
+<text x="720" y="316" font-weight="bold">154</text>
+<text x="523" y="372">Both modes check 616 bytes in the same</text>
+<text x="523" y="400">846 model clocks on a clean run.</text>
+</g>
+<text x="40" y="469" font-size="15" fill="#355665">14 × 4 by 4 × 11  ·  INT8 inputs  ·  3 B port  ·  8 B stage  ·  read 101  ·  write 001  ·  No hardware measurements</text>
+</g></svg>

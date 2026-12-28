@@ -742,7 +742,9 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [StoreWatch](STORE_WATCH.md) checks denied writes through acceptance or reset without enabling the clock log. Keep the [four-bit escape](../tile-origin.html#storeWatch) and the 134,144-clock run in `make port-capture-check`. The exact and indexed variants agree on all 106,104 one- through three-bit trials in the three replay windows.
 
-If simulation tools remain unavailable, address stable incorrect data. Check accepted output bytes against independently calculated matrix coordinates as the transfer crosses INT32 boundaries. Distinguish a stable wrong first offer from a transient protocol fault. Keep bounded failure context across cancelled partial words and quantify the storage and computation required by the reference.
+[Accepted-byte checking](STORE_REFERENCE.md) now covers stable errors across split INT32 writes. Both arithmetic modes located the flipped low bit at every one of 616 stream positions. The [reset replay](../tile-origin.html#storeReference) distinguishes a cancelled offer from a bad acceptance followed by a clean retry. Preserve these cases in `make port-capture-check`.
+
+If external simulation remains unavailable, follow the data from acceptance to visibility. Inject a sink-side coordinate permutation after a clean transfer, compare the published snapshot against independently calculated matrix entries, and bound the retained evidence across replacement jobs. Distinguish wrong data at acceptance from later sink corruption.
 
 ## Next experiment — hardware comparison and capture quality
 

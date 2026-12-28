@@ -66,3 +66,39 @@ for(const [i,btn] of sw('Bits').children.entries()){
 assert.equal(sw('Bits').children.length,64);
 sw('Source').onclick();
 assert.match(n('Detail').textContent,/19 · Store · Held 04F7FFFFA4F8FFFF/);
+
+const sr = id => nodes['sr'+id];
+assert.equal(sr('Cases').children.length,5);
+assert.match(sr('Report').textContent,/Accepted data · clock 35/);
+for (const [i,b] of sr('Cases').children.entries()) {
+  b.onclick();
+  assert.equal(b['aria-pressed'],'true');
+  assert.equal(sr('Cases').children.filter(k=>k['aria-pressed']==='true').length,1);
+  const rows = sr('Rows').innerHTML;
+  assert.equal(rows.split('<tr ').length-1,8);
+  assert.equal(rows.split('<mark>A5</mark>').length-1,[0,3,1,2,3][i]);
+  if (i>=3) assert.ok(rows.includes('<tr class="cancel"><td>'+(32+i)+'</td>'));
+  const msg = sr('Report').textContent;
+  assert.ok(msg.includes('Held data · '+(i===2?'clock 34':'no mismatch')));
+  assert.ok(msg.includes('Accepted data · '+(i===1||i===4?'clock 35 (A4 → A5)':'no mismatch')));
+  assert.ok(msg.includes('Final job · '+(i===1?'clock 35':'no mismatch')));
+  assert.ok(msg.includes('C[0,1] = '+(i===1?-1883:-1884)));
+  assert.ok(msg.endsWith([0,0,0,3,2][i]+' B'));
+}
+for (let w=1;w<=16;w++) {
+  sr('Width').oninput({target:{value:String(w)}});
+  // Each non-word-aligned internal cut forces one extra reference dot.
+  let count=154, peak=0;
+  for(const height of [4,4,4,2]) for(const width of [4,4,3])
+    for(let x=w;x<4*width*height;x+=w) if(x%4) {
+      count++;
+      peak=Math.max(peak,4-x%4);
+    }
+  assert.equal(sr('Value').textContent,w+' B');
+  assert.equal(sr('Count').textContent,String(count));
+  assert.equal(sr('Kept').textContent,'154');
+  assert.equal(sr('Full').style,'width:'+100*count/616+'%');
+  assert.equal(sr('Carry').style,'width:25%');
+  assert.ok(sr('Cost').textContent.includes(peak+' B peak suffix'));
+  if(w===3) assert.match(sr('Cost').textContent,/846 model clocks/);
+}
