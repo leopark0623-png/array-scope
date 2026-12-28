@@ -8,6 +8,14 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can the right answer arrive on the wrong clock?
+
+[Explore the timing fault](advance.html) · [Reproduce the experiment and proof](docs/ADVANCE.md)
+
+A one-clock delay leaves all 16 final sums correct. On a 4 × 4 self-test, changing one input byte lets the XOR of three accumulator low bits uniquely identify 1,001 of 1,001 advance schedules, up from 210. This assumes a shared enable and a known input pattern. Run `make advance-check` to replay the synthetic C++ captures.
+
+![Expected and delayed timing traces for two input patterns](examples/advance.svg)
+
 ## When does a two-bit marker fail?
 
 [Replay a three-row loss](sample-gap.html#burst) · [Inspect the counterexample and lower bound](docs/BURST_CAPTURE.md)

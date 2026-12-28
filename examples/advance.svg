@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="466" viewBox="0 0 920 466" role="img" aria-labelledby="title">
+<title id="title">The same one-clock delay before and after changing one byte of A</title>
+<rect width="920" height="466" rx="18" fill="#102f3a"/>
+<g fill="#f5faf8" font-family="sans-serif" font-size="17">
+<text x="35" y="43" font-size="15" fill="#8ce5cf" letter-spacing="2">ARRAYSCOPE  /  4 × 4 MESH</text>
+<text x="35" y="85" font-size="32" font-weight="bold">Right answer, wrong clock</text>
+<text x="35" y="119">The fourth advance moves from clock 4 to 5. All 16 final sums still match.</text>
+<rect x="428" y="144" width="41" height="267" rx="5" fill="#385463"/>
+<text x="35" y="168" fill="#a9cbd3">Clock</text>
+<text x="276" y="168" fill="#ceebea" text-anchor="middle">R</text>
+<text x="319" y="168" fill="#ceebea" text-anchor="middle">1</text>
+<text x="362" y="168" fill="#ceebea" text-anchor="middle">2</text>
+<text x="405" y="168" fill="#ceebea" text-anchor="middle">3</text>
+<text x="448" y="168" fill="#ceebea" text-anchor="middle">4</text>
+<text x="491" y="168" fill="#ceebea" text-anchor="middle">5</text>
+<text x="534" y="168" fill="#ceebea" text-anchor="middle">6</text>
+<text x="577" y="168" fill="#ceebea" text-anchor="middle">7</text>
+<text x="620" y="168" fill="#ceebea" text-anchor="middle">8</text>
+<text x="663" y="168" fill="#ceebea" text-anchor="middle">9</text>
+<text x="706" y="168" fill="#ceebea" text-anchor="middle">10</text>
+<text x="749" y="168" fill="#ceebea" text-anchor="middle">11</text>
+<text x="792" y="168" fill="#ceebea" text-anchor="middle">12</text>
+<text x="835" y="168" fill="#ceebea" text-anchor="middle">13</text>
+<text x="878" y="168" fill="#ceebea" text-anchor="middle">14</text>
+<text x="35" y="204" font-size="19" font-weight="bold">All odd</text>
+<text x="277" y="204" fill="#a9cbd3">210 of 1,001 schedules uniquely identified</text>
+<text x="35" y="239" fill="#83ead0">Expected</text>
+<path stroke="#83ead0" stroke-width="3" fill="none" d="M256 242h43V223h43V242h43V223h43V223h43V223h43V242h43V223h43V223h43V242h43V223h43V242h43V242h43V242h43V242h43"/>
+<text x="35" y="275" fill="#ffc579">Delayed</text>
+<path stroke="#ffc579" stroke-width="3" fill="none" d="M256 278h43V259h43V278h43V259h43V259h43V259h43V278h43V259h43V259h43V278h43V259h43V278h43V278h43V278h43V278h43"/>
+<text x="35" y="322" font-size="19" font-weight="bold">One even byte</text>
+<text x="277" y="322" fill="#a9cbd3">1,001 of 1,001 schedules uniquely identified</text>
+<text x="35" y="357" fill="#83ead0">Expected</text>
+<path stroke="#83ead0" stroke-width="3" fill="none" d="M256 360h43V341h43V360h43V341h43V360h43V360h43V341h43V360h43V341h43V360h43V341h43V360h43V360h43V360h43V360h43"/>
+<text x="35" y="393" fill="#ffc579">Delayed</text>
+<path stroke="#ffc579" stroke-width="3" fill="none" d="M256 396h43V377h43V396h43V377h43V377h43V396h43V377h43V396h43V377h43V396h43V377h43V396h43V396h43V396h43V396h43"/>
+<text x="35" y="443" fill="#c0d7dc" font-size="15">Synthetic C++ traces · XOR of three accumulator low bits · R marks reset</text>
+</g></svg>

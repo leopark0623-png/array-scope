@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · The missing advance</title>
+<style>
+*{box-sizing:border-box}body{background:#edf1f1;color:#183641;font:16px/1.5 system-ui,sans-serif;margin:0}
+main{width:min(100%,1024px);padding:34px 4%;margin:auto}h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.045em;line-height:1.05;margin:.4em 0}
+h2{font-size:20px;margin:0 0 12px}p{max-width:75ch;margin:.65em 0}a{color:#006555}
+small{font-weight:bold;letter-spacing:.12em;color:#087663}section{margin:18px 0;padding:20px;background:white;border:1px solid #d6dfe2;border-radius:16px}
+.controls,.stats{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+fieldset{padding:0;margin:0;border:0}legend{font-weight:650;margin-bottom:6px}
+label{display:inline-block;padding:6px 8px;border-radius:8px;background:#f0f4f4;margin:3px 0;cursor:pointer}
+input{accent-color:#067364}button{font:inherit;font-weight:600;background:#153944;border:0;color:#fff;padding:9px 15px;border-radius:9px;cursor:pointer}
+.stats{margin:18px 0 8px;padding:14px;background:#102f3a;color:#d6e4e9;border-radius:10px;font-size:14px}
+strong{display:block;font-size:22px;color:#89e7d2}strong.miss{color:#ffd290}
+.scroll{overflow:auto}svg{display:block;width:100%;min-width:665px}#edge{width:min(100%,480px);display:block}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+td,th{padding:8px;border-bottom:1px solid #e0e5e5}th:first-child{text-align:left}.changed{background:#fff0d6}
+#meter{height:9px;background:#e6eaea;border-radius:6px;overflow:hidden}#fill{height:100%;background:#087b6c}
+#edgeLabel{display:block;width:100%;background:white;padding:0;font-weight:600}
+@media(max-width:570px){main{padding:22px 3%}section{padding:12px}td,th{padding:5px}}
+</style>
+<main>
+<small>ARRAYSCOPE &nbsp; / &nbsp; MESH TIMING</small>
+<h1>Right answer, wrong clock</h1>
+<p>A 4 × 4 mesh finishes ten advances in fourteen clocks. The C++ driver moves the fourth advance to the next clock. All 16 final sums still match. Can one recorded bit reveal the delay?</p>
+<section>
+<div class="controls">
+<fieldset><legend>First row of A · last byte</legend>
+<label><input type="radio" name="stimulus" id="odd"> −3</label>
+<label><input type="radio" name="stimulus" id="even" checked> −128</label></fieldset>
+<fieldset><legend>XOR the low bits of these sums</legend>
+<label><input id="a" type="checkbox" checked> (0,0)</label>
+<label><input id="b" type="checkbox" checked> (0,3)</label>
+<label><input id="c" type="checkbox" checked> (3,3)</label></fieldset>
+<button id="restore">Use all three</button>
+</div>
+<div class="stats" aria-live="polite">
+<div>First bit mismatch<strong id="first"></strong></div>
+<div>Distinct traces<strong id="distinct"></strong></div>
+<div>Uniquely identified schedules<strong id="single"></strong></div>
+</div>
+<div id="meter"><div id="fill"></div></div>
+<p id="detail"></p>
+</section>
+<section>
+<h2>Follow the fourth advance</h2>
+<div class="scroll" tabindex="0"><svg id="wave" viewBox="0 0 800 232" role="img" aria-label="Expected and delayed advances and recorded bits. Shading marks the selected clock."></svg></div>
+<label id="edgeLabel">Clock <output id="number"></output><input id="edge" type="range" min="0" max="14" value="4"></label>
+<div class="scroll"><table><thead><tr><th>Accumulator</th><th>Expected</th><th>Delayed</th><th>Selected</th></tr></thead><tbody id="values"></tbody></table></div>
+<p id="status"></p>
+</section>
+<section>
+<h2>Why does one byte matter?</h2>
+<p>At clock 4, the top-left cell finishes a dot product while the top-right starts one. Two odd products flip both low bits. Their XOR stays constant. Setting the last byte in the first row to −128 makes one product even, leaving exactly one flip.</p>
+<p>Try −3, then switch back to −128 and remove the bottom-right tap. The example delay is still visible, but other schedules become ambiguous. The counts cover every placement of four holds. The unchanged final result compares two schedules for the same input.</p>
+<p>Synthetic C++ samples · Global holds · Known reset · No hardware measurements</p>
+<a href="docs/ADVANCE.md">Reproduce the study</a> · <a href="divergence.html">Inspect full registers</a>
+</section>
+</main>
+<script src="examples/advance.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const {runs,control,shift}=advanceData;
+const delayed=control.slice(0,shift)+'01'+control.slice(shift+2);
+const cells=['(0,0)','(0,3)','(3,3)'];
+const cache=new Map();
+function signature(rows,mask){
+  return rows.map(row=>row.reduce((bit,v,i)=>bit^((mask>>i)&v&1),0)).join('');
+}
+function stats(run,mask){
+  // A global hold leaves the same register values. Recover the state
+  // after each advance from the known-good C++ recording.
+  const steps=[run.sums[0][0],...run.sums[0].slice(1).filter((_,i)=>control[i]==='1')];
+  const bits=signature(steps,mask);
+  const counts=new Map();
+  function visit(s,h,trace){
+    if(s===10 && h===4){counts.set(trace,(counts.get(trace)||0)+1);return;}
+    if(s<10)visit(s+1,h,trace+bits[s+1]);
+    if(h<4)visit(s,h+1,trace+bits[s]);
+  }
+  visit(0,0,bits[0]);
+  const reference=signature(run.sums[0],mask),fault=signature(run.sums[1],mask);
+  return {reference,fault,distinct:counts.size,unique:[...counts.values()].filter(n=>n===1).length,
+          compatible:counts.get(fault),first:[...reference].findIndex((x,i)=>fault[i]!==x)};
+}
+function plot(t,s){
+  let out='<rect x="'+(151+42*t)+'" width="42" height="228" rx="5" fill="#ffefce"/>';
+  for(let i=0;i<15;i++){
+    const x=151+i*42;
+    out+='<path d="M'+x+' 28v193" stroke="#d9e1e0"/><text font-size="14" x="'+(x+21)+'" y="19" text-anchor="middle">'+(i||'R')+'</text>';
+  }
+  ['0'+control,'0'+delayed,s.reference,s.fault].forEach((v,i)=>{
+    const y=60+i*49;
+    const label=['Advance','Delayed','Expected bit','Recorded bit'][i];
+    const d=[...v].map((b,k)=>(k?'V':'M151 ')+(y-24*Number(b))+'h42').join('');
+    out+='<text x="0" y="'+(y-5)+'" font-size="16">'+label+'</text><path d="'+d+'" fill="none" stroke="'+(i%2?'#a64313':'#007467')+'" stroke-width="3"/>';
+  });
+  return out;
+}
+function render(){
+  const mode=Number(el('even').checked),run=runs[mode],t=+el('edge').value;
+  const mask=['a','b','c'].reduce((m,id,i)=>m|(Number(el(id).checked)<<i),0);
+  const key=8*mode+mask;
+  if(!cache.has(key))cache.set(key,stats(run,mask));
+  const s=cache.get(key);
+  el('first').textContent=s.first<0?'Invisible':'Clock '+s.first;
+  el('first').className=s.first<0?'miss':'';
+  el('distinct').textContent=s.distinct;
+  el('single').textContent=s.unique+' / 1001';
+  el('fill').style.width=100*s.unique/1001+'%';
+  el('detail').textContent=s.compatible+(s.compatible===1?' schedule fits':' schedules fit')+' the delayed recording.'+(mask?'':' Select a tap to record a signal.');
+  el('number').textContent=t||'0 · reset';
+  el('wave').innerHTML=plot(t,s);
+  el('values').innerHTML=cells.map((label,i)=>{
+    const a=run.sums[0][t][i],b=run.sums[1][t][i];
+    return '<tr class="'+(a===b?'':'changed')+'"><th>'+label+'</th><td>'+a+'</td><td>'+b+'</td><td>'+((mask>>i)&1?'Yes':'No')+'</td></tr>';
+  }).join('');
+  el('status').textContent='Expected bit '+s.reference[t]+' · Recorded bit '+s.fault[t]+(t===0?' · Reset':control[t-1]===delayed[t-1]?' · Same enable':' · Different enable');
+}
+for(const id of ['odd','even','a','b','c','edge'])el(id).oninput=render;
+el('restore').onclick=()=>{for(const id of ['a','b','c'])el(id).checked=true;render();};
+render();
+</script>
+</html>

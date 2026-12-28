@@ -712,6 +712,12 @@ The [bounded decoder](BURST_CAPTURE.md) accepts up to three arbitrary losses and
 
 The next capture risk is a faulty reference or marker. Before relying on recorder diagnostics for a mesh, test the pin-level monitor against a correct arithmetic result delivered on the wrong edge, including valid holds and reset. Keep external HDL simulation first when available.
 
+## Verified milestone — observe mesh progress from three accumulator taps
+
+The [timing self-test](ADVANCE.md) reconstructs a square tile's global advance schedule from one recorded bit per clock. Keep the clock-4 delay invisible on the all-odd baseline. Run `make advance-check` for the 1,001 schedules per stimulus, packed replay and all 65,536 fixed XOR masks per 4 × 4 input. The [offline panel](../advance.html) also shows why one detected delay does not establish coverage.
+
+When an HDL simulator is available, compare the sampled bit and full register stream against the C++ and prefix references. Otherwise examine local enable faults where one lane stalls independently. Preserve examples that cannot be distinguished using the global signature.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
