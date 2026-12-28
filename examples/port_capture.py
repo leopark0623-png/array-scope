@@ -15,10 +15,12 @@ CASES = (Job(), Job(9), Job(9, 9), Job(write='1'), Job(8, 32, '10000', '1000'),
 DATA = ROOT/'examples'/'port_capture.js'
 
 
-def run(job, exe=ROOT/'build'/'arrayscope'):
+def run(job, exe=ROOT/'build'/'arrayscope', *, watch=False, trace=True):
     args = [exe, '--resume', '1', '--size', '4', '--bandwidth', str(job.width),
             '--stage', str(job.stage), '--stalls', '1', '--read-ready', job.read,
-            '--write-ready', job.write, '--trace', '1', '--inspect', '1']
+            '--write-ready', job.write, '--trace', str(int(trace)), '--inspect', str(int(trace))]
+    if watch:
+        args.extend(['--watch-store', str(int(watch))])
     if job.reset >= 0:
         args.extend(['--reset-at', str(job.reset)])
     payload = '14 4 11 ' + ' '.join(str(x) for row in A+B for x in row)

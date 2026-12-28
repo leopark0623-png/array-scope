@@ -45,6 +45,97 @@ struct Beat {
     bool valid() const { return panel != '-'; }
 };
 
+// Compare the C channel at consecutive edges, including the edge that
+// accepts a previously refused beat. No matrix or port log is consulted.
+class StoreWatch {
+    bool indexed;
+    bool waiting = false;
+    int tile = 0, generation = 0, offset = 0, length = 0, tag = 0;
+
+    // The high bits give the XOR of active bit positions. The low bit
+    // counts active bits modulo two. Every odd-weight change toggles it.
+    static int signature(const Beat& b) {
+        int value = 0;
+        for (int lane = 0; lane < int(b.bytes.size()); ++lane)
+            for (int bit = 0; bit < 8; ++bit)
+                if (b.bytes[lane] & (1 << bit)) value ^= 2*(8*lane + bit) + 1;
+        return value;
+    }
+    std::vector<std::uint8_t> saved;
+
+    void fault(int clock, const char* field, int expected, int actual, int lane = -1) {
+        if (first.clock < 0) first = {clock, field, expected, actual, lane};
+    }
+public:
+    explicit StoreWatch(bool use_index = false) : indexed(use_index) {}
+
+    int payload_bits() const {
+        if (!indexed || !peak) return 8*peak;
+        int bits = 1;
+        for (int x = 8*peak - 1; x; x >>= 1) ++bits;
+        return bits;
+    }
+
+    struct Failure {
+        int clock = -1;
+        const char* field = "";
+        int expected = 0, actual = 0, lane = -1;
+    } first;
+    int comparisons = 0, cancelled = 0, peak = 0;
+
+    void sample(int clock, bool reset, const Beat& b, bool accepted) {
+        if (reset) {
+            cancelled += waiting;
+            waiting = false;
+            return;
+        }
+        const bool valid = b.panel == 'C';
+        if (waiting) {
+            ++comparisons;
+            if (!valid) fault(clock, "valid", 1, 0);
+            else if (b.generation != generation) fault(clock, "generation", generation, b.generation);
+            else if (b.tile != tile) fault(clock, "tile", tile, b.tile);
+            else if (b.offset != offset) fault(clock, "offset", offset, b.offset);
+            else if (int(b.bytes.size()) != length)
+                fault(clock, "length", length, int(b.bytes.size()));
+            else if (indexed) {
+                const int current = signature(b);
+                if (tag != current) fault(clock, "signature", tag, current);
+            } else {
+                for (std::size_t i = 0; i < saved.size(); ++i) {
+                    if (saved[i] != b.bytes[i]) {
+                        fault(clock, "data", saved[i], b.bytes[i], int(i));
+                        break;
+                    }
+                }
+            }
+        }
+        if (valid && !accepted && !waiting) {
+            tile = b.tile;
+            generation = b.generation;
+            offset = b.offset;
+            length = int(b.bytes.size());
+            if (indexed) tag = signature(b);
+            else saved.assign(b.bytes.begin(), b.bytes.end());
+            peak = std::max(peak, length);
+        }
+        waiting = valid && !accepted;
+    }
+
+    void report(std::ostream& out) const {
+        out << "{\"comparisons\":" << comparisons << ",\"cancelled\":" << cancelled
+            << ",\"mode\":" << (indexed ? 2 : 1)
+            << ",\"payload_bits\":" << payload_bits()
+            << ",\"peak_beat_bytes\":" << peak << ",\"pending\":" << (waiting ? "true" : "false")
+            << ",\"first\":";
+        if (first.clock < 0) out << "null";
+        else out << "{\"clock\":" << first.clock << ",\"field\":\"" << first.field
+                 << "\",\"lane\":" << first.lane << ",\"expected\":" << first.expected
+                 << ",\"actual\":" << first.actual << '}';
+        out << '}';
+    }
+};
+
 struct Sample {
     const char* phase;
     int tile, step, fill;
@@ -115,6 +206,7 @@ class Stream {
     struct Restart {};
     Problem p;
     OutputSink sink;
+    StoreWatch store_watch;
     int discarded = 0, generation = 0;
     Matrix previous;
     struct Usage { int cache, visible, reserved, live; };
@@ -1131,6 +1223,7 @@ class Stream {
 
     void record(const char* phase, int id, int step, bool accepted,
                 const Beat* concurrent = nullptr, bool read_ready = false) {
+        if (cfg.watch_store) store_watch.sample(s.cycles, s.cycles==reset_clock, port, accepted);
         if (cfg.trace) {
             payload += int(port.bytes.size());
             if (concurrent) payload += int(concurrent->bytes.size());
@@ -1493,7 +1586,7 @@ class Stream {
 public:
     Stream(const Problem& problem, const Config& config, const Plan& plan,
            Allocation mode=Allocation::cyclic, unsigned extra=0)
-        : p(problem), reset_clock(config.reset_at), retry_delay(config.retry_wait),
+        : p(problem), store_watch(config.watch_store==2), reset_clock(config.reset_at), retry_delay(config.retry_wait),
           cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots,extra),
           allocation(mode) {
         if (extra && mode!=Allocation::pool)
@@ -2006,6 +2099,10 @@ public:
                 o << "]]";
             }
             o << ']';
+        }
+        if (cfg.watch_store) {
+            o << R"(,"store_watch":)";
+            store_watch.report(o);
         }
         if (cfg.inspect) inspection(o);
         o << R"(,"trace":[)";

@@ -8,6 +8,14 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can a bad write leave the right answer?
+
+[Change one clock of a held write](tile-origin.html#storeWatch) · [Run the live C++ checks](docs/STORE_WATCH.md)
+
+The output can change while it waits and recover before acceptance. Compare an exact checker with a seven-bit signature on a 64-bit offer. Both catch every one-, two- and three-bit change in the replay. The signature misses 10,416 of the 635,376 four-bit changes. Neither checker needs a clock log.
+
+![Two transient writes at clock 19 with identical accepted bytes](examples/store_watch.svg)
+
 ## Why did a wider port slow down the mesh?
 
 [Inspect clock 43](tile-origin.html#port) · [Run the port audit](docs/PORT_CAPTURE.md)

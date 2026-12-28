@@ -199,6 +199,17 @@ def replay(job, data):
     return result
 
 
+def watch_summary(trace, mode):
+    """Count obligations on a clean trace by looking ahead from each refusal."""
+    waits = [p for p in trace if p['panel'] == 'C' and not p['ready']]
+    cancelled = sum(trace[p['cycle']+1]['phase'] == 'reset' for p in waits)
+    require(mode in (1, 2), 'invalid watch mode')
+    peak = max((len(p['data'])//2 for p in waits), default=0)
+    bits = 8*peak if mode == 1 or not peak else 1+(8*peak-1).bit_length()
+    return dict(comparisons=len(waits)-cancelled, cancelled=cancelled, pending=False,
+                mode=mode, peak_beat_bytes=peak, payload_bits=bits, first=None)
+
+
 def audit(job, run):
     """Compare the full trace separately. Parity cannot certify arithmetic."""
     require(all(run[k] == v for k, v in job.config().items()), 'unexpected configuration')
@@ -236,6 +247,8 @@ def audit(job, run):
     require(next(trace, None) is None and next(mesh, None) is None, 'extra clocks')
     require(all(run['stats'][k] == v for k, v in stats.items()), 'port counters')
     require(run['c'] == C and run['origins'] == ORIGINS, 'wrong result or order')
+    if 'store_watch' in run:
+        require(run['store_watch'] == watch_summary(run['trace'], run['store_watch']['mode']), 'store monitor disagrees')
     data = capture(run)
     replay(job, data)
     return data

@@ -738,7 +738,11 @@ The [origin experiment](TILE_ORIGIN.md) uses the same mesh for 12 tiles and two 
 
 The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte queues and geometric PE states. Run `make port-capture-check` to replay the [six timelines](../tile-origin.html#port), capacity sweep, reset sweep and transient output mutation. Keep the 381 → 399 → 381 clock comparison and the clock 19 failure as separate regressions.
 
-If an external simulator remains unavailable, address the held-write blind spot. Compare an online previous-offer checker with full logging. Include cancellation during a wait, same-offset retries, partial stores and data changes that disappear before acceptance. Account for retained bits and the earliest observable failure.
+## Verified milestone — live store stability
+
+[StoreWatch](STORE_WATCH.md) checks denied writes through acceptance or reset without enabling the clock log. Keep the [four-bit escape](../tile-origin.html#storeWatch) and the 134,144-clock run in `make port-capture-check`. The exact and indexed variants agree on all 106,104 one- through three-bit trials in the three replay windows.
+
+If simulation tools remain unavailable, address stable incorrect data. Check accepted output bytes against independently calculated matrix coordinates as the transfer crosses INT32 boundaries. Distinguish a stable wrong first offer from a transient protocol fault. Keep bounded failure context across cancelled partial words and quantify the storage and computation required by the reference.
 
 ## Next experiment — hardware comparison and capture quality
 

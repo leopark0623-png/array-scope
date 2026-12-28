@@ -36,6 +36,14 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 #pcTable{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:left}
 #pcTable td,#pcTable th{padding:6px;border-bottom:1px solid #e4ece9}
 #pcTable .focus{background:#d1f4e7;color:#114338;font-weight:700}
+#swBits{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;max-width:470px}
+#swBits button{padding:7px 1px;font:600 15px monospace}
+#swStrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:8px;margin:16px 0}
+#swStrip div{background:#edf3f2;padding:12px;border-radius:8px}
+#swStrip code{font-size:14px}
+#swStrip mark{background:#ffda84;font-weight:bold}
+#swVerdict{font-weight:650;color:#076458}
+#swVerdict.collision{color:#a3370a}
 </style>
 <main>
 <small>ARRAYSCOPE &nbsp; / &nbsp; MULTI-TILE DEBUGGING</small>
@@ -101,7 +109,22 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 <table id="pcTable"><thead><tr><th>Clock</th><th>Tile</th><th>Rank</th><th>Phase</th><th>Step</th><th>Byte</th><th>Port offer</th><th>Action</th><th>Fill</th></tr></thead><tbody id="pcRows"></tbody></table>
 </div>
 <p>Rank counts tiles of the same shape from zero after each reset. Byte is the mesh signature. Fill counts staged bytes after the edge. Steps start at zero. A denied transfer retains its offset and payload until acceptance or reset. The full port log is separate from the compact mesh record.</p>
-<a href="docs/PORT_CAPTURE.md">Reproduce the timing comparison and held-write fault</a>
+<a href="docs/PORT_CAPTURE.md">Reproduce the timing comparison and held-write fault</a> · <a href="#storeWatch">Change a held write</a>
+</section>
+<section id="storeWatch">
+<small>03 &nbsp; / &nbsp; HELD WRITE</small>
+<h2>Can seven bits catch a changing 64-bit offer?</h2>
+<p>The first store in the 8 / 8 run waits twice. Alter the middle clock only. The receiver still accepts the original value at clock 20, so the final matrix stays correct.</p>
+<div class="row">
+<button id="swOne">One flipped bit</button><button id="swMiss">Four-bit escape</button>
+<button id="swPair">Same bit in two lanes</button><button id="swClear">Clear</button>
+</div>
+<div id="swStrip"></div>
+<div id="swVerdict" aria-live="polite"></div>
+<p>Toggle bit positions at clock 19. Each row holds one byte, low bit first. The small monitor compares the XOR of the changed positions and their count modulo two.</p>
+<div id="swBits"></div>
+<p>All 43,744 changes of one to three bits are visible. Of the 635,376 four-bit changes, 10,416 leave the same signature. Counts apply to this eight-byte offer. Both monitors assume a correct initial value when used to detect data corruption.</p>
+<a href="docs/STORE_WATCH.md">Run the live checker and reproduce the exhaustive comparison</a> · <a href="#port" id="swSource">Inspect the original transfer</a>
 </section>
 </main>
 <script src="examples/tile_origin.js"></script>
@@ -272,6 +295,48 @@ get('Write').onclick=()=>select(0,19);
 get('Drain').onclick=()=>select(4,112);
 get('Reset').onclick=()=>select(5,113);
 select(0,43);
+}
+</script>
+<script>
+{
+const el=id=>document.getElementById('sw'+id);
+const ref=portData.runs[0].rows[18][3];
+const original=portData.beats[Math.abs(ref)][3].match(/../g).map(x=>parseInt(x,16));
+const hex=x=>x.toString(16).toUpperCase().padStart(2,'0');
+const buttons=[];
+let flips=new Set();
+function render(){
+  const data=original.slice();
+  let delta=0;
+  for(const i of flips){
+    data[i>>3]^=1<<(i%8);
+    delta^=2*i+1;
+  }
+  buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(flips.has(i))));
+  el('Strip').innerHTML=[18,19,20].map(t=>
+    '<div><b>'+t+' · '+(t===20?'Accept':'Wait')+'</b><br><code>'+
+    (t===19?data:original).map((v,i)=>v===original[i]?hex(v):'<mark>'+hex(v)+'</mark>').join(' ')+
+    '</code></div>').join('');
+  const verdict=delta?'Detected at 19':flips.size?'Missed at 19':'Stable';
+  el('Verdict').textContent='Exact · '+(flips.size?'Detected at 19':'Stable')+
+    '   /   Indexed · '+verdict+'   /   Signature difference 0x'+hex(delta);
+  el('Verdict').className=flips.size && !delta?'collision':'';
+}
+function preset(list){flips=new Set(list);render()}
+for(let i=0;i<64;i++){
+  const btn=document.createElement('button');
+  btn.textContent=String(i);
+  btn.setAttribute('aria-label','Flip bit '+i+' of the held offer');
+  btn.onclick=()=>{if(flips.has(i))flips.delete(i);else flips.add(i);render()};
+  buttons.push(btn);
+  el('Bits').appendChild(btn);
+}
+el('One').onclick=()=>preset([0]);
+el('Pair').onclick=()=>preset([0,8]);
+el('Miss').onclick=()=>preset([0,1,2,3]);
+el('Clear').onclick=()=>preset([]);
+el('Source').onclick=()=>document.getElementById('pcWrite').onclick();
+el('One').onclick();
 }
 </script>
 </html>

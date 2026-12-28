@@ -46,3 +46,23 @@ n('Read').onclick();
 n('Prev').onclick();
 assert.match(n('Detail').textContent,/42 · Load/);
 console.log('Port viewer checked',counts.reduce((x,y)=>x+y),'clocks');
+const sw=id=>nodes['sw'+id];
+assert.match(sw('Strip').innerHTML,/19 · Wait.*<mark>05<\/mark>/);
+sw('Miss').onclick();
+assert.match(sw('Strip').innerHTML,/<mark>0B<\/mark>/);
+assert.match(sw('Verdict').textContent,/Exact · Detected at 19.*Indexed · Missed at 19/);
+assert.equal(sw('Verdict').className,'collision');
+sw('Pair').onclick();
+assert.match(sw('Verdict').textContent,/Indexed · Detected at 19.*0x10/);
+sw('Clear').onclick();
+assert.match(sw('Verdict').textContent,/Exact · Stable.*Indexed · Stable/);
+for(const [i,btn] of sw('Bits').children.entries()){
+  btn.onclick();
+  assert.equal(btn['aria-pressed'],'true');
+  assert.match(sw('Verdict').textContent,/Indexed · Detected at 19/);
+  assert.equal(parseInt(sw('Verdict').textContent.split('0x')[1],16),2*i+1);
+  btn.onclick();
+}
+assert.equal(sw('Bits').children.length,64);
+sw('Source').onclick();
+assert.match(n('Detail').textContent,/19 · Store · Held 04F7FFFFA4F8FFFF/);

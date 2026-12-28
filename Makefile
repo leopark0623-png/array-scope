@@ -558,10 +558,15 @@ build/local-write: tests/local_write.cpp tests/byte_signature.hpp build/deferred
 build/tile-origin: tests/tile_origin.cpp tests/byte_signature.hpp build/deferred_mesh.hpp
 	$(CXX) $(CXXFLAGS) -Ibuild $< -o $@
 
+build/store-watch: tests/store_watch.cpp src/model.hpp src/stream.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/wire.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -Isrc $< -o $@
+
 .PHONY: port-capture-check
-port-capture-check: build/arrayscope
+port-capture-check: build/arrayscope build/store-watch
 	$(PYTHON) -B -m unittest discover -s tests -p test_port_capture.py
 	$(PYTHON) -B examples/port_capture.py
+	$(PYTHON) -B examples/store_watch.py
 	node tests/port_capture.cjs
 
 .PHONY: tile-origin-check
@@ -911,4 +916,4 @@ check: test port-capture-check tile-origin-check write-capture-check local-write
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
