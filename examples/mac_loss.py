@@ -22,7 +22,8 @@ HERE = ROOT/'examples'
 def injected(driver='mac_loss.cpp'):
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
-        for name in ('model.hpp','mesh_phase.hpp','mesh_taps.hpp','mac_events.hpp','sum_moments.hpp'):
+        for name in ('model.hpp','mesh_phase.hpp','mesh_taps.hpp','mac_events.hpp','sum_moments.hpp',
+                     'compact.hpp'):
             text = (ROOT/'src'/name).read_text()
             if name=='model.hpp':
                 original = 'pe.sum += pe.east.value * pe.south.value;'

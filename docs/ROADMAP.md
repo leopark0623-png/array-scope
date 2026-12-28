@@ -796,7 +796,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [Three readings](PAIR_FAULTS.md) distinguish a nonzero pair from a single omission. Preserve the two-field interface, all 65,280 injected pairs, signed limits and [five interactive counterexamples](../pair-faults.html) in `make pair-faults-check`. In the mixed job, 1,238 injections still have two explanations.
 
-Next, compare a targeted repeat capture with continuously recording extra bits. For a repeatable pair, choose a cell where the candidates predict different values. Check whether the replay actually repeated the same failure before narrowing the list. Include a changed fault and a nonrepeatable failure.
+## Verified milestone — diagnose the original edge
+
+[Four residues](COMPACT.md) identify every tested pair in 97,920 trials. Keep the [switched rerun](../compact.html), zero-product control, three-as-two alias and five-cell cancellation in `make compact-check`. A change bit on a repeat describes that execution only.
+
+Next, connect the recorder to a multi-tile run with memory stalls and output backpressure. Compare continuous capture with triggering a short full-register window. Check reset, trace alignment and the chance of losing the first divergence across a tile boundary.
 
 ## Next experiment — hardware comparison and capture quality
 

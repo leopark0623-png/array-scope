@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Can you trust a rerun?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f2;color:#183549;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1024px;margin:auto;padding:24px clamp(12px,3.6vw,36px)}
+header,nav,.line{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,.line{justify-content:space-between}
+header{border-bottom:1px solid #c3d2d6;padding-bottom:14px}
+header,small{font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:750;color:#096658}
+h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.045em;margin:22px 0 10px;line-height:1.12}
+h2{font-size:22px;letter-spacing:-.02em;margin:6px 0 10px}
+p{max-width:78ch;margin:6px 0 14px}
+section{background:white;border:1px solid #cfdede;border-radius:16px;padding:clamp(14px,2.6vw,26px);margin-top:18px}
+button{cursor:pointer;font:650 14px system-ui;color:inherit;padding:10px 12px;background:white;border:1px solid #adbec6;border-radius:8px}
+button[aria-pressed=true]{background:#16384d;color:white}
+button:hover{border-color:#00725e}
+button:focus-visible,input:focus-visible{outline:3px solid #2583db;outline-offset:3px}
+.line{margin:16px 0 4px;font-weight:650;font-size:15px}
+input{width:100%;accent-color:#007663;margin:10px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+article{background:#142f43;color:#f7ffff;padding:16px;border-radius:12px}
+article small{color:#8ee4ce}
+article p{margin:6px 0;font-size:14px}
+article b{display:block;color:#ffc889;font:650 18px/1.6 ui-monospace,monospace}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:12px 0}
+.row span{border-radius:6px;background:#235066;text-align:center;padding:7px 1px;font-size:13px}
+.row .miss{background:#ffcb92;color:#532905}
+.row .miss b{color:inherit}
+#verdict{padding:14px;background:#e8f5f2;margin:14px 0 8px;border-left:4px solid #00816c}
+.help,footer{font-size:14px;color:#465e6c}
+footer{margin:16px 0}
+.bar{background:#e2e9ec;border-radius:6px;margin:5px 0 12px}
+.bar div{border-radius:6px;background:#4e6f8c;height:12px}
+.bar .green{background:#00826f}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{text-align:right;border-bottom:1px solid #d7e1e5;padding:9px}
+th:first-child{text-align:left}
+thead{background:#edf3f4}
+td:last-child{color:#006a5b;font-weight:700}
+@media(max-width:670px){.grid{grid-template-columns:1fr}article{padding:12px}button{font-size:13px}}
+</style>
+<main>
+<header><span>ArrayScope &nbsp; / &nbsp; Capture lab</span><span>Synthetic inputs · C++ replay</span></header>
+<h1>Can you trust a rerun?</h1>
+<p>Two missing additions can leave the same three sums as a different pair. Watch a fault move between runs. Compare a probe added on the rerun with a 36-bit recording made on the original clock.</p>
+<section>
+<small>01 &nbsp; / &nbsp; 1 × 5 output tile</small>
+<h2>Compare two executions</h2>
+<p id="intro"></p>
+<nav id="choices" aria-label="Replay experiment"></nav>
+<div class="line"><span id="clock"></span><button id="jump">Go to fault</button></div>
+<input id="time" type="range" min="0" max="11" value="6" aria-label="Replay clock">
+<div class="grid">
+<article>
+<small>Original</small>
+<div class="row" id="cells0"></div>
+<p id="exact0"></p><b id="word0"></b><p id="fields0"></p><p id="fit0"></p>
+</article>
+<article>
+<small>Rerun</small>
+<div class="row" id="cells1"></div>
+<p id="exact1"></p><b id="word1"></b><p id="fields1"></p><p id="fit1"></p>
+</article>
+</div>
+<div id="verdict" aria-live="polite"></div>
+<p id="probe"></p>
+<p class="help">The cards show register values. Orange marks injected omissions. The decoder sees four residues and the planned inputs. It assumes one or two missing nonzero additions on a single advance. Clock 7 is a hold.</p>
+</section>
+<section>
+<small>02 &nbsp; / &nbsp; Trace budget</small>
+<h2>Less data per clock, one more position weight</h2>
+<div class="line">Three exact sums · 113 bits</div>
+<div class="bar"><div></div></div>
+<div class="line">Four residues · 36 bits</div>
+<div class="bar"><div style="width:31.8584%" class="green"></div></div>
+<p>Multiply each accumulator by 1, its cell number, its square and its cube. Sum each column and keep just the remainder after division by 257. Each remainder fits in nine bits.</p>
+<div class="scroll"><table>
+<thead><tr><th>Products</th><th>Pairs tested</th><th>Unique with 113 bits</th><th>Unique with 36 bits</th></tr></thead>
+<tbody id="stats"></tbody></table></div>
+<p class="help">All unordered pairs on advance 31 of a 16 × 16 array. The widths exclude inputs, framing and the circuitry that collects the sums.</p>
+</section>
+<footer>Offline recordings from the software model. These results do not establish hardware timing, area or power.</footer>
+</main>
+<script src="examples/compact-data.js"></script>
+<script src="examples/compact.js"></script>
+</html>

@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a rerun point to the wrong pair?
+
+[Switch faults between executions](compact.html) · [Reproduce the 36-bit recording](docs/COMPACT.md)
+
+A second run can move the fault while leaving three exact sums unchanged. Recording four residues on the original edge reduced the calculated payload from 113 to 36 bits per clock. It uniquely identified all 97,920 injected pairs across three synthetic jobs. Try the three-cell example to see the limit of the two-omission assumption.
+
 ## Which two cells missed their additions?
 
 [Compare candidate pairs](pair-faults.html) · [Run the experiment](docs/PAIR_FAULTS.md)

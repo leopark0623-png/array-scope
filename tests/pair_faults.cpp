@@ -5,25 +5,30 @@
 static std::array<bool,256> omit{};
 static constexpr bool sum_only = true;
 #include "sum_moments.hpp"
+#include "compact.hpp"
 using namespace arrayscope;
 
-void sample(const Mesh& mesh, bool detail) {
+void sample(const Mesh& mesh, int width, bool compact) {
     const auto m = sum_moments(mesh,true);
     std::cout << m.total << ' ' << m.weighted << ' ' << m.squared;
-    if (detail) {
-        for (int i=0;i<4;++i) std::cout << ' ' << mesh.cells()[i].sum;
+    if (compact) std::cout << ' ' << compact_sample(mesh);
+    if (width) {
+        for (int i=0;i<width;++i) std::cout << ' ' << mesh.cells()[i].sum;
     }
     std::cout << '\n';
 }
 
-int main() try {
+int main(int argc, char** argv) try {
     std::ios::sync_with_stdio(false);
-    int p;
-    if (!(std::cin>>p) || (p!=4 && p!=16)) throw std::invalid_argument("bad size");
-    const bool detail = p==4;
+    const bool compact = argc==2 && std::string(argv[1])=="--compact";
+    int p, left=1;
+    if (compact && (!(std::cin>>left) || left < -128 || left > 127))
+        throw std::invalid_argument("bad scale");
+    if (!(std::cin>>p) || (p!=(compact ? 5 : 4) && p!=16)) throw std::invalid_argument("bad size");
+    const bool detail = p!=16;
     const int h = detail ? 1 : p;
     const int k = h+p-1;
-    Problem job{h,k,p,Matrix(h,std::vector<int>(k,1)),Matrix(k,std::vector<int>(p))};
+    Problem job{h,k,p,Matrix(h,std::vector<int>(k,left)),Matrix(k,std::vector<int>(p))};
     Tile tile{};
     tile.h=h;
     tile.w=p;
@@ -36,17 +41,18 @@ int main() try {
     Mesh before(p);
     if (detail) {
         // Keep a complete trace across reset, two holds and retirement.
-        for (int mask=0;mask<16;++mask) {
+        const std::string controls = p==5 ? "R11011101111" : "R110110111";
+        for (int mask=0;mask<(1<<p);++mask) {
             Mesh mesh(p);
             int step=0;
-            for (char action : std::string("R110110111")) {
+            for (char action : controls) {
                 if (action=='1') {
                     if (step==k-1)
-                        for (int i=0;i<4;++i) omit[i]=(mask>>i)&1;
+                        for (int i=0;i<p;++i) omit[i]=(mask>>i)&1;
                     mesh.tick(job,tile,step++,Panels{});
                     omit.fill(false);
                 }
-                sample(mesh,true);
+                sample(mesh,p,compact);
             }
             Matrix result(h,std::vector<int>(p));
             mesh.retire(tile,result,k);
@@ -59,7 +65,7 @@ int main() try {
         };
         Mesh clean=before;
         advance(clean);
-        sample(clean,false);
+        sample(clean,0,compact);
         for (int i=0;i<p*p;++i) for (int j=i+1;j<p*p;++j) {
             Mesh mesh=before;
             omit[i]=omit[j]=true;
@@ -71,7 +77,12 @@ int main() try {
                 if (pe.sum!=expected.cells()[z].sum || pe.count!=clean.cells()[z].count)
                     throw std::logic_error("fault mismatch");
             }
-            sample(mesh,false);
+            if (compact) {
+                // Independent one-bit probes on the actual edge, for replay controls.
+                for (int z=0;z<p*p;++z)
+                    if (mesh.cells()[z].sum==before.cells()[z].sum) std::cout << z << ' ';
+            }
+            sample(mesh,0,compact);
         }
     }
     return 0;
