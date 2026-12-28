@@ -11,7 +11,7 @@ from .edges import require
 def predict(case, mode):
     """Return post-edge phase, activity and reset positions in replay order."""
     edges.validate(case)
-    require(mode in ('ingress', 'corner', 'either'), 'unknown activity mode')
+    require(mode in ('ingress', 'corner', 'either', 'covered'), 'unknown activity mode')
     phase, activity, controls = [], [], []
     for epoch in case['epochs']:
         h, k, w = len(epoch['a']), len(epoch['b']), len(epoch['b'][0])
@@ -21,6 +21,10 @@ def predict(case, mode):
             incoming = count < k + max(h, w)
             corner = count >= h + w - 1
             hit = (incoming and mode != 'corner') or (corner and mode != 'ingress')
+            # A complete tap layout promises exactly one pulse per advance.
+            # Use the contract here, independent of the C++ placement.
+            if mode == 'covered':
+                hit = True
             phase.append(str(count % 2))
             activity.append('1' if action == '1' and hit else '0')
             controls.append(action)
@@ -69,7 +73,7 @@ def main():
     parser.add_argument('pins', type=Path)
     parser.add_argument('phase', type=Path)
     parser.add_argument('activity', type=Path)
-    parser.add_argument('--mode', choices=('ingress', 'corner', 'either'), default='either')
+    parser.add_argument('--mode', choices=('ingress', 'corner', 'either', 'covered'), default='either')
     args = parser.parse_args()
     with args.pins.open('rb') as stream:
         case = replay.decode(args.size, stream.read(200000*97+8).decode('ascii'))

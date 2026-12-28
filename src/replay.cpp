@@ -1,5 +1,5 @@
 // Standalone packed input driver. No matrix or controller state is available.
-#include "mesh_phase.hpp"
+#include "mesh_taps.hpp"
 #include <iostream>
 #include <sstream>
 #include <string_view>
@@ -54,10 +54,11 @@ void unpack(std::string_view bus, int mask, int width, int step, int depth,
     check(bus.empty(), "bus too wide");
 }
 
-enum class Output { cells, phase, activity };
+enum class Output { cells, phase, activity, fixed, planned };
 
 void run(int p, Output mode) {
     MeshActivity activity;
+    TapActivity taps(p,mode==Output::fixed);
     const int clocks = number(line(),1,200000/(p*p));
     Mesh mesh(p);
     Tile tile{};
@@ -88,6 +89,7 @@ void run(int p, Output mode) {
             tile.w=w;
             mesh.clear();
             activity.clear();
+            taps.clear();
             step=0;
             depth=128;
         }
@@ -98,6 +100,10 @@ void run(int p, Output mode) {
         unpack(data,west,h,step,depth,go,lanes,0,p);
         unpack(rest,north,w,step,depth,go,lanes,p,p);
         if (go) mesh.tick_pins(tile,step++,lanes);
+        if (mode==Output::fixed || mode==Output::planned) {
+            csv << taps.sample(mesh,tile,lanes);
+            continue;
+        }
         if (mode==Output::activity) {
             csv << activity.sample(mesh,tile,p,lanes);
             continue;
@@ -126,10 +132,13 @@ int main(int argc,char** argv) try {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
     std::string_view flag = argc==3 ? argv[2] : "";
-    check(argc==2 || (argc==3 && (flag=="--phase" || flag=="--activity")),
-          "usage: replay P [--phase|--activity] < pins.txt");
-    run(number(argv[1],1,16), flag=="--phase" ? Output::phase :
-                             flag=="--activity" ? Output::activity : Output::cells);
+    Output mode = Output::cells;
+    if (flag=="--phase") mode = Output::phase;
+    else if (flag=="--activity") mode = Output::activity;
+    else if (flag=="--fixed") mode = Output::fixed;
+    else if (flag=="--planned") mode = Output::planned;
+    else check(argc==2,"usage: replay P [--phase|--activity|--fixed|--planned] < pins.txt");
+    run(number(argv[1],1,16),mode);
     return 0;
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';

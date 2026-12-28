@@ -27,7 +27,7 @@ build/preview: tests/preview.cpp src/deployment.hpp src/issue_window.hpp src/pol
 build/late: src/late.cpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/late.cpp -o $@
-build/replay: src/replay.cpp src/model.hpp src/mesh_phase.hpp
+build/replay: src/replay.cpp src/model.hpp src/mesh_phase.hpp src/mesh_taps.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/replay.cpp -o $@
 build/probe: src/probe.cpp src/model.hpp
@@ -566,7 +566,7 @@ build/shared-phase: tests/shared_phase.cpp src/address_watch.hpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -Isrc $< -o $@
 
-build/phase-shapes: tests/phase_shapes.cpp src/mesh_phase.hpp src/model.hpp
+build/phase-shapes: tests/phase_shapes.cpp src/mesh_phase.hpp src/model.hpp src/mesh_taps.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/phase_shapes.cpp -o $@
 
@@ -583,8 +583,14 @@ phase-evidence-check: mesh-phase-check
 	$(PYTHON) -B examples/phase_evidence.py
 	node tests/masked.cjs
 
+.PHONY: tap-plan-check
+tap-plan-check: phase-evidence-check
+	$(PYTHON) -B -m unittest discover -s tests -p test_mesh_taps.py
+	$(PYTHON) -B examples/tap_plan.py
+	node tests/tap_plan.cjs
+
 .PHONY: masked-check
-masked-check: phase-evidence-check
+masked-check: tap-plan-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

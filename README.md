@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Where should a timing monitor sample the array?
+
+[Edit a tap layout](tap-plan.html) · [Reproduce the sweep and minimum proof](docs/TAP_PLAN.md)
+
+Input and corner activity miss 4,200 advances in a sweep of 32,768 shapes. Two C++ observers catch all of them. The tile planner selects at most 14 extra product counters at a time from a shared set of 105 positions. Remove a tap in the 3 × 3 example to reproduce the original blind spot.
+
 ## Can a trace distinguish a timing error from a damaged recording?
 
 [Try the two explanations](masked.html#witness) · [Run the diagnostic](docs/PHASE_EVIDENCE.md)

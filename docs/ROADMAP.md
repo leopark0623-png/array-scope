@@ -780,7 +780,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [Activity evidence](PHASE_EVIDENCE.md) compares a flipped phase sample with a moved hold in the running C++ controller. Preserve the 72 depth-nine pairs, the depth-one gap, the [interactive comparison](../masked.html#witness) and the coverage sweep in `make phase-evidence-check`.
 
-Next, compare additional interior product taps against the two endpoints. Minimize how many taps are needed to cover every advance at a given depth. Retain the shallow counterexample, test incomplete tiles and distinguish logical coverage from hardware cost.
+## Verified milestone — minimum activity monitors
+
+[Product taps](TAP_PLAN.md) close the endpoint gaps for the dense common-enable model. Preserve the 105-source fixed pool, the 14-source peak selection, the independent disjoint-set certificates and the [layout editor](../tap-plan.html) in `make tap-plan-check`.
+
+Next, inject a missing product at a single cell while the rest of the wave advances. Measure when neighboring products hide the fault in the OR signal, compare against the cell-level oracle and retain a zero-product counterexample. Distinguish detecting global progress from proving that each cell did its work.
 
 ## Next experiment — hardware comparison and capture quality
 
