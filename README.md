@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a trace distinguish a timing error from a damaged recording?
+
+[Try the two explanations](masked.html#witness) · [Run the diagnostic](docs/PHASE_EVIDENCE.md)
+
+Across 72 simulated timing exchanges, the memory port never reveals which event occurred. A second bit combining input activity and the final cell’s product count separates all 72 pairs at depth nine. Try the depth-one counterexample to see why the decoder must sometimes return `ambiguous`.
+
 ## Can two schedules leave identical register traces?
 
 [Explore the depth-nine example](masked.html#phase) · [Reproduce it and read the proof](docs/MESH_PHASE.md)

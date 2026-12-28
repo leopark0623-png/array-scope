@@ -776,7 +776,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [One bit from mesh state](MESH_PHASE.md) exposes a timing exchange at stream clock 29 that leaves the five recorded cell fields unchanged. Preserve the [72 comparisons](../masked.html#phase), independent clock map, 32,768 active shapes and the single-bit recording ambiguity in `make mesh-phase-check`.
 
-Next, test whether a separately sampled memory-controller event can distinguish a damaged capture from a genuine timing shift. Keep counterexamples when the available observations cannot identify a cause. Treat the replay clock map and reset boundaries explicitly.
+## Verified milestone — capture integrity
+
+[Activity evidence](PHASE_EVIDENCE.md) compares a flipped phase sample with a moved hold in the running C++ controller. Preserve the 72 depth-nine pairs, the depth-one gap, the [interactive comparison](../masked.html#witness) and the coverage sweep in `make phase-evidence-check`.
+
+Next, compare additional interior product taps against the two endpoints. Minimize how many taps are needed to cover every advance at a given depth. Retain the shallow counterexample, test incomplete tiles and distinguish logical coverage from hardware cost.
 
 ## Next experiment — hardware comparison and capture quality
 

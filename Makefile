@@ -577,8 +577,14 @@ mesh-phase-check: build/phase-shapes build/arrayscope build/probe build/replay
 	$(PYTHON) -B examples/mesh_phase_study.py
 	node tests/masked.cjs
 
+.PHONY: phase-evidence-check
+phase-evidence-check: mesh-phase-check
+	$(PYTHON) -B -m unittest discover -s tests -p test_phase_evidence.py
+	$(PYTHON) -B examples/phase_evidence.py
+	node tests/masked.cjs
+
 .PHONY: masked-check
-masked-check: mesh-phase-check build/arrayscope build/probe build/replay
+masked-check: phase-evidence-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

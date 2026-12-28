@@ -165,7 +165,7 @@ if __name__=='__main__':
         require(phase_files['phase-data.js']==(HERE/'phase-data.js').read_text(),'stale phase data')
         html = (ROOT/'masked.html').read_text()
         for name in ('masked-data.js','masked-view.js','masked-captures.js','masked-import.js',
-                     'phase-data.js','phase-view.js'):
+                     'phase-data.js','phase-view.js','evidence-data.js','evidence-view.js'):
             tag = '<script src="examples/'+name+'"></script>'
             body = files[name] if name in files else (HERE/name).read_text()
             html = replace_once(html,tag,'<script>\n'+body+'</script>')

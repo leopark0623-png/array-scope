@@ -284,3 +284,32 @@ for(const [i,b] of nodes.phaseInputs.children.entries()){
 }
 console.log('Verified all 72 depth-nine timing comparisons');
 loadTests().catch(e=>{console.error(e);process.exitCode=1});
+
+assert.equal(nodes.evwindows.children.length,19);
+assert.match(nodes.evResult.textContent,/Ambiguous.*draining/);
+let combinations = 0;
+for(const [w,windowButton] of nodes.evwindows.children.entries()){
+  windowButton.onclick();
+  for(const [mode,button] of nodes.evsignals.children.entries()){
+    button.onclick();
+    for(const [cause,capture] of nodes.evcaptures.children.entries()){
+      capture.onclick();
+      for(const [mask,drop] of nodes.evdrops.children.entries()){
+        drop.onclick();
+        const rows = nodes.evRows.children.map(r=>r.children.slice(1).map(c=>c.textContent));
+        const clock = Number(windowButton.textContent);
+        const visible = w!==18 && mask!==3 && [false,![34,35].includes(clock),
+          ![22,23,67,68,100,130,131].includes(clock),true][mode];
+        assert.equal(nodes.evResult.className,visible?'decided':'uncertain');
+        const verdict = visible ? ['Phase bit flipped','Hold moved'][cause] : 'Ambiguous';
+        assert.ok(nodes.evResult.textContent.startsWith(verdict));
+        assert.deepEqual(rows[0],rows[1].slice().reverse());
+        assert.deepEqual(rows[5],rows[3+cause].map((x,i)=>mask&(1<<i)?'?':x));
+        if(w===18)assert.match(nodes.evClocks.textContent,/K = 1 .*stream 6–7/);
+        combinations++;
+      }
+    }
+  }
+}
+assert.equal(combinations,608);
+console.log('Verified 608 combinations of fault, window, signal and missing samples');

@@ -88,6 +88,18 @@ footer{font-size:14px}
 #phase th{background:#edf4f6;font-size:14px}
 #phase .bitChange{background:#ffe2cb;color:#832d05;font-weight:750}
 #phaseExplain{margin-top:12px}
+#witness{scroll-margin-top:10px}
+#evwindows button{min-width:42px}
+#witness h3{margin:16px 0 8px;font-size:16px}
+#evClocks{margin:18px 0 8px;font-weight:650;color:#24596b}
+#witness table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#witness td,#witness th{padding:8px;border-bottom:1px solid #cfdddf;text-align:center}
+#witness th:first-child{text-align:left;width:58%}
+#witness thead{background:#133746;color:white}
+#witness .decisive{background:#c8f1e7;color:#044c42;font-weight:750}
+#evResult{padding:14px;margin-top:14px;border-left:4px solid;font-weight:650}
+#evResult.uncertain{background:#fff0d5;color:#793800}
+#evResult.decided{background:#dff6ef;color:#075447}
 </style>
 <main>
 <header><b>ArrayScope &nbsp; / &nbsp; Register replay</b><a href="https://github.com/leopark0623-png/array-scope/blob/main/docs/MASKED.md">Reproduce this experiment ↗</a></header>
@@ -167,6 +179,20 @@ footer{font-size:14px}
 <p id="phaseExplain"></p>
 <p>The bit combines the low bit of the first cell’s product count with the parity of the first active diagonal. It assumes a common enable and one sample per clock. A correct schedule cannot certify the arithmetic.</p>
 </section>
+<section id="witness">
+<small>05 &nbsp; / &nbsp; Capture integrity</small>
+<h2>Did the mesh move, or did a recorded bit flip?</h2>
+<p>Both events leave the same phase recording. Start at stream clock 34 and switch from input valid to the corner MAC. Then try the shallow tile at K = 1.</p>
+<p>For each of four depth-nine inputs, the memory port separates 0 of 18 pairs, input activity separates 16, and the last active cell separates 11. Their combined activity separates all 18.</p>
+<h3>First stream clock · K = 9 unless marked</h3><div class="row" id="evwindows"></div>
+<h3>Generate a recording</h3><div class="row" id="evcaptures"></div>
+<h3>Choose a second observation</h3><div class="row" id="evsignals"></div>
+<h3>Activity samples available</h3><div class="row" id="evdrops"></div>
+<p id="evClocks"></p>
+<table><thead><tr><th>Signal</th><th>First</th><th>Next</th></tr></thead><tbody id="evRows"></tbody></table>
+<p id="evResult" aria-live="polite"></p>
+<p>V/R shows memory valid and ready together. A question mark hides a sample without shifting the timeline. The last three rows use the chosen observation. The comparison assumes one fault and a trustworthy second channel. It ignores other cell fields.</p>
+</section>
 <footer>Built-in captures come from software. The source of an imported file is unknown. The stream includes memory waits. Local replay inserts resets and omits memory-only clocks. The examples contain no RTL simulation or physical measurements.</footer>
 </main>
 <script src="examples/masked-data.js"></script>
@@ -175,4 +201,6 @@ footer{font-size:14px}
 <script src="examples/masked-import.js"></script>
 <script src="examples/phase-data.js"></script>
 <script src="examples/phase-view.js"></script>
+<script src="examples/evidence-data.js"></script>
+<script src="examples/evidence-view.js"></script>
 </html>

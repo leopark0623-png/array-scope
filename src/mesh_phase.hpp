@@ -16,4 +16,20 @@ inline int mesh_phase(const Mesh& mesh, const Tile& tile, int p) {
     }
     return origin;
 }
+
+// Sample once per non-reset edge. Pass current lane tokens (all invalid
+// during a hold), never the previous contents of the boundary registers.
+class MeshActivity {
+    int last = 0;
+public:
+    void clear() { last = 0; }
+
+    bool sample(const Mesh& mesh, const Tile& t, int p, const std::vector<Token>& lanes) {
+        const int bit = mesh.cells()[(t.h-1)*p+t.w-1].count & 1;
+        const bool product = bit != last;
+        last = bit;
+        return product || std::any_of(lanes.begin(), lanes.end(),
+                                     [](const Token& x) { return x.q >= 0; });
+    }
+};
 } // namespace arrayscope
