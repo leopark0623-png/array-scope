@@ -718,6 +718,12 @@ The [timing self-test](ADVANCE.md) reconstructs a square tile's global advance s
 
 When an HDL simulator is available, compare the sampled bit and full register stream against the C++ and prefix references. Otherwise examine local enable faults where one lane stalls independently. Preserve examples that cannot be distinguished using the global signature.
 
+## Verified milestone — distinguish one local write delay from two
+
+The [local write test](LOCAL_WRITE.md) compares complete C++ traces with a geometric reference under four schedules. Five XOR bits separate singles from simultaneous pairs on an all-odd tile. Keep the four-bit optimum of 144 collisions, the even-product misses and the three-delay counterexample as negative controls. Replay all 322 injections in the [offline experiment](../local-write.html) or run `make local-write-check`.
+
+Prioritize external simulation of the signed PE and mesh when available. For the next software check, allow a recorder error as an alternative explanation for the same mismatch. Return every supported cause and quantify how much extra observation resolves it.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

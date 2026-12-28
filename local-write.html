@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · A one-clock write delay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f1;color:#163543;font:16px/1.5 system-ui,sans-serif}
+main{margin:auto;max-width:1030px;padding:34px 4%}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;letter-spacing:-.045em;margin:12px 0}
+h2{font-size:20px;margin:0 0 12px}p{margin:10px 0;max-width:76ch}small{font-weight:700;letter-spacing:.11em;color:#076257}
+section{margin:18px 0;background:white;padding:20px;border:1px solid #d0deda;border-radius:14px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px}.split section{margin:0}
+.flex{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
+button{cursor:pointer;color:#104c4e;background:#e0f0eb;border:1px solid #c4dad5;font:inherit;font-size:14px;font-weight:650;padding:9px;border-radius:8px}
+button:hover{border-color:#007268}button:disabled{cursor:default;background:#edf0f0;color:#61717a;border-color:transparent}
+button[aria-pressed=true]{color:#fff;background:#ac430e;border-color:#ac430e}
+#mesh{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0}#mesh button{padding:10px 0;line-height:1.7}
+#mesh span{display:block;font:13px monospace}
+#timing{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin:12px 0}
+#timing button{font-size:14px;padding:6px 1px;min-width:0}#timing span{display:block;font-size:11px}
+#timing button[aria-pressed=true]{background:#153744;border-color:#153744}
+.readout{font:16px/1.9 monospace;background:#133744;color:#def5f3;padding:14px;border-radius:10px}
+.readout div{display:flex;justify-content:space-between}.readout b{letter-spacing:.16em;color:#8eebd9}
+#four,#best,#five{padding:12px;border-radius:8px;margin-bottom:10px;background:#e9f5f0}#four{background:#fff1da}#best{background:#edf1ff}
+#pairs{padding-left:22px;margin:10px 0;font:15px/1.6 monospace}
+#pairs li.hit{font-weight:bold;color:#a23b0a}
+a{color:#006257}label{font-weight:650}input{accent-color:#057169;width:100%;margin:12px 0}
+@media(max-width:690px){.split{grid-template-columns:1fr}main{padding:22px 3%}section{padding:13px}#timing{grid-template-columns:repeat(7,1fr)}}
+</style>
+<main>
+<small>ARRAYSCOPE &nbsp; / &nbsp; LOCAL WRITE TIMING</small>
+<h1>One late cell or two?</h1>
+<p>Delay one or two accumulator writes for one clock. All operands keep moving and the missing products catch up on the next edge. All 16 final sums still match. See how a fifth trace bit prevents a false diagnosis.</p>
+<section>
+<div class="flex"><h2>Pick a recorded injection</h2><label for="pick">Case <output id="number"></output> of 322</label></div>
+<input id="pick" type="range" min="1" max="322" value="1">
+<div class="flex">
+<button id="single">One late cell</button><button id="alias">Two that look like one</button><button id="many">Four possible pairs</button>
+</div>
+<div id="timing" aria-label="Source clocks"></div>
+<p id="edge"></p>
+</section>
+<div class="split">
+<section>
+<h2>Injected delay</h2>
+<p>Choose one or two active cells. Each tile shows its row, column and fixed five-bit label.</p>
+<div id="mesh" aria-label="Select delayed cells"></div>
+<p>Orange marks the injected delay. Green cells also update on this clock. Gray cells are inactive.</p>
+<div class="readout">
+<div>Expected <b id="expected"></b></div>
+<div>Recorded <b id="observed"></b></div>
+<div>XOR difference <b id="delta"></b></div>
+</div>
+</section>
+<section aria-live="polite">
+<h2>What the recording reveals</h2>
+<small>FOUR LOW BITS · 165 PAIRS LOOK LIKE SINGLES</small>
+<p id="four"></p>
+<small>OPTIMIZED FOUR-BIT WIRING · 144 PAIRS</small>
+<p id="best"></p>
+<small>FIVE BITS · NO PAIR LOOKS LIKE A SINGLE</small>
+<p id="five"></p>
+<ol id="pairs"></ol>
+<p id="why"></p>
+</section>
+</div>
+<section>
+<h2>Detection and location are different</h2>
+<p>With five bits, all 64 single delays have unique locations. All 258 double delays are distinguishable from singles, but only 15 have a unique pair. The list highlights the injected case using the simulator's ground truth.</p>
+<p>The optimized comparison assigns different labels to the same cells. Even the best four-bit fixed XOR wiring leaves 144 of 258 pairs looking like a single when every single must remain identifiable.</p>
+<p>The 4 × 4 C++ test uses odd operands, a known schedule and a drain hold. It assumes a reliable trace. A third delayed write can imitate a single delay.</p>
+<a href="docs/LOCAL_WRITE.md">Reproduce the experiment</a> · <a href="advance.html">Compare a global stall</a>
+</section>
+</main>
+<script src="examples/local_write.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const {records,labels,clean,control}=writeData;
+const bits=x=>x.toString(2).padStart(5,'0');
+const coord=z=>'('+Math.floor(z/4)+','+(z%4)+')';
+const names=row=>row.slice(1,-1).map(coord).join(' + ');
+function choose(t,cells){
+  const sorted=cells.slice().sort((a,b)=>a-b);
+  const i=records.findIndex(r=>r[0]===t&&r.slice(1,-1).join()===sorted.join());
+  if(i<0)throw Error('missing capture');
+  el('pick').value=i+1;
+  render();
+}
+function render(){
+  const n=+el('pick').value, row=records[n-1], t=row[0], sel=row.slice(1,-1), d=row.at(-1);
+  const at=records.filter(r=>r[0]===t), singles=at.filter(r=>r.length===3);
+  const low=singles.find(r=>(r.at(-1)&15)===(d&15));
+  const alt=writeData.best4.labels;
+  const other=sel.reduce((x,z)=>x^alt[z],0);
+  const match=singles.find(r=>alt[r[1]]===other);
+  const fits=at.filter(r=>r.at(-1)===d);
+  el('number').textContent=n;
+  el('edge').textContent='Clock '+t+' · '+singles.length+' active cells · Delayed products commit on clock '+(t+1)+'.';
+  el('timing').innerHTML=[...control].map((g,i)=>'<button aria-pressed="'+(i+1===t)+'" '+(g==='0'?'disabled':'')+'>'+ (i+1)+'<span>'+(g==='1'?'GO':'HOLD')+'</span></button>').join('');
+  Array.from(el('timing').children).forEach((b,i)=>b.onclick=()=>{
+    const first=records.find(r=>r[0]===i+1);
+    if(first)choose(i+1,[first[1]]);
+  });
+  el('mesh').innerHTML=labels.map((code,z)=>'<button aria-pressed="'+sel.includes(z)+'" '+(singles.some(r=>r[1]===z)?'':'disabled')+'>'+coord(z)+'<span>'+bits(code)+'</span></button>').join('');
+  Array.from(el('mesh').children).forEach((b,z)=>b.onclick=()=>{
+    if(b.disabled)return;
+    const next=sel.includes(z)?sel.filter(k=>k!==z):[...sel.slice(-1),z];
+    if(next.length)choose(t,next);
+  });
+  el('expected').textContent=bits(clean[t]);
+  el('observed').textContent=bits(clean[t]^d);
+  el('delta').textContent=bits(d);
+  el('four').textContent=bits(d).slice(1)+' · '+(low?'Fits a single delay at '+coord(low[1])+'.':'No active single cell matches.');
+  el('best').textContent=bits(other).slice(1)+' · '+(match?'Fits a single delay at '+coord(match[1])+'.':'No active single cell matches.');
+  el('five').textContent=(d&16?'Single delay':'Double delay')+' · '+fits.length+(fits.length===1?' candidate':' candidates');
+  el('pairs').innerHTML=fits.map(r=>'<li class="'+(r===row?'hit':'')+'">'+names(r)+'</li>').join('');
+  el('why').textContent=d&16?'One missing odd product flips the top bit. Only one active cell carries this label.':
+    'Two missing odd products cancel in the top bit. '+(low?'The four-bit single-cell explanation is ruled out.':'The remaining bits narrow down the pairs.');
+}
+el('single').onclick=()=>choose(3,[5]);
+el('alias').onclick=()=>choose(3,[0,1]);
+el('many').onclick=()=>choose(6,[1,2]);
+el('pick').oninput=render;
+el('alias').onclick();
+</script>
+</html>

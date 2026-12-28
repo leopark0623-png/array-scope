@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="422" viewBox="0 0 920 422" role="img" aria-labelledby="title">
+<title id="title">Pairs of delayed writes that look like one delayed write</title>
+<rect width="920" height="422" rx="16" fill="#eef4f3"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#163543">
+<text x="32" y="42" font-size="16" font-weight="bold">ARRAYSCOPE    /    4 × 4 MESH    /    SYNTHETIC C++ FAULT INJECTION</text>
+<text x="32" y="92" font-size="32" font-weight="bold">When do two late writes look like one?</text>
+<text x="32" y="128" font-size="19" font-weight="normal">Each bar counts ambiguous cases among 258 simultaneous pairs.</text>
+<text x="32" y="183" font-size="20" font-weight="bold">Low four bits</text>
+<rect x="285" y="162" width="516" height="28" fill="#d6e2e2"/>
+<rect x="285" y="162" width="330" height="28" fill="#b84815"/>
+<text x="826" y="184" font-size="23" font-weight="bold">165</text>
+<text x="32" y="240" font-size="20" font-weight="bold">Best four-bit wiring</text>
+<rect x="285" y="219" width="516" height="28" fill="#d6e2e2"/>
+<rect x="285" y="219" width="288" height="28" fill="#b84815"/>
+<text x="826" y="241" font-size="23" font-weight="bold">144</text>
+<text x="32" y="297" font-size="20" font-weight="bold">Five-bit wiring</text>
+<rect x="285" y="276" width="516" height="28" fill="#d6e2e2"/>
+<rect x="285" y="276" width="0" height="28" fill="#b84815"/>
+<text x="826" y="298" font-size="23" font-weight="bold">0</text>
+<rect x="0" y="334" width="920" height="88" fill="#134644"/>
+<g fill="#ffffff">
+<text x="32" y="370" font-size="21" font-weight="bold">Five bits identify all 64 single delays.</text>
+<text x="32" y="401" font-size="19" font-weight="normal">Only 15 pairs have a unique location. The remaining 243 have multiple explanations.</text>
+</g></g></svg>

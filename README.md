@@ -8,6 +8,12 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## One late accumulator write or two?
+
+[Replay the collision](local-write.html) · [Check the four-bit lower bound](docs/LOCAL_WRITE.md)
+
+All 16 final sums agree, yet a write arrived one clock late. In a synthetic 4 × 4 C++ self-test, even the best four-bit XOR wiring that locates every single delay leaves 144 of 258 simultaneous pairs looking like singles. Five bits separate all pairs from singles and locate all 64 single delays. Only 15 pairs have a unique location. Run `make local-write-check` to reproduce the experiment with odd operands and a trusted schedule.
+
 ## Can the right answer arrive on the wrong clock?
 
 [Explore the timing fault](advance.html) · [Reproduce the experiment and proof](docs/ADVANCE.md)
