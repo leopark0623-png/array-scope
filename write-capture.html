@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Check the recorder</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f1;color:#143843;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:38px 4%}header{max-width:800px}
+h1{font-size:clamp(30px,4.6vw,48px);line-height:1.12;letter-spacing:-.04em;margin:10px 0}
+h2{font-size:21px;margin:0 0 12px}p{margin:10px 0}small,dt{font-weight:700;letter-spacing:.08em;color:#00695c}
+section{background:white;border-radius:15px;border:1px solid #d3dfdd;padding:22px;margin:18px 0}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,textarea,select{font:inherit;color:inherit;border:1px solid #afc7c4;background:white;border-radius:8px;padding:9px;max-width:100%}
+button,select{cursor:pointer;font-size:15px;font-weight:600}button:hover,select:hover{border-color:#007063}
+button[aria-pressed=true],#decode{background:#09695e;color:white;border-color:#09695e}
+label{display:block;font-weight:bold;margin:15px 0 6px}
+textarea{width:100%;font:16px/1.55 monospace;resize:vertical;background:#f5f8f7}
+#strip{display:grid;grid-template-columns:repeat(15,1fr);gap:4px;margin-top:15px}
+#strip div{text-align:center;border-radius:5px;background:#eaf2ee;font:16px/1.6 monospace;padding:5px 0}
+#strip span{display:block;font:12px system-ui,sans-serif}
+#strip .bad{background:#a33d15;color:white}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid section{margin:0;min-width:0}
+#mesh{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:12px 0}
+#mesh div{border-radius:8px;padding:10px 0;text-align:center;background:#eaf2ee;font-weight:bold}
+#mesh span{display:block;font:14px/1.8 monospace}#mesh .hit{background:#a33d15;color:white}
+#detail{font:16px/1.65 monospace;background:#133946;color:#dbffed;padding:14px;border-radius:9px;white-space:pre-wrap}
+ol{padding-left:25px}li{margin-bottom:5px}a{color:#04655a}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #dce6e2;padding:10px 5px}th:first-child,td:first-child{text-align:left}
+tr.current{background:#e2f4ed}
+@media(max-width:720px){main{padding:20px 3%}.grid{grid-template-columns:1fr}#strip{grid-template-columns:repeat(8,1fr)}section{padding:14px}table{font-size:14px}}
+</style>
+<main>
+<header>
+<small>ARRAYSCOPE &nbsp; / &nbsp; CAPTURE DIAGNOSTICS</small>
+<h1>Late writes or a bad recording?</h1>
+<p>At clock 3, a faulty recorder and two delayed cells can leave exactly the same trace. Compare their samples with five bits, then switch to six or eight bits and replay both.</p>
+</header>
+<section>
+<h2>Replay a 4 × 4 self-test</h2>
+<div class="row" aria-label="Trace width">
+<button id="w5">5 bits · Original</button><button id="w6">6 bits · Add parity</button><button id="w8">8 bits · Rewire</button>
+</div>
+<label for="incident">Simulated incident</label>
+<div class="row"><select id="incident"></select><button id="pair">Late pair</button><button id="flip">Flip bit 1</button><button id="many">Four possible pairs at 5 bits</button><button id="reset">Clean</button></div>
+<p id="hint"></p>
+<div id="strip" aria-label="Observed bytes in hexadecimal"></div>
+<label for="input">Try your own 15 hexadecimal bytes</label>
+<textarea id="input" rows="2" spellcheck="false" aria-describedby="help"></textarea>
+<div class="row"><button id="decode">Decode bytes</button><span id="help">Reset first, then 11110111111000. Clear unused high bits.</span></div>
+</section>
+<div class="grid">
+<section aria-live="polite">
+<small>FROM THE BYTES ONLY</small>
+<h2 id="status"></h2>
+<div id="detail"></div>
+<ol id="causes"></ol>
+<p id="note"></p>
+</section>
+<section>
+<h2>Possible write locations</h2>
+<div id="mesh"></div>
+<p>Orange marks every cell in the candidate list. Each tile shows its coordinates and XOR label in hex. Use the list to see which cells go together.</p>
+</section>
+</div>
+<section>
+<h2>Same 258 pairs, three recordings</h2>
+<table><thead><tr><th>Width</th><th>Pairs that fit a recorder flip</th><th>Pairs uniquely located</th></tr></thead><tbody id="results"></tbody></table>
+<p>This test assumes one incident per trace. Either one or two writes at one step arrive a clock late, or one recorded bit flips. The control schedule is trusted. All matrix products are odd.</p>
+<p><strong>Try a failure outside the model.</strong> Select eight bits and a clean run. Replace the fourth byte AF with A5 and decode. The two flipped bits mimic a late pair, even with eight bits.</p>
+<a href="docs/WRITE_CAPTURE.md">Experiment and proof</a> · <a href="local-write.html">Explore the original mesh</a>
+</section>
+</main>
+<script src="examples/write_capture.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const {records,control,clean,summary}=captureData;
+const coord=z=>'('+Math.floor(z/4)+','+(z%4)+')';
+const hex=x=>x.toString(16).toUpperCase().padStart(2,'0');
+const locationName=cells=>cells.map(coord).join(' + ');
+let width=5;
+const pair=records.findIndex(([t,z])=>t===3&&z.join()==='0,5');
+const many=records.findIndex(([t,z])=>t===6&&z.join()==='1,2');
+let selected=pair;
+function decode(words){
+  const truth=clean[width], changes=[];
+  const labels=[];
+  for(const [t,cells,values] of records)
+    if(cells.length===1)labels[cells[0]]=truth[t]^values[width];
+  const found=[], possible=new Set();
+  const ok=words.length===15 && words.every(x=>Number.isInteger(x)&&x>=0&&x<(1<<width));
+  el('strip').innerHTML=ok?words.map((x,t)=>{
+    if(x!==truth[t])changes.push(t);
+    return '<div class="'+(x!==truth[t]?'bad':'')+'"><span>'+t+' · '+(t?(control[t-1]==='1'?'G':'H'):'R')+'</span>'+hex(x)+'</div>';
+  }).join(''):'';
+  let detail='', status='';
+  if(!ok){
+    status='Invalid input';
+    detail='Enter 15 hex bytes from 00 to '+hex((1<<width)-1)+'.';
+  }else if(!changes.length){
+    status='Match';
+    detail='All 15 samples agree.';
+  }else if(changes.length>1){
+    status='Unexplained';
+    detail='Changed clocks '+changes.join(', ');
+  }else{
+    const t=changes[0], delta=truth[t]^words[t];
+    for(let b=0;b<width;b++)if(delta===(1<<b))found.push('Recorder bit '+b+' flipped');
+    for(const [clock,cells,samples] of records){
+      if(clock!==t||samples[width]!==words[t])continue;
+      found.push('Late write at '+locationName(cells));
+      cells.forEach(z=>possible.add(z));
+    }
+    const bits=x=>x.toString(2).padStart(width,'0');
+    detail=['Clock     '+t,'Expected  '+bits(truth[t]),'Observed  '+bits(words[t]),'XOR       '+bits(delta)].join('\n');
+    status=found.length>1?'Ambiguous':found.length?'Unique':'Unexplained';
+  }
+  el('detail').textContent=detail;
+  el('status').textContent=status;
+  el('note').textContent=found.length?'All compatible causes under the one-incident model. Bit 0 is the least significant bit.':'';
+  el('causes').innerHTML=found.map(x=>'<li>'+x+'</li>').join('');
+  el('mesh').innerHTML=labels.map((v,z)=>'<div class="'+(possible.has(z)?'hit':'')+'">'+coord(z)+'<span>'+hex(v)+'</span></div>').join('');
+}
+function replay(id){
+  selected=id;
+  el('incident').value=String(id);
+  const words=clean[width].slice();
+  if(id>=0){
+    const [t,,values]=records[id];
+    words[t]=values[width];
+  }else if(id===-2)words[3]^=2;
+  el('hint').textContent='R = reset, G = advance, H = hold. Orange marks a mismatch. Changing width reloads the selected example.';
+  el('input').value=words.map(hex).join(' ');
+  decode(words);
+}
+function setWidth(w){
+  width=w;
+  el('results').innerHTML=[5,6,8].map(n=>{
+    el('w'+n).setAttribute('aria-pressed',String(n===w));
+    return '<tr class="'+(n===w?'current':'')+'"><td>'+n+' bits</td><td>'+summary[n].mixed+'</td><td>'+summary[n].unique_pairs+'</td></tr>';
+  }).join('');
+  replay(selected);
+}
+el('incident').innerHTML='<option value="-1">Clean</option><option value="-2">Clock 3 · Recorder bit 1</option>'+records.map(([t,z],i)=>'<option value="'+i+'">Clock '+t+' · '+locationName(z)+'</option>').join('');
+el('incident').onchange=()=>replay(+el('incident').value);
+for(const w of [5,6,8])el('w'+w).onclick=()=>setWidth(w);
+el('pair').onclick=()=>replay(pair);
+el('many').onclick=()=>replay(many);
+el('flip').onclick=()=>replay(-2);
+el('reset').onclick=()=>replay(-1);
+el('decode').onclick=()=>{
+  const s=el('input').value.trim();
+  const tokens=s.split(/\s+/);
+  el('hint').textContent='Manual capture · R = reset, G = advance, H = hold. Selecting a preset or width replaces these bytes.';
+  decode(tokens.map(x=>/^[a-fA-F0-9]{2}$/.test(x)?parseInt(x,16):NaN));
+};
+setWidth(5);
+</script>
+</html>

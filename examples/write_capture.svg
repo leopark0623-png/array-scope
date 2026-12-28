@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="482" viewBox="0 0 960 482" role="img" aria-labelledby="title desc">
+<title id="title">Locating two late writes when one recorder bit could be wrong</title>
+<desc id="desc">The original five-bit trace uniquely identifies 13 of 258 pairs and a parity bit raises that to 15. A rewired byte identifies all 258 pairs in this model.</desc>
+<rect width="960" height="482" rx="14" fill="#eff5f3"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#133743">
+<g font-weight="bold">
+<text x="34" y="41" font-size="16" fill="#09695e">ARRAYSCOPE     /     4 × 4 MESH     /     C++ SELF-TEST</text>
+<text x="34" y="89" font-size="32">Which two cells wrote one clock late?</text>
+</g>
+<text x="34" y="124" font-size="19">258 simultaneous pairs, allowing a single recorder flip as an alternative cause</text>
+<g font-size="17">
+<rect x="34" y="153" width="17" height="17" rx="3" fill="#09695e"/>
+<text x="60" y="168">Unique pair</text>
+<rect x="240" y="153" width="17" height="17" rx="3" fill="#a6bfc8"/>
+<text x="266" y="168">Multiple pairs only</text>
+<rect x="539" y="153" width="17" height="17" rx="3" fill="#b7471c"/>
+<text x="565" y="168">Also fits a recorder flip</text>
+</g>
+<g font-size="18" font-weight="bold">
+<text x="34" y="226">5 bits</text>
+<text x="34" y="293">6 bits</text>
+<text x="34" y="360">8 bits</text>
+</g>
+<g transform="translate(139 198)">
+<path fill="#09695e" d="M0 0h39v42H0z M0 67h45v42H0z M0 134h774v42H0z"/>
+<path fill="#a6bfc8" d="M39 0h546v42H39z M45 67h729v42H45z"/>
+<rect x="585" width="189" height="42" fill="#b7471c"/>
+<g font-size="18" font-weight="bold" text-anchor="middle" fill="white">
+<text x="19" y="28">13</text><text x="680" y="28">63</text>
+<text x="22" y="95">15</text><text x="387" y="162">258</text>
+<text x="312" y="28" fill="#133743">182</text><text x="410" y="95" fill="#133743">243</text>
+</g>
+</g>
+<path d="M34 402H926" stroke="#b3c9c7"/>
+<text x="34" y="433" font-size="18" font-weight="bold">Six bits add parity. Eight bits use different connections to the same 16 cells.</text>
+<text x="34" y="462" font-size="17">Synthetic odd operands · Known schedule · One incident per trace · No hardware measurements</text>
+</g>
+</svg>

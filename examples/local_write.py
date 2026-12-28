@@ -25,7 +25,7 @@ def scenarios():
                 yield step,group
 
 
-def captures(control, cases, prior=False, exe=ROOT/'build'/'local-write'):
+def captures(control, cases, prior=False, exe=ROOT/'build'/'local-write', *, extended=False):
     """Read C++ observations. Compute the reference from dot-product prefixes."""
     expected(control)
     a,b = operands(4,prior)
@@ -36,7 +36,8 @@ def captures(control, cases, prior=False, exe=ROOT/'build'/'local-write'):
     commands = [f'{int(prior)} {len(cases)}']
     for step,cells in cases:
         commands.append(f'{control} {step} {sum(1<<z for z in cells)}')
-    result = subprocess.run([exe],input='\n'.join(commands)+'\n',text=True,
+    command = [exe,'--byte'] if extended else [exe]
+    result = subprocess.run(command,input='\n'.join(commands)+'\n',text=True,
                             capture_output=True,check=True,timeout=60)
     lines = iter(result.stdout.splitlines())
     clocks = [i for i,go in enumerate(control,1) if go=='1']
@@ -44,8 +45,11 @@ def captures(control, cases, prior=False, exe=ROOT/'build'/'local-write'):
     for step,cells in cases:
         target = clocks[step]
         trace, low, global_bit = [],[],[]
+        packed = bytearray()
         for t,(_,_,count,grid,_) in enumerate(frames['frames']):
             value,*raw = map(int,next(lines).split())
+            if extended:
+                packed.append(raw.pop(0))
             if len(raw)!=80:
                 raise AssertionError('bad C++ register count')
             for z,ref in enumerate(grid):
@@ -66,7 +70,10 @@ def captures(control, cases, prior=False, exe=ROOT/'build'/'local-write'):
             global_bit.append((sums[0]+sums[3]+sums[15])%2)
         if list(map(int,next(lines).split()))!=final:
             raise AssertionError('wrong final matrix')
-        yield dict(step=step,cells=list(cells),clock=target,trace=trace,low=low,corner=global_bit)
+        record = dict(step=step,cells=list(cells),clock=target,trace=trace,low=low,corner=global_bit)
+        if extended:
+            record['packed'] = bytes(packed)
+        yield record
     if next(lines,None) is not None:
         raise AssertionError('extra C++ data')
 

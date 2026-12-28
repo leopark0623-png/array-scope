@@ -27,10 +27,14 @@ def fold(cells):
     return reduce(xor,(LABEL[i] for i in cells),0)
 
 
-def expected(control):
+def validate(control):
     if (type(control) is not str or len(control)>256 or set(control)-set('01')
             or control.count('1')!=10 or not control.endswith('0')):
         raise ValueError('expected ten advances and a trailing hold within 256 clocks')
+
+
+def expected(control):
+    validate(control)
     # All products are odd. Each active accumulator changes parity once.
     steps = iter(range(10))
     values = [0]

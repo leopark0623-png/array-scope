@@ -555,6 +555,12 @@ build/deferred_mesh.hpp: examples/inject_write.py examples/mutations.py src/mode
 build/local-write: tests/local_write.cpp build/deferred_mesh.hpp
 	$(CXX) $(CXXFLAGS) -Ibuild $< -o $@
 
+.PHONY: write-capture-check
+write-capture-check: build/local-write build/probe
+	$(PYTHON) -B -m unittest discover -s tests -p test_write_capture.py
+	$(PYTHON) -B examples/write_capture.py
+	node tests/write_capture.cjs
+
 .PHONY: local-write-check
 local-write-check: build/local-write build/probe
 	$(PYTHON) -B -m unittest discover -s tests -p test_local_write.py
@@ -873,7 +879,7 @@ spill-arrivals-check: build/coupled build/split-k
 	$(PYTHON) -B examples/spill_arrivals.py
 	node tests/spill_arrivals.cjs
 
-check: test local-write-check advance-check burst-capture-check sample-gap-check sample38-check unknown-slip-check phase-slip-check phase-admission-check split-stall-check output-buffer-check sink-stall-check latency-jitter-check dual-deadline-check shared-deadline-check service-search-check recovery-grid-check reset-depth-check ring-size-check buffered-read-check read-state-check reload-wait-check spare-check spill-source-check generation-check cell-check hint-check visibility-check reset-origin-check sink-trigger-check sink-probes-check peer-audit-check peer-order-check peer-window-check two-clients-check port-phase-check keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
+check: test write-capture-check local-write-check advance-check burst-capture-check sample-gap-check sample38-check unknown-slip-check phase-slip-check phase-admission-check split-stall-check output-buffer-check sink-stall-check latency-jitter-check dual-deadline-check shared-deadline-check service-search-check recovery-grid-check reset-depth-check ring-size-check buffered-read-check read-state-check reload-wait-check spare-check spill-source-check generation-check cell-check hint-check visibility-check reset-origin-check sink-trigger-check sink-probes-check peer-audit-check peer-order-check peer-window-check two-clients-check port-phase-check keep-slots-check keep-head-check trace-link-check cooldown-check retry-path-check reset-subset-check retry-guard-check trace-budget-check reply-burst-check descriptor-lane-check bounded-reply-check split-reply-check spill-credits-check spill-arrivals-check coupled-check ring-check trace-reader-check capture-check lost-row-check payload-check receiver-check shadow-check handoff-check diagnose-check wide-check tail-order-check clean-pair-check turns-check release-check boundary-check pair-check latency-check bank-check commit-window-check reset-graph-check issue-guard-sweep setup-port-check duplex-check adversary-check forecast-check defer-check tagged-check fetch-check descriptor-check deadline-check reshape-check switch-check reset-check lane-check posted-check spill-check queue-check refill-check split-check accumulator-check wave-check viewer parity read-delay replay-size rolling lend elastic capacity return-credits credit-sink burst-search grant-search
 	$(PYTHON) -B examples/source_study.py --check --sweep
 	$(PYTHON) -B examples/ingress_study.py --check
 	$(PYTHON) -B examples/ingress_sweep.py

@@ -14,7 +14,22 @@ static unsigned signature(const Mesh& mesh) {
     return value;
 }
 
-int main() try {
+// Independent row-major mask implementation of the byte recorder.
+// Bit i in a mask connects the low bit of row-major accumulator i.
+static unsigned byte_signature(const Mesh& mesh) {
+    constexpr unsigned masks[] = {0x2521, 0x08aa, 0x4190, 0x2281, 0x0c42, 0x840c, 0x5050, 0x9204};
+    unsigned low=0, result=0;
+    for (unsigned i=0; i<16; ++i)
+        low |= (static_cast<unsigned>(mesh.cells()[i].sum)&1u) << i;
+    for (unsigned bit=0; bit<8; ++bit)
+        for (unsigned taps=low & masks[bit]; taps; taps &= taps-1)
+            result ^= 1u << bit;
+    return result;
+}
+
+int main(int argc, char** argv) try {
+    const bool extended = argc==2 && std::string(argv[1])=="--byte";
+    if (argc!=1 && !extended) throw std::invalid_argument("expected --byte");
     Matrix a(4,std::vector<int>(4)), b=a;
     int prior, cases;
     if (!(std::cin>>prior>>cases) || prior<0 || prior>1 || cases<1 || cases>4096)
@@ -43,6 +58,7 @@ int main() try {
         mesh.clear();
         auto emit=[&] {
             std::cout << signature(mesh);
+            if (extended) std::cout << ' ' << byte_signature(mesh);
             for (const auto& pe : mesh.cells())
                 std::cout << ' ' << pe.east.q << ' ' << pe.east.value
                           << ' ' << pe.south.q << ' ' << pe.south.value << ' ' << pe.sum;

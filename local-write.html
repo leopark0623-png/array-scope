@@ -68,7 +68,7 @@ a{color:#006257}label{font-weight:650}input{accent-color:#057169;width:100%;marg
 <p>With five bits, all 64 single delays have unique locations. All 258 double delays are distinguishable from singles, but only 15 have a unique pair. The list highlights the injected case using the simulator's ground truth.</p>
 <p>The optimized comparison assigns different labels to the same cells. Even the best four-bit fixed XOR wiring leaves 144 of 258 pairs looking like a single when every single must remain identifiable.</p>
 <p>The 4 × 4 C++ test uses odd operands, a known schedule and a drain hold. It assumes a reliable trace. A third delayed write can imitate a single delay.</p>
-<a href="docs/LOCAL_WRITE.md">Reproduce the experiment</a> · <a href="advance.html">Compare a global stall</a>
+<a href="write-capture.html">Check for a recorder error</a> · <a href="docs/LOCAL_WRITE.md">Reproduce the experiment</a> · <a href="advance.html">Compare a global stall</a>
 </section>
 </main>
 <script src="examples/local_write.js"></script>

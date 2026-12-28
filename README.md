@@ -8,6 +8,14 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Did the mesh fail or did the recorder flip a bit?
+
+[Compare three recordings](write-capture.html) · [Reproduce the counterexample and width bounds](docs/WRITE_CAPTURE.md)
+
+Allowing a single recorder flip as an alternative cause leaves only 13 of 258 late pairs uniquely identifiable with five bits. Parity separates recorder errors from delays. Rewiring the 16 accumulator taps into a byte locates all 258 pairs and all 64 singles on a synthetic odd-input tile. Two recorder flips can still mimic a pair. Run `make write-capture-check`.
+
+![Unique pair diagnoses for three recorder designs](examples/write_capture.svg)
+
 ## One late accumulator write or two?
 
 [Replay the collision](local-write.html) · [Check the four-bit lower bound](docs/LOCAL_WRITE.md)

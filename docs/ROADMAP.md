@@ -724,6 +724,12 @@ The [local write test](LOCAL_WRITE.md) compares complete C++ traces with a geome
 
 Prioritize external simulation of the signed PE and mesh when available. For the next software check, allow a recorder error as an alternative explanation for the same mismatch. Return every supported cause and quantify how much extra observation resolves it.
 
+## Verified milestone — separate recorder errors and locate both writes
+
+The [byte recorder](WRITE_CAPTURE.md) identifies each single or simultaneous pair and distinguishes a single flipped sample bit under the one-incident model. Run `make write-capture-check` and [replay the collision](../write-capture.html). Retain the two-bit recorder error as a negative control. The direct input counts are structural estimates only.
+
+If external simulation is still unavailable, test the byte stream across consecutive tiles with partial boundaries, resets and interrupted drains. Check whether a capture aligned to the wrong tile can produce a plausible diagnosis. Keep raw register traces as independent evidence.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.
