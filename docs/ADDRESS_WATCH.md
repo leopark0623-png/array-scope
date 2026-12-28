@@ -32,7 +32,7 @@ The clean run takes 39 model clocks. It records 64 writes, 16 comparisons and ze
 
 [OutputSink](../src/sink.hpp) observes the byte location selected for the assignment, relative to the beginning of the pending bank. [AddressWatch](../src/address_watch.hpp) independently walks rows, columns and byte lanes using the requested traversal and job dimensions. It clips partial tiles and reverses tile columns on odd snake rows. The cursor uses neither the bank's tile descriptors nor its address calculation. It advances only when a byte is written. Held offers have no effect.
 
-With `--resume 1`, choose `--watch-address 1` for every byte, `2` for the first byte of each accepted transfer or `3` for the first byte of each INT32 word. Zero or omission disables the observer. Modes 4–6 [rotate one check per accepted transfer](LANE_ROTATION.md). All modes advance over every write. The sampling policy determines when the expected and actual addresses are compared.
+With `--resume 1`, choose `--watch-address 1` for every byte, `2` for the first byte of each accepted transfer or `3` for the first byte of each INT32 word. Zero or omission disables the observer. Modes 4–6 [rotate one check per accepted transfer](LANE_ROTATION.md). Mode 7 [shares a single phase across spans](SHARED_PHASE.md). All modes advance over every write. The sampling policy determines when the expected and actual addresses are compared.
 
 The JSON field `address_watch` counts byte writes, comparisons and sampled mismatches across attempts. `first` preserves the first sampled failure even after cancellation. `final_job_first` resets on each new attempt. Each witness records the zero-based clock, generation, tile ordinal, tile-local offset, stream position and expected and observed bank byte addresses. An empty witness means no sampled mismatch. Use the [snapshot check](SNAPSHOT_CHECK.md) separately to compare accepted and visible data.
 
@@ -58,7 +58,7 @@ Word starts save 48 of 64 address comparisons while detecting every whole-word r
 
 A swap escapes when both endpoints are outside the sample. For example, word starts leave 48 bytes unchecked, so 48 × 47 ÷ 2 = 1,128 pairs escape. These counts cover deterministic swaps under the stated geometry. They do not estimate field failure rates.
 
-The cursor, counters and two witnesses use fixed space. On an x86-64 build with GCC 14.2, `sizeof(arrayscope::AddressWatch)` was 184 bytes with rotation support, including the configuration reference and padding. This excludes shared job configuration, any separately enabled trace, and serialization. Only mode 6 allocates additional map entries for distinct spans longer than one byte. Their storage is outside the object size. Counts describe comparator work only. The observer adds no simulated clocks. CPU time, gate area and hardware timing have not been measured.
+The cursor, counters and two witnesses use fixed space. On an x86-64 build with GCC 14.2, `sizeof(arrayscope::AddressWatch)` was 192 bytes with shared phase support, including the configuration reference and padding. This excludes shared job configuration, any separately enabled trace, and serialization. Only mode 6 allocates additional map entries for distinct spans longer than one byte. Their storage is outside the object size. Counts describe comparator work only. The observer adds no simulated clocks. CPU time, gate area and hardware timing have not been measured.
 
 ## Independent evidence and limits
 

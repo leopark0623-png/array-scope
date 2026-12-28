@@ -8,6 +8,14 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can a single counter cover an entire tile?
+
+[Replay interrupted writes](tile-origin.html#sharedPhase) · [Check the coverage argument](docs/SHARED_PHASE.md)
+
+On a synthetic 9 × 17 output, sharing a counter cuts logical phase state from 26 bits to 3. Both selectors catch all 64 persistent byte faults by transfer 68. Repeated mid-tile resets expose the cost of sharing.
+
+![Phase storage and repeated aborts](examples/shared_phase.svg)
+
 ## When does a rotating address check miss 12 of 16 faults?
 
 [Step through the transfers](tile-origin.html#laneRotation) · [Run the experiment](docs/LANE_ROTATION.md)

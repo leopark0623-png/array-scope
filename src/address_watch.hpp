@@ -29,6 +29,15 @@ class AddressWatch {
     std::map<std::pair<int,int>,int> phases;
     int beats = 0, selected = 0, first_beat = 0, job_first_beat = 0;
 
+    // A largest tile contains every possible tile-local byte offset.
+    // Retain its phase across retries. The certificate is per job.
+    std::uint16_t shared = 0;
+    int complete = 0;
+
+    int largest() const {
+        return 4*std::min(rows,cfg.size)*std::min(cols,cfg.size);
+    }
+
     void choose(int clock, int length) {
         int phase = 0;
         if (cfg.watch_address == 4) phase = clock % length;
@@ -37,6 +46,16 @@ class AddressWatch {
             int& next = phases[{offset,length}];
             phase = next;
             next = (next+1) % length;
+        }
+        if (cfg.watch_address == 7) {
+            const int period = std::min(largest(),cfg.bandwidth);
+            // Replacements can have a smaller period. Project for sampling
+            // without erasing the saved phase on an incomplete attempt.
+            phase = (shared % period) % length;
+            if (offset + length == largest()) {
+                shared = (shared+1) % period;
+                ++complete;
+            }
         }
         selected = offset + phase;
         ++beats;
@@ -61,6 +80,7 @@ public:
 
     void begin(int gen, int m, int n) {
         current = Fault{};
+        complete = 0;
         job_first_beat = 0;
         generation = gen;
         rows = m;
@@ -118,6 +138,16 @@ public:
                 << R"(,"final_job_first_beat":)" << job_first_beat
                 << R"(,"local_counters":)" << phases.size()
                 << R"(,"local_phase_bits":)" << bits;
+        }
+        if (cfg.watch_address == 7) {
+            int bits = 0;
+            for (int v=std::min(4*cfg.size*cfg.size,cfg.bandwidth)-1; v; v>>=1) ++bits;
+            const int period = std::min(largest(),cfg.bandwidth);
+            out << R"(,"shared_phase_bits":)" << bits
+                << R"(,"final_job_period":)" << period
+                << R"(,"final_job_largest_tiles":)" << complete
+                << R"(,"final_job_all_offsets_sampled_by_bound":)"
+                << (complete >= period ? "true" : "false");
         }
         out << '}';
     }

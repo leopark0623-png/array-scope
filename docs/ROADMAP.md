@@ -756,7 +756,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [Lane rotation](LANE_ROTATION.md) covers the persistent error at each of 16 offsets by transfer 16 on the alternating 8-byte example. The [replay](../tile-origin.html#laneRotation) shows why an abort delays this to transfer 17. Preserve the five calendars and 320 injections in `make port-capture-check`.
 
-If an external simulator remains unavailable, measure how much of this coverage survives a fixed storage budget on clipped tiles. Compare a compact selector against the per-span reference, include the cost of identifying spans and retain a failing workload when state is lost.
+## Verified milestone — shared phase with a coverage bound
+
+[Shared phase](SHARED_PHASE.md) uses three logical phase bits on the 8-byte example. Preserve the [aborted prefix](../tile-origin.html#sharedPhase), all 416 injections and the 556 selector configurations. Require sufficient completed largest tiles before claiming offset coverage.
+
+If external HDL simulation is unavailable, connect the existing edge comparison and fault replay tools into a short end-to-end walkthrough. Start from a signed, clipped workload, expose a first divergent clock and keep a reproducible failing input. Clearly label injected software failures and any external captures.
 
 ## Next experiment — hardware comparison and capture quality
 

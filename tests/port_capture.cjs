@@ -191,3 +191,28 @@ for (const [width,hits] of [[3,120],[8,92],[16,54]]) {
     }
   });
 }
+
+{
+  const ui=id=>nodes['sp'+id];
+  const data=vm.runInContext('sharedPhaseStudy',ctx);
+  assert.equal(ui('Cases').children.length,4);
+  assert.equal(ui('Local').textContent,'26 phase bits · 64 / 64 detected');
+  assert.equal(ui('Shared').textContent,'3 phase bits · 64 / 64 detected');
+  data.forEach((row,i)=>{
+    ui('Cases').children[i].onclick();
+    assert.equal(ui('Cases').children[i]['aria-pressed'],'true');
+    assert.equal(ui('Range').max,row.beats.length);
+    for(let t=0;t<=row.beats.length;++t){
+      ui('Range').oninput({target:{value:String(t)}});
+      row.policies.forEach(({hits,bits},j)=>{
+        const visible=Array.from(hits,(n,x)=>n && n<=t?x:-1).filter(x=>x>=0);
+        const spans=ui(j?'Right':'Left').innerHTML;
+        assert.equal(spans.split('<span ').length-1,hits.length);
+        assert.deepEqual([...spans.matchAll(/class="found"[^>]*>(\d+)/g)].map(m=>Number(m[1])),visible);
+        assert.equal(ui(j?'Shared':'Local').textContent,bits+' phase bits · '+visible.length+' / '+hits.length+' detected');
+      });
+    }
+  });
+  assert.match(ui('Shared').textContent,/2 \/ 16 detected/);
+  assert.match(ui('Local').textContent,/9 \/ 16 detected/);
+}

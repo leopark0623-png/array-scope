@@ -55,6 +55,8 @@ The monitor outlives a job reset. A held or cancelled transfer never advances th
 
 For modes 4–6, `address_watch.accepted_beats` counts accepted output transfers across all attempts. `first_beat` and `final_job_first_beat` both use that global numbering, with zero for no hit. The latter only considers faults in the last job. See `first` and `final_job_first` for the clock and addresses.
 
+[Compare one shared phase with per-span rotation](SHARED_PHASE.md) on clipped tiles and aborted writes.
+
 ## Cost and limits
 
 Mode 6 reports `local_counters` and `local_phase_bits`. Two 8-byte spans require two three-bit phases. The 5, 5, 5, 1 split needs nine phase bits because a single-byte tail needs no state. The estimate sums ceil(log₂ L) per distinct span. It excludes keys, selection logic, expected-address generation, counters for reporting and reset retention. The software uses a map that grows with the set of encountered spans. Neither hardware area nor clock frequency was measured.

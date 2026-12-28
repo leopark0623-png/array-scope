@@ -562,8 +562,12 @@ build/store-watch: tests/store_watch.cpp src/model.hpp src/stream.hpp src/store_
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -Isrc $< -o $@
 
+build/shared-phase: tests/shared_phase.cpp src/address_watch.hpp src/model.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -Isrc $< -o $@
+
 .PHONY: port-capture-check
-port-capture-check: build/arrayscope build/store-watch
+port-capture-check: build/arrayscope build/store-watch build/shared-phase
 	$(PYTHON) -B -m unittest discover -s tests -p test_port_capture.py
 	$(PYTHON) -B examples/port_capture.py
 	$(PYTHON) -B examples/store_watch.py
@@ -575,6 +579,9 @@ port-capture-check: build/arrayscope build/store-watch
 	$(PYTHON) -B examples/address_watch.py
 	$(PYTHON) -B -m unittest discover -s tests -p test_lane_rotation.py
 	$(PYTHON) -B examples/lane_rotation.py
+	./build/shared-phase
+	$(PYTHON) -B -m unittest discover -s tests -p test_shared_phase.py
+	$(PYTHON) -B examples/shared_phase.py
 	node tests/port_capture.cjs
 
 .PHONY: tile-origin-check

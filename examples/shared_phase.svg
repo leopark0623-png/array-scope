@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 490" width="1000" height="490" role="img" aria-labelledby="title desc">
+<title id="title">Sharing a lane counter saves phase bits and can miss repeated writes</title>
+<desc id="desc">Both selectors detect all 64 offsets on a nine by seventeen output. With eight interrupted jobs and one completed job the shared selector detects two of sixteen offsets and the per-span selector detects nine.</desc>
+<rect width="1000" height="490" rx="14" fill="#f1f6f5"/>
+<g font-family="DejaVu Sans,sans-serif">
+<text x="34" y="36" fill="#08675b" text-anchor="start" font-size="15" font-weight="700">ARRAYSCOPE   /   WRITE ADDRESS MONITOR</text>
+<text x="966" y="36" fill="#08675b" text-anchor="end" font-size="15" font-weight="700">SYNTHETIC C++ RUNS</text>
+<text x="34" y="82" fill="#163744" text-anchor="start" font-size="30" font-weight="700">What changes when the counters share one phase?</text>
+<text x="34" y="125" fill="#163744" text-anchor="start" font-size="18" font-weight="700">9 × 17 output     /     8 B port     /     77 accepted writes</text>
+<text x="215" y="160" fill="#163744" text-anchor="start" font-size="15" font-weight="600">Phase state only</text>
+<text x="702" y="160" fill="#163744" text-anchor="start" font-size="15" font-weight="600">Offsets caught by transfer 68</text>
+<text x="34" y="193" fill="#163744" text-anchor="start" font-size="17" font-weight="700">Per span</text>
+<rect x="215" y="171" width="364" height="30" rx="4" fill="#08675b"/>
+<text x="590" y="193" fill="#163744" text-anchor="start" font-size="16" font-weight="700">26 bits</text>
+<text x="702" y="193" fill="#163744" text-anchor="start" font-size="19" font-weight="700">64 / 64</text>
+<text x="34" y="235" fill="#163744" text-anchor="start" font-size="17" font-weight="700">Shared</text>
+<rect x="215" y="213" width="42" height="30" rx="4" fill="#215274"/>
+<text x="268" y="235" fill="#163744" text-anchor="start" font-size="16" font-weight="700">3 bits</text>
+<text x="702" y="235" fill="#163744" text-anchor="start" font-size="19" font-weight="700">64 / 64</text>
+<rect x="34" y="266" width="930" height="1" rx="4" fill="#bfcecf"/>
+<text x="34" y="300" fill="#163744" text-anchor="start" font-size="18" font-weight="700">2 × 2 output     /     8 interrupted attempts, then 1 complete tile</text>
+<text x="232" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">0</text>
+<text x="271" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">1</text>
+<text x="310" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">2</text>
+<text x="349" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">3</text>
+<text x="388" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">4</text>
+<text x="427" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">5</text>
+<text x="466" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">6</text>
+<text x="505" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">7</text>
+<text x="544" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">8</text>
+<text x="583" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">9</text>
+<text x="622" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">10</text>
+<text x="661" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">11</text>
+<text x="700" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">12</text>
+<text x="739" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">13</text>
+<text x="778" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">14</text>
+<text x="817" y="337" fill="#163744" text-anchor="middle" font-size="15" font-weight="600">15</text>
+<text x="34" y="337" fill="#163744" text-anchor="start" font-size="15" font-weight="600">Byte offset</text>
+<text x="34" y="372" fill="#163744" text-anchor="start" font-size="15" font-weight="700">Per span  ·  6 bits</text>
+<rect x="215" y="349" width="34" height="32" rx="4" fill="#08675b"/>
+<text x="232" y="371" fill="white" text-anchor="middle" font-size="16" font-weight="700">1</text>
+<rect x="254" y="349" width="34" height="32" rx="4" fill="#08675b"/>
+<text x="271" y="371" fill="white" text-anchor="middle" font-size="16" font-weight="700">2</text>
+<rect x="293" y="349" width="34" height="32" rx="4" fill="#08675b"/>
+<text x="310" y="371" fill="white" text-anchor="middle" font-size="16" font-weight="700">3</text>
+<rect x="332" y="349" width="34" height="32" rx="4" fill="#08675b"/>
+<text x="349" y="371" fill="white" text-anchor="middle" font-size="16" font-weight="700">4</text>
+<rect x="371" y="349" width="34" height="32" rx="4" fill="#08675b"/>
+<text x="388" y="371" fill="white" text-anchor="middle" font-size="16" font-weight="700">5</text>
+<rect x="410" y="349" width="34" height="32" rx="4" fill="#08675b"/>
+<text x="427" y="371" fill="white" text-anchor="middle" font-size="16" font-weight="700">6</text>
+<rect x="449" y="349" width="34" height="32" rx="4" fill="#08675b"/>
+<text x="466" y="371" fill="white" text-anchor="middle" font-size="16" font-weight="700">7</text>
+<rect x="488" y="349" width="34" height="32" rx="4" fill="#08675b"/>
+<text x="505" y="371" fill="white" text-anchor="middle" font-size="16" font-weight="700">8</text>
+<rect x="527" y="349" width="34" height="32" rx="4" fill="#08675b"/>
+<text x="544" y="371" fill="white" text-anchor="middle" font-size="16" font-weight="700">10</text>
+<rect x="566" y="349" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="583" y="371" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="605" y="349" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="622" y="371" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="644" y="349" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="661" y="371" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="683" y="349" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="700" y="371" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="722" y="349" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="739" y="371" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="761" y="349" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="778" y="371" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="800" y="349" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="817" y="371" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<text x="867" y="372" fill="#163744" text-anchor="start" font-size="18" font-weight="700">9 / 16</text>
+<text x="34" y="412" fill="#163744" text-anchor="start" font-size="15" font-weight="700">Shared  ·  3 bits</text>
+<rect x="215" y="389" width="34" height="32" rx="4" fill="#08675b"/>
+<text x="232" y="411" fill="white" text-anchor="middle" font-size="16" font-weight="700">1</text>
+<rect x="254" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="271" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="293" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="310" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="332" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="349" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="371" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="388" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="410" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="427" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="449" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="466" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="488" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="505" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="527" y="389" width="34" height="32" rx="4" fill="#08675b"/>
+<text x="544" y="411" fill="white" text-anchor="middle" font-size="16" font-weight="700">10</text>
+<rect x="566" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="583" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="605" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="622" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="644" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="661" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="683" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="700" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="722" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="739" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="761" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="778" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<rect x="800" y="389" width="34" height="32" rx="4" fill="#f6dfc6"/>
+<text x="817" y="411" fill="#723909" text-anchor="middle" font-size="16" font-weight="700">–</text>
+<text x="867" y="412" fill="#163744" text-anchor="start" font-size="18" font-weight="700">2 / 16</text>
+<text x="34" y="462" fill="#163744" text-anchor="start" font-size="17" font-weight="400">Cells show the first transfer to catch each fault. A dash means no detection in ten transfers.</text>
+</g></svg>

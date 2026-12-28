@@ -83,6 +83,14 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 #lrTable [data-focus]{outline:2px solid #17415a}
 #lrRange{width:100%;accent-color:#087265}
 #lrResult{padding:12px 15px;background:#eef5f4;border-radius:8px}
+#spCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:16px 0}
+#spCards article{background:#eff4f3;padding:14px;border-radius:10px}
+#spCards h3{margin:0}
+#spCards strong{font-size:18px}
+#spRange{width:100%;accent-color:#087265}
+.spMap{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-top:10px}
+.spMap span{background:#fce3cf;color:#73360f;text-align:center;font:14px/2 monospace;border-radius:4px}
+.spMap .found{background:#087265;color:white}
 </style>
 <main>
 <small>ARRAYSCOPE &nbsp; / &nbsp; MULTI-TILE DEBUGGING</small>
@@ -234,7 +242,23 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 <div class="row"><label for="lrPick">Faulty tile byte</label><select id="lrPick"></select></div>
 <p id="lrResult" aria-live="polite"></p>
 <p>With two transfers per tile, a global transfer counter returns to each half in steps of two. A separate counter for each span advances by one on every visit, even across job restarts.</p>
-<a href="docs/LANE_ROTATION.md">Reproduce the sweep and check the detection bound</a>
+<a href="docs/LANE_ROTATION.md">Reproduce the sweep and check the detection bound</a> · <a href="#sharedPhase">Share one counter</a>
+</section>
+<section id="sharedPhase">
+<small>08 &nbsp; / &nbsp; COUNTER STORAGE</small>
+<h2>Can every transfer use the same lane counter?</h2>
+<p>One selector advances after each transfer to a particular span. The other shares one counter and advances only when the largest tile finishes writing. Compare the same accepted writes on both sides.</p>
+<div class="row" id="spCases" role="group" aria-label="Output shape and write port"></div>
+<p id="spSetup"></p>
+<label id="spStep" for="spRange"></label>
+<input type="range" id="spRange" min="0" step="1">
+<div id="spCards">
+<article><h3>Per span</h3><strong id="spLocal"></strong><div class="spMap" id="spLeft"></div></article>
+<article><h3>Shared</h3><strong id="spShared"></strong><div class="spMap" id="spRight"></div></article>
+</div>
+<p>Each cell is one injected fault at a tile-local byte offset. Green means detected by this transfer. A dash marks an undetected offset. Bit counts cover phase state only.</p>
+<p id="spExplain" aria-live="polite"></p>
+<a href="docs/SHARED_PHASE.md">Check the bound and reproduce the reset failure</a>
 </section>
 </main>
 <script src="examples/tile_origin.js"></script>
@@ -637,6 +661,47 @@ el('One').onclick();
     ui('Cases').appendChild(b);
   });
   choose(1);
+}
+</script>
+<script src="examples/shared_phase.js"></script>
+<script>
+{
+  const ui = id => document.getElementById('sp'+id);
+  const scenarios = [
+    'Eight largest tiles supply all eight phases. Smaller tiles can use the current phase without advancing it.',
+    'Seven phases cover the full transfers. A one-byte tail always checks lane zero.',
+    'Only seven largest tiles finish. The clipped tiles reach some missing offsets but cannot reach byte 63.',
+    'Eight aborted attempts write only the first half. Per-span rotation keeps moving. The shared selector repeats byte zero until the second half arrives.'
+  ];
+  let row;
+  function show(step){
+    const beat = row.beats[step-1];
+    ui('Step').textContent = 'Transfer '+step+' / '+row.beats.length+
+      (beat?' · clock '+beat[0]+' · job '+(beat[1]+1)+' · tile '+beat[2]+' · bytes '+beat[3]+'–'+(beat[3]+beat[4]-1):' · no writes yet');
+    row.policies.forEach(({bits,hits},i)=>{
+      const found = n => n>0 && n<=step;
+      ui(i?'Shared':'Local').textContent = bits+' phase bits · '+hits.filter(found).length+' / '+hits.length+' detected';
+      ui(i?'Right':'Left').innerHTML = hits.map((n,j)=>'<span class="'+(found(n)?'found':'open')+
+        '" title="Byte '+j+(found(n)?' detected at transfer '+n:' undetected')+'">'+(found(n)?j:'–')+'</span>').join('');
+    });
+  }
+  function select(i){
+    row = sharedPhaseStudy[i];
+    const [m,n,d,w,aborts] = row.shape;
+    ui('Setup').textContent = m+' × '+n+' output · '+d+' × '+d+' mesh · '+w+' B port · ready 0001 · '+aborts+' aborts';
+    Array.from(ui('Cases').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));
+    ui('Range').max = ui('Range').value = row.beats.length;
+    ui('Explain').textContent = scenarios[i];
+    show(row.beats.length);
+  }
+  sharedPhaseStudy.forEach(({shape:[m,n,d,w,aborts]},i)=>{
+    const b = document.createElement('button');
+    b.textContent = aborts?'Repeated aborts':m+' × '+n+' · '+w+' B';
+    b.onclick = ()=>select(i);
+    ui('Cases').appendChild(b);
+  });
+  ui('Range').oninput = e=>show(Number(e.target.value));
+  select(0);
 }
 </script>
 </html>

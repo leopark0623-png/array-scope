@@ -138,7 +138,7 @@ class RotationTests(unittest.TestCase):
             self.assertEqual(report['final_job_first']['generation'],8)
 
     def test_bad_mode(self):
-        for args in (['--watch-address','6'],['--resume','1','--watch-address','7']):
+        for args in (['--watch-address','6'],['--resume','1','--watch-address','8']):
             result = invoke(JOB,*args)
             self.assertNotEqual(result.returncode,0)
             self.assertIn('--watch-address',result.stderr)
