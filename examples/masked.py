@@ -106,7 +106,16 @@ def study(folder):
                    clocks=clocks,absolute=[result['stream']['absolute'][i] for i in clocks],
                    residuals=residuals,reduction=shortened,variants=variants)
     best = variants[-1]['trial']['case']
-    return summary,{'masked-case.json':json.dumps(best,indent=2)+'\n',
+    original = pins.vectors(best)
+    shifted = replace_once(original, '1 1 80 2\n', '1 1 81 2\n')
+    changed = replay.decode(3, shifted)
+    captures = dict(original=original, shifted=shifted, clean=replay.drive(3,original),
+                    moved=replay.drive(3,shifted), injected=csv, both=edges.drive(changed,probe))
+    require(captures['moved']==pins.verify_boundary(changed,shifted), 'changed drive drift')
+    require(edges.compare(best,captures['moved'])['mismatches']==9, 'wrong fixed comparison')
+    require(edges.compare(changed,captures['both'])['mismatches']==4, 'changed fault drift')
+    return summary,{'masked-captures.js':'const captureExamples='+json.dumps(captures,separators=(',',':'))+';\n',
+                    'masked-case.json':json.dumps(best,indent=2)+'\n',
                     'masked-pins.txt':pins.vectors(best),'masked-observed.csv':csv,
                     'masked-witness.json':json.dumps(prefix,indent=2)+'\n',
                     'masked-data.js':'const maskedStudy='+json.dumps(summary,separators=(',',':'))+';\n'}
@@ -128,7 +137,7 @@ if __name__=='__main__':
             require((HERE/name).read_text()==content,'stale '+name)
     if args.page:
         html = (ROOT/'masked.html').read_text()
-        for name in ('masked-data.js','masked-view.js'):
+        for name in ('masked-data.js','masked-view.js','masked-captures.js','masked-import.js'):
             tag = '<script src="examples/'+name+'"></script>'
             body = files[name] if name in files else (HERE/name).read_text()
             html = replace_once(html,tag,'<script>\n'+body+'</script>')

@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 function element(){
-  return {children:[],appendChild(el){this.children.push(el)},setAttribute(k,v){this[k]=v}};
+  return {children:[],replaceChildren(){this.children=[]},appendChild(el){this.children.push(el)},setAttribute(k,v){this[k]=v}};
 }
 const path=process.argv[2]||'masked.html';
 const html=fs.readFileSync(path,'utf8');
@@ -66,3 +66,122 @@ for(let m=0;m<512;m++){
   assert.equal(nodes.verdict.className,values.some(Boolean)?'bad':'');
 }
 console.log('Verified 100 active PE selections and all 256 subset outcomes');
+
+// Section 03 uses a separate pin decoder and clocked simulator.
+const ex=vm.runInContext('captureExamples',ctx);
+const reader=vm.runInContext('captureReader',ctx);
+assert.equal(ex.original,fs.readFileSync('examples/masked-pins.txt','utf8'));
+assert.equal(ex.injected,fs.readFileSync('examples/masked-observed.csv','utf8'));
+assert.equal(nodes.pinText.value,ex.shifted);
+for(const [name,fixed,actual] of [['clean',0,0],['injected',4,4],['moved',9,0],['both',9,4]]){
+  nodes[name].onclick();
+  assert.ok(nodes.differences.textContent.includes('original pins '+fixed+' · supplied pins '+actual+'.'));
+  assert.equal(nodes.registerRows.children.length,9);
+  assert.equal(nodes.captureSteps.children.length,6);
+  assert.equal(nodes.captureResult.hidden,false);
+  if(actual){
+    assert.match(nodes.differences.textContent,/clock 1, PE \(0,0\) · sum/);
+    assert.equal(nodes.registerRows.children[0].children[5].textContent,
+                 name==='injected'?'-256 → 256':'-254 → 258');
+    nodes.captureSteps.children[5].onclick();
+    assert.match(nodes.edgeTitle.textContent,/Clock 5 .* 0 \/ 9/);
+  }
+}
+function change(csv,i,k,value){
+  const rows=csv.split('\n'), fields=rows[i+1].split(',');
+  fields[k]=value;
+  rows[i+1]=fields.join(',');
+  return rows.join('\n');
+}
+for(let i=0;i<54;i++) for(let k=0;k<5;k++){
+  const old=Number(ex.clean.split('\n')[i+1].split(',')[k+3]);
+  const csv=change(ex.clean,i,k+3,old===0?1:0);
+  const r=reader.check(ex.original,csv);
+  assert.equal(r.mismatch.length,1);
+  assert.equal(r.mismatch[0],r.samples[i]);
+  assert.equal(r.mismatch[0].differences.join(),reader.fields[k]);
+  assert.equal(r.counts[Math.floor(i/9)],1);
+}
+for(const sum of [-2147483648,2147483647]){
+  assert.equal(reader.check(ex.original,change(ex.clean,53,7,sum)).mismatch.length,1);
+}
+assert.equal(reader.check(ex.original.trimEnd(),ex.clean.replaceAll('\n','\r\n')).mismatch.length,0);
+function reject(pinText,csvText){
+  nodes.injected.onclick();
+  nodes.pinText.value=pinText;
+  nodes.csvText.value=csvText;
+  nodes.csvText.oninput();
+  assert.ok(nodes.captureResult.hidden);
+  nodes.inspect.onclick();
+  assert.match(nodes.captureStatus.textContent,/^Cannot compare/);
+  assert.ok(nodes.captureResult.hidden);
+  assert.equal(nodes.registerRows.children.length+nodes.captureSteps.children.length,0);
+  assert.equal(nodes.differences.textContent,'');
+}
+for(const corrupt of [
+  ex.original.replace('6','5'),ex.original.replace('1 0 2','0 0 2'),
+  ex.original.replace('1 2 2','0 2 2'),ex.original.replace('3 3','1 3'),
+  ...['0x80','080','FF','xx','180','10080','-1','8 0'].map(x=>ex.original.replace('80',x)),
+  ex.original.replace('700','701'),ex.original.replace('fe00','feff'),ex.original+'\n'
+]) reject(corrupt,ex.injected);
+for(const corrupt of [
+  ex.injected.replace('sum','total'),ex.injected.slice(0,-18),ex.injected+'\n',
+  ex.injected+'0,'.repeat(4100),ex.injected.replace('\n','\r'),
+  ...[[0,4],[1,1],[2,0],[3,2],[4,128],[5,-1],[6,-129],[7,'1.0'],[7,'x'],[7,'z'],
+      [7,2147483648],[7,-2147483649],[7,'1e2'],[7,'<b>']].map(([k,v])=>change(ex.injected,53,k,v))
+]) reject(ex.original,corrupt);
+async function loadTests(){
+  const file=text=>({size:text.length,arrayBuffer:async()=>Buffer.from(text)});
+  const pick=(el,f)=>{el.files=[f];return el.onchange()};
+  const {pinFile,csvFile,inspect,pinText,csvText,captureResult,captureStatus}=nodes;
+  let resolve;
+  const slow=()=>({size:100,arrayBuffer:()=>new Promise(done=>{resolve=done})});
+  const old=pick(pinFile,slow());
+  await pick(csvFile,file(ex.clean));
+  assert.ok(inspect.disabled);
+  inspect.onclick();
+  assert.ok(captureResult.hidden);
+  await pick(pinFile,file(ex.original));
+  resolve(Buffer.from(ex.shifted));
+  await old;
+  assert.equal(pinText.value,ex.original);
+  assert.ok(!inspect.disabled);
+  inspect.onclick();
+  assert.match(captureStatus.textContent,/Original inputs · Registers agree/);
+  const abandoned=pick(csvFile,slow());
+  nodes.both.onclick();
+  resolve(Buffer.from(ex.clean));
+  await abandoned;
+  assert.equal(csvText.value,ex.both);
+  assert.match(captureStatus.textContent,/Changed inputs · Registers disagree/);
+  const edit=pick(pinFile,slow());
+  pinText.value=ex.original;
+  pinText.oninput();
+  resolve(Buffer.from(ex.shifted));
+  await edit;
+  assert.equal(pinText.value,ex.original);
+  for(const f of [{size:8193},file('é'),file('x\ry'),{size:1,arrayBuffer:async()=>{throw Error('read error')}}]){
+    await pick(csvFile,f);
+    assert.equal(csvText.value,'');
+    assert.ok(captureResult.hidden);
+    assert.match(captureStatus.textContent,/Cannot load CSV/);
+  }
+  console.log('Verified 4 example pairs, 270 isolated field changes, invalid data and delayed file reads');
+}
+
+
+// Both captures disagree with the fixed reference at exactly the same sites.
+const sites=csv=>reader.check(ex.original,csv).mismatch.map(s=>s.clock+s.pe).join('|');
+assert.equal(sites(ex.moved),sites(ex.both));
+for(const mode of ['moved','both']){
+  nodes[mode].onclick();
+  const fixed=[0,1,2,2,2,2], conditioned=mode==='both'?[0,1,2,1,0,0]:Array(6).fill(0);
+  nodes.captureSteps.children.forEach((button,t)=>{
+    assert.equal(button.children[0].textContent,fixed[t]+' / '+conditioned[t]);
+    button.onclick();
+    assert.equal(button['aria-pressed'],'true');
+    const rows=nodes.registerRows.children.filter(row=>row.children.some(c=>c.className==='delta'));
+    assert.equal(rows.length,conditioned[t]);
+  });
+}
+loadTests().catch(e=>{console.error(e);process.exitCode=1});

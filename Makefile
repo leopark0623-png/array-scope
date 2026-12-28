@@ -569,7 +569,7 @@ build/shared-phase: tests/shared_phase.cpp src/address_watch.hpp src/model.hpp
 .PHONY: masked-check
 masked-check: build/arrayscope build/probe build/replay
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
-	$(PYTHON) -B -m unittest discover -s tests -p test_masked.py
+	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py
 	node tests/masked.cjs
 

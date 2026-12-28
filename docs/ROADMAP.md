@@ -764,7 +764,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [The signed multiply replay](MASKED.md) connects stream clock 100 to replay clock 34 and local clock 2. Preserve the 256 ordered subset results, the two-term false pass and the shortest three-term cancellation in `make masked-check`.
 
-If an external simulator is unavailable, extend the [walkthrough](../masked.html) to compare a separately supplied capture against the six-edge reference. Detect malformed data before reporting numerical results, distinguish a changed drive from a register discrepancy and never infer capture provenance from its values.
+## Verified milestone — checking a separate drive and capture
+
+[The six-edge inspector](../masked.html#capture) separates operand edits from register discrepancies. Preserve the [two runs with the same nine differing locations](CAPTURE_IMPORT.md), all 3,072 single-byte cases, 128 complete operand sets and 270 register field edits. The interface has Node tests with a simulated document.
+
+If an external simulator remains unavailable, extend this comparison to a held wavefront. Validate the pin schedule before using it, distinguish elapsed clocks from accepted advances and test a stale or updated sum during a hold. Keep the fixed six-edge reader as a regression.
 
 ## Next experiment — hardware comparison and capture quality
 

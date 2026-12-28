@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a changed input look like a faulty multiplier?
+
+[Compare pins and register CSV](masked.html#capture) · [Reproduce the comparison](docs/CAPTURE_IMPORT.md)
+
+Two C++ runs differ from a saved trace at the same nine clock and cell coordinates. Recomputing the expected registers from each run’s pins separates them. One matches all 54 samples. The other still has four wrong sums. Open section 03 offline to inspect the first difference or load your own six-edge pair.
+
 ## How can all 25 outputs pass with a faulty multiplier?
 
 [Replay the first error](masked.html) · [Run the experiment](docs/MASKED.md) · [Get the six-edge input](examples/masked-case.json)
