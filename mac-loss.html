@@ -49,11 +49,19 @@ thead,tfoot{background:#e9f1f4}
 tfoot{font-weight:750}
 #collision{margin:16px 0 0;padding:13px;background:#fff0dc;border-left:4px solid #cc690d}
 @media(max-width:740px){.work{grid-template-columns:1fr}.dark{padding:12px}.word{gap:2px}}
+#moments{scroll-margin-top:12px}
+#momentClock{margin:16px 0 0;font-weight:650}
+#momentRows .changed{background:#ffe0b7;color:#673000;font-weight:700}
+#momentNote{margin:16px 0 0}
+#momentNote p{margin:6px 0 0}
+#momentNote strong{color:#ffcf98}
+a{color:#006859}
 </style>
 <main>
 <header><span>ArrayScope &nbsp; / &nbsp; Fault lab</span><span>C++ model · Synthetic inputs</span></header>
 <h1>One product goes missing.</h1>
 <p>The mesh keeps moving. Can you tell which cell missed a multiply-accumulate operation? Compare a one-bit progress signal with a nine-bit record of product counter changes.</p>
+<p><a href="#moments">Jump to the accumulator experiment ↓</a></p>
 <section>
 <small>01 &nbsp; / &nbsp; Replay a measured model state</small>
 <h2>Inspect a single omission</h2>
@@ -94,8 +102,25 @@ tfoot{font-weight:750}
 <p>All four cells in a 2 × 2 tile should commit at advance 3. The input values are zero. Omit consecutive cells starting at physical index 0.</p>
 <div id="multiple" class="controls"></div><p id="collision" aria-live="polite"></p>
 </section>
+<section id="moments">
+<small>04 &nbsp; / &nbsp; Arithmetic errors</small>
+<h2>What can two sums tell us?</h2>
+<p>In 4,523 trials that skipped only the addition, the counters flagged zero errors. Two sums located all 2,306 nonzero omissions under the single-fault assumption. The other 2,217 additions were zero.</p>
+<p>Try multiple omissions in one row. At clock 5, four cells add +1, −2, +1 and −1. A hold follows at clock 6. Each cell still counts every product.</p>
+<div class="controls" id="momentChoices"></div>
+<p id="momentClock"></p>
+<input type="range" min="0" max="9" value="5" id="momentSlider" aria-label="Accumulator clock">
+<div class="scroll"><table>
+<thead><tr><th>State</th><th>Cell 0</th><th>Cell 1</th><th>Cell 2</th><th>Cell 3</th><th>Total</th><th>Weighted</th></tr></thead>
+<tbody id="momentRows"></tbody></table></div>
+<div class="dark" id="momentNote" aria-live="polite">
+<small id="momentEvent"></small><p><strong id="momentVerdict"></strong></p><p id="momentReason"></p>
+</div>
+<p class="help">Difference = expected − recorded. Weighted sum = cell 1 + 2 × cell 2 + 3 × cell 3. The decoder sees only the two sums. The four individual cells reveal what it missed.</p>
+</section>
 <footer>Offline replay of C++ trials checked by Python. The fault affects one clock. Neither RTL nor physical hardware was measured. A later count check may reject a tile even if the immediate recording matches.</footer>
 </main>
 <script src="examples/mac-loss-data.js"></script>
+<script src="examples/moment-data.js"></script>
 <script src="examples/mac-loss.js"></script>
 </html>

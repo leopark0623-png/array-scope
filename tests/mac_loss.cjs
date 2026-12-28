@@ -9,6 +9,7 @@ const nodes={};
 for(const [,id] of html.matchAll(/ id="(\w+)"/g)){
   assert.ok(!nodes[id]);
   nodes[id]=element();
+  if(id==="momentSlider") nodes[id].value=html.match(/value="(\d+)" id="momentSlider"/)[1];
 }
 const ctx=vm.createContext({document:{getElementById:key=>nodes[key],createElement:element}});
 for(const [,src,code] of html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g))
@@ -55,3 +56,26 @@ for(const [i,pattern] of [/Detected/,/False location/,/cancel completely/].entri
   assert.match(nodes.collision.textContent,pattern);
 }
 console.log('Checked 342 individual views, 3 simultaneous faults and aggregate results');
+assert.match(nodes.momentReason.textContent,/cancel in the total/);
+assert.equal(nodes.momentChoices.children.length,5);
+for(const [i,b] of nodes.momentChoices.children.entries()){
+  b.onclick();
+  for(let t=0;t<10;t++){
+    nodes.momentSlider.value=String(t);
+    nodes.momentSlider.oninput();
+    const mask=t<5?0:[0,2,9,7,15][i];
+    const diff=[1,-2,1,-1].map((x,c)=>mask>>c&1?x:0);
+    const row=nodes.momentRows.children[2].children.slice(1);
+    assert.deepEqual(row.map(x=>Number(x.textContent)),
+      [...diff,diff.reduce((a,x)=>a+x,0),diff.reduce((a,x,c)=>a+x*c,0)]);
+    assert.equal(row.filter(x=>x.className==='changed').length,
+                 row.filter(x=>Number(x.textContent)!==0).length);
+    assert.match(nodes.momentEvent.textContent,/match$/);
+    assert.match(nodes.momentVerdict.textContent,t<5?/Both/:
+      [/Both/,/candidate cell 1/,/no single/,/Both/,/candidate cell 3/][i]);
+    if(t===6) assert.match(nodes.momentClock.textContent,/Hold/);
+    if(mask===7) assert.match(nodes.momentReason.textContent,/Three errors cancel/);
+    if(mask===15) assert.match(nodes.momentReason.textContent,/Four omissions mimic/);
+  }
+}
+console.log('Checked 50 arithmetic views including cancellation and aliasing');

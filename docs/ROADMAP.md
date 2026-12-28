@@ -788,7 +788,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [Missing product study](MAC_LOSS.md) separates an absent MAC from an addition-only fault. Preserve the 4,523 positions, zero-product trace, original count checks, three multiple-fault counterexamples and [interactive replay](../mac-loss.html) in `make mac-loss-check`.
 
-Next, use the existing addition-only controls to evaluate an independent arithmetic observation. Compare the cost of recording every accumulator with a bounded per-clock aggregate. Keep signed extrema, holds, clipped tiles and a pair of simultaneous errors whose numeric effects cancel. Preserve the event channel for omitted zero products.
+## Verified milestone — checking the arithmetic behind each event
+
+[Two accumulator moments](SUM_MOMENTS.md) locate the 2,306 numerically effective single addition omissions in the seven synthetic jobs. Keep the 2,217 zero controls, signed endpoint tests and [cancellation replay](../mac-loss.html#moments) in `make mac-loss-check`. Three wrong cells can pass both readings. Four errors can mimic one.
+
+Next, evaluate a third, squared-index sum for detecting three-cell cancellations and distinguishing two errors from one. Compare its bit cost with the two-sum recording. Check signed endpoints and preserve a four-cell cancellation as a limit. Keep the full trace available for diagnosis.
 
 ## Next experiment — hardware comparison and capture quality
 

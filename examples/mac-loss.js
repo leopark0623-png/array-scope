@@ -105,3 +105,51 @@ collisions.forEach(([n,value,issue],i)=>{
 });
 get('multiple').children[1].onclick();
 select(3);
+
+// The register rows are ground truth for illustration. The Python decoder
+// only receives two moments and a clean schedule.
+let scenario=2;
+function renderMoments(){
+  const t=Number(get('momentSlider').value);
+  const {rows,issue}=momentStudy[scenario];
+  const sample=rows[t], clean=momentStudy[0].rows[t];
+  const action={R:'Reset',0:'Hold',1:'Advance'}[sample.action];
+  get('momentClock').textContent='Clock '+t+' / 9 · '+action+' · '+sample.step+' advances';
+  [...get('momentChoices').children].forEach((b,i)=>pressed(b,i===scenario));
+  const table=get('momentRows');
+  table.replaceChildren();
+  const values=row=>[...row.values,row.total,row.weighted];
+  const expected=values(clean),actual=values(sample);
+  const difference=expected.map((x,i)=>x-actual[i]);
+  for(const [label,data] of [['Expected',expected],['Recorded',actual],['Difference',difference]]){
+    const tr=add(table,'tr','');
+    add(tr,'th',label);
+    data.forEach((x,i)=>{
+      const cell=add(tr,'td',x);
+      if(data!==expected && difference[i]) cell.className='changed';
+    });
+  }
+  get('momentEvent').textContent='Counter bits · '+bits(sample.word)+' · match';
+  const verdict=get('momentVerdict'),reason=get('momentReason');
+  if(!issue || t<issue.clock){
+    verdict.textContent='Both sums match.';
+    reason.textContent=difference.some(Boolean)?
+      'Three errors cancel. Their total is 1 − 2 + 1 = 0 and their weighted sum is 0 − 2 + 2 = 0.':
+      'All four registers agree with the reference at this clock.';
+  }else{
+    verdict.textContent='First mismatch at clock '+issue.clock+' · '+
+      (issue.col===undefined?'no single omission fits':'candidate cell '+issue.col);
+    reason.textContent=issue.col===undefined?
+      'The missing +1 and −1 cancel in the total. Position weights leave a difference of −3.':
+      'Weighted difference ÷ total difference = '+issue.residual[1]+' ÷ '+issue.residual[0]+
+      ' = '+issue.col+'. '+(scenario===4?'Four omissions mimic one missing addition.':
+      'The active product at that cell also matches the total difference.');
+    if(t>issue.clock) reason.textContent+=' The original discrepancy persists.';
+  }
+}
+momentStudy.forEach(({omitted},i)=>{
+  const button=add(get('momentChoices'),'button',i?'Omit '+omitted.join(', '):'Clean');
+  button.onclick=()=>{scenario=i;renderMoments();};
+});
+get('momentSlider').oninput=renderMoments;
+renderMoments();

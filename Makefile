@@ -27,7 +27,7 @@ build/preview: tests/preview.cpp src/deployment.hpp src/issue_window.hpp src/pol
 build/late: src/late.cpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/late.cpp -o $@
-build/replay: src/replay.cpp src/mac_events.hpp src/model.hpp src/mesh_phase.hpp src/mesh_taps.hpp
+build/replay: src/replay.cpp src/sum_moments.hpp src/mac_events.hpp src/model.hpp src/mesh_phase.hpp src/mesh_taps.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/replay.cpp -o $@
 build/probe: src/probe.cpp src/model.hpp
@@ -592,6 +592,7 @@ tap-plan-check: phase-evidence-check
 .PHONY: mac-loss-check
 mac-loss-check: tap-plan-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_mac_events.py
+	$(PYTHON) -B -m unittest discover -s tests -p test_sum_moments.py
 	$(PYTHON) -B examples/mac_loss.py
 	node tests/mac_loss.cjs
 

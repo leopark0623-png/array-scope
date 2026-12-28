@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a correct event count hide a wrong matrix?
+
+[Try a cancellation](mac-loss.html#moments) · [Reproduce the arithmetic checks](docs/SUM_MOMENTS.md)
+
+In seven synthetic C++ jobs, skipping only the addition left every product count intact. Two accumulator sums located all 2,306 single omissions that changed the answer. At 16 × 16 their calculated payload is 68 bits per clock. Omit three additions together to see both sums match despite three wrong cells.
+
 ## What if one cell misses a product while the mesh keeps moving?
 
 [Replay a missing MAC](mac-loss.html) · [Run the fault study](docs/MAC_LOSS.md)

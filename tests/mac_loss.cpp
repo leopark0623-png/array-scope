@@ -7,6 +7,7 @@ static std::array<bool,256> omit{};
 static bool sum_only = false;
 #include "mesh_taps.hpp"
 #include "mac_events.hpp"
+#include "sum_moments.hpp"
 
 using namespace arrayscope;
 
@@ -23,7 +24,40 @@ struct Monitor {
     explicit Monitor(int p) : mesh(p,true), planned(p,false), fixed(p,true) {}
 };
 
-int main() try {
+// Run four versions of the same clipped tile, including every held edge.
+// A fourth-advance omission changes sums but keeps every event and count.
+void cancellation() {
+    Problem job{1,4,4,{{1,1,1,1}},{{0,0,0,-1},{0,0,1,0},{0,-2,0,0},{1,0,0,0}}};
+    Tile tile{};
+    tile.h=1;
+    tile.w=4;
+    sum_only=true;
+    for (int bits : {0,2,9,7,15}) {
+        Monitor test(4);
+        int step=0;
+        for (char control : std::string("R110110111")) {
+            if (control=='1') {
+                if (step==3)
+                    for (int i=0;i<4;++i) omit.at(i)=(bits>>i)&1;
+                test.mesh.tick(job,tile,step++,Panels{});
+                omit.fill(false);
+            }
+            const auto m=sum_moments(test.mesh);
+            std::cout << bits << ' ' << test.events.sample(test.mesh)
+                      << ' ' << m.total << ' ' << m.weighted;
+            for (int i=0;i<4;++i) std::cout << ' ' << test.mesh.cells()[i].sum;
+            std::cout << '\n';
+        }
+        Matrix out(1,std::vector<int>(4));
+        test.mesh.retire(tile,out,4);
+    }
+}
+
+int main(int argc,char** argv) try {
+    if (argc==2 && std::string(argv[1])=="--cancellation") {
+        cancellation();
+        return 0;
+    }
     const int p=read_int(1,16), h=read_int(1,p), k=read_int(1,128), w=read_int(1,p);
     Problem job{h,k,w,Matrix(h,std::vector<int>(k)),Matrix(k,std::vector<int>(w))};
     for (auto* matrix : {&job.a,&job.b})
@@ -51,7 +85,9 @@ int main() try {
             reference.planned.sample(reference.mesh,tile,lanes)!=go)
             throw std::logic_error("baseline activity");
         prefix.push_back(reference.events.sample(reference.mesh));
-        std::cout << "base " << clock << ' ' << prefix.back() << '\n';
+        const auto baseline=sum_moments(reference.mesh);
+        std::cout << "base " << clock << ' ' << prefix.back() << ' '
+                  << baseline.total << ' ' << baseline.weighted << '\n';
         if (!go) continue;
 
         auto trial = [&](int start,int length,bool arithmetic) {
@@ -77,6 +113,7 @@ int main() try {
                     throw std::logic_error("incorrect injection");
                 changes += pe.count!=prior.count?'1':'0';
             }
+            const auto snapshot=sum_moments(test.mesh);
             const int sum=test.mesh.cells()[start].sum;
             // Save a complete path through the last edge for the shallow example.
             const bool save = p==3 && h==3 && w==3 && k==1 && start==5 && !arithmetic;
@@ -119,7 +156,8 @@ int main() try {
             if (arithmetic==bool(failure)) throw std::logic_error("unexpected guard outcome");
             std::cout << (arithmetic?"sum":"mac") << ' ' << clock << ' ' << start << ' '
                       << length << ' ' << planned << ' ' << fixed << ' ' << word << ' '
-                      << changes << ' ' << sum << ' ' << guard << ' ' << failure << '\n';
+                      << changes << ' ' << sum << ' ' << guard << ' ' << failure << ' '
+                      << snapshot.total << ' ' << snapshot.weighted << '\n';
         };
         for (int i=0;i<p*p;++i) if (clean[i].count!=before.mesh.cells()[i].count) {
             trial(i,1,false);
