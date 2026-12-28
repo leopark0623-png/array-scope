@@ -16,6 +16,8 @@ We drop one row and copy a **different** row next to itself, using original zero
 | 1, toggle | 0 | 1,406 | 14,850 |
 | 2, Gray code | 0 | 0 | 16,256 |
 
+For three consecutive losses, [the marker can wrap](BURST_CAPTURE.md). Explore when an independent recorder count restores alignment.
+
 ## Try two counterexamples
 
 Download the [project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip), extract it and open `sample-gap.html` beside its examples folder. The source column reveals the injected edit for teaching. The diagnostic sees only the sampled fields and a trusted reference.

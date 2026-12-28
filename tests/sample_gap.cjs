@@ -9,6 +9,8 @@ for (const [,id] of html.matchAll(/ id="(\w+)"/g)) {
 }
 Object.assign(nodes.drop,{value:5});
 Object.assign(nodes.repeat,{value:10});
+nodes.collision.value=1;
+nodes.spacing.value='auto';
 const ctx=vm.createContext({document:{getElementById:id=>nodes[id]}});
 vm.runInContext(fs.readFileSync(html.match(/<script src="([^"]+)"/)[1],'utf8'),ctx);
 vm.runInContext(html.split('<script>')[1].split('</script>')[0],ctx);

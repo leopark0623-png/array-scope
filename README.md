@@ -8,6 +8,12 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## When does a two-bit marker fail?
+
+[Replay a three-row loss](sample-gap.html#burst) · [Inspect the counterexample and lower bound](docs/BURST_CAPTURE.md)
+
+Three consecutive losses can make two different source edges look identical. In a synthetic 128-clock read trace, 24 side-channel counts resolve all 1,014 ambiguous histories among 15,750 injections. The schedule depends on the reference and assumes reliable counts. Run `make burst-capture-check` to compare it with periodic sampling.
+
 ## Can a recorder hide a lost clock?
 
 [Try the offline demo](sample-gap.html) · [See the proof and reproduce the sweep](docs/SAMPLE_GAP.md)

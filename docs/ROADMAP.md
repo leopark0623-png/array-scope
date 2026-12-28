@@ -706,6 +706,12 @@ The [sink probe](SAMPLE_GAP.md) records ready independently of acceptance. On 12
 
 Preserve the external HDL comparison as the priority. While awaiting a simulator, test how a marker restart or a second error can mimic a valid single pair and identify which conclusions require a trusted capture boundary.
 
+## Verified milestone — resolve burst losses with independent counts
+
+The [bounded decoder](BURST_CAPTURE.md) accepts up to three arbitrary losses and one duplicate. The [burst panel](../sample-gap.html#burst) replays 507 pairs of identical logs. All 15,750 three-in-a-row injections resolve with 24 trusted counts. A disjoint set of counterexamples proves the schedule length is minimal on this trace. Keep the marker restart that mimics a loss as a negative control. Run `make burst-capture-check sample-gap-check`.
+
+The next capture risk is a faulty reference or marker. Before relying on recorder diagnostics for a mesh, test the pin-level monitor against a correct arithmetic result delivered on the wrong edge, including valid holds and reset. Keep external HDL simulation first when available.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

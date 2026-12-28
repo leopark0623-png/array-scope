@@ -53,6 +53,30 @@ th,td{padding:6px 10px;border-bottom:1px solid #e4e8de}th{position:sticky;top:0;
 <div id="chart"></div>
 <p>A toggle reveals a shift but can hide its direction. With the repeating sequence 00, 01, 11, 10, each marker has distinct neighbors. The first changed row then shows which way the samples moved.</p>
 </section>
+<section id="burst">
+<small>STRESS TEST &nbsp; / &nbsp; THREE CONSECUTIVE LOSSES</small>
+<h2>When two histories leave the same log</h2>
+<p>Keep the two Gray bits. Lose three adjacent samples and double one surviving row. Of 15,750 histories, 507 pairs produce identical recordings. Try saving the recorder's row count at selected clock boundaries.</p>
+<div class="controls">
+<label>Collision <output id="caseNumber"></output> of 507<input id="collision" type="range" min="1" max="507" value="1"></label>
+<label>Save counts<br><select id="spacing">
+<option value="0">Never</option><option value="16">Every 16 clocks</option>
+<option value="8">Every 8 clocks</option><option value="4">Every 4 clocks</option>
+<option value="auto" selected>Before a row recurs</option></select></label>
+</div>
+<div class="stats">
+<div>Boundaries<strong id="cuts"></strong></div>
+<div>Extra bits per trace<strong id="cost"></strong></div>
+<div>Ambiguous histories left<strong id="left"></strong></div>
+</div>
+<p id="verdict" aria-live="polite"></p>
+<div class="scroll" tabindex="0"><table>
+<thead><tr><th>History</th><th>Lost edges</th><th>Doubled edge</th><th id="boundary"></th></tr></thead>
+<tbody id="histories"></tbody>
+</table></div>
+<p>Read the count just before the indicated source edge. Each count costs three bits by saving its difference from the expected count, from −3 through +1. The model assumes a separate reliable channel with known sampling times.</p>
+<a href="docs/BURST_CAPTURE.md">Check the minimum and run the decoder</a>
+</section>
 <p>Synthetic C++ recording · <a href="docs/SAMPLE_GAP.md">Reproduce the sweep</a> · <a href="peer-audit.html#refillFault">Inspect a refill fault</a></p>
 </main>
 <script src="examples/sample_gap.js"></script>
@@ -121,5 +145,61 @@ get('cross').onclick=()=>preset(5,17);
 get('back').onclick=()=>preset(17,5);
 for(const k of ['drop','repeat','bits']) get(k).oninput=render;
 render();
+
+// Index collisions by the complete captured sequence, using the Gray labels.
+function findCollisions(codes){
+  const firstSeen=new Map(), pairs=[];
+  for(let d=0;d+2<codes.length;d++){
+    const shorter=codes.slice(0,d)+codes.slice(d+3);
+    for(let r=0;r<codes.length;r++){
+      if(r>=d && r<d+3) continue;
+      const at=r<d?r:r-3;
+      const key=shorter.slice(0,at)+codes[r]+shorter.slice(at);
+      if(firstSeen.has(key)) pairs.push([firstSeen.get(key),[d,r]]);
+      else firstSeen.set(key,[d,r]);
+    }
+  }
+  return pairs;
+}
+function cutPlan(codes,spacing){
+  const seen=new Set(), plan=[];
+  for(let i=0;i<codes.length;i++){
+    if(spacing==='auto'?seen.has(codes[i]):i>0 && +spacing>0 && i%spacing===0){
+      plan.push(i);
+      seen.clear();
+    }
+    seen.add(codes[i]);
+  }
+  return plan;
+}
+function written(c,[d,r]){
+  return c-Math.min(3,Math.max(0,c-d))+Number(r<c);
+}
+const collisions=findCollisions(tables[2].codes);
+const plans=new Map();
+function showBurst(){
+  const n=+get('collision').value;
+  const spacing=get('spacing').value;
+  if(!plans.has(spacing)){
+    const plan=cutPlan(tables[2].codes,spacing);
+    const differences=collisions.map(([a,b])=>plan.find(c=>written(c,a)!==written(c,b)));
+    plans.set(spacing,{plan,differences});
+  }
+  const {plan,differences}=plans.get(spacing);
+  const c=differences[n-1];
+  get('caseNumber').textContent=n;
+  get('cuts').textContent=plan.length;
+  get('cost').textContent=3*plan.length;
+  get('left').textContent=2*differences.filter(edge=>edge===undefined).length;
+  get('verdict').textContent=c===undefined?'Both histories still fit every saved count.':
+    'The counts first disagree before edge '+c+'. The payload and Gray bits alone cannot distinguish these histories.';
+  const edge=c??source.length;
+  get('boundary').textContent=c===undefined?'Final rows':'Rows before '+edge;
+  get('histories').innerHTML=collisions[n-1].map(([d,r],i)=>
+    '<tr><td>'+('AB'[i])+'</td><td>'+d+'–'+(d+2)+'</td><td>'+r+
+    '</td><td class="'+(c===undefined?'':'warn')+'">'+written(edge,[d,r])+'</td></tr>').join('');
+}
+get('collision').oninput=get('spacing').oninput=showBurst;
+showBurst();
 </script>
 </html>
