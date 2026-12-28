@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## What happens when the array moves during a hold?
+
+[Inspect the timing](masked.html#holds) · [Reproduce the comparison](docs/HOLD_TIMING.md)
+
+A late advance can restore the expected sum on a clock when every register must stay fixed. Compare the previous observation with the current one to see the change. With zero operands, checking every sum misses all 4,620 adjacent timing swaps. Checking valid bits across the mesh detects all of them for this tile.
+
+![Timing of the valid signals at PE (1,1)](examples/hold-timing.svg)
+
 ## Can a changed input look like a faulty multiplier?
 
 [Compare pins and register CSV](masked.html#capture) · [Reproduce the comparison](docs/CAPTURE_IMPORT.md)

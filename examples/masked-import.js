@@ -1,6 +1,6 @@
 'use strict';
-// This viewer accepts the complete reduced tile only. A different schedule
-// requires a new contract for which lanes must carry a byte on each edge.
+// This viewer accepts the complete reduced tile only. Step counts enabled
+// edges. A zero bus on a disabled edge must not flush the previous state.
 const captureReader = (() => {
   const fields = ['e_valid','east','s_valid','south','sum'];
   const limits = [[0,1],[-128,127],[0,1],[-128,127],[-2147483648,2147483647]];
@@ -14,16 +14,23 @@ const captureReader = (() => {
       throw Error(label+' needs exactly '+count+' lines including its header.');
     return rows;
   }
-  function unpack(text) {
-    const rows = lines(text,7,'Pins');
-    if (rows.shift()!=='6') throw Error('Expected pin count 6.');
-    return rows.map((line,t)=>{
+  function unpack(text,allowHolds=false) {
+    const header = text.split('\n',1)[0].replace(/\r$/,'');
+    if (!(allowHolds?/^(?:[6-9]|1[0-2])$/:/^6$/).test(header))
+      throw Error(allowHolds?'Expected 6 to 12 clocks.':'Expected 6 clocks. Enable holds for longer traces.');
+    const rows = lines(text,Number(header)+1,'Pins');
+    rows.shift();
+    let step = 0;
+    const schedule = rows.map((line,t)=>{
       const words = line.split(' ');
-      const mask = [0,1,3,3,2,0][t];
-      const prefix = [Number(t===0),Number(t>0),2,2,mask,mask].join(' ');
+      const go = t>0 && (!allowHolds || words[1]==='1');
+      if (go) step++;
+      if (step>5) throw Error('Extra advance at clock '+t+'.');
+      const mask = go ? [0,1,3,3,2,0][step] : 0;
+      const prefix = [Number(t===0),Number(go),2,2,mask,mask].join(' ');
       if (words.length!==8 || words.slice(0,6).join(' ')!==prefix)
         throw Error('Incompatible controls or lane masks at clock '+t+'. Expected '+prefix+'.');
-      return words.slice(6).map((word,bus)=>{
+      const buses = words.slice(6).map((word,bus)=>{
         const name = (bus?'north':'west')+' at clock '+t;
         if (!/^(0|[1-9a-f][0-9a-f]{0,3})$/.test(word))
           throw Error('Invalid hex bus word on '+name+'.');
@@ -35,10 +42,13 @@ const captureReader = (() => {
           return null;
         });
       });
+      return {kind:!t?'reset':go?'advance':'hold',step,buses};
     });
+    if (step!==5) throw Error('Incomplete drive. Expected five advances.');
+    return schedule;
   }
-  function parse(text) {
-    const rows = lines(text,55,'CSV');
+  function parse(text,clocks) {
+    const rows = lines(text,9*clocks+1,'CSV');
     if (rows.shift()!=='clock,row,col,'+fields.join(',')) throw Error('Wrong register CSV header.');
     return rows.map((line,i)=>{
       const location = [Math.floor(i/9),Math.floor(i/3)%3,i%3].join(',');
@@ -55,7 +65,8 @@ const captureReader = (() => {
   }
   function simulate(pins) {
     let previous;
-    return pins.flatMap(([west,north],t)=>{
+    return pins.flatMap(({kind,buses:[west,north]},t)=>{
+      if (kind==='hold') return previous;
       const next = Array.from({length:9},(_,p)=>{
         const r = Math.floor(p/3), c = p%3;
         if (!t || r===2 || c===2) return [0,0,0,0,0];
@@ -70,21 +81,31 @@ const captureReader = (() => {
   }
   const reference = unpack(captureExamples.original);
   const fixed = simulate(reference);
-  function check(pinText,csvText) {
-    const pins = unpack(pinText), observed = parse(csvText);
+  function check(pinText,csvText,allowHolds=false) {
+    const pins = unpack(pinText,allowHolds), observed = parse(csvText,pins.length);
     const changes = [];
-    pins.forEach((pair,t)=>pair.forEach((lanes,b)=>lanes.forEach((x,i)=>{
-      const old = reference[t][b][i];
-      if (old!==x) changes.push({clock:t, bus:b?'north':'west', lane:i, old, value:x});
-    })));
-    const fixedCounts = Array(6).fill(0);
-    const mismatch = [], counts = Array(6).fill(0);
+    pins.forEach(({kind,step,buses},t)=>{
+      if (kind!=='advance') return;
+      buses.forEach((lanes,b)=>lanes.forEach((x,i)=>{
+        const old = reference[step].buses[b][i];
+        if (old!==x) changes.push({clock:t, bus:b?'north':'west', lane:i, old, value:x});
+      }));
+    });
+    const fixedCounts = Array(pins.length).fill(0);
+    const mismatch = [], counts = Array(pins.length).fill(0);
+    const movement = [];
     const samples = simulate(pins).map((expected,i)=>{
       const got = observed[i];
-      if (fixed[i].some((x,k)=>x!==got[k])) fixedCounts[Math.floor(i/9)]++;
+      const edge = pins[Math.floor(i/9)];
+      // Keep the supplied timing for the original-operand comparison.
+      if (fixed[9*edge.step+i%9].some((x,k)=>x!==got[k])) fixedCounts[Math.floor(i/9)]++;
       const differences = fields.filter((_,k)=>expected[k]!==got[k]);
       const clock = Math.floor(i/9), pe = '('+Math.floor(i/3)%3+','+i%3+')';
-      const sample = {clock,pe,expected,got,differences};
+      // An inherited error may be perfectly stable. Conversely a register
+      // can recover to its expected value on a hold and still violate it.
+      const moved = edge.kind==='hold' ? fields.filter((_,k)=>observed[i-9][k]!==got[k]) : [];
+      const sample = {clock,pe,expected,got,differences,moved};
+      if (moved.length) movement.push(sample);
       if (differences.length) {
         mismatch.push(sample);
         counts[clock]++;
@@ -92,7 +113,7 @@ const captureReader = (() => {
       return sample;
     });
     const baseline = fixedCounts.reduce((a,b)=>a+b,0);
-    return {changes,baseline,fixedCounts,mismatch,counts,samples};
+    return {changes,baseline,fixedCounts,mismatch,counts,samples,movement,schedule:pins};
   }
   return {check,limit,fields};
 })();
@@ -109,20 +130,38 @@ if (typeof document!=='undefined') {
     body.replaceChildren();
     $('differences').textContent = '';
     $('driveChanges').textContent = '';
+    $('holdSummary').textContent = '';
+    $('heldDetail').textContent = '';
+    $('comparison').onclick = $('transition').onclick = null;
     $('inspect').disabled = pending.some(Boolean);
     status.textContent = message;
   }
-  function draw(report,t) {
+  function draw(report,t,transition=false) {
     [...steps.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===t)));
-    $('edgeTitle').textContent = 'Clock '+t+' · '+(t?'advance':'reset')+' · '+report.counts[t]+' / 9 PE samples differ';
+    const {kind,step} = report.schedule[t];
+    $('edgeTitle').textContent = 'Clock '+t+' · '+kind+' · '+step+' of 5 advances · '+report.counts[t]+' / 9 PE samples differ';
+    const motions = report.movement.filter(s=>s.clock===t);
+    $('heldDetail').textContent = kind!=='hold' ? '' : motions.length ?
+      motions.map(s=>'PE '+s.pe+' changed '+s.moved.join(', ')).join(' · ') :
+      'All registers held their observed values, including any earlier errors.';
+    $('comparison').onclick = ()=>draw(report,t,false);
+    $('transition').onclick = kind==='hold'?()=>draw(report,t,true):null;
+    $('transition').hidden = kind!=='hold';
+    $('comparison').setAttribute('aria-pressed',String(!transition));
+    $('transition').setAttribute('aria-pressed',String(transition));
+    $('tableLegend').textContent = transition ?
+      'Hold check · arrows show observed changes since clock '+(t-1)+'. Each register must stay constant.' :
+      'Numerical check · arrows show differences from the model driven by the supplied pins.';
     body.replaceChildren();
-    for (const s of report.samples.slice(9*t,9*t+9)) {
+    for (let i=9*t;i<9*(t+1);i++) {
+      const s = report.samples[i];
+      const left = transition ? report.samples[i-9].got : s.expected;
       const row = document.createElement('tr');
-      const values = [s.pe,...s.expected.map((x,k)=>x===s.got[k]?String(x):x+' → '+s.got[k])];
+      const values = [s.pe,...left.map((x,k)=>x===s.got[k]?String(x):x+' → '+s.got[k])];
       values.forEach((value,k)=>{
         const cell = document.createElement(k?'td':'th');
         cell.textContent = value;
-        if (k && s.expected[k-1]!==s.got[k-1]) cell.className = 'delta';
+        if (k && left[k-1]!==s.got[k-1]) cell.className = transition?'unstable':'delta';
         row.appendChild(cell);
       });
       body.appendChild(row);
@@ -132,28 +171,39 @@ if (typeof document!=='undefined') {
     if (pending.some(Boolean)) return;
     invalidate('');
     let r;
-    try { r = captureReader.check(pins.value,csv.value); }
+    try { r = captureReader.check(pins.value,csv.value,$('allowHolds').checked); }
     catch (e) { invalidate('Cannot compare. '+e.message); return; }
     const first = r.mismatch[0];
     status.textContent = (r.changes.length?'Changed inputs':'Original inputs')+' · '+
       (first?'Registers disagree with supplied pins':'Registers agree with supplied pins');
     $('driveChanges').textContent = r.changes.length ? r.changes.map(d=>
       'Clock '+d.clock+' · '+d.bus+' lane '+d.lane+' · '+d.old+' → '+d.value).join('\n') : 'All 12 operand bytes match the example.';
-    $('differences').textContent = 'Different PE samples out of 54 · original pins '+r.baseline+
+    $('differences').textContent = 'Different PE samples out of '+r.samples.length+' · original pins '+r.baseline+
       ' · supplied pins '+r.mismatch.length+'. '+(first?'First difference with supplied pins at clock '+
         first.clock+', PE '+first.pe+' · '+first.differences.join(', ')+'.':'All five fields match at every edge.');
+    const firstMove = r.movement[0];
+    $('holdSummary').textContent = r.schedule.length===6 ? '' :
+      (r.schedule.length-6)+' holds · '+r.movement.length+' PE changes during holds'+
+      (firstMove?' · first at clock '+firstMove.clock+', PE '+firstMove.pe:'')+'.';
     r.counts.forEach((n,t)=>{
       const b = document.createElement('button');
-      b.textContent = 'Clock '+t;
+      const {kind,step} = r.schedule[t];
+      b.textContent = t+' · '+(kind==='advance'?'step '+step:kind);
       const pair = document.createElement('span');
       pair.textContent = r.fixedCounts[t]+' / '+n;
       b.appendChild(pair);
-      b.setAttribute('aria-label','Clock '+t+', original '+r.fixedCounts[t]+', supplied '+n);
+      b.setAttribute('aria-label','Clock '+t+', '+kind+', step '+step+', original '+r.fixedCounts[t]+', supplied '+n);
       if (n) b.className = 'alert';
-      b.onclick = ()=>draw(r,t);
+      if (r.movement.some(s=>s.clock===t)) {
+        const mark = document.createElement('span');
+        mark.className = 'motion';
+        mark.textContent = 'Changed';
+        b.appendChild(mark);
+      }
+      b.onclick = ()=>draw(r,t,!n && r.movement.some(s=>s.clock===t));
       steps.appendChild(b);
     });
-    draw(r,first?.clock??r.changes[0]?.clock??1);
+    draw(r,first?.clock??r.changes[0]?.clock??(r.schedule.length>6?r.schedule.findIndex(e=>e.kind==='hold'):1));
     result.hidden = false;
   }
   function cancel(i) {
@@ -190,13 +240,18 @@ if (typeof document!=='undefined') {
     };
   });
   $('inspect').onclick = inspect;
-  for (const key of ['clean','injected','moved','both']) {
+  $('allowHolds').onchange = ()=>invalidate('Timing mode changed. Compare again.');
+  const timed = ['held','early','late','inherited','zeroLate'];
+  for (const key of ['clean','injected','moved','both',...timed]) {
     $(key).onclick = ()=>{
       files.forEach((_,i)=>cancel(i));
-      pins.value = ['moved','both'].includes(key)?captureExamples.shifted:captureExamples.original;
+      $('allowHolds').checked = timed.includes(key);
+      pins.value = key==='zeroLate'?captureExamples.zeroPins:timed.includes(key)?captureExamples.schedule:
+        ['moved','both'].includes(key)?captureExamples.shifted:captureExamples.original;
       csv.value = captureExamples[key];
       inspect();
     };
   }
-  $('moved').onclick();
+  if (typeof location!=='undefined' && location.hash==='#holds') $('late').onclick();
+  else $('moved').onclick();
 }

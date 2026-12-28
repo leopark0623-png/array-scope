@@ -768,7 +768,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [The six-edge inspector](../masked.html#capture) separates operand edits from register discrepancies. Preserve the [two runs with the same nine differing locations](CAPTURE_IMPORT.md), all 3,072 single-byte cases, 128 complete operand sets and 270 register field edits. The interface has Node tests with a simulated document.
 
-If an external simulator remains unavailable, extend this comparison to a held wavefront. Validate the pin schedule before using it, distinguish elapsed clocks from accepted advances and test a stale or updated sum during a hold. Keep the fixed six-edge reader as a regression.
+## Verified milestone — hold and resume timing
+
+[The timing comparison](HOLD_TIMING.md) checks the supplied drive and observed stability separately. Preserve 924 schedules per operand set, both directions of each adjacent timing exchange, the zero tile and the stable multiply error. Keep the strict six-edge mode and [hold inspector](../masked.html#holds) in the same offline page.
+
+Next, test a deeper tile where successive advances have identical valid masks. Compare which errors can be seen with valid bits, operands and sums, and which are indistinguishable even with a complete register capture. Include holds from the C++ stream and preserve the original clock mapping.
 
 ## Next experiment — hardware comparison and capture quality
 

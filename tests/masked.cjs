@@ -184,4 +184,79 @@ for(const mode of ['moved','both']){
     assert.equal(rows.length,conditioned[t]);
   });
 }
+// The late run catches up at clock 5. Model agreement on this edge must
+// never suppress the independent previous-sample comparison.
+for(const [key,first,move] of [['held',null,null],['early',3,3],['late',4,5],['inherited',1,null]]) {
+  nodes[key].onclick();
+  assert.equal(nodes.allowHolds.checked,true);
+  assert.equal(nodes.captureSteps.children.length,8);
+  const r=reader.check(ex.schedule,ex[key],true);
+  assert.equal(r.mismatch[0]?.clock??null,first);
+  assert.equal(r.movement[0]?.clock??null,move);
+  assert.equal(r.movement.length,move?4:0);
+  assert.equal(r.changes.length,0);
+  assert.match(nodes.holdSummary.textContent,/2 holds/);
+  for(const [t,b] of nodes.captureSteps.children.entries()){
+    b.onclick();
+    assert.equal(nodes.transition.hidden,![3,5].includes(t));
+    assert.ok(nodes.edgeTitle.textContent.includes('Clock '+t+' · '+r.schedule[t].kind));
+    if(t===move) assert.equal(b.children[1].textContent,'Changed');
+  }
+}
+nodes.zeroLate.onclick();
+assert.match(nodes.differences.textContent,/supplied pins 1.*clock 4, PE .*e_valid, s_valid/);
+assert.equal(nodes.registerRows.children[4].children[1].textContent,'1 → 0');
+assert.equal(nodes.registerRows.children[4].children[5].textContent,'0');
+nodes.captureSteps.children[5].onclick();
+assert.equal(nodes.registerRows.children[4].children[1].textContent,'0 → 1');
+nodes.late.onclick();
+const sumCell=()=>nodes.registerRows.children[0].children[5];
+assert.equal(sumCell().textContent,'-243 → -251');
+nodes.captureSteps.children[5].onclick();
+assert.match(nodes.edgeTitle.textContent,/hold · 3 of 5 advances · 0 \/ 9/);
+assert.equal(sumCell().className,'unstable');
+assert.equal(sumCell().textContent,'-251 → -243');
+nodes.comparison.onclick();
+assert.equal(sumCell().textContent,'-243');
+nodes.transition.onclick();
+assert.equal(sumCell().className,'unstable');
+nodes.inherited.onclick();
+nodes.captureSteps.children[3].onclick();
+assert.match(nodes.heldDetail.textContent,/All registers held/);
+assert.equal(sumCell().className,'delta');
+nodes.transition.onclick();
+assert.ok(!sumCell().className);
+nodes.allowHolds.checked=false;
+nodes.allowHolds.onchange();
+assert.ok(nodes.captureResult.hidden);
+nodes.inspect.onclick();
+assert.match(nodes.captureStatus.textContent,/Enable holds/);
+const hold='0 0 2 2 0 0 0 0';
+for(const invalid of [
+  ex.schedule.replace(hold,'0 0 2 2 1 0 0 0'),
+  ex.schedule.replace(hold,'0 0 2 2 0 0 0 1'),
+  ex.schedule.replace(hold,'1 0 2 2 0 0 0 0'),
+  ex.schedule.replace(hold,'0 0 2 3 0 0 0 0'),
+  ex.schedule.replace('0 1 2 2 0 0 0 0',hold),
+  ex.schedule.replace(hold,'0 1 2 2 3 3 0 0'),
+  ex.schedule.replace('8\n','13\n'+(hold+'\n').repeat(5))
+]) assert.throws(()=>reader.check(invalid,ex.held,true));
+assert.throws(()=>reader.check(ex.schedule,change(ex.early,71,7,'x'),true),/Invalid sum/);
+assert.throws(()=>reader.check(ex.schedule,ex.clean,true),/73 lines/);
+const moved=reader.check(ex.schedule.replace('5f8','5f9'),ex.held,true);
+assert.equal(moved.changes.length,1);
+assert.equal(moved.changes[0].clock,4);
+assert.equal(moved.baseline,0);
+assert.ok(moved.mismatch.length);
+assert.equal(moved.movement.length,0);
+// Isolate a missing (+8) or duplicated MAC at resume without altering links.
+for(const wrong of [-251,-235]){
+  const r=reader.check(ex.schedule,change(ex.held,36,7,wrong),true);
+  assert.equal(r.mismatch.length,1);
+  assert.equal(r.mismatch[0].clock,4);
+  assert.equal(r.movement[0].clock,5);
+  assert.equal(r.movement[0].moved.join(),'sum');
+}
+console.log('Verified timing controls, inherited errors, recovery, skipped and repeated resume MACs');
+
 loadTests().catch(e=>{console.error(e);process.exitCode=1});

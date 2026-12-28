@@ -63,13 +63,21 @@ footer{font-size:14px}
 #capture table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
 #capture th,#capture td{padding:6px 10px;white-space:nowrap;border-bottom:1px solid #dae4e5}
 #capture th{background:#eef4f5}
+#holds{margin-top:20px;padding:16px;border-radius:10px;background:#edf4f6;scroll-margin-top:12px}
+#holds h3{font-size:19px;margin:0 0 6px}
+#capture #allowHolds{display:inline-block;width:auto;margin:0 6px 0 0}
+#captureSteps .motion{font-size:12px;color:#753960}
+#captureSteps button[aria-pressed=true] .motion{color:#ffcee8}
+#holdSummary,#heldDetail{color:#753960;font-weight:650}
+#heldDetail{font-size:14px;margin:6px 0}
+#capture .unstable{background:#fbe2f2;color:#702053;font-weight:bold}
 #capture .delta{color:#832d05;background:#ffe2cb;font-weight:700}
 </style>
 <main>
 <header><b>ArrayScope &nbsp; / &nbsp; Register replay</b><a href="https://github.com/leopark0623-png/array-scope/blob/main/docs/MASKED.md">Reproduce this experiment ↗</a></header>
 <h1>The error that disappeared</h1>
 <p>A 5 × 9 matrix times a 9 × 5 matrix gives 25 correct outputs. Inside the 3 × 3 mesh, a temporary C++ variant reads a negative operand as unsigned. Follow the error through the bottom-right tile.</p>
-<a href="#capture">Compare your own pins and register CSV ↓</a>
+<a href="#capture">Compare your own pins and register CSV ↓</a> · <a href="#holds">Explore holds ↓</a>
 <div id="evidence"><div><b>25 / 25</b>correct final outputs</div><div><b>25 / 549</b>incorrect register samples</div><div><b>100</b>first bad stream clock</div></div>
 <section>
 <small>01 &nbsp; / &nbsp; Synthetic C++ captures</small>
@@ -96,23 +104,33 @@ footer{font-size:14px}
 <p>Only one of the 28 three-term choices succeeds. The search keeps the tile shape, term order and original failing operands. It removes holds and recomputes each smaller product.</p>
 </section>
 <section id="capture">
-<small>03 &nbsp; / &nbsp; Six-edge capture inspector</small>
+<small>03 &nbsp; / &nbsp; Register capture inspector</small>
 <h2>Did the input change, or did the registers disagree?</h2>
 <p>The changed-input example shifts one byte from −128 to −127. Compare the same CSV against the original pins and the pins that drove this run. A difference alone cannot identify its cause.</p>
 <div class="row"><button id="clean">Original</button><button id="injected">Multiply fault</button><button id="moved">Changed input</button><button id="both">Changed input + fault</button></div>
-<p style="margin-top:12px">Choose a C++ example above. You can also paste text or open local files. Your data stays on this page. This check requires the same reset, five advances and lane masks as the shortest example. The 12 active bytes may vary. Use ASCII text up to 8 KiB per file.</p>
+<div id="holds">
+<h3>Can a register change on a hold and still show the right answer?</h3>
+<p>Select <b>One clock late</b>. Step 3 is missing at clock 4. At clock 5, four cells catch up during a hold. Select clock 5 to compare their values with the previous clock.</p>
+<div class="row"><button id="held">Correct timing</button><button id="early">One clock early</button><button id="late">One clock late</button><button id="inherited">Stable but wrong</button><button id="zeroLate">All zeros · late</button></div>
+<p style="margin:12px 0 0">These examples use two holds. The early and late cases pair the requested pins with C++ traces from different schedules. Stable but wrong uses a signed multiply fault with the requested timing. Try all zeros to see a timing error visible only in the valid bits.</p>
+</div>
+<p style="margin-top:12px">Choose an example, paste text or open local files. Your data stays on this page. Supply one reset and five advances on the same 2 × 2 tile. All 12 active operand bytes may vary. Use ASCII up to 8 KiB per file.</p>
+<label><input type="checkbox" id="allowHolds" autocomplete="off">Allow up to six holds with zero masks and zero input data</label>
 <div class="pair">
-<div><label for="pinText">Packed pins · 6 clocks</label><input id="pinFile" type="file" aria-label="Load pin text"><textarea id="pinText" rows="7" wrap="off" spellcheck="false" autocomplete="off"></textarea></div>
-<div><label for="csvText">Registers · 54 samples</label><input id="csvFile" type="file" aria-label="Load register CSV"><textarea id="csvText" rows="7" wrap="off" spellcheck="false" autocomplete="off"></textarea></div>
+<div><label for="pinText">Packed pins · one row per clock</label><input id="pinFile" type="file" aria-label="Load pin text"><textarea id="pinText" rows="7" wrap="off" spellcheck="false" autocomplete="off"></textarea></div>
+<div><label for="csvText">Registers · 9 samples per clock</label><input id="csvFile" type="file" aria-label="Load register CSV"><textarea id="csvText" rows="7" wrap="off" spellcheck="false" autocomplete="off"></textarea></div>
 </div>
 <button id="inspect">Compare pair</button>
 <output id="captureStatus" aria-live="polite"></output>
 <div id="captureResult" hidden>
 <p id="driveChanges"></p><p id="differences"></p>
-<p>Choose a clock. Each pair counts different samples for <b>original / supplied</b> pins.</p>
+<p id="holdSummary"></p>
+<p>Choose a clock. Each pair counts mismatches for <b>original / supplied</b> operands using the supplied timing. “Changed” marks movement during a hold.</p>
 <div id="captureSteps" class="row"></div>
 <b id="edgeTitle" aria-live="polite"></b>
-<p>Values use the supplied pins. An arrow shows expected → observed.</p>
+<p id="heldDetail"></p>
+<div class="row" style="margin:10px 0"><button id="comparison">Expected → observed</button><button id="transition">Previous → current</button></div>
+<p id="tableLegend"></p>
 <div class="scroll" tabindex="0" role="region" aria-label="Register comparison">
 <table aria-labelledby="edgeTitle"><thead><tr><th>PE</th><th>e_valid</th><th>east</th><th>s_valid</th><th>south</th><th>sum</th></tr></thead><tbody id="registerRows"></tbody></table>
 </div></div>

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 440" width="940" height="440" role="img" aria-labelledby="title desc">
+<title id="title">A valid bit arrives one clock late</title>
+<desc id="desc">At cell 1,1 both valid signals rise at clock 5 instead of 4. The hold on clock 5 forbids that change. Every sum is zero.</desc>
+<rect width="940" height="440" rx="18" fill="#112e39"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f6faf9">
+<text x="32" y="39" font-size="14" fill="#89e4d4" text-anchor="start" font-weight="700">ARRAYSCOPE    /    SYNTHETIC C++ REPLAY    /    PE (1,1)</text>
+<text x="32" y="79" font-size="27" fill="#f6faf9" text-anchor="start" font-weight="700">Every sum is zero. The valid bits arrive one clock late.</text>
+<path d="M224 106V348" stroke="#55707a" stroke-dasharray="3 5"/>
+<text x="266" y="131" font-size="17" fill="#f6faf9" text-anchor="middle" font-weight="400">0</text>
+<text x="266" y="333" font-size="18" fill="#f6faf9" text-anchor="middle" font-weight="400">0</text>
+<path d="M308 106V348" stroke="#55707a" stroke-dasharray="3 5"/>
+<text x="350" y="131" font-size="17" fill="#f6faf9" text-anchor="middle" font-weight="400">1</text>
+<text x="350" y="333" font-size="18" fill="#f6faf9" text-anchor="middle" font-weight="400">0</text>
+<path d="M392 106V348" stroke="#55707a" stroke-dasharray="3 5"/>
+<text x="434" y="131" font-size="17" fill="#f6faf9" text-anchor="middle" font-weight="400">2</text>
+<text x="434" y="333" font-size="18" fill="#f6faf9" text-anchor="middle" font-weight="400">0</text>
+<path d="M476 106V348" stroke="#55707a" stroke-dasharray="3 5"/>
+<text x="518" y="131" font-size="17" fill="#f6faf9" text-anchor="middle" font-weight="400">3</text>
+<text x="518" y="333" font-size="18" fill="#f6faf9" text-anchor="middle" font-weight="400">0</text>
+<rect x="560" y="103" width="84" height="246" fill="#57402e"/>
+<path d="M560 106V348" stroke="#55707a" stroke-dasharray="3 5"/>
+<text x="602" y="131" font-size="17" fill="#f6faf9" text-anchor="middle" font-weight="400">4</text>
+<text x="602" y="333" font-size="18" fill="#f6faf9" text-anchor="middle" font-weight="400">0</text>
+<rect x="644" y="103" width="84" height="246" fill="#503950"/>
+<path d="M644 106V348" stroke="#55707a" stroke-dasharray="3 5"/>
+<text x="686" y="131" font-size="17" fill="#f6faf9" text-anchor="middle" font-weight="400">5</text>
+<text x="686" y="333" font-size="18" fill="#f6faf9" text-anchor="middle" font-weight="400">0</text>
+<path d="M728 106V348" stroke="#55707a" stroke-dasharray="3 5"/>
+<text x="770" y="131" font-size="17" fill="#f6faf9" text-anchor="middle" font-weight="400">6</text>
+<text x="770" y="333" font-size="18" fill="#f6faf9" text-anchor="middle" font-weight="400">0</text>
+<path d="M812 106V348" stroke="#55707a" stroke-dasharray="3 5"/>
+<text x="854" y="131" font-size="17" fill="#f6faf9" text-anchor="middle" font-weight="400">7</text>
+<text x="854" y="333" font-size="18" fill="#f6faf9" text-anchor="middle" font-weight="400">0</text>
+<text x="32" y="131" font-size="16" fill="#f6faf9" text-anchor="start" font-weight="400">Clock</text>
+<text x="32" y="333" font-size="16" fill="#f6faf9" text-anchor="start" font-weight="400">Both sums</text>
+<text x="32" y="181" font-size="17" fill="#e0e9ef" text-anchor="start" font-weight="700">Enable</text>
+<path d="M224 187 V187 h84 V159 h84 V159 h84 V187 h84 V159 h84 V187 h84 V159 h84 V159 h84" stroke="#e0e9ef" stroke-width="3" fill="none"/>
+<text x="208" y="192" font-size="12" fill="#e0e9ef" text-anchor="middle" font-weight="400">0</text>
+<text x="208" y="164" font-size="12" fill="#e0e9ef" text-anchor="middle" font-weight="400">1</text>
+<text x="32" y="235" font-size="17" fill="#74ebcf" text-anchor="start" font-weight="700">Expected valid</text>
+<path d="M224 241 V241 h84 V241 h84 V241 h84 V241 h84 V213 h84 V213 h84 V213 h84 V213 h84" stroke="#74ebcf" stroke-width="3" fill="none"/>
+<text x="208" y="246" font-size="12" fill="#74ebcf" text-anchor="middle" font-weight="400">0</text>
+<text x="208" y="218" font-size="12" fill="#74ebcf" text-anchor="middle" font-weight="400">1</text>
+<text x="32" y="289" font-size="17" fill="#ffb982" text-anchor="start" font-weight="700">Observed valid</text>
+<path d="M224 295 V295 h84 V295 h84 V295 h84 V295 h84 V295 h84 V267 h84 V267 h84 V267 h84" stroke="#ffb982" stroke-width="3" fill="none"/>
+<text x="208" y="300" font-size="12" fill="#ffb982" text-anchor="middle" font-weight="400">0</text>
+<text x="208" y="272" font-size="12" fill="#ffb982" text-anchor="middle" font-weight="400">1</text>
+<text x="32" y="386" font-size="18" fill="#ffbd84" text-anchor="start" font-weight="700">Clock 4   /   Missing advance</text>
+<text x="32" y="414" font-size="16" fill="#f6faf9" text-anchor="start" font-weight="400">Expected 1, observed 0.</text>
+<text x="460" y="386" font-size="18" fill="#ffc4e3" text-anchor="start" font-weight="700">Clock 5   /   Change during a hold</text>
+<text x="460" y="414" font-size="16" fill="#f6faf9" text-anchor="start" font-weight="400">Both read 1, but the register had to stay at 0.</text>
+</g></svg>

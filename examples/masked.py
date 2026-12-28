@@ -50,6 +50,29 @@ def matrices():
     return a,b
 
 
+def hold_examples(best, probe):
+    """Pair a fixed drive with real C++ records from neighboring schedules."""
+    captures = {}
+    for key, control in [('early','1110011'), ('late','1100111'), ('held','1101011')]:
+        case = dict(size=3, epochs=[dict(best['epochs'][0],enable=control)])
+        source = pins.vectors(case)
+        captures[key] = replay.drive(3,source)
+        require(captures[key]==pins.verify_boundary(case,source), 'held trace drift')
+    captures['schedule'] = source
+    captures['inherited'] = edges.drive(case,probe)
+    for key, t in [('early',3),('late',4)]:
+        trial = edges.compare(case,captures[key])
+        require(trial['first']['clock']==t and len(trial['frames'][t][4])==
+                trial['mismatches']==4, 'unexpected timing difference')
+    zero = dict(size=3,epochs=[dict(a=[[0]*3 for _ in range(2)],b=[[0]*2 for _ in range(3)],
+                                    enable='1100111')])
+    captures['zeroLate'] = replay.drive(3,pins.vectors(zero))
+    require(captures['zeroLate']==edges.drive(zero), 'zero trace drift')
+    zero['epochs'][0]['enable'] = '1101011'
+    captures['zeroPins'] = pins.vectors(zero)
+    return captures
+
+
 def study(folder):
     from verify.masked import search, project
     a,b = matrices()
@@ -114,6 +137,7 @@ def study(folder):
     require(captures['moved']==pins.verify_boundary(changed,shifted), 'changed drive drift')
     require(edges.compare(best,captures['moved'])['mismatches']==9, 'wrong fixed comparison')
     require(edges.compare(changed,captures['both'])['mismatches']==4, 'changed fault drift')
+    captures.update(hold_examples(best,probe))
     return summary,{'masked-captures.js':'const captureExamples='+json.dumps(captures,separators=(',',':'))+';\n',
                     'masked-case.json':json.dumps(best,indent=2)+'\n',
                     'masked-pins.txt':pins.vectors(best),'masked-observed.csv':csv,

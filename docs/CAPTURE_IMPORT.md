@@ -23,6 +23,8 @@ Each comparison covers 54 post-edge samples. A sample counts once if any of its 
 
 ## Bring a capture
 
+The steps below use the default fixed schedule. For a longer drive, use [the hold and resume comparison](HOLD_TIMING.md).
+
 The [reader](../examples/masked-import.js) accepts the reduced 3 × 3 mesh with a 2 × 2 active rectangle, depth three, reset and five advances. Use ASCII files up to 8192 bytes each, LF or CRLF and at most one final line ending. File contents stay local.
 
 - Start with the pin file above. Keep the count, controls and valid masks unchanged. Use one space between fields. Edit the last two words on each row for west and north data. Each is lowercase hexadecimal without padding. Lane zero occupies the low byte. Inactive bytes must be zero. An active zero is a valid operand.
