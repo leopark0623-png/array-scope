@@ -102,3 +102,27 @@ for (let w=1;w<=16;w++) {
   assert.ok(sr('Cost').textContent.includes(peak+' B peak suffix'));
   if(w===3) assert.match(sr('Cost').textContent,/846 model clocks/);
 }
+
+const sc = id => nodes['sc'+id];
+assert.equal(sc('Cases').children.length,7);
+assert.match(sc('Truth').textContent,/C\[0,1\] ↔ C\[3,1\]/);
+const intervals = [['0','0','0'],['2','2','2'],['0','0','0'],
+                   ['0–2','0','0'],['0–2','2','2'],['2','2','2'],['1–5','1–3','2']];
+for (const [i,b] of sc('Cases').children.entries()) {
+  b.onclick();
+  assert.equal(b['aria-pressed'],'true');
+  for(let j=0;j<3;j++) {
+    sc('Budget').oninput({target:{value:String(j)}});
+    assert.equal(sc('Interval').textContent,'Changed bytes after acceptance · '+intervals[i][j]);
+    assert.ok(sc('Cost').textContent.includes('up to '+3*j+' B'));
+    const cells = [...sc('Matrices').innerHTML.matchAll(/<td class="([^"]*)">(-?\d+)<\/td>/g)];
+    assert.equal(cells.length,48);
+    for(let z=0;z<16;z++) {
+      const [ref,input,out] = [cells[z],cells[z+16],cells[z+32]];
+      assert.equal(input[1].includes('bad'),input[2]!==ref[2]);
+      assert.equal(out[1].includes('bad'),out[2]!==ref[2]);
+      assert.equal(out[1].includes('changed'),out[2]!==input[2]);
+    }
+    if (i===4 && j===1) assert.match(sc('Witness').textContent,/C\[0,1\], byte 0 · 5 → 4/);
+  }
+}

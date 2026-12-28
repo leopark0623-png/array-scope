@@ -8,6 +8,14 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Can two different faults produce the same output?
+
+[Compare the two replays](tile-origin.html#snapshotCheck) · [Run the bank experiment](docs/SNAPSHOT_CHECK.md)
+
+The same final matrix can come from two producer errors or from producer errors followed by a bank swap. One extra record distinguishes zero from two changed bytes in this example. With less evidence the checker reports a range. The 4 × 4 sweep detected all 116 unequal word swaps and exposed four equal swaps that data alone cannot reveal.
+
+![Same published result with different accepted values](examples/snapshot_check.svg)
+
 ## What if the first byte is already wrong?
 
 [Replay a split write](tile-origin.html#storeReference) · [Reproduce the fault sweep](docs/STORE_REFERENCE.md)

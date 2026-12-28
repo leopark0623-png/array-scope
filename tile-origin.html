@@ -55,6 +55,16 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 #srChart span{height:12px;background:#50618c;border-radius:2px}
 #srChart span:last-of-type{background:#087c6b}
 #srWidth{accent-color:#087c6b;width:min(400px,100%)}
+#snapshotCheck button[aria-pressed=true]{background:#135a51;color:white}
+#scMatrices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,212px),1fr));gap:18px;margin:16px 0}
+#scMatrices table{width:100%;font:16px monospace;border-spacing:4px}
+#scMatrices caption{font:600 16px system-ui;text-align:left;padding:4px}
+#scMatrices td{background:#eef3f1;text-align:center;height:38px;border-radius:4px}
+#scMatrices .bad{background:#ffdfbd;color:#753206;font-weight:bold}
+#scMatrices .changed{box-shadow:inset 0 0 0 3px #7050a2}
+#scVerdict{background:#eff5f4;border-left:4px solid #157967;padding:14px;margin:14px 0}
+#scVerdict strong{display:block;font-size:19px}
+#scBudget{accent-color:#087c6b}
 </style>
 <main>
 <small>ARRAYSCOPE &nbsp; / &nbsp; MULTI-TILE DEBUGGING</small>
@@ -155,7 +165,23 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 <b>Carry</b><span id="srCarry"></span><strong id="srKept"></strong></div>
 <p id="srCost" aria-live="polite"></p>
 <p>These are recorded C++ runs on synthetic inputs. Both checks are passive. The work counts exclude control logic, and the clocks describe the simulated accelerator.</p>
-<a href="docs/STORE_REFERENCE.md">Reproduce the faults and width sweep</a>
+<a href="docs/STORE_REFERENCE.md">Reproduce the faults and width sweep</a> · <a href="#snapshotCheck">Check the published matrix</a>
+</section>
+<section id="snapshotCheck">
+<small>05 &nbsp; / &nbsp; OUTPUT BANK</small>
+<h2>Can the same result hide two different faults?</h2>
+<p>Choose A or B. Both publish the same matrix at clock 86. Keep one extra exception and switch between them. Watch the number of changed bytes after acceptance.</p>
+<div class="row" id="scCases"></div>
+<div id="scVerdict" aria-live="polite"><strong id="scInterval"></strong><span id="scEvidence"></span></div>
+<div class="row"><label for="scBudget">Extra exceptions beyond the first</label><input id="scBudget" type="range" min="0" max="2" value="0"><b id="scCost"></b></div>
+<p id="scWitness"></p>
+<details open><summary>Reveal the full experiment</summary>
+<p>The lab view reconstructs all accepted words from the injected faults. The monitor above sees only the input matrices, its limited records and the published output.</p>
+<div id="scMatrices"></div>
+<p>Orange cells differ from the reference. Purple borders mark changes after acceptance.</p>
+<p id="scTruth"></p></details>
+<p>All seven replays use synthetic C++ runs. Equal values can trade places without leaving a data difference.</p>
+<a href="docs/SNAPSHOT_CHECK.md">Run the 120 swaps and derive the bounds</a>
 </section>
 </main>
 <script src="examples/tile_origin.js"></script>
@@ -408,6 +434,55 @@ el('One').onclick();
   el('Width').oninput = event => compare(Number(event.target.value));
   compare(3);
   buttons[1].onclick();
+}
+</script>
+<script src="examples/snapshot_check.js"></script>
+<script>
+{
+  const el = key => document.getElementById('sc'+key);
+  const expected = snapshotStudy.expected.flat();
+  const coord = z => 'C['+Math.floor(z/4)+','+(z%4)+']';
+  let selected = 4, budget = 0;
+  const controls = snapshotStudy.cases.map((example,i) => {
+    const button = document.createElement('button');
+    button.textContent = example.label;
+    button.onclick = () => { selected = i; render(); };
+    el('Cases').appendChild(button);
+    return button;
+  });
+  function render() {
+    controls.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)));
+    const sample = snapshotStudy.cases[selected], r = sample.reports[budget];
+    const accepted = expected.map((v,z)=>sample.flips.includes(z) ? v^1 : v);
+    const visible = sample.visible.flat();
+    const range = r.changed_min===r.changed_max ? String(r.changed_min) : r.changed_min+'–'+r.changed_max;
+    el('Interval').textContent = 'Changed bytes after acceptance · '+range;
+    el('Evidence').textContent = 'Wrong bytes at input to bank · '+r.accepted_wrong+
+      ' | At publication · '+r.visible_wrong+' | Known prefix · '+r.known_prefix+' / 64 B';
+    el('Cost').textContent = budget+' · up to '+(3*budget)+' B of extra record fields';
+    const hit = r.first_in_prefix;
+    el('Witness').textContent = hit ? 'First confirmed change at '+coord(hit.row*4+hit.col)+
+      ', byte '+hit.lane+' · '+hit.accepted+' → '+hit.visible :
+      r.changed_max ? 'No change in the known prefix. The remaining locations are unresolved.' :
+      'Accepted and published bytes agree.';
+    function matrix(label,data) {
+      let html = '<table><caption>'+label+'</caption>';
+      for(let i=0;i<16;i+=4) {
+        html += '<tr>';
+        for(let z=i;z<i+4;z++) {
+          const cls = [data[z]!==expected[z]?'bad':'',data===visible && data[z]!==accepted[z]?'changed':''];
+          html += '<td class="'+cls.join(' ').trim()+'">'+data[z]+'</td>';
+        }
+        html += '</tr>';
+      }
+      return html+'</table>';
+    }
+    el('Matrices').innerHTML = matrix('Reference',expected)+matrix('Accepted',accepted)+matrix('Published',visible);
+    el('Truth').textContent = 'Low bit flipped · '+(sample.flips.map(coord).join(', ')||'none')+
+      ' | Bank swap · '+(sample.swap.map(coord).join(' ↔ ')||'none');
+  }
+  el('Budget').oninput = event => { budget = Number(event.target.value); render(); };
+  render();
 }
 </script>
 </html>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="502" viewBox="0 0 1024 502" role="img" aria-labelledby="title desc">
+<title id="title">Two histories, one visible matrix</title>
+<desc id="desc">The reference values at rows zero and three of column one are both five. Both runs publish four and five. In A the accepted words already have these values. In B they are swapped in the output bank. One extra exception distinguishes zero from two changed bytes.</desc>
+<rect width="1024" height="502" rx="16" fill="#edf3f1"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#163747">
+<text x="38" y="40" fill="#126354" font-weight="bold" letter-spacing="2" font-size="15">ARRAYSCOPE   /   OUTPUT BANK   /   SYNTHETIC C++ REPLAY</text>
+<text x="36" y="90" font-size="36" font-weight="bold">Two histories, one visible matrix</text>
+<text x="38" y="128" font-size="19">Both runs accept 5 instead of 4 at C[0,0]. The second error occurs at a different address.</text>
+<rect x="36" y="154" width="952" height="246" rx="12" fill="white"/>
+<g font-size="16" font-weight="bold">
+<text x="58" y="192">Word pair</text>
+<text x="299" y="192">Accepted</text><text x="553" y="192">Published</text>
+<text x="749" y="192">Changed bytes</text>
+</g>
+<g font-size="15" fill="#385960">
+<text x="58" y="220">C[0,1] above C[3,1]</text>
+<text x="299" y="220">Both should be 5</text>
+<text x="553" y="220">Clock 86</text>
+<text x="749" y="220">0 extra</text><text x="890" y="220">1 extra</text>
+</g>
+<path stroke="#d1e4df" d="M56 235H965 M56 315H965"/>
+<g font-size="18" font-weight="bold">
+<text x="58" y="280">A · No swap</text>
+<text x="58" y="360">B · Swap in bank</text>
+</g>
+<g stroke-width="3" fill="none">
+<path stroke="#408277" d="M371 258H570 M371 292H570"/>
+<path stroke="#8154a5" d="M371 338H410L531 372H570 M371 372H410L531 338H570"/>
+</g>
+<g fill="#e1f4ed">
+<rect x="299" y="278" width="72" height="28" rx="5"/><rect x="570" y="278" width="72" height="28" rx="5"/>
+<rect x="299" y="324" width="72" height="28" rx="5"/><rect x="570" y="358" width="72" height="28" rx="5"/>
+</g>
+<g fill="#ffdfbd">
+<rect x="299" y="244" width="72" height="28" rx="5"/><rect x="570" y="244" width="72" height="28" rx="5"/>
+<rect x="299" y="358" width="72" height="28" rx="5"/><rect x="570" y="324" width="72" height="28" rx="5"/>
+</g>
+<g text-anchor="middle" font-size="20" font-weight="bold">
+<text x="335" y="265">4</text><text x="606" y="265">4</text>
+<text x="335" y="299">5</text><text x="606" y="299">5</text>
+<text x="335" y="345">5</text><text x="606" y="345">4</text>
+<text x="335" y="379">4</text><text x="606" y="379">5</text>
+<text x="777" y="282">0–2</text><text x="777" y="362">0–2</text>
+<text x="917" y="282" fill="#076458">0</text><text x="917" y="362" fill="#724294">2</text>
+</g>
+<text x="38" y="440" font-weight="bold" font-size="19">One extra record separates the two cases.</text>
+<text x="38" y="473" font-size="17">It holds a 16-bit stream position and the accepted byte. The monitor reuses the first error record.</text>
+</g></svg>

@@ -1585,7 +1585,10 @@ class Stream {
             }
         }
         publish();
-        return sink.snapshot();
+        Matrix visible = sink.snapshot();
+        if (cfg.snapshot_extra >= 0)
+            store_reference.inspect_snapshot(p,cfg,s.cycles-1,sink.visible(),visible);
+        return visible;
     }
 
 public:
@@ -2108,6 +2111,7 @@ public:
         if (cfg.check_store) {
             o << R"(,"store_reference":)";
             store_reference.report(o,cfg.check_store);
+            if (cfg.snapshot_extra >= 0) store_reference.snapshots(o,cfg.snapshot_extra);
         }
         if (cfg.watch_store) {
             o << R"(,"store_watch":)";

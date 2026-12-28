@@ -744,7 +744,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [Accepted-byte checking](STORE_REFERENCE.md) now covers stable errors across split INT32 writes. Both arithmetic modes located the flipped low bit at every one of 616 stream positions. The [reset replay](../tile-origin.html#storeReference) distinguishes a cancelled offer from a bad acceptance followed by a clean retry. Preserve these cases in `make port-capture-check`.
 
-If external simulation remains unavailable, follow the data from acceptance to visibility. Inject a sink-side coordinate permutation after a clean transfer, compare the published snapshot against independently calculated matrix entries, and bound the retained evidence across replacement jobs. Distinguish wrong data at acceptance from later sink corruption.
+## Verified milestone — accepted bytes versus published data
+
+[Snapshot checking](SNAPSHOT_CHECK.md) distinguishes producer errors from changes across the output bank. Preserve the [two identical results](../tile-origin.html#snapshotCheck), 120 swaps and 26,244 small-domain interval checks in `make port-capture-check`.
+
+If external simulation remains unavailable, address the four equal-value swaps. Compare expected write destinations with observed bank addresses on each accepted byte without retaining a full address trace. Separate a wrong address during a write from a later silent exchange inside the bank. Check clipped and reversed rows, reset before publication and diagnostic storage costs.
 
 ## Next experiment — hardware comparison and capture quality
 
