@@ -8,6 +8,12 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## Which output tile left the trace?
+
+[Find the missing tile number](tile-origin.html) · [Reproduce the reset failure](docs/TILE_ORIGIN.md)
+
+Six different full tiles can produce the same 15 bytes. A protected rank in the reset sample identifies the attempt and cause in all 5,136 synthetic cases, including clipped edges and retries. A binary rank resolves 5,095. This assumes a reset-aligned frame and at most one incident. Run `make tile-origin-check` to replay the C++ job and catch a pending product that survives a faulty reset.
+
 ## Did the mesh fail or did the recorder flip a bit?
 
 [Compare three recordings](write-capture.html) · [Reproduce the counterexample and width bounds](docs/WRITE_CAPTURE.md)

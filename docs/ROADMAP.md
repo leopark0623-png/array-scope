@@ -730,6 +730,12 @@ The [byte recorder](WRITE_CAPTURE.md) identifies each single or simultaneous pai
 
 If external simulation is still unavailable, test the byte stream across consecutive tiles with partial boundaries, resets and interrupted drains. Check whether a capture aligned to the wrong tile can produce a plausible diagnosis. Keep raw register traces as independent evidence.
 
+## Verified milestone — recover the output tile from one aligned frame
+
+The [origin experiment](TILE_ORIGIN.md) uses the same mesh for 12 tiles and two cancellations. The [interactive replay](../tile-origin.html) compares untagged, binary and protected reset bytes. Run `make tile-origin-check` for the 5,136 cases, the wrong-attempt counterexample and the reset mutation at clocks 14–16.
+
+If RTL tools remain unavailable, connect the monitor to the actual transfer timeline. Compare equal jobs with different bandwidth and output stalls. Check that holding a request never advances a mesh or a rank twice. Distinguish traffic overhead from observation overhead and preserve failures under clipped or interrupted transfers.
+
 ## Next experiment — hardware comparison and capture quality
 
 1. Use an external HDL simulator to compare one signed PE, then a small mesh, against both the C++ probe and Python reference. Preserve the [CSV contract](EDGES.md#csv-interface) and attach a witness on divergence. Record tool versions and commands. No RTL results have been obtained.

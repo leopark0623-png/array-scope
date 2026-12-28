@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Which tile?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f1;color:#153744;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:32px 4%}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.1;letter-spacing:-.045em;margin:12px 0}
+h2{font-size:21px;line-height:1.25;margin:0 0 12px}p{max-width:76ch;margin:10px 0}
+small{font-weight:700;letter-spacing:.12em;color:#076458}a{color:#006652}
+section{padding:22px;background:white;border:1px solid #d3dfdd;border-radius:15px;margin:16px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,textarea,select{font:inherit;color:inherit;border:1px solid #bfd0cc;border-radius:8px;padding:9px;background:white;max-width:100%}
+button,select{cursor:pointer;font-weight:600;font-size:15px}
+button:hover{border-color:#007163}button[aria-pressed=true],#decode{color:white;background:#09685d}
+#modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#modes button{font-size:15px;text-align:left;padding:14px}strong{display:block;font-size:23px}
+#strip{display:grid;grid-template-columns:repeat(15,1fr);gap:4px;margin:16px 0}
+#strip div{background:#edf2f2;text-align:center;font:17px/1.7 monospace;border-radius:6px;padding:5px 0}
+#strip span{display:block;font:12px system-ui,sans-serif}
+#strip div:first-child{background:#153744;color:white}
+label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monospace;resize:vertical}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cols section{margin:0;min-width:0}ol{padding-left:23px;margin:12px 0}li{margin:12px 0}
+#matrix{display:grid;grid-template-columns:repeat(11,1fr);gap:3px;max-width:320px;margin:auto}
+#matrix div{background:#e8eff0;border-radius:3px;aspect-ratio:1.15}
+#matrix div:nth-child(11n+4),#matrix div:nth-child(11n+8){margin-right:3px}
+#matrix .line{margin-bottom:3px}#matrix .tile{background:#82cfc0}#matrix .hit{background:#b74210}
+#matrix .cancel{background:repeating-linear-gradient(135deg,#a4bbcf,#a4bbcf 4px,#e2eaf2 4px,#e2eaf2 7px)}
+@media(max-width:720px){main{padding:18px 3%}.cols{grid-template-columns:1fr}section{padding:13px}#strip{grid-template-columns:repeat(8,1fr)}#modes button{font-size:13px;padding:8px}strong{font-size:18px}}
+</style>
+<main>
+<small>ARRAYSCOPE &nbsp; / &nbsp; MULTI-TILE DEBUGGING</small>
+<h1>Which tile left this trace?</h1>
+<p>A 14 × 11 result spans twelve tiles and two interrupted attempts. You have one 15-byte frame and no tile number. Locate the late writes using the frame alone.</p>
+<section>
+<h2>Change the reset byte</h2>
+<div id="modes">
+<button id="raw">No tag<strong>186</strong></button>
+<button id="binary">Binary rank<strong>5,095</strong></button>
+<button id="protected">Protected rank<strong>5,136</strong></button>
+</div>
+<p>Unique diagnoses out of 5,136 synthetic cases. Each mode keeps the other 14 bytes unchanged.</p>
+<div class="row"><button id="pair">Two late writes</button><button id="flip">Bad reset bit</button><button id="abort">Interrupted drain</button><button id="tail">Clipped corner</button></div>
+<p><label for="attempt">Attempt to replay </label><select id="attempt"></select></p>
+<label for="pick">Case within attempt &nbsp; <output id="num"></output></label>
+<input id="pick" type="range" min="0" style="width:100%;accent-color:#09685d">
+<p id="truth"></p>
+<div id="strip"></div>
+<label for="bytes">Reset first, then fourteen clocks · hexadecimal</label>
+<textarea id="bytes" spellcheck="false" rows="2"></textarea>
+<div class="row"><button id="decode">Decode bytes</button>Changing a preset or mode reloads the example.</div>
+</section>
+<div class="cols">
+<section aria-live="polite">
+<small>DECODER &nbsp; / &nbsp; BYTES ONLY</small>
+<h2 id="status"></h2>
+<ol id="list"></ol>
+<p id="note"></p>
+</section>
+<section>
+<h2>Candidate output tiles</h2>
+<div id="matrix" role="img" aria-label="14 rows and 11 columns. Candidate coordinates are listed with each diagnosis."></div>
+<p>Green tiles complete. Stripes indicate cancellation. Orange marks possible write sites. Coordinates start at zero.</p>
+</section>
+</div>
+<section>
+<h2>Try a failure outside the model</h2>
+<p>Choose <b>Two late writes</b>, then <b>Protected rank</b>. Move the slider to case 0, the clean frame. Change the first byte from 19 to 1A and decode. Two flipped bits make attempt 2 look like attempt 4 with a single bad bit.</p>
+<p>Assume a known job with aligned frames, odd products and at most one incident per frame. The decoder considers a single bit flip or one or two writes delayed together. The reset byte carries a counter within each tile shape.</p>
+<a href="docs/TILE_ORIGIN.md">Reproduce the C++ experiment</a> · <a href="write-capture.html">Single-tile monitor</a>
+</section>
+</main>
+<script src="examples/tile_origin.js"></script>
+<script>
+{
+const el=id=>document.getElementById(id);
+const {frames,clean,events}=tileData;
+const modes=['raw','binary','protected'];
+const hex=n=>n.toString(16).padStart(2,'0').toUpperCase();
+const coord=(f,z)=>'('+(f.row+Math.floor(z/4))+','+(f.col+z%4)+')';
+const options=frames.map(()=>[{kind:'Clean'}]);
+const writes=frames.map(()=>new Map());
+for(const [i,t,cells,x] of events){
+  const event={t,cells,x,kind:'Late '+cells.map(z=>coord(frames[i],z)).join(' + ')};
+  options[i].push(event);
+  writes[i].set(t*256+x,event);
+}
+for(const group of options)for(let t=0;t<15;t++)for(let b=0;b<8;b++)
+  group.push({t,bit:b,kind:'Recorder bit '+b+' flipped'});
+let mode='raw';
+function ref(i){
+  const a=clean[i].slice(), f=frames[i];
+  a[0]^=mode==='raw'?0:mode==='binary'?f.rank:f.tag;
+  return a;
+}
+function decode(a){
+  const matches=[];
+  frames.forEach((f,i)=>{
+    const base=ref(i);
+    let t=-1;
+    for(let j=0;j<15;j++)if(a[j]!==base[j]){
+      if(t!==-1)return;
+      t=j;
+    }
+    if(t===-1){matches.push([i,options[i][0]]);return}
+    const diff=a[t]^base[t];
+    if((diff&(diff-1))===0)matches.push([i,{t,kind:'Recorder bit '+Math.log2(diff)+' flipped'}]);
+    else if(writes[i].has(t*256+a[t]))matches.push([i,writes[i].get(t*256+a[t])]);
+  });
+  return matches;
+}
+function describe(i,e){
+  const f=frames[i];
+  return 'Attempt '+i+' · Tile '+f.tile+(f.aborted?' (cancelled)':'')+' · '+e.kind+(e.t===undefined?'':' at clock '+e.t);
+}
+function render(a){
+  const valid=a.length===15&&a.every(x=>Number.isInteger(x)&&x>=0&&x<256);
+  const matches=valid?decode(a):[];
+  el('strip').innerHTML=valid?a.map((x,t)=>'<div><span>'+(t||'RST')+'</span>'+hex(x)+'</div>').join(''):'';
+  el('list').innerHTML=matches.map(([i,e])=>'<li>'+describe(i,e)+'</li>').join('');
+  el('status').textContent=!valid?'Invalid bytes':matches.length===1?'Unique diagnosis':matches.length?matches.length+' explanations':'Unexplained';
+  el('note').textContent=!valid?'Enter exactly 15 two-digit hexadecimal bytes.':matches.length>1?'All of these causes produce exactly the same recording.':matches.length?'Unique within the stated model.':'No supported case fits this recording.';
+  const grid=Array(154).fill('');
+  for(const [i,e] of matches){
+    const f=frames[i];
+    for(let r=0;r<f.height;r++)for(let c=0;c<f.width;c++){
+      grid[(r+f.row)*11+c+f.col]=e.cells?.includes(4*r+c)?'hit':f.aborted?'cancel':'tile';
+    }
+  }
+  el('matrix').innerHTML=grid.map((v,z)=>'<div class="'+v+([3,7,11].includes(Math.floor(z/11))?' line':'')+'"></div>').join('');
+}
+function replay(){
+  const i=+el('attempt').value,k=+el('pick').value,a=ref(i),e=options[i][k];
+  if(e.cells)a[e.t]=e.x;
+  else if(e.bit!==undefined)a[e.t]^=1<<e.bit;
+  el('truth').textContent='Simulator · '+describe(i,e);
+  el('num').textContent=k+' / '+(options[i].length-1);
+  el('bytes').value=a.map(hex).join(' ');
+  render(a);
+}
+function selectCase(i,filter){
+  el('attempt').value=String(i);
+  el('pick').max=options[i].length-1;
+  el('pick').value=options[i].findIndex(filter);
+  replay();
+}
+function setMode(m){
+  mode=m;
+  modes.forEach(n=>el(n).setAttribute('aria-pressed',String(n===m)));
+  replay();
+}
+el('attempt').innerHTML=frames.map((f,i)=>'<option value="'+i+'">'+i+' · Tile '+f.tile+' · '+f.height+' × '+f.width+(f.aborted?' · Cancelled':'')+'</option>').join('');
+el('attempt').onchange=()=>selectCase(+el('attempt').value,()=>true);
+el('pick').oninput=replay;
+el('decode').onclick=()=>{
+  el('truth').textContent='Manual capture · '+mode;
+  render(el('bytes').value.trim().split(/\s+/).map(s=>/^[0-9A-Fa-f]{2}$/.test(s)?parseInt(s,16):NaN));
+};
+for(const m of modes)el(m).onclick=()=>setMode(m);
+el('pair').onclick=()=>selectCase(2,e=>e.t===3&&e.cells?.join()==='0,5');
+el('flip').onclick=()=>selectCase(2,e=>e.t===0&&e.bit===0);
+el('abort').onclick=()=>selectCase(8,e=>e.t===14&&e.cells?.length===2);
+el('tail').onclick=()=>selectCase(13,e=>e.cells?.includes(6));
+el('pair').onclick();
+setMode('raw');
+}
+</script>
+</html>
