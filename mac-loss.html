@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Missing products</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f0f3f4;color:#142e43;font:16px/1.48 system-ui,sans-serif}
+main{max-width:1080px;padding:25px clamp(12px,3vw,34px) 48px;margin:auto}
+header,.line,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.controls{justify-content:flex-start}
+header{padding-bottom:14px;border-bottom:1px solid #b9ccd0}
+small,header{font-size:12px;font-weight:750;letter-spacing:.1em;color:#006e63;text-transform:uppercase}
+h1,h2,p{margin:0 0 12px}
+h1{font-size:clamp(31px,5vw,52px);letter-spacing:-.05em;line-height:1.1;margin-top:22px}
+h2{font-size:22px;letter-spacing:-.025em}
+p{max-width:80ch}
+section{padding:clamp(14px,2.6vw,26px);border-radius:16px;background:white;border:1px solid #d2dfe4;margin-top:16px}
+button{padding:9px 12px;background:white;border:1px solid #b3c4cb;border-radius:7px;cursor:pointer;font:600 14px system-ui;color:#17394d}
+button[aria-pressed=true]{background:#12394c;color:white}
+button:hover{border-color:#017861}
+button:focus-visible,input:focus-visible{outline:3px solid #297fd4;outline-offset:3px}
+button:disabled{opacity:.5;cursor:default}
+input{width:100%;margin:10px 0 14px;accent-color:#017965}
+#choices{margin:8px 0 16px}
+.work{display:grid;grid-template-columns:1fr 1.18fr;gap:24px;margin-top:20px}
+#grid{display:grid;gap:5px;max-width:276px;margin:14px auto}
+#grid button{padding:2px;aspect-ratio:1;min-width:0;background:#ecf2f4;border:1px solid #d3e1e3;font-size:13px;color:#435a69}
+#grid button.live{background:#b6ecdf;border-color:#7dcab9;color:#064c46}
+#grid button[aria-pressed=true]{background:#ffca90;border:2px solid #9f4208;color:#652800;font-weight:800}
+#grid button:hover{border-color:#142e43}
+.help,footer{font-size:14px;color:#445e6e}footer{margin-top:16px}
+#clock{font-size:14px;font-weight:650}
+.dark{background:#112e41;border-radius:12px;color:#eef6fa;padding:17px}
+.dark small{color:#93e4d1}
+.word{display:grid;grid-template-columns:minmax(72px,1fr) repeat(9,minmax(12px,26px));gap:3px;align-items:center;margin-top:10px}
+.word b{font-size:13px;font-weight:600}
+.word span{background:#2b4b60;text-align:center;padding:6px 0;font:600 15px monospace;border-radius:4px}
+.word span:nth-child(2){border:1px solid #80c9c0}
+.word span.diff{background:#ffca90;color:#5e2707}
+#verdict{margin:18px 0 0;font-weight:650;color:#b3efdd}
+#detail{background:#edf4f5;border-left:4px solid #46778e;padding:12px;margin:14px 0}
+#numeric{font-variant-numeric:tabular-nums;font-weight:600}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{text-align:right;border-bottom:1px solid #d9e4e7;padding:9px 8px}
+th:first-child{text-align:left}
+thead,tfoot{background:#e9f1f4}
+tfoot{font-weight:750}
+#collision{margin:16px 0 0;padding:13px;background:#fff0dc;border-left:4px solid #cc690d}
+@media(max-width:740px){.work{grid-template-columns:1fr}.dark{padding:12px}.word{gap:2px}}
+</style>
+<main>
+<header><span>ArrayScope &nbsp; / &nbsp; Fault lab</span><span>C++ model · Synthetic inputs</span></header>
+<h1>One product goes missing.</h1>
+<p>The mesh keeps moving. Can you tell which cell missed a multiply-accumulate operation? Compare a one-bit progress signal with a nine-bit record of product counter changes.</p>
+<section>
+<small>01 &nbsp; / &nbsp; Replay a measured model state</small>
+<h2>Inspect a single omission</h2>
+<div class="controls" id="choices"></div>
+<div class="controls"><button id="mac">Skip product and count</button><button id="sum">Skip addition only</button></div>
+<div class="work">
+<div>
+<div class="line"><span id="clock"></span><div class="controls"><button id="prev" aria-label="Previous trial">←</button><button id="next" aria-label="Next trial">→</button></div></div>
+<input type="range" id="trial" min="0" max="59" value="0" aria-label="Omission trial">
+<div id="grid" role="group" aria-label="Select the affected cell"></div>
+<p class="help">Orange marks the injected fault. Mint cells take a product on this edge. Pick another cell to load its closest trial. Coordinates start at zero.</p>
+<p id="numeric"></p>
+</div>
+<div>
+<div class="dark">
+<small>Counter activity · Parity + cell index XOR</small>
+<div class="word" id="original"></div><div class="word" id="recorded"></div><div class="word" id="delta"></div>
+<p id="verdict" aria-live="polite"></p>
+</div>
+<p id="detail"></p>
+<p id="guard" class="help"></p>
+<p class="help">The first bit tracks odd or even activity. With one missing event the remaining eight difference bits give the physical cell index. They cannot validate the arithmetic.</p>
+</div>
+</div>
+</section>
+<section>
+<small>02 &nbsp; / &nbsp; Seven jobs</small>
+<h2>What changes on the faulty edge?</h2>
+<p>Each run omits one product and its counter update. The table counts immediate discrepancies. The sum column counts nonzero numeric errors on that edge. The two largest jobs are included in these totals.</p>
+<div class="scroll"><table>
+<thead><tr><th>Tile · depth</th><th>Trials</th><th>Tile OR</th><th>Fixed OR</th><th>Sum</th><th>9-bit location</th></tr></thead>
+<tbody id="results"></tbody><tfoot id="totals"></tfoot></table></div>
+<p id="masking" class="help"></p>
+</section>
+<section>
+<small>03 &nbsp; / &nbsp; Counterexamples</small>
+<h2>Break the one-fault assumption</h2>
+<p>All four cells in a 2 × 2 tile should commit at advance 3. The input values are zero. Omit consecutive cells starting at physical index 0.</p>
+<div id="multiple" class="controls"></div><p id="collision" aria-live="polite"></p>
+</section>
+<footer>Offline replay of C++ trials checked by Python. The fault affects one clock. Neither RTL nor physical hardware was measured. A later count check may reject a tile even if the immediate recording matches.</footer>
+</main>
+<script src="examples/mac-loss-data.js"></script>
+<script src="examples/mac-loss.js"></script>
+</html>

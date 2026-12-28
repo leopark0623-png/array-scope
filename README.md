@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## What if one cell misses a product while the mesh keeps moving?
+
+[Replay a missing MAC](mac-loss.html) · [Run the fault study](docs/MAC_LOSS.md)
+
+A one-bit tile progress signal fell on 40 of 4,523 injected single MAC omissions. A nine-bit counter recording located all 4,523 on the affected clock. Switch to an addition-only error to see an incorrect sum pass the counter check. Then omit three events and watch the decoder point at the one cell that worked.
+
 ## Where should a timing monitor sample the array?
 
 [Edit a tap layout](tap-plan.html) · [Reproduce the sweep and minimum proof](docs/TAP_PLAN.md)

@@ -784,7 +784,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [Product taps](TAP_PLAN.md) close the endpoint gaps for the dense common-enable model. Preserve the 105-source fixed pool, the 14-source peak selection, the independent disjoint-set certificates and the [layout editor](../tap-plan.html) in `make tap-plan-check`.
 
-Next, inject a missing product at a single cell while the rest of the wave advances. Measure when neighboring products hide the fault in the OR signal, compare against the cell-level oracle and retain a zero-product counterexample. Distinguish detecting global progress from proving that each cell did its work.
+## Verified milestone — locating a missing MAC
+
+[Missing product study](MAC_LOSS.md) separates an absent MAC from an addition-only fault. Preserve the 4,523 positions, zero-product trace, original count checks, three multiple-fault counterexamples and [interactive replay](../mac-loss.html) in `make mac-loss-check`.
+
+Next, use the existing addition-only controls to evaluate an independent arithmetic observation. Compare the cost of recording every accumulator with a bounded per-clock aggregate. Keep signed extrema, holds, clipped tiles and a pair of simultaneous errors whose numeric effects cancel. Preserve the event channel for omitted zero products.
 
 ## Next experiment — hardware comparison and capture quality
 

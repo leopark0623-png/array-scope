@@ -1,5 +1,7 @@
 // Standalone packed input driver. No matrix or controller state is available.
 #include "mesh_taps.hpp"
+#include "mac_events.hpp"
+#include <iomanip>
 #include <iostream>
 #include <sstream>
 #include <string_view>
@@ -54,9 +56,10 @@ void unpack(std::string_view bus, int mask, int width, int step, int depth,
     check(bus.empty(), "bus too wide");
 }
 
-enum class Output { cells, phase, activity, fixed, planned };
+enum class Output { cells, phase, activity, fixed, planned, commits };
 
 void run(int p, Output mode) {
+    MacEvents events;
     MeshActivity activity;
     TapActivity taps(p,mode==Output::fixed);
     const int clocks = number(line(),1,200000/(p*p));
@@ -88,6 +91,7 @@ void run(int p, Output mode) {
             tile.h=h;
             tile.w=w;
             mesh.clear();
+            events.clear();
             activity.clear();
             taps.clear();
             step=0;
@@ -100,6 +104,10 @@ void run(int p, Output mode) {
         unpack(data,west,h,step,depth,go,lanes,0,p);
         unpack(rest,north,w,step,depth,go,lanes,p,p);
         if (go) mesh.tick_pins(tile,step++,lanes);
+        if (mode==Output::commits) {
+            csv << std::hex << std::setw(3) << std::setfill('0') << events.sample(mesh) << '\n';
+            continue;
+        }
         if (mode==Output::fixed || mode==Output::planned) {
             csv << taps.sample(mesh,tile,lanes);
             continue;
@@ -123,7 +131,7 @@ void run(int p, Output mode) {
         throw std::invalid_argument("clock "+std::to_string(t)+": "+e.what());
     }
     check(std::cin.peek()==std::char_traits<char>::eof() && !std::cin.bad(), "extra input");
-    if (mode!=Output::cells) csv << '\n';
+    if (mode!=Output::cells && mode!=Output::commits) csv << '\n';
     std::cout << csv.str();
 }
 }
@@ -137,7 +145,8 @@ int main(int argc,char** argv) try {
     else if (flag=="--activity") mode = Output::activity;
     else if (flag=="--fixed") mode = Output::fixed;
     else if (flag=="--planned") mode = Output::planned;
-    else check(argc==2,"usage: replay P [--phase|--activity|--fixed|--planned] < pins.txt");
+    else if (flag=="--commits") mode = Output::commits;
+    else check(argc==2,"usage: replay P [--phase|--activity|--fixed|--planned|--commits] < pins.txt");
     run(number(argv[1],1,16),mode);
     return 0;
 } catch (const std::exception& e) {
