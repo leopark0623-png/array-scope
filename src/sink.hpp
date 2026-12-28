@@ -71,7 +71,7 @@ public:
             destination = std::uint8_t(x);
             if (watch || audit) {
                 const int actual = int(&destination - pending.data.data());
-                if (watch) watch->observe(clock,offset==start,actual);
+                if (watch) watch->observe(clock,offset==start,actual,int(bytes.size()));
                 if (audit) audit->push_back({clock,actual,destination});
             }
             ++offset;

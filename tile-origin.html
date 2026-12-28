@@ -75,6 +75,14 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 #awModes td,#awModes th{border-bottom:1px solid #dce8e5;padding:9px;white-space:nowrap}
 #awModes .hit{color:#006457;font-weight:bold}
 @media(max-width:720px){#awPanel{grid-template-columns:1fr}#awGrid{max-width:340px}}
+#lrTable{width:100%;border-spacing:3px;text-align:center;white-space:nowrap;font-size:14px}
+#lrTable th:first-child{text-align:left}
+#lrTable td{min-width:29px;background:#f2f4f5;border-radius:4px;padding:8px 2px;font:14px monospace}
+#lrTable td.seen{background:#087265;color:white}
+#lrTable td.miss{background:#fce3cf;color:#903d14}
+#lrTable [data-focus]{outline:2px solid #17415a}
+#lrRange{width:100%;accent-color:#087265}
+#lrResult{padding:12px 15px;background:#eef5f4;border-radius:8px}
 </style>
 <main>
 <small>ARRAYSCOPE &nbsp; / &nbsp; MULTI-TILE DEBUGGING</small>
@@ -210,7 +218,23 @@ label{font-weight:600}textarea{width:100%;background:#f4f7f6;font:16px/1.4 monos
 <p>Select two cells in succession to try another pair. The grid shows the original word values and their byte addresses. Each row below uses the same write sequence.</p>
 <div style="overflow:auto"><table id="awModes"><thead><tr><th>Compare</th><th>Checks</th><th>Pairs caught</th><th>First mismatch in this pair</th></tr></thead><tbody id="awRows"></tbody></table></div>
 <p>The sweep covers all 120 pairs of whole words. A single byte can still slip through. On the 8 B port the word-start policy detects 888 of 2,016 possible byte swaps. Checking every address detects all 2,016 at the write boundary.</p>
-<a href="docs/ADDRESS_WATCH.md">Reproduce the address and byte sweeps</a>
+<a href="docs/ADDRESS_WATCH.md">Reproduce the address and byte sweeps</a> · <a href="#laneRotation">Limit checks to one per transfer</a>
+</section>
+<section id="laneRotation">
+<small>07 &nbsp; / &nbsp; ONE ADDRESS PER TRANSFER</small>
+<h2>Why can a rotating check miss the same byte forever?</h2>
+<p>Each column represents a separate run. One byte at that offset in every tile goes to the wrong address. Move through the recorded C++ runs to see which checks catch the error first.</p>
+<div class="row" id="lrCases" role="group" aria-label="Port width and write-ready pattern"></div>
+<p id="lrSchedule"></p>
+<label for="lrRange" id="lrStep"></label>
+<input id="lrRange" type="range" min="0" step="1">
+<div style="overflow:auto"><table id="lrTable" aria-label="First accepted transfer detecting each faulty byte offset">
+<thead id="lrHead"></thead><tbody id="lrRows"></tbody></table></div>
+<p>Numbers show the first transfer that caught each error. A dot means a later hit. A dash means no hit during the entire run.</p>
+<div class="row"><label for="lrPick">Faulty tile byte</label><select id="lrPick"></select></div>
+<p id="lrResult" aria-live="polite"></p>
+<p>With two transfers per tile, a global transfer counter returns to each half in steps of two. A separate counter for each span advances by one on every visit, even across job restarts.</p>
+<a href="docs/LANE_ROTATION.md">Reproduce the sweep and check the detection bound</a>
 </section>
 </main>
 <script src="examples/tile_origin.js"></script>
@@ -561,6 +585,58 @@ el('One').onclick();
   el('Different').onclick = () => { selected=[0,1]; render(); };
   el('Width').onchange = e => { width=Number(e.target.value); render(); };
   render();
+}
+</script>
+<script src="examples/lane_rotation.js"></script>
+<script>
+{
+  const ui = id => document.getElementById('lr'+id);
+  const names = ['First lane','Clock','All transfers','Per span'];
+  const offsets = Array.from({length:16},(_,i)=>i);
+  let run, byte = 6, step;
+  function render(){
+    const mark = i => i===byte?' data-focus="1"':'';
+    const last = run.beats[step-1];
+    ui('Step').textContent = 'Accepted transfers '+step+' / '+run.beats.length+
+      (last?' · clock '+last[0]+' · tile '+last[1]+' · bytes '+last[2]+'–'+(last[2]+last[3]-1):' · before first write');
+    ui('Head').innerHTML = '<tr><th scope="col">Offset</th>'+offsets.map(i=>
+      '<th scope="col"'+mark(i)+'>'+i+'</th>').join('')+'<th scope="col">Caught</th></tr>';
+    ui('Rows').innerHTML = run.first.map((row,k)=>{
+      const seen = n => n>0 && n<=step;
+      const cells = row.map((n,i)=>'<td'+mark(i)+' class="'+(seen(n)?'seen':n?'later':'miss')+'">'+
+        (seen(n)?n:n?'·':'–')+'</td>').join('');
+      return '<tr><th scope="row">'+names[k]+'</th>'+cells+'<td>'+row.filter(seen).length+'/16</td></tr>';
+    }).join('');
+    ui('Result').textContent = 'Byte '+byte+' · '+run.first.map((row,k)=>{
+      const n = row[byte];
+      return names[k]+' '+(!n?'missed':n>step?'pending':'at transfer '+n+' (clock '+run.beats[n-1][0]+')');
+    }).join(' · ');
+  }
+  function choose(i){
+    run = rotationStudy[i];
+    step = 16;
+    ui('Range').max = run.beats.length;
+    ui('Range').value = step;
+    Array.from(ui('Cases').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+    ui('Schedule').textContent = run.cycles+' model clocks · write ready repeats '+run.mask+
+      (run.reset<0?' · no reset':' · abort at clock '+run.reset)+' · one check per accepted transfer';
+    render();
+  }
+  for(const i of offsets){
+    const opt = document.createElement('option');
+    opt.textContent = opt.value = String(i);
+    ui('Pick').appendChild(opt);
+  }
+  ui('Pick').value = String(byte);
+  ui('Pick').onchange = e=>{byte=Number(e.target.value);render()};
+  ui('Range').oninput = e=>{step=Number(e.target.value);render()};
+  rotationStudy.forEach((r,i)=>{
+    const b = document.createElement('button');
+    b.textContent = r.width+' B · '+(r.mask==='1'?'always ready':'1 in '+r.mask.length)+(r.reset<0?'':' + reset');
+    b.onclick = ()=>choose(i);
+    ui('Cases').appendChild(b);
+  });
+  choose(1);
 }
 </script>
 </html>

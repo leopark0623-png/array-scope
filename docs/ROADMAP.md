@@ -752,7 +752,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [AddressWatch](ADDRESS_WATCH.md) observes actual byte writes without retaining an address trace. Preserve the [equal-value counterexample](../tile-origin.html#addressWatch) and the independent 6,048-case byte experiment. A word-start tap sees every whole-word exchange during writing. An exchange after writing bypasses every address tap.
 
-If external simulation remains unavailable, evaluate fault coverage under a limited number of address comparisons per clock. A wide beat may need several checks at once. Compare fixed and rotating lane selection on repeated tile streams, bound discovery time for persistent faults, and construct misses under periodic backpressure or reset. Account separately for accepted transfers and elapsed clocks.
+## Verified milestone — one address comparison per accepted transfer
+
+[Lane rotation](LANE_ROTATION.md) covers the persistent error at each of 16 offsets by transfer 16 on the alternating 8-byte example. The [replay](../tile-origin.html#laneRotation) shows why an abort delays this to transfer 17. Preserve the five calendars and 320 injections in `make port-capture-check`.
+
+If an external simulator remains unavailable, measure how much of this coverage survives a fixed storage budget on clipped tiles. Compare a compact selector against the per-span reference, include the cost of identifying spans and retain a failing workload when state is lost.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -50,7 +50,7 @@ struct Config {
     std::vector<int> read_waits, write_waits;
     int check_store = 0;  // off, recompute, keep suffix
     int snapshot_extra = -1;  // disabled, or extra accepted byte exceptions
-    int watch_address = 0;  // off, all bytes, beat starts, word starts
+    int watch_address = 0;  // off, all, beat start, word start, clock, beat, local
     int watch_store = 0;  // off, exact, indexed parity
 };
 struct Problem {

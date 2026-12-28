@@ -159,3 +159,35 @@ for (const [width,hits] of [[3,120],[8,92],[16,54]]) {
     assert.equal(invisible,4);
   }
 }
+
+{
+  const ui=id=>nodes['lr'+id];
+  const cases=vm.runInContext('rotationStudy',ctx);
+  assert.equal(ui('Cases').children.length,5);
+  assert.equal(ui('Pick').children.length,16);
+  assert.match(ui('Step').textContent,/16 \/ 32 · clock 95/);
+  const totals=[[2,16,8,16],[2,4,8,16],[2,2,8,16],[2,4,9,16],[4,4,16,16]];
+  cases.forEach((run,i)=>{
+    ui('Cases').children[i].onclick();
+    assert.equal(ui('Cases').children[i]['aria-pressed'],'true');
+    assert.equal(ui('Range').max,run.beats.length);
+    for(let step=0;step<=run.beats.length;step++){
+      ui('Range').oninput({target:{value:String(step)}});
+      const rows=ui('Rows').innerHTML.split('<tr>').slice(1);
+      assert.equal(rows.length,4);
+      rows.forEach((row,k)=>{
+        const cells=[...row.matchAll(/<td[^>]*>([^<]+)<\/td>/g)].map(m=>m[1]);
+        const count=run.first[k].filter(x=>x && x<=step).length;
+        assert.equal(cells.pop(),count+'/16');
+        if(step===run.beats.length) assert.equal(count,totals[i][k]);
+        assert.deepEqual(cells,Array.from(run.first[k],x=>!x?'–':x>step?'·':String(x)));
+      });
+      for(let byte=0;byte<16;byte++){
+        ui('Pick').onchange({target:{value:String(byte)}});
+        const hit=run.first[3][byte];
+        assert.ok(ui('Result').textContent.endsWith(hit>step?'Per span pending':
+          'Per span at transfer '+hit+' (clock '+run.beats[hit-1][0]+')'));
+      }
+    }
+  });
+}

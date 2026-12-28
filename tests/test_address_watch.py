@@ -183,7 +183,7 @@ class AddressTests(unittest.TestCase):
                                          expected=65534,actual=65535,clock=result['stats']['cycles']-1))
 
     def test_invalid_modes(self):
-        for flags in (['--watch-address','1'],['--resume','1','--watch-address','4'],
+        for flags in (['--watch-address','1'],['--resume','1','--watch-address','7'],
                       ['--resume','1','--watch-address','-1']):
             p = invoke(JOB,*flags)
             self.assertNotEqual(p.returncode,0)

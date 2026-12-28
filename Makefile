@@ -573,6 +573,8 @@ port-capture-check: build/arrayscope build/store-watch
 	$(PYTHON) -B examples/snapshot_check.py
 	$(PYTHON) -B -m unittest discover -s tests -p test_address_watch.py
 	$(PYTHON) -B examples/address_watch.py
+	$(PYTHON) -B -m unittest discover -s tests -p test_lane_rotation.py
+	$(PYTHON) -B examples/lane_rotation.py
 	node tests/port_capture.cjs
 
 .PHONY: tile-origin-check

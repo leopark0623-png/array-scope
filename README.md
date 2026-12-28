@@ -8,6 +8,14 @@
 
 **Start here** · [Split a three-clock stall](trace-reader.html#splitStall) · [Compare output storage](trace-reader.html#outputBuffer) · [Hold one reply](trace-reader.html#sinkStall) · [Vary read latency](trace-reader.html#latencyJitter) · [Check both deadlines](trace-reader.html#dualDeadline) · [Share the port](trace-reader.html#sharedDeadline) · [Choose port timing](trace-reader.html#serviceSearch) · [Check late resets](trace-reader.html#recoveryGrid) · [Test a deadline](trace-reader.html#resetDepth) · [Size the ring](trace-reader.html#ringSize) · [Compare finish times](trace-reader.html#bufferedRead) · [Reads across reset](trace-reader.html#readState) · [Explain a read wait](trace-reader.html#reloadWait) · [Reuse idle slots](trace-reader.html#spare) · [Compare restart timing](trace-reader.html#spillSource) · [Inspect a cancelled job](trace-reader.html#generations) · [Diagnose one output](trace-reader.html#cell) · [Follow one multiply](#try-the-counterexample) · [Build and run](#reproduce-the-experiment) · [Review the checks](#what-is-checked) · [Scope](#scope)
 
+## When does a rotating address check miss 12 of 16 faults?
+
+[Step through the transfers](tile-origin.html#laneRotation) · [Run the experiment](docs/LANE_ROTATION.md)
+
+On an 8-byte port ready once every four clocks, a clock-based selector visits only two lanes. Tracking visits separately for each half of a tile catches all 16 persistent byte faults in separate synthetic runs by transfer 16. Both policies check one destination per accepted transfer.
+
+![First detection for each faulty byte offset](examples/lane_rotation.svg)
+
 ## How can a correct result hide a routing fault?
 
 [Redirect two writes](tile-origin.html#addressWatch) · [Reproduce the address sweeps](docs/ADDRESS_WATCH.md)

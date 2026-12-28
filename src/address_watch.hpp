@@ -1,5 +1,6 @@
 #pragma once
 #include "model.hpp"
+#include <map>
 #include <ostream>
 
 namespace arrayscope {
@@ -23,6 +24,24 @@ class AddressWatch {
     int left = 0, right = 0, bottom = 0, row = 0, col = 0;
     int writes = 0, compared = 0, wrong = 0;
 
+    // Monitoring survives a job abort. Only an accepted beat advances a
+    // local cursor. A short final beat must not disturb a full-width visit.
+    std::map<std::pair<int,int>,int> phases;
+    int beats = 0, selected = 0, first_beat = 0, job_first_beat = 0;
+
+    void choose(int clock, int length) {
+        int phase = 0;
+        if (cfg.watch_address == 4) phase = clock % length;
+        if (cfg.watch_address == 5) phase = beats % length;
+        if (cfg.watch_address == 6 && length > 1) {
+            int& next = phases[{offset,length}];
+            phase = next;
+            next = (next+1) % length;
+        }
+        selected = offset + phase;
+        ++beats;
+    }
+
     void start_tile() {
         const int d = cfg.size;
         const int across = (cols+d-1)/d, down = (rows+d-1)/d;
@@ -42,6 +61,7 @@ public:
 
     void begin(int gen, int m, int n) {
         current = Fault{};
+        job_first_beat = 0;
         generation = gen;
         rows = m;
         cols = n;
@@ -49,17 +69,24 @@ public:
         start_tile();
     }
 
-    void observe(int clock, bool beat_start, int actual) {
+    void observe(int clock, bool beat_start, int actual, int length) {
+        if (beat_start && cfg.watch_address >= 4) choose(clock,length);
         const int lane = position%4;
         if (cfg.watch_address == 1 || (cfg.watch_address == 2 && beat_start) ||
-            (cfg.watch_address == 3 && lane == 0)) {
+            (cfg.watch_address == 3 && lane == 0) ||
+            (cfg.watch_address >= 4 && offset == selected)) {
             ++compared;
             const int expected = 4*(row*cols+col)+lane;
             if (expected != actual) {
                 ++wrong;
-                if (current.clock < 0)
+                if (current.clock < 0) {
                     current = {clock,generation,tile,offset,position,expected,actual};
-                if (first.clock < 0) first = current;
+                    job_first_beat = beats;
+                }
+                if (first.clock < 0) {
+                    first = current;
+                    first_beat = beats;
+                }
             }
         }
         ++writes;
@@ -82,6 +109,16 @@ public:
         first.emit(out);
         out << R"(,"final_job_first":)";
         current.emit(out);
+        if (cfg.watch_address >= 4) {
+            int bits = 0;
+            for (const auto& entry : phases)
+                for (int v=entry.first.second-1; v; v>>=1) ++bits;
+            out << R"(,"accepted_beats":)" << beats
+                << R"(,"first_beat":)" << first_beat
+                << R"(,"final_job_first_beat":)" << job_first_beat
+                << R"(,"local_counters":)" << phases.size()
+                << R"(,"local_phase_bits":)" << bits;
+        }
         out << '}';
     }
 };
