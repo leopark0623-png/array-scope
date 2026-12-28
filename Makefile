@@ -27,7 +27,7 @@ build/preview: tests/preview.cpp src/deployment.hpp src/issue_window.hpp src/pol
 build/late: src/late.cpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/late.cpp -o $@
-build/replay: src/replay.cpp src/model.hpp
+build/replay: src/replay.cpp src/model.hpp src/mesh_phase.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/replay.cpp -o $@
 build/probe: src/probe.cpp src/model.hpp
@@ -566,8 +566,19 @@ build/shared-phase: tests/shared_phase.cpp src/address_watch.hpp src/model.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -Isrc $< -o $@
 
+build/phase-shapes: tests/phase_shapes.cpp src/mesh_phase.hpp src/model.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) tests/phase_shapes.cpp -o $@
+
+.PHONY: mesh-phase-check
+mesh-phase-check: build/phase-shapes build/arrayscope build/probe build/replay
+	build/phase-shapes
+	$(PYTHON) -B -m unittest discover -s tests -p test_mesh_phase.py
+	$(PYTHON) -B examples/mesh_phase_study.py
+	node tests/masked.cjs
+
 .PHONY: masked-check
-masked-check: build/arrayscope build/probe build/replay
+masked-check: mesh-phase-check build/arrayscope build/probe build/replay
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py
@@ -938,4 +949,4 @@ check: test masked-check port-capture-check tile-origin-check write-capture-chec
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can two schedules leave identical register traces?
+
+[Explore the depth-nine example](masked.html#phase) · [Reproduce it and read the proof](docs/MESH_PHASE.md)
+
+Moving an advance one clock earlier leaves all 549 recorded cell samples unchanged on a zero input. The optional C++ replay flag `--phase` samples one bit per clock from the mesh. At depth nine it distinguishes all 18 adjacent timing exchanges on this input. The five standard CSV fields distinguish ten. Run `make mesh-phase-check` to repeat the study.
+
+![What each timing check detects](examples/mesh-phase.svg)
+
 ## What happens when the array moves during a hold?
 
 [Inspect the timing](masked.html#holds) · [Reproduce the comparison](docs/HOLD_TIMING.md)

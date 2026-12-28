@@ -1,5 +1,5 @@
 // Standalone packed input driver. No matrix or controller state is available.
-#include "model.hpp"
+#include "mesh_phase.hpp"
 #include <iostream>
 #include <sstream>
 #include <string_view>
@@ -54,14 +54,14 @@ void unpack(std::string_view bus, int mask, int width, int step, int depth,
     check(bus.empty(), "bus too wide");
 }
 
-void run(int p) {
+void run(int p, bool phase) {
     const int clocks = number(line(),1,200000/(p*p));
     Mesh mesh(p);
     Tile tile{};
     int epochs=0, step=0, depth=128;
     std::vector<Token> lanes(2*p);
     std::ostringstream csv;
-    csv << "clock,row,col,e_valid,east,s_valid,south,sum\n";
+    if (!phase) csv << "clock,row,col,e_valid,east,s_valid,south,sum\n";
     for (int t=0; t<clocks; ++t) try {
         std::string record = line();
         std::string_view rest(record);
@@ -94,6 +94,10 @@ void run(int p) {
         unpack(data,west,h,step,depth,go,lanes,0,p);
         unpack(rest,north,w,step,depth,go,lanes,p,p);
         if (go) mesh.tick_pins(tile,step++,lanes);
+        if (phase) {
+            csv << mesh_phase(mesh,tile,p);
+            continue;
+        }
         int pos=0;
         for (const auto& pe : mesh.cells()) {
             csv << t << ',' << pos/p << ',' << pos%p << ',' << (pe.east.q>=0)
@@ -105,6 +109,7 @@ void run(int p) {
         throw std::invalid_argument("clock "+std::to_string(t)+": "+e.what());
     }
     check(std::cin.peek()==std::char_traits<char>::eof() && !std::cin.bad(), "extra input");
+    if (phase) csv << '\n';
     std::cout << csv.str();
 }
 }
@@ -112,8 +117,9 @@ void run(int p) {
 int main(int argc,char** argv) try {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
-    check(argc==2, "usage: replay P < pins.txt");
-    run(number(argv[1],1,16));
+    check(argc==2 || (argc==3 && std::string_view(argv[2])=="--phase"),
+          "usage: replay P [--phase] < pins.txt");
+    run(number(argv[1],1,16),argc==3);
     return 0;
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';

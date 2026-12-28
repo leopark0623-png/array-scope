@@ -259,4 +259,28 @@ for(const wrong of [-251,-235]){
 }
 console.log('Verified timing controls, inherited errors, recovery, skipped and repeated resume MACs');
 
+assert.match(nodes.phaseFinding.textContent,/stream 29 · replay 9 .*early.*549 PE samples match/);
+assert.match(nodes.phaseExplain.textContent,/110 · recorded 100/);
+assert.equal(nodes.phaseInputs.children.length,4);
+assert.equal(nodes.phaseWindows.children.length,18);
+for(const [i,b] of nodes.phaseInputs.children.entries()){
+  b.onclick();
+  const expected=[10,[18,18,10,0][i],[18,0,18,0][i],i===3?10:18,18];
+  assert.deepEqual(nodes.phaseBars.children.map(row=>row.children[1].value),expected);
+  assert.equal(nodes.phaseWindows.children.filter(w=>w.textContent.endsWith('≡')).length,i===3?8:0);
+  for(const button of nodes.phaseWindows.children){
+    button.onclick();
+    const rows=nodes.phaseRows.children.map(row=>row.children.map(c=>c.textContent));
+    assert.equal(rows.length,3);
+    assert.equal(String(rows[1][0]),button.textContent.split(' ')[0]);
+    assert.equal(rows[0][5],rows[0][6]);
+    assert.notEqual(rows[1][5],rows[1][6]);
+    assert.equal(rows[2][5],rows[2][6]);
+    for(const j of [1,2]){
+      assert.equal(rows[j][1]==='Advance',rows[j][5]!==rows[j-1][5]);
+      assert.equal(rows[j][2]==='Advance',rows[j][6]!==rows[j-1][6]);
+    }
+  }
+}
+console.log('Verified all 72 depth-nine timing comparisons');
 loadTests().catch(e=>{console.error(e);process.exitCode=1});

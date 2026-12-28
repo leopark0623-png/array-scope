@@ -32,6 +32,8 @@ The [JavaScript test](../tests/masked-holds.cjs) checks each matching pair, then
 
 The zero tile isolates protocol timing. The valid pattern changes on each of these five advances, so moving an advance changes at least one valid bit. Longer inner dimensions can have consecutive identical valid patterns. These counts apply only to the tested adjacent exchanges and tile shape. They do not establish general fault coverage, RTL equivalence or hardware performance.
 
+For a longer tile where a different schedule produces an identical CSV, see [the depth-nine comparison](MESH_PHASE.md).
+
 ## Check another pair
 
 Select **Allow up to six holds** before comparing a longer pair. The [reader](../examples/masked-import.js) requires 6–12 clocks including a single initial reset, exactly five advances and nine CSV rows per clock. Each hold uses `0 0 2 2 0 0 0 0`. The fifth advance uses empty buses too, but its enable must be one. The advancing lane masks remain 1, 3, 3, 2, 0. The original-operand column uses the supplied timing so that holds do not shift the baseline. Leave the box clear for the strict six-clock format.

@@ -160,8 +160,12 @@ if __name__=='__main__':
         else:
             require((HERE/name).read_text()==content,'stale '+name)
     if args.page:
+        from examples.mesh_phase_study import study as phase_study
+        _,phase_files = phase_study()
+        require(phase_files['phase-data.js']==(HERE/'phase-data.js').read_text(),'stale phase data')
         html = (ROOT/'masked.html').read_text()
-        for name in ('masked-data.js','masked-view.js','masked-captures.js','masked-import.js'):
+        for name in ('masked-data.js','masked-view.js','masked-captures.js','masked-import.js',
+                     'phase-data.js','phase-view.js'):
             tag = '<script src="examples/'+name+'"></script>'
             body = files[name] if name in files else (HERE/name).read_text()
             html = replace_once(html,tag,'<script>\n'+body+'</script>')

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" width="960" height="460" role="img" aria-labelledby="title desc">
+<title id="title">When all five PE fields stay the same</title>
+<desc id="desc">In the all-zero run, the normal CSV distinguishes ten of eighteen exchanges. The mesh phase distinguishes all eighteen. At stream clock 29 only the phase differs.</desc>
+<rect width="960" height="460" rx="18" fill="#102d39"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f6faf9">
+<text x="32" y="38" font-size="14" fill="#71e8d1" text-anchor="start" font-weight="700">ARRAYSCOPE    /    DEPTH 9    /    SYNTHETIC C++ REPLAY</text>
+<text x="32" y="82" font-size="32" fill="#f6faf9" text-anchor="start" font-weight="700">Same register values, different timing</text>
+<text x="33" y="116" font-size="17" fill="#f6faf9" text-anchor="start" font-weight="400">18 adjacent hold and advance exchanges per input. Each number counts detected exchanges.</text>
+<text x="325" y="165" font-size="16" fill="#f6faf9" text-anchor="middle" font-weight="700">Valid bits</text>
+<text x="457" y="165" font-size="16" fill="#f6faf9" text-anchor="middle" font-weight="700">Operands</text>
+<text x="589" y="165" font-size="16" fill="#f6faf9" text-anchor="middle" font-weight="700">Sums</text>
+<text x="721" y="165" font-size="16" fill="#f6faf9" text-anchor="middle" font-weight="700">Full CSV</text>
+<text x="853" y="165" font-size="16" fill="#f6faf9" text-anchor="middle" font-weight="700">Phase bit</text>
+<text x="33" y="206" font-size="17" fill="#f6faf9" text-anchor="start" font-weight="700">Signed</text>
+<rect x="264" y="180" width="122" height="40" rx="5" fill="#594033"/>
+<text x="325" y="207" font-size="19" fill="#ffb980" text-anchor="middle" font-weight="700">10</text>
+<rect x="396" y="180" width="122" height="40" rx="5" fill="#205a59"/>
+<text x="457" y="207" font-size="19" fill="#71e8d1" text-anchor="middle" font-weight="700">18</text>
+<rect x="528" y="180" width="122" height="40" rx="5" fill="#205a59"/>
+<text x="589" y="207" font-size="19" fill="#71e8d1" text-anchor="middle" font-weight="700">18</text>
+<rect x="660" y="180" width="122" height="40" rx="5" fill="#205a59"/>
+<text x="721" y="207" font-size="19" fill="#71e8d1" text-anchor="middle" font-weight="700">18</text>
+<rect x="792" y="180" width="122" height="40" rx="5" fill="#205a59"/>
+<text x="853" y="207" font-size="19" fill="#71e8d1" text-anchor="middle" font-weight="700">18</text>
+<text x="33" y="254" font-size="17" fill="#f6faf9" text-anchor="start" font-weight="700">Varying A, zero B</text>
+<rect x="264" y="228" width="122" height="40" rx="5" fill="#594033"/>
+<text x="325" y="255" font-size="19" fill="#ffb980" text-anchor="middle" font-weight="700">10</text>
+<rect x="396" y="228" width="122" height="40" rx="5" fill="#205a59"/>
+<text x="457" y="255" font-size="19" fill="#71e8d1" text-anchor="middle" font-weight="700">18</text>
+<rect x="528" y="228" width="122" height="40" rx="5" fill="#294453"/>
+<text x="589" y="255" font-size="19" fill="#c2d4da" text-anchor="middle" font-weight="700">0</text>
+<rect x="660" y="228" width="122" height="40" rx="5" fill="#205a59"/>
+<text x="721" y="255" font-size="19" fill="#71e8d1" text-anchor="middle" font-weight="700">18</text>
+<rect x="792" y="228" width="122" height="40" rx="5" fill="#205a59"/>
+<text x="853" y="255" font-size="19" fill="#71e8d1" text-anchor="middle" font-weight="700">18</text>
+<text x="33" y="302" font-size="17" fill="#f6faf9" text-anchor="start" font-weight="700">Constant 2 × −3</text>
+<rect x="264" y="276" width="122" height="40" rx="5" fill="#594033"/>
+<text x="325" y="303" font-size="19" fill="#ffb980" text-anchor="middle" font-weight="700">10</text>
+<rect x="396" y="276" width="122" height="40" rx="5" fill="#594033"/>
+<text x="457" y="303" font-size="19" fill="#ffb980" text-anchor="middle" font-weight="700">10</text>
+<rect x="528" y="276" width="122" height="40" rx="5" fill="#205a59"/>
+<text x="589" y="303" font-size="19" fill="#71e8d1" text-anchor="middle" font-weight="700">18</text>
+<rect x="660" y="276" width="122" height="40" rx="5" fill="#205a59"/>
+<text x="721" y="303" font-size="19" fill="#71e8d1" text-anchor="middle" font-weight="700">18</text>
+<rect x="792" y="276" width="122" height="40" rx="5" fill="#205a59"/>
+<text x="853" y="303" font-size="19" fill="#71e8d1" text-anchor="middle" font-weight="700">18</text>
+<text x="33" y="350" font-size="17" fill="#f6faf9" text-anchor="start" font-weight="700">All zeros</text>
+<rect x="264" y="324" width="122" height="40" rx="5" fill="#594033"/>
+<text x="325" y="351" font-size="19" fill="#ffb980" text-anchor="middle" font-weight="700">10</text>
+<rect x="396" y="324" width="122" height="40" rx="5" fill="#294453"/>
+<text x="457" y="351" font-size="19" fill="#c2d4da" text-anchor="middle" font-weight="700">0</text>
+<rect x="528" y="324" width="122" height="40" rx="5" fill="#294453"/>
+<text x="589" y="351" font-size="19" fill="#c2d4da" text-anchor="middle" font-weight="700">0</text>
+<rect x="660" y="324" width="122" height="40" rx="5" fill="#594033"/>
+<text x="721" y="351" font-size="19" fill="#ffb980" text-anchor="middle" font-weight="700">10</text>
+<rect x="792" y="324" width="122" height="40" rx="5" fill="#205a59"/>
+<text x="853" y="351" font-size="19" fill="#71e8d1" text-anchor="middle" font-weight="700">18</text>
+<text x="33" y="402" font-size="17" fill="#ffb980" text-anchor="start" font-weight="700">Stream clock 29   /   All zeros</text>
+<text x="33" y="432" font-size="17" fill="#f6faf9" text-anchor="start" font-weight="400">All 549 PE samples agree. The recorded bit flips one clock before the requested advance.</text>
+</g></svg>

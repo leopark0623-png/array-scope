@@ -772,7 +772,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [The timing comparison](HOLD_TIMING.md) checks the supplied drive and observed stability separately. Preserve 924 schedules per operand set, both directions of each adjacent timing exchange, the zero tile and the stable multiply error. Keep the strict six-edge mode and [hold inspector](../masked.html#holds) in the same offline page.
 
-Next, test a deeper tile where successive advances have identical valid masks. Compare which errors can be seen with valid bits, operands and sums, and which are indistinguishable even with a complete register capture. Include holds from the C++ stream and preserve the original clock mapping.
+## Verified milestone — observing advances through the full wavefront
+
+[One bit from mesh state](MESH_PHASE.md) exposes a timing exchange at stream clock 29 that leaves the five recorded cell fields unchanged. Preserve the [72 comparisons](../masked.html#phase), independent clock map, 32,768 active shapes and the single-bit recording ambiguity in `make mesh-phase-check`.
+
+Next, test whether a separately sampled memory-controller event can distinguish a damaged capture from a genuine timing shift. Keep counterexamples when the available observations cannot identify a cause. Treat the replay clock map and reset boundaries explicitly.
 
 ## Next experiment — hardware comparison and capture quality
 

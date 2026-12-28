@@ -72,12 +72,28 @@ footer{font-size:14px}
 #heldDetail{font-size:14px;margin:6px 0}
 #capture .unstable{background:#fbe2f2;color:#702053;font-weight:bold}
 #capture .delta{color:#832d05;background:#ffe2cb;font-weight:700}
+#phase{scroll-margin-top:10px}
+#phaseBars{background:#132f3d;color:#fff;border-radius:12px;padding:14px 18px;margin:12px 0 18px}
+#phaseBars div{display:grid;grid-template-columns:108px 1fr 60px;gap:8px;align-items:center;font-size:14px;padding:4px 0}
+#phaseBars b{text-align:right;font-variant-numeric:tabular-nums}
+#phaseBars meter{width:100%;height:20px;min-width:0}
+#phaseBars meter::-webkit-meter-optimum-value{background:#52cbba}
+#phaseWindows{display:grid;grid-template-columns:repeat(9,1fr);gap:5px}
+#phaseWindows button{padding:8px 2px}
+@media(max-width:650px){#phaseWindows{grid-template-columns:repeat(6,1fr)}}
+#phaseFinding{padding:10px 14px;margin:16px 0;background:#eaf4f1;border-left:4px solid #087265;font-weight:650}
+#phase .scroll{overflow:auto}
+#phase table{width:100%;text-align:center;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#phase th,#phase td{padding:8px;border-bottom:1px solid #d2deda}
+#phase th{background:#edf4f6;font-size:14px}
+#phase .bitChange{background:#ffe2cb;color:#832d05;font-weight:750}
+#phaseExplain{margin-top:12px}
 </style>
 <main>
 <header><b>ArrayScope &nbsp; / &nbsp; Register replay</b><a href="https://github.com/leopark0623-png/array-scope/blob/main/docs/MASKED.md">Reproduce this experiment ↗</a></header>
 <h1>The error that disappeared</h1>
 <p>A 5 × 9 matrix times a 9 × 5 matrix gives 25 correct outputs. Inside the 3 × 3 mesh, a temporary C++ variant reads a negative operand as unsigned. Follow the error through the bottom-right tile.</p>
-<a href="#capture">Compare your own pins and register CSV ↓</a> · <a href="#holds">Explore holds ↓</a>
+<a href="#capture">Compare your own pins and register CSV ↓</a> · <a href="#holds">Explore holds ↓</a> · <a href="#phase">Find a hidden advance ↓</a>
 <div id="evidence"><div><b>25 / 25</b>correct final outputs</div><div><b>25 / 549</b>incorrect register samples</div><div><b>100</b>first bad stream clock</div></div>
 <section>
 <small>01 &nbsp; / &nbsp; Synthetic C++ captures</small>
@@ -135,10 +151,28 @@ footer{font-size:14px}
 <table aria-labelledby="edgeTitle"><thead><tr><th>PE</th><th>e_valid</th><th>east</th><th>s_valid</th><th>south</th><th>sum</th></tr></thead><tbody id="registerRows"></tbody></table>
 </div></div>
 </section>
+<section id="phase">
+<small>04 &nbsp; / &nbsp; Depth 9 · timing observation</small>
+<h2>Can two different schedules produce identical CSV files?</h2>
+<p>Start with all zeros at clock 29. Move one advance across a neighboring hold. The entire register CSV stays the same, but one extra bit sampled from the mesh changes. Switch inputs to see which signals expose the exchange.</p>
+<div class="row" id="phaseInputs"></div>
+<h3>Exchanges detected across four tiles</h3>
+<div id="phaseBars"></div>
+<p>Choose the first stream clock of a swapped pair. The ≡ symbol marks identical CSV files. Each comparison uses the same operands and changes only timing in an isolated C++ replay.</p>
+<div id="phaseWindows"></div>
+<p id="phaseFinding" aria-live="polite"></p>
+<div class="scroll" role="region" tabindex="0" aria-label="Clock details">
+<table><thead><tr><th>Clock</th><th>Requested</th><th>Replay</th><th>Expected sum<br>PE (0,0)</th><th>Replay sum<br>PE (0,0)</th><th>Expected bit</th><th>Replay bit</th></tr></thead><tbody id="phaseRows"></tbody></table>
+</div>
+<p id="phaseExplain"></p>
+<p>The bit combines the low bit of the first cell’s product count with the parity of the first active diagonal. It assumes a common enable and one sample per clock. A correct schedule cannot certify the arithmetic.</p>
+</section>
 <footer>Built-in captures come from software. The source of an imported file is unknown. The stream includes memory waits. Local replay inserts resets and omits memory-only clocks. The examples contain no RTL simulation or physical measurements.</footer>
 </main>
 <script src="examples/masked-data.js"></script>
 <script src="examples/masked-view.js"></script>
 <script src="examples/masked-captures.js"></script>
 <script src="examples/masked-import.js"></script>
+<script src="examples/phase-data.js"></script>
+<script src="examples/phase-view.js"></script>
 </html>
