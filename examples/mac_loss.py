@@ -19,7 +19,7 @@ HERE = ROOT/'examples'
 
 
 @contextmanager
-def injected():
+def injected(driver='mac_loss.cpp'):
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
         for name in ('model.hpp','mesh_phase.hpp','mesh_taps.hpp','mac_events.hpp','sum_moments.hpp'):
@@ -30,7 +30,7 @@ def injected():
                     if (!sum_only) continue;
                 } else '''+original)
             (tmp/name).write_text(text)
-        (tmp/'trial.cpp').write_bytes((ROOT/'tests/mac_loss.cpp').read_bytes())
+        (tmp/'trial.cpp').write_bytes((ROOT/'tests'/driver).read_bytes())
         exe = tmp/'trial'
         subprocess.run([*shlex.split(os.environ.get('CXX','c++')),'-std=c++17','-O2',
                         '-Wall','-Wextra','-Wpedantic',str(tmp/'trial.cpp'),'-o',str(exe)],

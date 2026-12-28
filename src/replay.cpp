@@ -57,7 +57,7 @@ void unpack(std::string_view bus, int mask, int width, int step, int depth,
     check(bus.empty(), "bus too wide");
 }
 
-enum class Output { cells, phase, activity, fixed, planned, commits, moments };
+enum class Output { cells, phase, activity, fixed, planned, commits, moments, squared };
 
 void run(int p, Output mode) {
     MacEvents events;
@@ -105,9 +105,11 @@ void run(int p, Output mode) {
         unpack(data,west,h,step,depth,go,lanes,0,p);
         unpack(rest,north,w,step,depth,go,lanes,p,p);
         if (go) mesh.tick_pins(tile,step++,lanes);
-        if (mode==Output::moments) {
-            const auto m = sum_moments(mesh);
-            csv << m.total << ' ' << m.weighted << '\n';
+        if (mode==Output::moments || mode==Output::squared) {
+            const auto m = sum_moments(mesh, mode==Output::squared);
+            csv << m.total << ' ' << m.weighted;
+            if (mode==Output::squared) csv << ' ' << m.squared;
+            csv << '\n';
             continue;
         }
         if (mode==Output::commits) {
@@ -137,7 +139,8 @@ void run(int p, Output mode) {
         throw std::invalid_argument("clock "+std::to_string(t)+": "+e.what());
     }
     check(std::cin.peek()==std::char_traits<char>::eof() && !std::cin.bad(), "extra input");
-    if (mode!=Output::cells && mode!=Output::commits && mode!=Output::moments) csv << '\n';
+    if (mode!=Output::cells && mode!=Output::commits && mode!=Output::moments && mode!=Output::squared)
+        csv << '\n';
     std::cout << csv.str();
 }
 }
@@ -153,7 +156,8 @@ int main(int argc,char** argv) try {
     else if (flag=="--planned") mode = Output::planned;
     else if (flag=="--commits") mode = Output::commits;
     else if (flag=="--moments") mode = Output::moments;
-    else check(argc==2,"usage: replay P [--phase|--activity|--fixed|--planned|--commits|--moments] < pins.txt");
+    else if (flag=="--squared") mode = Output::squared;
+    else check(argc==2,"usage: replay P [--phase|--activity|--fixed|--planned|--commits|--moments|--squared] < pins.txt");
     run(number(argv[1],1,16),mode);
     return 0;
 } catch (const std::exception& e) {

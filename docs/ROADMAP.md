@@ -792,7 +792,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 [Two accumulator moments](SUM_MOMENTS.md) locate the 2,306 numerically effective single addition omissions in the seven synthetic jobs. Keep the 2,217 zero controls, signed endpoint tests and [cancellation replay](../mac-loss.html#moments) in `make mac-loss-check`. Three wrong cells can pass both readings. Four errors can mimic one.
 
-Next, evaluate a third, squared-index sum for detecting three-cell cancellations and distinguishing two errors from one. Compare its bit cost with the two-sum recording. Check signed endpoints and preserve a four-cell cancellation as a limit. Keep the full trace available for diagnosis.
+## Verified milestone — simultaneous omissions
+
+[Three readings](PAIR_FAULTS.md) distinguish a nonzero pair from a single omission. Preserve the two-field interface, all 65,280 injected pairs, signed limits and [five interactive counterexamples](../pair-faults.html) in `make pair-faults-check`. In the mixed job, 1,238 injections still have two explanations.
+
+Next, compare a targeted repeat capture with continuously recording extra bits. For a repeatable pair, choose a cell where the candidates predict different values. Check whether the replay actually repeated the same failure before narrowing the list. Include a changed fault and a nonrepeatable failure.
 
 ## Next experiment — hardware comparison and capture quality
 

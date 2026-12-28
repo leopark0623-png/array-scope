@@ -596,8 +596,14 @@ mac-loss-check: tap-plan-check
 	$(PYTHON) -B examples/mac_loss.py
 	node tests/mac_loss.cjs
 
+.PHONY: pair-faults-check
+pair-faults-check: mac-loss-check
+	$(PYTHON) -B -m unittest discover -s tests -p test_pair_faults.py
+	$(PYTHON) -B examples/pair_faults.py
+	node tests/pair_faults.cjs
+
 .PHONY: masked-check
-masked-check: mac-loss-check
+masked-check: pair-faults-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which two cells missed their additions?
+
+[Compare candidate pairs](pair-faults.html) · [Run the experiment](docs/PAIR_FAULTS.md)
+
+A third weighted sum raises the recording budget from 68 to 113 bits per clock. In a mixed signed workload, it raised unique diagnoses from 209 to 31,402 of 32,640 injected pairs. Toggle the four cells to see why two different faults can still leave identical evidence.
+
 ## Can a correct event count hide a wrong matrix?
 
 [Try a cancellation](mac-loss.html#moments) · [Reproduce the arithmetic checks](docs/SUM_MOMENTS.md)
