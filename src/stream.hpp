@@ -1153,7 +1153,7 @@ class Stream {
     };
     std::vector<Capture> captures;
 #ifdef ARRAYSCOPE_FLIGHT
-    Flight flight;
+    Flight flight{cfg.sum_guard};
 #endif
 
     void observe(const Mesh& mesh, const Tile& t, int id, int resident, bool advance) {

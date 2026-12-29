@@ -163,6 +163,13 @@ Config options(int argc, char** argv) {
         }
         else if (key == "--stage") c.stage = number(s,0,4096,key);
         else if (key == "--audit-output") c.audit_output = number(s,0,1,key);
+#ifdef ARRAYSCOPE_FLIGHT
+        else if (key == "--sum-guard") {
+            if (s!="13" && s!="263")
+                throw std::invalid_argument("--sum-guard requires 13 or 263");
+            c.sum_guard = s=="13" ? 13 : 263;
+        }
+#endif
         else if (key == "--tap") c.tap = number(s,0,1,key);
         else if (key == "--snapshot-extra") c.snapshot_extra = number(s,0,64,key);
         else if (key == "--check-store") c.check_store = number(s,0,2,key);

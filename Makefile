@@ -617,8 +617,18 @@ flight-check: compact-check build/flight
 	$(PYTHON) -B examples/flight.py
 	node tests/flight.cjs
 
+build/guard-sweep: tests/guard_sweep.cpp src/flight.hpp src/compact.hpp src/model.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -Isrc $< -o $@
+
+.PHONY: guard-check
+guard-check: flight-check build/guard-sweep
+	$(PYTHON) -B -m unittest discover -s tests -p test_sum_guard.py
+	$(PYTHON) -B examples/sum_guard.py
+	node tests/sum_guard.cjs
+
 .PHONY: masked-check
-masked-check: flight-check
+masked-check: guard-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py
@@ -989,4 +999,4 @@ check: test masked-check port-capture-check tile-origin-check write-capture-chec
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/flight build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/guard-sweep build/flight build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope

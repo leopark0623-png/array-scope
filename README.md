@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can the recorder catch +257 without a wider trace?
+
+[Explore missed pairs](sum-guard.html) · [Reproduce the guard comparison](docs/SUM_GUARD.md)
+
+Repacking the four readings leaves room for a second check at 36 bits. It catches the previously hidden +257 error. Across a dense synthetic 16 × 16 sweep, it caught 120,144 of 130,560 opposite pairs. A 41-bit alternative caught all the tested pairs but missed a single +67,591 change that the narrower guard detected. Both missed a shifted hold until the controller schedules were compared.
+
 ## Can the final matrix hide a one-clock error?
 
 [Step through the capture](flight.html) · [Run the experiment](docs/FLIGHT.md)

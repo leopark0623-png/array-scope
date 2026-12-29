@@ -12,6 +12,9 @@
 namespace arrayscope {
 using Matrix = std::vector<std::vector<int>>;
 struct Config {
+#ifdef ARRAYSCOPE_FLIGHT
+    int sum_guard = 0;
+#endif
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     std::string response, response_ready = "1";
     int credits = 1, tags = 0;

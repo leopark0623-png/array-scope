@@ -31,6 +31,9 @@ def injected():
     void clear()''')
             if path.name=='stream.hpp':
                 data = '#include <cstdlib>\n'+data
+                # Test-only control fault. The same enable feeds the mesh and recorder.
+                data = replace_once(data,'cfg.stalls && step%5 == 2',
+                    'cfg.stalls && step%5 == (std::getenv("TEST_SHIFT_HOLD") ? 1 : 2)')
                 anchor = 'mesh.tick_cached(p.k,t,step,inputs);'
                 data = replace_once(data,anchor,anchor+'''
                 if (generation==2 && id==2 && step<2) {
@@ -51,11 +54,10 @@ def injected():
         yield exe
 
 
-def run(exe,delta=0,edge=-1,full=False):
+def run(exe,delta=0,edge=-1,full=False,guard=None):
     with patch.dict(os.environ,TEST_DELTA=str(delta),TEST_EDGE=str(edge)):
-        if full:
-            return record(exe)
-        return capture(exe,(0,0,0),repeat=6,prepare=True,dual=True,priority=True,
+        os.environ.pop('TEST_SHIFT_HOLD',None)
+        return capture(exe,(0,0,0),tap=full,guard=guard,repeat=6,prepare=True,dual=True,priority=True,
                        masks=MASKS[:6]+("01",)+MASKS[7:],caps=policies()['pair'][1])
 
 

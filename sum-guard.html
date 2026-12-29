@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Choosing a recorder</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f4ec;color:#142e34;font:16px/1.5 system-ui,sans-serif}
+main{margin:auto;max-width:990px;padding:30px 18px}
+header,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header,small{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.09em;color:#426266}
+header{border-bottom:1px solid #b9ccc8;padding-bottom:14px}
+h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;line-height:1.08;margin:26px 0 8px}
+h2{letter-spacing:-.03em;margin:0;font-size:23px}p{max-width:77ch;margin:8px 0 18px}
+section,article{background:white;border:1px solid #d4e0dc;border-radius:16px;padding:20px}
+section{margin:16px 0}.cards,.split{display:grid;gap:12px;grid-template-columns:repeat(3,1fr)}
+.cards{margin-top:16px}.split{grid-template-columns:1.1fr 1fr;align-items:center;gap:24px}
+article{background:#f1f5f2;padding:15px}article b{display:block;font-size:21px;margin:5px 0;color:#096b5d}
+article.miss{background:#fff0e2}article.miss b{color:#963900}article.idle b{color:#486066}
+select,button{font:inherit;cursor:pointer;padding:9px;border:1px solid #b6cbc4;border-radius:8px;background:white;color:inherit;max-width:100%}
+select{background:#193e43;color:white}label{display:block;font-weight:600;margin:10px 0}input{width:100%;accent-color:#006b5b}
+#mesh{display:grid;grid-template-columns:repeat(16,1fr);gap:3px}
+#mesh span{background:#0a7569;aspect-ratio:1;border-radius:3px}
+#mesh .blind{background:#e58339}#mesh .source{background:#112f3b}#mesh .selected{outline:2px solid #14242b;outline-offset:1px}
+#verdict{display:block;background:#f0f3ed;padding:12px;border-radius:9px;font-size:17px}
+#detail{margin:12px 0 0}output,b{font-variant-numeric:tabular-nums}
+meter{width:100%;height:17px}footer{font-size:14px;color:#415d5c}
+@media(max-width:700px){.cards,.split{grid-template-columns:1fr}main{padding:16px 12px}section{padding:15px}.cards{gap:6px}article{padding:10px}article b{margin:1px 0}}
+</style>
+<main>
+<header><span>ArrayScope / Trace lab</span><span>Synthetic · C++17</span></header>
+<h1>What fits in 36 bits?</h1>
+<p>Four 9-bit readings each use only 257 codes. Repack them as base-257 digits to fit an extra check in the same width. Compare the original recorder, the repacked version and a wider one.</p>
+<section>
+<div class="row"><h2>01 · A fault that disappears</h2>
+<label>Change at clock 368 <select id="delta">
+<option value="257">+257</option><option value="1">+1</option><option value="514">+514</option>
+<option value="3341">+3,341</option><option value="67591">+67,591</option><option value="878683">+878,683</option><option value="0">Clean</option>
+</select></label></div>
+<p id="sum"></p>
+<div class="cards" id="cards" aria-live="polite"></div>
+<p id="detail"></p>
+</section>
+<section>
+<h2>02 · Where can two errors cancel?</h2>
+<p>All 256 cells advance together. Add 257 to one cell and subtract 257 from another. Move the source or choose a different recorder to see the vulnerable positions.</p>
+<div class="split">
+<div><div id="mesh" role="img" aria-label="Sixteen by sixteen coverage map"></div>
+<p>Navy source · Orange missed · Green caught<br>Outline marks the second cell.</p></div>
+<div>
+<label>Recorder <select id="mode"><option value="1">36 bits · mod 13</option><option value="2">41 bits · mod 263</option><option value="0">36 bits · original</option></select></label>
+<label>Source <output id="aLabel"></output><input id="a" type="range" min="0" max="255" value="0"></label>
+<label>Second cell <output id="bLabel"></output><input id="b" type="range" min="0" max="255" value="12"></label>
+<button id="repeat">Try positions 0 and 12</button>
+<p id="weights"></p><output id="verdict" aria-live="polite"></output>
+</div></div>
+<small>All tested pairs · ±257 and ±514</small>
+<div class="row"><b id="coverage"></b><span id="misses"></span></div>
+<meter id="bar" min="0" max="130560" aria-label="Pair detections"></meter>
+<p id="single"></p>
+</section>
+<footer>Panel 1 uses recorded C++ triggers from a 2 × 2 run. Its payload includes 52 words and any five-frame window, excluding tags and implementation costs. Panel 2 computes the map from the weights and shows C++ sweep totals. Different error magnitudes can cancel even with unique weights. Neither recorder independently validates the advance signal.</footer>
+</main>
+<script>
+const results={"totals":[1024,130560],"hits":[[0,0],[1024,120144],[1024,130560]],"stream":[[0,-1,-1,-1],[1,368,368,368],[257,-1,368,368],[514,-1,368,368],[3341,-1,-1,368],[67591,-1,368,-1],[878683,-1,-1,-1]]};
+const el=id=>document.getElementById(id), names=['36 bits · original','36 bits · mod 13','41 bits · mod 263'];
+const fmt=n=>n.toLocaleString('en-US');
+function stream(){
+  const delta=Number(el('delta').value), record=results.stream.find(r=>r[0]===delta);
+  el('sum').textContent='PE (0,0) reads '+fmt(6059+delta)+' instead of 6,059. The next advance compensates for the change. All final matrices match.';
+  if(!delta) el('sum').textContent='Clean control. PE (0,0) reads 6,059 and all final matrices match.';
+  el('cards').replaceChildren();
+  names.forEach((name,i)=>{
+    const hit=record[i+1]>=0,card=document.createElement('article');
+    card.className=!delta?'idle':hit?'hit':'miss';
+    const values=[name,!delta?'Clean':hit?'Caught at 368':'Missed',fmt((i===2?41:36)*52+(hit?1000:0))+' payload bits'];
+    ['small','b','div'].forEach((tag,j)=>{
+      const child=document.createElement(tag);
+      child.textContent=values[j];
+      card.appendChild(child);
+    });
+    el('cards').appendChild(card);
+  });
+  el('detail').textContent=delta===67591?'67,591 is divisible by 257 and 263. Here only the narrower guard triggers.':
+    delta===878683?'All three checks miss this common multiple of 257, 13 and 263.':
+    'A trigger saves five full frames. A missed error leaves no full frames to inspect.';
+}
+function map(){
+  const mode=Number(el('mode').value),a=Number(el('a').value),b=Number(el('b').value);
+  const coord=n=>n+' · ('+Math.floor(n/16)+', '+n%16+')';
+  const weight=i=>mode===0?0:1+i%[1,12,262][mode];
+  el('aLabel').textContent=coord(a);el('bLabel').textContent=coord(b);
+  el('mesh').replaceChildren();
+  let misses=0;
+  for(let j=0;j<256;j++){
+    const cell=document.createElement('span'), blind=j!==a&&weight(j)===weight(a);
+    if(blind) misses++;
+    cell.className=(j===a?'source':blind?'blind':'caught')+(j===b?' selected':'');
+    el('mesh').appendChild(cell);
+  }
+  el('weights').textContent=mode?'Weights '+weight(a)+' and '+weight(b)+' · '+misses+' missed partners':'No extra check · 255 missed partners';
+  el('verdict').textContent=a===b?'Choose two distinct cells.':weight(a)===weight(b)?'Missed · contributions cancel':'Caught · weighted sum changes';
+  const [singles,pairs]=results.hits[mode];
+  el('coverage').textContent=fmt(pairs)+' of '+fmt(results.totals[1])+' caught';
+  el('misses').textContent=fmt(results.totals[1]-pairs)+' missed';
+  el('bar').value=pairs;
+  el('single').textContent='Single-cell control · '+fmt(singles)+' of '+fmt(results.totals[0])+' caught.';
+}
+el('delta').onchange=stream;
+el('mode').onchange=el('a').oninput=el('b').oninput=map;
+el('repeat').onclick=()=>{el('a').value='0';el('b').value='12';map()};
+stream();map();
+</script>
+</html>

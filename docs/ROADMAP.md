@@ -804,7 +804,11 @@ The [port audit](PORT_CAPTURE.md) checks the C++ stream against independent byte
 
 The [stream recorder](FLIGHT.md) keeps 36-bit observations plus a five-frame window across blocked transfers. It caught the transient at controller clock 368 with 2,872 calculated bits against 10,400 for full capture. Preserve the [hidden +257 case](../flight.html), held samples and first-trigger test in `make flight-check`.
 
-Next, test an independent low-cost parity channel against single-cell aliases and paired cancellations. Compare its marginal capture cost with the faults still missed. Check the advance schedule separately so a shared control error cannot silently move both references.
+## Verified milestone — distinguish accumulator and control faults
+
+The [packed guard](SUM_GUARD.md) catches +257 within 36 bits. Keep the [coverage map](../sum-guard.html), signed sweep, unequal cancellation and reversed +67,591 result in `make guard-check`. Moving a hold from clock 4 to 3 escaped both online triggers but failed the independent schedule comparison.
+
+Next, derive expected advance decisions independently from accepted transfers and the configured stall policy. Start with the one-cell shifted hold, including reset and clipped tiles. Check early, delayed and missing advances before extending the monitor to banked return paths.
 
 ## Next experiment — hardware comparison and capture quality
 
