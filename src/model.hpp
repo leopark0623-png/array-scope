@@ -16,7 +16,7 @@ struct Config {
     int sum_guard = 0;
     int check_advance = 0;
     int check_inputs = 0;
-    bool read_bypass = false;
+    bool read_bypass = false, register_read = false;
     int sample_ready = 0, decision_delay = 0, start_mask = -1;
     int latency_cut = -1, latency_shift = 0;
     int latency_cut2 = -1, latency_shift2 = 0;

@@ -14,7 +14,7 @@ from examples.latency_pair import profile, search, observe, options, require
 from examples.selector_jitter import SPANS
 
 
-def sample(mask,p,gap):
+def sample(mask,p,gap,*,offset=0):
     """Return the observed bits and elapsed time, with bit zero at the root."""
     if type(mask) is not int or not 0<=mask<128 or gap not in SPANS:
         raise ValueError('invalid mask or waits')
@@ -26,8 +26,8 @@ def sample(mask,p,gap):
         node = int('1'+bits,2)-1
         if not mask>>node&1:
             break
-        bits += p.response[t%len(p.response)]
-    return bits,SPANS[gap][len(bits)]
+        bits += p.response[(t+offset)%len(p.response)]
+    return bits,offset+SPANS[gap][len(bits)]
 
 
 @lru_cache(None)

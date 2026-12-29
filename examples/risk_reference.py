@@ -13,8 +13,8 @@ from examples.latency_step import profile
 from examples.plan_check import require
 
 
-def reference(d,k,job,i,read="10"):
-    worst = [[0,0] for _ in range(8)]
+def reference(d,k,job,i,read="10",starts=8):
+    worst = [[0,0] for _ in range(starts)]
     evaluations = 0
     for j in range(4):
         p = replace(profile(j,i),read=read)
@@ -29,7 +29,7 @@ def reference(d,k,job,i,read="10"):
                 return end,tuple(e[1] for e in events if e[0]=='packet')
             return end
 
-        base = [predict(n,trace=True) for n in range(8)]
+        base = [predict(n,trace=True) for n in range(starts)]
         # Starts with identical first grants have identical remaining work.
         roots = {}
         for n,(_,gs) in enumerate(base):
@@ -85,14 +85,14 @@ def reference(d,k,job,i,read="10"):
 
 def check(d,k,job,read="10"):
     from launch_risk import paired
-    fast = [paired(d,k,job,replace(profile(0,i),read=read)) for i in range(5)]
+    fast = [paired(d,k,job,replace(profile(0,i),read=read),registered=True) for i in range(5)]
     total = 0
     for i in range(5):
-        expected,count = reference(d,k,job,i,read)
+        expected,count = reference(d,k,job,i,read,starts=9)
         total += count
         actual = [[v.value for v in row] for row in fast[i]]
         require(actual==expected,f'mismatch {d} {k} {job} {i}: {actual} vs {expected}')
-    print(d,k,job,read,total,'corner planner calls, 40 start/READY pairs verified',flush=True)
+    print(d,k,job,read,total,'corner planner calls, 45 start/READY pairs verified',flush=True)
 
 
 if __name__=='__main__':

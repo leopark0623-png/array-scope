@@ -713,6 +713,7 @@ build/dag-probe: tests/dag_probe.cpp src/launch_dag.hpp
 
 .PHONY: read-phase-check
 read-phase-check: build/flight
+	$(PYTHON) -B -m unittest discover -s tests -p test_registered_read.py
 	$(PYTHON) -B -m unittest discover -s tests -p test_read_phase.py
 	$(PYTHON) -B examples/read_phase_check.py
 	node tests/launch_risk.cjs

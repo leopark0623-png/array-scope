@@ -22,7 +22,7 @@ PROFILES = (
 
 def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=False,
             program=None,detail=None,rom=False,gap=0,packet_log=None,latency_step=None,latency_step2=None,
-            start_mask=None,read_bypass=False):
+            start_mask=None,read_bypass=False,registered=False):
     job = stimulus(d,k,-1,'row' if ext=='row' else 'coded')
     first,second = job,job
     if isinstance(gap,tuple):
@@ -54,6 +54,10 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
         opts.extend(['--read-bypass','1'])
         if p.read[1]=='1':
             reads,elapsed,decision_delay = [],0,1
+    if registered:
+        opts.extend(['--register-read','1'])
+        reads = [t+1 for t in reads]
+        elapsed += 1
     run = execute(first,second,0,size=d,mode=p.mode,mask=p.response,watch=3,tap=False,
                   pattern=','.join(map(str,p.latency)),policy='tagged' if p.mode=='elastic' else 'drain',
                   extra=('--read-ready',p.read,'--write-ready',p.write,'--commit-ready',p.commit,
@@ -84,6 +88,8 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
         if 1<=t<=elapsed+decision_delay:
             phase = 'decide' if t>elapsed else 'lookup' if t not in reads else (
                 'blind' if valid_only else 'sample')
+            if registered and t==1:
+                phase = 'read_sample'
             require(e['phase']==phase and not e['valid'] and not e['ready']
                     and not e.get('grants') and not e.get('response') and not e['data'],
                     'invalid pre-launch activity')
@@ -97,7 +103,7 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
                 if phase=='blind' and recorded is not None:
                     recorded.append('x')
             continue
-        require('sample_ready' not in e and e['phase'] not in ('sample','blind','decide','lookup'),
+        require('sample_ready' not in e and e['phase'] not in ('sample','blind','decide','lookup','read_sample'),
                 'unexpected pre-launch event')
         if e['phase'] in ('reset','commit'):
             continue

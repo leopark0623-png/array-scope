@@ -898,7 +898,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Alternating read phase](LANE_WATCH.md#alternating-read-phase) adds a live read-pin bypass. Keep the [comparison](../launch-risk.html#phase) and all three workloads in `make read-phase-check`. Run `python3 -B examples/risk_reference.py` to check both phases independently.
 
-Next, charge a full observation clock before the first response sample. Shift the sample times as well as the first load. Check whether the benefit survives and whether an unavailable idle pin requires a shared fallback.
+## Verified milestone — registered read observation
+
+[Registered read observation](LANE_WATCH.md#registered-read-observation) prices the pin sample and shifts the response tree. Preserve the [four matched traces](../launch-risk.html#registered), the infeasible budgets and the shared fallback in `make read-phase-check`. The independent wall-clock sweep now includes first load clock 10.
+
+Next, isolate the launch controller from the simulator. Check cycle-by-cycle pin inputs and launch outputs against an independent state machine, including reset during observation, lookup or decision. Keep the distinction between model checks and external RTL simulation explicit.
 
 ## Next experiment — hardware comparison and capture quality
 

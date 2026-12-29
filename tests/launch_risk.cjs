@@ -80,3 +80,31 @@ for(let j=0;j<3;j++){
         if(j===2 && c===60) assert.equal(nodes.example.textContent,'430 → 512 · Δ 82');
     }
 }
+
+const ko=html.includes('lang="ko"');
+for(let j=0;j<3;j++){
+    nodes.job.value=String(j);
+    nodes.job.onchange();
+    for(let c=0;c<=100;c++){
+        nodes.cap.value=String(c);
+        nodes.cap.oninput();
+        const threshold=[52,74,60][j];
+        const cost=['172 / 52','290 / 74',c<80?'520 / 60':'518 / 80'][j];
+        assert.equal(nodes.regCost.textContent,c<threshold?'—':cost);
+        const win=c>=threshold&&j!==2;
+        assert.equal(nodes.pick.textContent,ko?(win?'등록형':'공용'):(win?'Registered':'Shared'));
+    }
+}
+const runs=JSON.parse(html.split('const exampleRuns=')[1].split(';')[0]);
+for(let n=0;n<39;n++){
+    nodes.event.value=String(n+1);
+    nodes.event.oninput();
+    assert.equal(nodes.eventNum.textContent,(n+1)+' / 39');
+    assert.equal((nodes.race.innerHTML.match(/<circle/g)||[]).length,4);
+    assert.ok(!/NaN|undefined/.test(nodes.race.innerHTML));
+    for(const [i,row] of runs.entries()){
+        assert.equal(row.end,[424,470,506,470][i]);
+        const cells=[row.bits||'—',row.first,...row.packets[n],row.end,row.end-424];
+        assert.ok(nodes.events.innerHTML.includes(cells.map(v=>'<td>'+v+'</td>').join('')));
+    }
+}

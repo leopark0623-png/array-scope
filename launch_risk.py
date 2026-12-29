@@ -13,7 +13,7 @@ class Witness(NamedTuple):
     cuts: tuple
 
 
-def paired(d,k,job,p,budget=2):
+def paired(d,k,job,p,budget=2,*,registered=False):
     """For each start, maximize finish and paired difference independently."""
     if type(budget) is not int or not 0<=budget<=2:
         raise ValueError('expected zero to two changes')
@@ -62,7 +62,7 @@ def paired(d,k,job,p,budget=2):
 
     reference = advance(0,2)
     rows = []
-    for start in range(2,10):
+    for start in range(2,11 if registered else 10):
         candidate = advance(0,start)
         by_phase = [visit(reference,candidate,j,budget) for j in range(period)]
         rows.append(tuple(max(Witness(r[q][0],j,r[q][1]) for j,r in enumerate(by_phase))
@@ -90,18 +90,18 @@ def masks():
             yield m
 
 
-def outcomes(mask,delay,data):
+def outcomes(mask,delay,data,*,registered=False):
     for i,g in product(range(5),SPANS):
-        bits,elapsed = sample(mask,profile(0,i),g)
+        bits,elapsed = sample(mask,profile(0,i),g,offset=int(registered))
         yield data[i][elapsed+delay-1],i,g,bits
 
 
-def rules(data):
+def rules(data,*,registered=False):
     """A single tree and delay must serve every hidden alignment and wait."""
     results = []
     for mask in masks():
         for delay in (1,2,3):
-            rows = [v for v,*_ in outcomes(mask,delay,data)]
+            rows = [v for v,*_ in outcomes(mask,delay,data,registered=registered)]
             peak,loss = [max(w.value for w in col) for col in zip(*rows)]
             results.append(Rule(peak,max(0,loss),mask,delay))
     return sorted(results)

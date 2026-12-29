@@ -740,3 +740,50 @@ In `build/flight`, add `--read-bypass 1` to a monitored `--start-mask` run with 
 Each cell shows worst finish / maximum extra clocks. For the last row, mask 3 with decision delay 2 on 01 sees response bit 1 with lookup gaps 00, initial latency and response rotations both 3, and cumulative shifts +2 at clock 41 and +3 at 330. Immediate takes 430 clocks and reuse takes 512. The bypass also takes 430 on this trace. The 524-clock finish occurs on a different trace. The shared controller needs an allowance of 80 to reach 518.
 
 The [replay check](../examples/read_phase_check.py) runs 3 workloads × 78 rules × 2 controllers × 2 alignments × 2 extrema × 2 schedules, including repeats. It compares the bypass frontier to all 6,084 pairs of independently selectable phase rules per job. They coincide on these three jobs. The [independent check](../examples/risk_reference.py) uses 1,699,260 planner calls across 240 start and response combinations. On 01, loading at clock 2 or 3 gives the same first accepted beat at 3. The reference keeps the earliest representative and checks grant histories before sharing a timeline. These are simulated clock counts. The cost of the additional pin and selection logic has not been synthesized.
+
+## Registered read observation
+
+In the [packet viewer](../launch-risk.html#registered), compare the same signed product and the same external timing across four launches. The controller described above samples the idle read pin in parallel with another action. What changes if sampling must occupy its own clock?
+
+### Timing contract
+
+Add `--register-read 1` to a flight run with `--read-bypass 1`. After reset at 0, the C++ model emits one `read_sample` at 1, with `sample_read` and no response observation or transfer. A high pin selects a single decision edge at 2 and starts loading at 3. On a low pin the original rule begins at 2. With waits a and b, the three possible response samples move to 2, 3+a and 4+a+b. With three samples, two one-clock waits and three decision clocks, loading starts at 10. The reference always starts at 2. It pays no read observation cost.
+
+### Reproduce the decision
+
+```sh
+make read-phase-check
+python3 -B read_phase.py 4 3 row 59 --check
+python3 -B read_phase.py 4 3 row 60 --check
+python3 -B read_phase.py 4 3 row 80 --check
+python3 -B examples/risk_reference.py
+```
+
+The planner reports a null registered choice and the minimum feasible allowance if all 78 registered rules fail. Without parallel sampling it compares the shared and registered controllers by worst finish, then maximum extra clocks, then prefers shared on ties. This choice is made before launch. If idle read READY is hidden, use shared directly. Response observations still require a visible response pin.
+
+| Side, K, job | Extra clocks allowed | Shared | Parallel | Registered | Registered mask / delay |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2, 1, row | 52 | 176 | 172 | 172 | 3 / 1 |
+| 2, 3, column | 74 | 292 | 290 | 290 | 5 / 1 |
+| 4, 3, row | 59 | 520 | 520 | infeasible | — |
+| 4, 3, row | 60 | 520 | 518 | 520 | 0 / 3 |
+| 4, 3, row | 80 | 518 | 518 | 518 | 0 / 1 |
+
+Entries are worst completion clocks, including all observation, lookup and decision time. At 60, shared wins the secondary comparison with zero extra clocks against 60 for registered.
+
+### A branch changes on the same trace
+
+The [replay generator](../examples/read_phase_check.py) holds read READY at 10, latency rotation at 0, response rotation at 4 and both lookup waits at 1. The latency table rotates by +1 at clocks 300 and 342. Select the 4 × 4 row job with K = 3. All four paths complete 39 packets and produce the same matrix.
+
+| Controller | Mask / delay | Response samples | First accepted read | First grant | Finish | Extra |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Immediate | 0 / 1 | none | 2 | 25 | 424 | 0 |
+| Parallel | 3 / 2 | 1 at 1 | 4 | 27 | 470 | 46 |
+| Registered, unchanged rule | 3 / 2 | 0 at 2 and 4 | 8 | 31 | 506 | 82 |
+| Registered, retuned | 0 / 3 | none | 6 | 29 | 470 | 46 |
+
+Mask 3 asks for another bit after zero. The shifted sample adds a lookup and a second observation. Loading then misses the read slot at 6. Changes in grant timing alter subsequent delays, so adding a constant to the original total misses the failure.
+
+### Verification boundary
+
+The extended reference checks 270 start and response combinations with 1,888,080 single-schedule planner calls. The [tests](../tests/test_registered_read.py) use full three-bit histories and compare against separately selectable phase rules on the three workloads. The generator checks 5,616 C++ runs including repeats across all three controller types, plus the four fixed replays. Regenerate with `python3 -B examples/read_phase_check.py --write`. The comparison assumes stable alternating read alignment and the same synthetic latency model as above. The register is a timing assumption. There is no measured timing closure, logic area or power estimate.

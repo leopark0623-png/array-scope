@@ -7,9 +7,9 @@ from launch_risk import Rule, frontier, outcomes, paired, profile, rules, select
 from examples.latency_pair import observe, options, require
 
 
-def study(d,k,job,changes=2):
+def study(d,k,job,changes=2,*,registered=False):
     """Score each fixed mask twice. Preserve the mask identity across phases."""
-    tables = {read:[paired(d,k,job,replace(profile(0,i),read=read),changes)
+    tables = {read:[paired(d,k,job,replace(profile(0,i),read=read),changes,registered=registered)
                     for i in range(5)] for read in ('10','01')}
     scores = {read:{(r.mask,r.delay):r for r in rules(rows)}
               for read,rows in tables.items()}
@@ -23,14 +23,14 @@ def combine(scores,bypass):
         yield Rule(max(a.finish,b.finish),max(a.loss,b.loss),*key)
 
 
-def replay(d,k,job,read,rows,key,bypass):
+def replay(d,k,job,read,rows,key,bypass,*,registered=False):
     """Reproduce each local bound on the same two runs of the C++ model."""
     mask,delay = key
     skip = bypass and read=='01'
     active = (0,1) if skip else key
     result = {}
     for q,name in enumerate(('finish','loss')):
-        pair,i,g,bits = max(outcomes(*active,rows),key=lambda row:row[0][q].value)
+        pair,i,g,bits = max(outcomes(*active,rows,registered=registered),key=lambda row:row[0][q].value)
         w = pair[q]
         p = replace(profile(w.phase,i),read=read)
         timing = options(w.cuts)
@@ -38,6 +38,7 @@ def replay(d,k,job,read,rows,key,bypass):
         for m,l,gate,expected in [(0,1,False,''),(mask,delay,bypass,bits)]:
             seen = []
             cost = observe(d,k,p,job,start_mask=m,decision_delay=l,read_bypass=gate,
+                           registered=gate and registered,
                            samples=len(expected),recorded=seen,gap=tuple(map(int,g)),**timing)
             require(''.join(seen)==expected,'wrong response samples')
             ends.append(cost[0])
@@ -48,22 +49,40 @@ def replay(d,k,job,read,rows,key,bypass):
     return result
 
 
+def registered_scores(tables):
+    """The read pin occupies clock one even if it chooses the short path."""
+    return {read:{r[2:]:r for r in rules(rows,registered=True)}
+            for read,rows in tables.items()}
+
+
 def compare(d,k,job,cap,changes=2,check=False):
-    tables,scores = study(d,k,job,changes)
+    tables,scores = study(d,k,job,changes,registered=True)
     trained = select(scores['10'].values(),cap)
     shifted = scores['01'][trained.mask,trained.delay]
     result = dict(trained_10=trained._asdict(),reuse_01=shifted._asdict(),
                   reuse_safe=shifted.loss<=cap)
     if check:
         result['reuse_cases'] = replay(d,k,job,'01',tables['01'],trained[2:],False)
-    for name,gate in [('shared',False),('bypass',True)]:
-        points = frontier(combine(scores,gate))
+    for name in ('shared','bypass','registered'):
+        gate = name!='shared'
+        paid = name=='registered'
+        points = frontier(combine(registered_scores(tables) if paid else scores,gate))
+        if cap<points[0].loss:
+            result[name] = dict(selected=None,minimum_cap=points[0].loss,
+                                frontier=[r._asdict() for r in points])
+            continue
         choice = select(points,cap)
         item = dict(selected=choice._asdict(),frontier=[r._asdict() for r in points])
         if check:
-            item['cases'] = {read:replay(d,k,job,read,rows,choice[2:],gate)
+            item['cases'] = {read:replay(d,k,job,read,rows,choice[2:],gate,registered=paid)
                              for read,rows in tables.items()}
         result[name] = item
+    # Decide before observing either pin. Avoid paying for a tie.
+    shared = result['shared']['selected']
+    delayed = result['registered']['selected']
+    result['without_parallel_sampling'] = (
+        'registered' if delayed and (delayed['finish'],delayed['loss']) <
+        (shared['finish'],shared['loss']) else 'shared')
     return result
 
 

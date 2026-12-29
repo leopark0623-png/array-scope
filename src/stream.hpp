@@ -1688,6 +1688,8 @@ public:
           cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots,extra),
           allocation(mode) {
 #ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.register_read && !cfg.read_bypass)
+            throw std::invalid_argument("registered observation requires read bypass");
         if (cfg.read_bypass && (cfg.start_mask<0 || cfg.decision_delay<1 || cfg.reset_at!=0 ||
                                 (cfg.read_ready!="10" && cfg.read_ready!="01")))
             throw std::invalid_argument("invalid read bypass timing");
@@ -1972,9 +1974,15 @@ public:
             // between two observations, never after reaching a terminal.
             // A start mask controls timing only. Traverse it on the live
             // trace so each decision depends solely on bits already sampled.
-            // Clock one is already reserved for a sample or a decision.
-            // A high idle read pin turns that edge into the entire decision.
+            // Latch only the read pin on a dedicated edge if requested.
+            // This moves every later observation, including lookup waits.
             const bool bypass = cfg.read_bypass && cfg.read_ready[s.cycles%2]=='1';
+            const bool concurrent_read = cfg.read_bypass && !cfg.register_read;
+            if (cfg.register_read) {
+                edge();
+                record("read_sample",-1,-1,false);
+                log.back().sampled_read = int(bypass);
+            }
             const int decision = bypass ? 1 : cfg.decision_delay;
             int node = 0;
             for (int i=0; !bypass; ++i) {
@@ -1989,7 +1997,7 @@ public:
                 }
                 edge();
                 record(cfg.valid_only ? "blind" : "sample",-1,-1,false);
-                if (cfg.read_bypass && !i) log.back().sampled_read = 0;
+                if (concurrent_read && !i) log.back().sampled_read = 0;
                 if (!cfg.valid_only)
                     log.back().sampled_ready = cfg.response_ready[(s.cycles-1)%cfg.response_ready.size()]=='1';
                 if (cfg.start_mask>=0) node = 2*node+1+int(log.back().sampled_ready);
@@ -1999,7 +2007,7 @@ public:
             for (int i=0; i<decision; ++i) {
                 edge();
                 record("decide",-1,-1,false);
-                if (cfg.read_bypass && !i && (bypass || !cfg.start_mask))
+                if (concurrent_read && !i && (bypass || !cfg.start_mask))
                     log.back().sampled_read = int(bypass);
             }
 #endif

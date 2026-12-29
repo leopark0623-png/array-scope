@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## What does one observation clock cost?
+
+[Step through 39 packets](launch-risk.html#registered) · [Timing contract and results](docs/LANE_WATCH.md#registered-read-observation)
+
+In one synthetic 4 × 4 run, giving read READY its own clock moves completion from 470 to 506. The first response sample moves by one clock and changes the branch taken. Retuning restores 470 on this trace. Under a 60-clock slowdown limit across both read phases, the best registered rule ties a shared rule at 520 worst-case clocks. The shared rule needs no idle read pin and causes zero slowdown.
+
+Run `make read-phase-check` and `python3 -B read_phase.py 4 3 row 60 --check`. Try 59 to see why a controller must sometimes skip the observation entirely. The bounds cover the specified periodic model and controller family.
+
 ## Can a one-clock shift break the slowdown limit?
 
 [Compare both read phases](launch-risk.html#phase) · [Replay the 82-clock failure](docs/LANE_WATCH.md#alternating-read-phase)
