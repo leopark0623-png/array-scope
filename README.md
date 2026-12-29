@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which test fits a deadline?
+
+[Compare the timelines](lane-watch.html#planner) · [Reproduce the experiment](docs/LANE_WATCH.md#planning-with-an-unknown-phase)
+
+Two tests can catch the same corner swap and finish on different clocks. With a 2 × 2 array and K = 3, the 20-packet test takes 262 clocks. The 24-packet test finishes in 244. The [Python planner](corner_plan.py) predicts the cost from bank conflicts and periodic port availability before either test runs.
+
+Open the downloaded HTML, select **K = 1** and **Serial · 0001**, then slide the phase. Choose the row for a 100-clock deadline. Choose the column to stay within two clocks of the faster test at every phase. Run `make corner-plan-check` to compare the predictions with the C++ model.
+
 ## Why did a bad input pass the matrix test?
 
 [Try the corner test](lane-watch.html#corner) · [See the coverage and cost tables](docs/LANE_WATCH.md#can-a-final-matrix-certify-a-swap-test)

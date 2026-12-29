@@ -112,3 +112,57 @@ The 70 interactive captures follow the same 14 corner sites across five shapes. 
 Both schedules use two banks per side, one credit, snake ordering, a reset at clock zero and an identical replacement job. Elastic uses tagged returns, ready 101 and latencies 1,1,5. Serial uses drain, ready 0001, latencies 3,1,6, explicit stalls, read ready 101 and write ready 01. These are two workload profiles. Several settings change together, so compare extensions within a row. The cheaper extension depends on the schedule and dimensions even with identical byte totals.
 
 Changing the matrix shape moves the injection clock. Replay targets a logical site by tile, diagonal and lanes. This assumes a repeatable fault. The counts cover single swaps at the mesh input under the specified patterns only. They exclude simultaneous faults, physical wiring, RTL and measured hardware performance.
+
+## Planning with an unknown phase
+
+The [planner](../corner_plan.py) chooses between the two signed corner tests above without generating a matrix or consuming a trace. Each starts from a (d + 1) × K by K × (d + 1) multiply. Add a row of ones to A or a negative column to B and check the enlarged output. The [offline view](../lane-watch.html#planner) uses 112 precomputed pairs. Run these commands from the project root for custom profiles and regression.
+
+```sh
+python3 corner_plan.py 2 1 --mode serial --response 0001 --latency 3,1,6 --read 101 --write 01 --stalls
+python3 corner_plan.py 2 3 --response 10001 --latency 7,1,2,9 --read 10 --write 001 --commit 01 --stalls
+make corner-plan-check
+```
+
+### What does a deadline buy?
+
+The first example issues eight packets in either test. Rotate only the response-ready bits to the left. One rotation applies to the entire job. The other schedules stay anchored at clock zero.
+
+| Ready bits | Row clocks | Column clocks | Faster |
+| --- | ---: | ---: | --- |
+| 0001 | 99 | 101 | Row |
+| 0010 | 97 | 91 | Column |
+| 0100 | 93 | 95 | Row |
+| 1000 | 91 | 85 | Column |
+
+For a 100-clock deadline, compare each column's maximum. The row finishes by clock count 99 in every case. For the smallest worst penalty, first subtract the faster time on each line from both times. The row can lose six clocks, the column only two. This second objective is minimax regret. It permits missing the deadline.
+
+### Why can fewer packets take longer?
+
+In the second example at phase zero, the row issues 24 packets and the column issues 20. The first tile ends together. The next store needs twice as many beats for the wider column test. By then the two runs reach different slots in the periodic latency pattern. Each entry below gives exclusive end times for load, mesh including waits, and store, in that order.
+
+| Snake tile | Row | Column |
+| --- | --- | --- |
+| Upper left | 13 / 52 / 75 | 13 / 52 / 75 |
+| Upper right | 79 / 120 / 132 | 81 / 121 / 144 |
+| Lower right | 137 / 171 / 183 | 147 / 190 / 201 |
+| Lower left | 189 / 221 / 243 | 207 / 250 / 261 |
+| After commit | 244 | 262 |
+
+At each mesh step, adjacent active A addresses differ by K − 1 and adjacent B addresses by 1 − tile width. Odd strides alternate banks. Even strides put the active lanes of a panel in one bank. The busiest bank across both panels determines the packet count. A sorted list of ready slots lets the planner jump to the next legal transfer by binary search, skipping whole periods for long bursts. Latency is indexed by the absolute issue clock. An elastic return can free the credit for a new grant on the same clock. Serial grants wait until the next clock. Explicit holds and drain steps break the overlap.
+
+### Evidence and scope
+
+[Regression source](../examples/plan_check.py) crosses d = 2…6 and K = 1…6 with four profiles and all rotations of response masks 101, 0001, 10001 and 0110. Across 960 synthetic C++ executions the estimator matched every grant, accepted response, mesh advance, tile boundary, packet count and completion time. The checker also compares each matrix with direct multiplication and checks the input monitor. A separate algebraic check predicts observable output changes at 7,502 swap sites. These 960 timing runs use clean operands.
+
+Of 480 pairs, 44 tied on time, 277 had equal packet counts but different times and 19 took longer with fewer packets. In 56 of 120 groups the faster test flipped with phase. In 13 groups the two objectives strictly disagreed.
+
+| Decision made before observing phase | Sum of worst extra clocks across 120 groups |
+| --- | ---: |
+| Always row | 1,758 |
+| Always column | 795 |
+| Assume phase zero, break ties toward column | 651 |
+| Minimize worst extra clocks per group | 427 |
+
+Each group contributes its own largest loss against a phase-aware choice. The 34.4% decrease from 651 to 427 describes that score only. Actual runtime depends on the phase distribution.
+
+The estimator supports d = 2…16 and K = 1…64. It assumes a reset on clock zero, identical replacement data, snake traversal, two cached panels, two banks per operand, a two-byte port, one response credit and no skew, staging or split words. [Tests](../tests/test_corner_plan.py) include endpoints and twelve seeded profiles outside the sweep. Arbitrary changes to latency or phase during a run invalidate the bound. Large predictions may exceed the simulator trace limit. All numbers describe a software model. Hardware timing and RTL equivalence remain open.

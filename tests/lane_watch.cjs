@@ -99,3 +99,42 @@ for(const pair of shape.values)for(const rate of schedule.values)for(const ext o
 }
 assert.equal(count,70);
 console.log('Verified',count,'corner comparisons');
+
+const {dimensions,profile,phase,phaseTable,bars,risk,winner}=nodes;
+let views=0;
+for(const size of dimensions.values)for(const id of profile.values){
+  dimensions.value=size;dimensions.onchange();
+  profile.value=id;profile.onchange();
+  const mask=['101','0001','10001','0110'][id];
+  assert.equal(Number(phase.max),mask.length-1);
+  assert.equal(Number(phase.value),0);
+  const gaps=[],rowTimes=[],colTimes=[];
+  for(let i=0;i<mask.length;i++){
+    phase.value=i;phase.oninput();
+    const bits=mask.slice(i)+mask.slice(0,i);
+    const cells=phaseTable.innerHTML.match(/<tr class="focus">(.+?)<\/tr>/)[1];
+    const [label,r,c,pick]=[...cells.matchAll(/<td>([^<]+)<\/td>/g)].map(m=>m[1]);
+    assert.equal(label,bits);
+    assert.equal(pick,+r<+c?'Row':+r>+c?'Column':'Tie');
+    assert.ok(winner.innerHTML.includes(pick+' · '+Math.abs(r-c)+' clocks'));
+    const ranges=[...bars.innerHTML.matchAll(/<div>(.+?)<\/div>/g)];
+    assert.equal(ranges.length,2);
+    for(const [n,range] of ranges.entries()){
+      const segments=[...range[1].matchAll(/title="(\d+)" style="width:([.\d]+)%"/g)];
+      assert.equal(segments.length,14);
+      assert.equal(segments.reduce((a,m)=>a+Number(m[1]),0),Number([r,c][n]));
+      for(const m of segments)assert.ok(Math.abs(+m[2]-100*m[1]/Math.max(r,c))<1e-8);
+    }
+    if(size==='2/3'&&id==='2'&&i===0)assert.deepEqual([r,c],['244','262']);
+    rowTimes.push(+r);colTimes.push(+c);gaps.push(r-c);views++;
+  }
+  const a=Math.max(0,...gaps),b=Math.max(0,...gaps.map(g=>-g));
+  const pick=a<b?'Row':a>b?'Column':'Tie';
+  assert.ok(risk.textContent.includes('· '+pick+'.'));
+  assert.ok(risk.textContent.endsWith(a+' / '+b+'.'));
+  const x=Math.max(...rowTimes),y=Math.max(...colTimes);
+  assert.ok(nodes.deadline.textContent.includes('· '+(x<y?'Row':x>y?'Column':'Tie')+'.'));
+  assert.ok(nodes.deadline.textContent.endsWith(x+' / '+y+'.'));
+}
+assert.equal(views,112);
+console.log('Checked',views,'phase choices, timelines and worst-case gaps');

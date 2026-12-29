@@ -844,7 +844,11 @@ The [advance monitor](CADENCE.md) checks observed enables against accepted trans
 
 The [corner experiment](LANE_WATCH.md#can-a-final-matrix-certify-a-swap-test) enumerates every active pair for its finite test suite. Keep the [zero column and equal-byte controls](../lane-watch.html#corner) in `make corner-check`. A signed extra column and an extra row both cover all tested sites but differ in clock cost.
 
-Next, predict the cheaper extension from the bank and return schedule without running both faulty workloads. Check unseen dimensions and backpressure patterns against the simulator. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
+## Verified milestone — timing a corner test before execution
+
+The [phase planner](LANE_WATCH.md#planning-with-an-unknown-phase) predicted 480 pairs of synthetic C++ timelines including grant, acceptance and advance clocks. In 13 of 120 groups the two objectives chose opposite extensions. Keep both objectives and the [four-tile comparison](../lane-watch.html#planner) under `make corner-plan-check`.
+
+Next, determine when a short sample of response-ready bits resolves the choice. Charge for observation time, preserve absolute port phases and test indistinguishable prefixes against the simulator. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
 
 ## Next experiment — hardware comparison and capture quality
 
