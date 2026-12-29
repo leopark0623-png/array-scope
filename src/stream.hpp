@@ -1958,7 +1958,15 @@ public:
 #ifdef ARRAYSCOPE_FLIGHT
             // VALID stays low until launch. With gated visibility the
             // controller can count elapsed clocks but cannot read READY.
+            // The root is available at reset. Fetch another address only
+            // between two observations, never after reaching a terminal.
             for (int i=0; i<cfg.sample_ready; ++i) {
+                if (i) {
+                    for (int j=0; j<cfg.lookup_gap; ++j) {
+                        edge();
+                        record("lookup",-1,-1,false);
+                    }
+                }
                 edge();
                 record(cfg.valid_only ? "blind" : "sample",-1,-1,false);
                 if (!cfg.valid_only)

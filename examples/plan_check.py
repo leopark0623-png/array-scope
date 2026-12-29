@@ -21,10 +21,12 @@ PROFILES = (
 
 
 def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=False,
-            program=None,detail=None,rom=False):
+            program=None,detail=None,rom=False,gap=0):
     job = stimulus(d,k,-1,'row' if ext=='row' else 'coded')
     first,second = job,job
-    opts = []
+    opts = ['--lookup-gap',str(gap)] if gap else []
+    reads = list(range(1,1+samples*(gap+1),gap+1))
+    elapsed = reads[-1] if reads else 0
     if program is not None:
         first,second = stimulus(d,k,-1,'row'),stimulus(d,k,-1,'coded')
         flag = {False: '--launch-tree', True: '--launch-rom',
@@ -50,8 +52,9 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
     grants,events = [],[]
     for t,e in enumerate(trace):
         require(t==e['cycle'],'bad time')
-        if 1<=t<=samples+decision_delay:
-            phase = 'decide' if t>samples else ('blind' if valid_only else 'sample')
+        if 1<=t<=elapsed+decision_delay:
+            phase = 'decide' if t>elapsed else 'lookup' if t not in reads else (
+                'blind' if valid_only else 'sample')
             require(e['phase']==phase and not e['valid'] and not e['ready']
                     and not e.get('grants') and not e.get('response') and not e['data'],
                     'invalid pre-launch activity')
@@ -65,7 +68,7 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
                 if phase=='blind' and recorded is not None:
                     recorded.append('x')
             continue
-        require('sample_ready' not in e and e['phase'] not in ('sample','blind','decide'),
+        require('sample_ready' not in e and e['phase'] not in ('sample','blind','decide','lookup'),
                 'unexpected pre-launch event')
         if e['phase'] in ('reset','commit'):
             continue
@@ -80,7 +83,7 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
             events.append(('advance',e['tile'],e['step'],t))
     packets = len(grants)
     expected = []
-    estimate(d,k,ext,p,events=expected,samples=samples,decision_delay=decision_delay)
+    estimate(d,k,ext,p,events=expected,samples=elapsed,decision_delay=decision_delay)
     if detail is not None:
         detail.update(read=next(e['cycle'] for e in trace if e['phase']=='load' and e['ready']),
                       grant=grants[0],accept=events[0][-1])

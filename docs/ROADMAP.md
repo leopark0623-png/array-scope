@@ -864,7 +864,11 @@ The [phase planner](LANE_WATCH.md#planning-with-an-unknown-phase) predicted 480 
 
 [Shared branches](LANE_WATCH.md#sharing-branches) account for both child addresses. Keep the [18-bit counterexample](../selector-dag.html), the equal-target read and the case with no sharing gain under `make dag-check`. Search before pruning because a local tie can affect reuse elsewhere.
 
-Next, challenge the single-clock lookup assumption. Model a synchronous table with explicit idle clocks between reads. Compare a reused graph against a retuned graph with changed sample positions. Check rejection on formerly impossible prefixes. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
+## Verified milestone — timing changes the observation history
+
+[Lookup timing](LANE_WATCH.md#lookup-timing) compares reuse, retuning and one graph shared by two fixed timings. Keep the [clock 5 rejection](../selector-lookup.html), the 608 versus 620 bound and all 480 phases in `make selector-lookup-check`.
+
+Next, allow a lookup to stall independently on each branch. Test both mixed sequences against the graph trained for two fixed gaps. Distinguish an unexpected history from a missed completion bound. Preserve a decision trace when the rule refuses to launch. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
 
 ## Next experiment — hardware comparison and capture quality
 

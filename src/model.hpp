@@ -16,7 +16,7 @@ struct Config {
     int sum_guard = 0;
     int check_advance = 0;
     int check_inputs = 0;
-    int sample_ready = 0, decision_delay = 0;
+    int sample_ready = 0, decision_delay = 0, lookup_gap = 0;
     bool valid_only = false, launch_rom = false, dense_rom = false, launch_dag = false;
     std::string launch_tree;
     char launch_choice = 0;

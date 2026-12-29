@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can one extra clock reject a valid test?
+
+[Replay the failing phase](selector-lookup.html) · [Run the timing comparison](docs/LANE_WATCH.md#lookup-timing)
+
+The same periodic READY signal reads as `100` on clocks 1, 2, 3 and `101` on clocks 1, 3, 5. The original controller accepts the first history and rejects the second. This happened on 24 of 480 synthetic starting phases when a table lookup took one extra clock. A graph optimized jointly for both timings completed every replay. That flexibility costs time in nine of 120 groups.
+
+Run `make selector-lookup-check`. In the explorer, choose **Same bound, different rules**. On a 4 × 4 array with K = 5, separate programs each guarantee completion within 608 simulated clocks. One program covering both timings needs 620. The gap is fixed within a run.
+
 ## Can pruning discard a faster controller?
 
 [Trace a shared decision](selector-dag.html) · [Reproduce the search and a failure](docs/LANE_WATCH.md#sharing-branches)

@@ -370,3 +370,47 @@ Every bounded graph unfolds into a tree. Merging equal ordered subtrees preserve
 [The independent enumeration](../examples/dag_check.py) uses heap branch masks, structural strings and fixed C++ costs. It checks both layouts at all 55 budgets from 2 through 56 bits. Across 120 groups and 31,920 candidate evaluations, sharing improves at least one budget in three groups. Searching beyond the previous finalists helps in two. The driver runs 3,840 fixed jobs and 829 graph replays. [Separate decoder checks](../examples/dag_probe.py) include 4,116 short bit strings and 31,264 paths through compiled images, including unexpected observations.
 
 The graph occupies a 64-bit host integer in this model. Reported sizes count payload bits only. They exclude decode logic, physical memory granularity and input storage. All examples use synthetic schedules with visible idle READY. Synchronous memory latency, RTL timing and circuit area remain open.
+
+## Lookup timing
+
+A decision table may need another clock to fetch the next branch. During that clock the response mask keeps advancing. A controller compiled for consecutive observations can now encounter a prefix that was unreachable in its original model.
+
+### Reproduce the failure
+
+Run these commands from the project root. Open the [offline explorer](../selector-lookup.html) from the extracted project to change the mask rotation and see the samples.
+
+```sh
+make selector-lookup-check
+python3 -B dag_plan.py 2 2 --gaps 0
+python3 -B dag_plan.py 2 2 --gaps 1
+python3 -B dag_plan.py 2 2 --gaps 0,1
+```
+
+The default profile rotates the response mask 10001. On rotation 11000, reset occupies clock 0. The next five READY values are 1, 0, 0, 0, 1. The original rule reads 100 and launches the extra row. Reuse that binary image with `--lookup-gap 1` and it reads 101, reaching a reject terminal on clock 5. Flight returns status 2 without a matrix. The [failure driver](../examples/selector_lookup.py) checks this diagnostic on the actual test pair. A rejection has no completion time and invalidates the bound for that strategy.
+
+### Clock contract
+
+* The root is ready at reset. Each branch samples one visible idle READY bit. A fixed gap g inserts g idle `lookup` clocks before the next sample. The option requires `--launch-dag`, accepts 0 through 8 and defaults to 0.
+* Zero reads cost zero observation clocks. Otherwise n reads occupy n + (n − 1)g clocks. No lookup follows a terminal. The separate decision delay is one clock in the comparison.
+* The host follows the idle prefix before allocating the two candidate jobs. The stream replays these clocks and exposes READY only in `sample` records. Lookup clocks carry no transfers. The model assumes a periodic source independent of VALID.
+* The [planner](../dag_plan.py) partitions scenarios only by observed bits. With `--gaps 0,1`, both timings enter the same search. The graph has no timing input. Every branch in one execution uses the same gap.
+
+### What it costs to use one graph
+
+Worst simulated completion across rotations of 10001 with elastic response, delays 7, 1, 2, 9, stalls enabled and read, write and commit masks 10, 001 and 01.
+
+| Array side, K | Original at g=0 | Reused at g=1 | Retuned at g=1 | Joint worst over both |
+| --- | ---: | ---: | ---: | ---: |
+| 2, 2 | 182 | Reject | 194 | 194 |
+| 2, 6 | 310 | 338 | 314 | 322 |
+| 4, 5 | 608 | Reject | 608 | 620 |
+
+For side 4 and K = 5, both specialized rules always select C on valid histories. They differ in when they stop reading. The original rejects 010. The slower lookup exposes 010 on two rotations. The retuned rule stops after 01, avoiding that third read. The best joint rule selects C without reading. Equal worst times for the two specialized rules do not imply that one rule attains both.
+
+### Checks and limits
+
+The sweep covers sides 2 through 6, K from 1 through 6 and four [profiles](../examples/plan_check.py). It runs 4,800 fixed C++ controls for both actions at idle lengths 0, 1, 2, 3 and 5. Subsampling the longest control provides the two observed histories. An [independent heap enumeration](../examples/dag_check.py) scores 103,680 candidates across three searches and checks every payload budget from 2 through 56 bits. The explorer shows the unrestricted results within the three-read limit.
+
+Another 2,400 flight runs cover five strategies or timing settings per phase. All 24 rejections occurred under reuse, affecting 11 groups. In 14 additional groups reuse completed but had a worse bound than retuning. For nine groups a common graph cost more than the larger of the two separately optimized bounds. Successful replays check matrix output, idle activity, sample values, packet grants and acceptance, array advances and completion against fixed controls and the Python model.
+
+The timing study models lookup latency. It excludes varying delays within a run, initial table loading, RTL memory inference, synthesis and physical measurements.

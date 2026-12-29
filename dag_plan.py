@@ -38,26 +38,32 @@ def compile_dag(tree, share=True):
     return Program(tuple(nodes), bits)
 
 
-def candidates(side, k, profile=Profile(), delay=1):
+def candidates(side, k, profile=Profile(), delay=1, *, gaps=(0,)):
     """Enumerate before pruning. Local size dominance can vanish after sharing."""
     if not isinstance(profile, Profile):
         raise ValueError('expected a profile')
+    if not isinstance(gaps,tuple) or not gaps or any(type(g) is not int or not 0<=g<=8 for g in gaps):
+        raise ValueError('expected a nonempty tuple of lookup gaps in 0..8')
     mask = profile.response
-    phases = [replace(profile, response=mask[i:] + mask[:i]) for i in range(len(mask))]
+    # A single graph must work across all requested gaps. Only READY bits
+    # may partition the group. The controller cannot branch on gap identity.
+    phases = [(replace(profile, response=mask[i:] + mask[:i]), gap)
+              for i in range(len(mask)) for gap in sorted(set(gaps))]
 
     def solve(group, t):
         if not group:
             yield Choice(0, Tree('!'))
             return
         for action, name in [('R', 'row'), ('C', 'column')]:
-            cost = max(estimate(side,k,name,p,samples=t,decision_delay=delay).cycles
-                       for p in group)
+            cost = max(estimate(side,k,name,p,samples=t+max(t-1,0)*gap,
+                                decision_delay=delay).cycles for p,gap in group)
             yield Choice(cost, Tree(action))
         if t == 3:
             return
         bins = [[], []]
-        for p in group:
-            bins[int(p.response[(t+1) % len(mask)])].append(p)
+        for p,gap in group:
+            clock = 1 + t*(1+gap)
+            bins[int(p.response[clock % len(mask)])].append((p,gap))
         for a,b in product(*(solve(g,t+1) for g in bins)):
             tree = Tree('?', a.tree.leaves+b.tree.leaves, (a.tree,b.tree))
             yield Choice(max(a.worst,b.worst), tree)
@@ -86,13 +92,16 @@ if __name__ == '__main__':
     parser.add_argument('--delay', type=int, default=1)
     parser.add_argument('--response', default='10001')
     parser.add_argument('--bits', type=int, default=56)
+    parser.add_argument('--gaps', default='0', help='comma-separated fixed gaps, e.g. 0,1')
     parser.add_argument('--unshared', action='store_true')
     args = parser.parse_args()
     if args.bits < 2:
         parser.error('need at least two bits')
     try:
         profile = Profile(args.response, (7,1,2,9), 'elastic', True, '10', '001', '01')
-        plans = frontier(candidates(args.side, args.k, profile, args.delay), not args.unshared)
+        gaps = tuple(map(int,args.gaps.split(',')))
+        plans = frontier(candidates(args.side, args.k, profile, args.delay, gaps=gaps),
+                         not args.unshared)
     except ValueError as error:
         parser.error(str(error))
     print('bits clocks rules image')
