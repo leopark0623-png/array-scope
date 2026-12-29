@@ -828,7 +828,11 @@ The [advance monitor](CADENCE.md) checks observed enables against accepted trans
 
 [Mode 5](LINK_WATCH.md) follows an obsolete response across restart. Preserve the [second live read collision](../link-watch.html), the 213 reversed priorities and the 963 non-tie controls in `make link-watch-check`.
 
-Next, test replacement operands across reset. Separate a priority violation that preserves the output from an obsolete payload actually reaching the new accumulation. Keep the same-input retry as a control before combining returns with staging.
+## Verified milestone — consumed operands after replacement
+
+[Input validation](INPUT_WATCH.md) checks the actual mesh boundary and records the first mismatched operand or issue interval. Preserve the [identical-byte example](../input-watch.html) and all 288 fault runs with `make input-watch-check`.
+
+Next, move exact per-lane issue matching online. Force a plausible but wrong same-generation label during a bank conflict and keep a response held across multiple clocks. Compare the extra state with the interval-only check before extending to staging.
 
 ## Next experiment — hardware comparison and capture quality
 

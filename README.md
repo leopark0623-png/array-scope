@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can the right sum hide a cancelled read?
+
+[Compare bus and mesh inputs](input-watch.html) · [Reproduce the fault](docs/INPUT_WATCH.md)
+
+At clock 10 the bus accepts request 6 while a faulty mux forwards request 2. Both carry the same numbers. Tracking the issue clock at the mesh catches 22 substitutions with identical bytes in a 288-run simulation. Another 22 value-only copies remain invisible because their labels also match. Run `make input-watch-check`.
+
 ## Should a restarted tile wait for the old read?
 
 [Compare 1,176 pairs of timelines](link-watch.html) · [Reproduce reset arbitration](docs/LINK_WATCH.md)

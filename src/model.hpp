@@ -15,6 +15,7 @@ struct Config {
 #ifdef ARRAYSCOPE_FLIGHT
     int sum_guard = 0;
     int check_advance = 0;
+    bool check_inputs = false;
     bool skip_final_prefetch = false;
 #endif
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
@@ -243,6 +244,9 @@ struct Panels {
 
 struct Token {
     int q = -1, value = 0;
+#ifdef ARRAYSCOPE_FLIGHT
+    int issued = -1; // Simulation label travelling with the bank operand.
+#endif
 };
 struct PE {
     Token east, south;

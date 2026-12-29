@@ -3,6 +3,7 @@
 #include "sink.hpp"
 #ifdef ARRAYSCOPE_FLIGHT
 #include "flight.hpp"
+#include "input_watch.hpp"
 #include "advance_watch.hpp"
 #endif
 #include "store_reference.hpp"
@@ -1030,6 +1031,9 @@ class Stream {
             }
             int value = (side ? inputs.b : inputs.a).at(off);
             packet.data.push_back({lane,{q,value}});
+#ifdef ARRAYSCOPE_FLIGHT
+            if (cfg.check_inputs) packet.data.back().second.issued=s.cycles;
+#endif
             ++bank_reads;
             if (cfg.trace) grants.push_back({s.cycles,lane,bank,off,value});
         }
@@ -1154,6 +1158,7 @@ class Stream {
     };
     std::vector<Capture> captures;
 #ifdef ARRAYSCOPE_FLIGHT
+    InputWatch input_watch;
     Flight flight{cfg.sum_guard};
     AdvanceWatch advance_watch{p,cfg};
 #endif
@@ -1161,6 +1166,7 @@ class Stream {
     void observe(const Mesh& mesh, const Tile& t, int id, int resident, bool advance) {
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.check_advance) advance_watch.observe(advance,id);
+        if (cfg.check_inputs && advance) input_watch.sample(s.cycles,mesh.boundary());
         flight.sample(mesh,p,t,cfg.size,s.cycles,generation,id,advance);
 #endif
         if (!cfg.inspect) return;
@@ -1185,7 +1191,18 @@ class Stream {
                     if (&x!=&f.inputs.front()) o << ',';
                     o << '[' << x.q << ',' << x.value << ']';
                 }
-                o << "]}";
+                o << ']';
+#ifdef ARRAYSCOPE_FLIGHT
+                if (cfg.check_inputs) {
+                    o << R"(,"issued":[)";
+                    for (const auto& x : f.inputs) {
+                        if (&x!=&f.inputs.front()) o << ',';
+                        o << x.issued;
+                    }
+                    o << ']';
+                }
+#endif
+                o << '}';
             }
             o << ']';
         }
@@ -1541,7 +1558,11 @@ class Stream {
             }
         }
         Matrix sums(p.m, std::vector<int>(p.n));
-        Mesh mesh(cfg.size,cfg.tap);
+        bool capture=cfg.tap;
+#ifdef ARRAYSCOPE_FLIGHT
+        capture=capture || cfg.check_inputs;
+#endif
+        Mesh mesh(cfg.size,capture);
         ResidentCache cache(split(generation).first); // Unwinding on reset destroys every line.
         for (int id=0;id<int(tiles.size());++id) {
             edge();  // Reset precedes promotion and resume accounting.
@@ -1899,6 +1920,9 @@ public:
             ++generation;
             select_job(*update);
         }
+#ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.check_inputs) input_watch.begin(cfg,p,replacement);
+#endif
         try { return attempt(); }
         catch (const Restart&) {
             if (replacement) select_job(*replacement);
@@ -2165,6 +2189,7 @@ public:
         if (cfg.check_advance==3)
             o << R"(,"skip_final_prefetch":)" << (cfg.skip_final_prefetch ? "true" : "false");
         if (cfg.check_advance) advance_watch.report(o);
+        if (cfg.check_inputs) input_watch.report(o,s.cycles);
 #endif
         if (cfg.inspect) inspection(o);
         o << R"(,"trace":[)";

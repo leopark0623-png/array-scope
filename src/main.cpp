@@ -165,6 +165,7 @@ Config options(int argc, char** argv) {
         else if (key == "--audit-output") c.audit_output = number(s,0,1,key);
 #ifdef ARRAYSCOPE_FLIGHT
         else if (key == "--skip-final-prefetch") c.skip_final_prefetch = number(s,0,1,key);
+        else if (key == "--check-inputs") c.check_inputs = number(s,0,1,key);
         else if (key == "--check-advance") c.check_advance = number(s,0,5,key);
         else if (key == "--sum-guard") {
             if (s!="13" && s!="263")
@@ -307,6 +308,9 @@ Config options(int argc, char** argv) {
 #ifdef ARRAYSCOPE_FLIGHT
     if (!c.resume || !c.trace)
         throw std::invalid_argument("flight requires --resume 1 --trace 1");
+    if (c.check_inputs && (c.return_path.empty() || c.reset_at<0 || c.credits!=1 ||
+                           c.order!="snake" || c.stage || c.recycle || c.split_words))
+        throw std::invalid_argument("--check-inputs needs unstaged single-credit snake returns and --reset-at without splits or recycling");
     if (c.skip_final_prefetch && (c.check_advance!=3 || !c.stage))
         throw std::invalid_argument("--skip-final-prefetch needs --check-advance 3 and positive stage");
 #endif
