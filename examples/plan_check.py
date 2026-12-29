@@ -21,7 +21,7 @@ PROFILES = (
 
 
 def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=False,
-            program=None,detail=None,rom=False,gap=0,packet_log=None,latency_step=None):
+            program=None,detail=None,rom=False,gap=0,packet_log=None,latency_step=None,latency_step2=None):
     job = stimulus(d,k,-1,'row' if ext=='row' else 'coded')
     first,second = job,job
     if isinstance(gap,tuple):
@@ -34,6 +34,8 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
     elapsed = reads[-1] if reads else 0
     if latency_step is not None:
         opts.extend(['--latency-step',','.join(map(str,latency_step))])
+    if latency_step2 is not None:
+        opts.extend(['--latency-step2',','.join(map(str,latency_step2))])
     if program is not None:
         first,second = stimulus(d,k,-1,'row'),stimulus(d,k,-1,'coded')
         flag = {False: '--launch-tree', True: '--launch-rom',
@@ -56,6 +58,8 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
         audit(run,run['responses'])
         require(run['latency_step']==dict(clock=latency_step[0],shift=latency_step[1]),
                 'missing step in trace')
+        second_step = None if latency_step2 is None else dict(clock=latency_step2[0],shift=latency_step2[1])
+        require(run.get('latency_step2')==second_step,'wrong second step in trace')
     trace = run['trace']
     require(run['c']==matmul(*job) and run['input_watch']['bad_lanes']==0,'bad matrix or input')
     require(len(trace)==run['stats']['cycles'] and trace[-1]['phase']=='commit'
@@ -96,7 +100,7 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
     packets = len(grants)
     expected = []
     estimate(d,k,ext,p,events=expected,samples=elapsed,decision_delay=decision_delay,
-             latency_step=latency_step)
+             latency_step=latency_step,latency_step2=latency_step2)
     if detail is not None:
         detail.update(read=next(e['cycle'] for e in trace if e['phase']=='load' and e['ready']),
                       grant=grants[0],accept=events[0][-1])

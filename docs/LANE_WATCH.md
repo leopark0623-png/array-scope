@@ -554,3 +554,48 @@ Can a different launch graph beat 658 clocks in the worst case? Assume the same 
 3. These 24 C++ replays cover every possible decision on those observations. A graph that stops on a particular path cannot distinguish its latency witness before launching. The two-bit column program attains 658 across the entire grid, giving a matching upper bound.
 
 This bound uses synthetic periodic service and at most one phase change. It does not cover multiple changes, changing READY during a run, a different decision interface, or hardware timing.
+
+## Two latency steps
+
+The same 4 × 4, K = 5 diagnostic now allows a second change of phase. Both changes rotate the delay pattern. READY keeps its initial alignment throughout. The two allowed jobs have different output shapes. The comparison applies when either job is a valid test.
+
+| Program | Grants | Fixed phase | Up to one change | Up to two changes |
+| --- | ---: | ---: | ---: | ---: |
+| Column 01 | 58 | 628 | 658 | 676 |
+| Row 00 | 63 | 644 | 662 | 674 |
+
+Each value is a worst completion count including reset, one decision clock and final commit. The two programs use two bits each and take no samples. These simulated times describe this synthetic workload. The program sizes exclude control logic.
+
+### Replay the missed boundary
+
+Run from the project root with a C++17 compiler, Python 3 and Node.js.
+
+```sh
+make latency-pair-check
+python3 -B examples/latency_pair.py --replay column 3 0 2
+python3 -B examples/latency_pair.py --replay row 3 2 2
+python3 -B examples/latency_pair.py --boundary 606
+python3 -B examples/latency_pair.py --grid
+```
+
+Open the [offline inspector](../latency-pair.html) locally. Choose the column example and use the three adjacent clocks. The first shift adds two slots at clock 59. The second adds one. The resulting finishes for 604, 605 and 606 are 658, 676 and 658. With the first change alone, the last grant moves from 597 to 627. The new grant at 605 is outside the original grant range.
+
+For packet 54, a change at 605 selects a delay of nine instead of one. Its grant is at 605 either way. Without that change it is due at 606 and waits for READY until 609. With the change it is due and accepted at 614. The five-clock difference at acceptance becomes 18 by commit. Later requests also sample the ports at different times.
+
+On the single-credit flight path, append `--latency-step 59,2 --latency-step2 605,1` to the corresponding run. The second clock must be strictly later than the first. Each shift is in [0, period). At a grant on clock g, add all shifts whose clocks are at most g to the latency index and reduce modulo the period. The initial table already includes its starting rotation. A reply in flight, held or cancelled retains its due time. The trace carries both step objects when configured. The Python planner accepts `latency_step=(59,2), latency_step2=(605,1)`.
+
+### Why this search covers all times
+
+The [packet search](../examples/latency_pair.py) counts panel addresses per bank on each diagonal. It records reads, forced stalls, drain clocks, writes and commit between requests. Empty gaps allow elastic refill on the acceptance edge. The first load starts on clock 2. The delay table is (7, 1, 2, 9), response READY is 10001, and read, write and commit masks are 10, 001 and 01.
+
+At each grant, branch over no change or a nonzero rotation if budget remains. Wait for the first ready clock at or after the due clock, then service the gap to the next grant. Cache the largest possible final count by packet number, absolute grant clock, current rotation and remaining changes. For a fixed job and profile those four values determine every possible continuation. A later clock alone cannot dominate an earlier one because port phases can differ.
+
+A shift can move forward to the next grant without changing an earlier reply. Two shifts before the same grant compose into one rotation, possibly zero. A change after the last grant is immaterial. This proves coverage for **at most** two shifts. It relies on a single active request, no staging and fixed job order. It does not model a port with two credits.
+
+### Independent checks and lower bound
+
+- The slower `--grid` path reruns the [corner planner](../corner_plan.py) using stride parity and periodic service jumps. It recomputes the grant list after each first change and enumerates every later grant. The counts are 20 alignments × 9 shift pairs × choose(grants, 2), giving 297,540 column and 351,540 row cases. It also checks the zero- and one-change maxima. Counts refer to input combinations, which can share outcomes.
+- The sweep replays one maximizing witness per alignment, job and budget in C++ (120 runs), plus the three adjacent boundary cases. It checks the matrix, packet grants, acknowledgements, advances and tile boundaries. The [tests](../tests/test_latency_pair.py) separately enumerate ordered clock pairs for 2 × 2, K = 1, delays (1, 3), both jobs and both port modes, through the one-change worst completion inclusive. Later second changes cannot affect that prefix. They also exercise held stale replies and reject malformed or retimed traces.
+- Use the same three-read launch class as in the [one-step bound](#one-latency-step). Fix both lookup waits at one clock and READY at rotation zero. For every stopping depth 0 through 3, decision delay 1 through 3 and job, the directed tests supply a hidden latency rotation and two changes that take at least 676 clocks, with one exception. An immediate row choice with delay one sees no READY samples, so it must also serve rotation two. At initial latency rotation three, shifts of +1 at 463 and 578 force 674 clocks there. Each of these 24 replays uses a fixed stopping depth. Any rule taking that path sees the same pre-launch observations. Thus every rule has a worst case of at least 674, and row 00 attains it.
+
+No external RTL simulation, synthesized resource count, clock frequency or measured hardware performance is implied.

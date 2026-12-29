@@ -882,7 +882,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [One latency step](LANE_WATCH.md#one-latency-step) checks a change on the same edge as an elastic refill. Keep the [59 versus 60 replay](../latency-step.html), per-clock port audit, reset cases and matching 658-clock bounds in `make latency-step-check`.
 
-Next, quantify the cost of uncertainty when the phase may change twice. Compare a packet-level worst-case search with a small exhaustive clock-pair grid before scaling to larger jobs. Check that two shifts compose at the grant, including a second change during a held reply. Keep staging separate.
+## Verified milestone — two cumulative latency changes
+
+[Two latency steps](LANE_WATCH.md#two-latency-steps) changes the optimal diagnostic from column to row. Keep the [604–606 replay](../latency-pair.html), exhaustive small clock pairs, held replies and the 674-clock lower bound in `make latency-pair-check`. Use `python3 -B examples/latency_pair.py --grid` to compare all 649,080 distinct-grant pairs including shifts and initial alignments.
+
+Next, test whether a fixed required output can benefit from launch timing alone. Hold the matrix and tile order constant. Separate a blind delay from a decision that samples READY, compare equal timing budgets, and check both winning and losing schedules with C++ packet histories. Keep staging separate.
 
 ## Next experiment — hardware comparison and capture quality
 

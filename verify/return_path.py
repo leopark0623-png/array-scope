@@ -6,12 +6,18 @@ def audit(run, channel):
     link = run.get('return_path')
     if not isinstance(link,dict) or 'credits' not in link:
         require(all('collect' not in e for e in run['trace']), 'unexpected collection')
-    if 'latency_step' in run:
-        step = run['latency_step']
+    steps = []
+    for index,key in enumerate(('latency_step','latency_step2')):
+        if key not in run:
+            continue
+        step = run[key]
         require(isinstance(link,dict) and 'credits' not in link and
                 type(step) is dict and set(step)=={'clock','shift'} and
                 type(step['clock']) is int and 0<=step['clock']<=10**9 and
                 type(step['shift']) is int, 'invalid latency step')
+        require(index==len(steps) and (not steps or steps[-1]['clock']<step['clock']),
+                'missing or unordered latency step')
+        steps.append(step)
     if link is None:
         require(all('stale' not in e for e in run['trace']), 'stale reply on local link')
         return
@@ -20,10 +26,7 @@ def audit(run, channel):
     latency = link.get('latency')
     require(type(latency) is list and 1 <= len(latency) <= 64 and
             all(type(v) is int and 1 <= v <= 64 for v in latency),'invalid latency')
-    step = run.get('latency_step',dict(clock=0,shift=0))
-    offset = step['shift']
-    require(0<=offset<len(latency),'invalid latency rotation')
-    rotated = latency[offset:]+latency[:offset]
+    require(all(0<=s['shift']<len(latency) for s in steps),'invalid latency rotation')
     mask = channel['mask']
     if 'credits' in link:
         from .dual import audit as dual_audit
@@ -57,8 +60,8 @@ def audit(run, channel):
             require(len(outstanding)<slots and all(job!=epoch for job,_ in outstanding.values()),
                     'occupied response slot')
             # Latch the due clock at the grant, including a same-edge refill.
-            pattern = rotated if t>=step['clock'] else latency
-            arrivals[t] = t + pattern[t%len(pattern)]
+            offset = sum(s['shift'] for s in steps if s['clock']<=t)
+            arrivals[t] = t + latency[(t+offset)%len(latency)]
             outstanding[t] = epoch, [[g[0],g[3]] for g in row['grants']]
             peak = max(peak,len(outstanding))
     require(all(job!=epoch for job,_ in outstanding.values()),'active packet at completion')

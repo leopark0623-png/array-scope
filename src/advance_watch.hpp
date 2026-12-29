@@ -156,6 +156,10 @@ private:
             phase += cfg.latency_shift;
             if (phase>=period) phase -= period;
         }
+        if (cfg.latency_cut2>=0 && cfg.latency_cut2<=issue) {
+            phase += cfg.latency_shift2;
+            if (phase>=period) phase -= period;
+        }
         return issue + cfg.latency[phase];
     }
 

@@ -358,6 +358,7 @@ class Stream {
         auto slot = std::size_t(p.issued);
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.latency_cut>=0 && p.issued>=cfg.latency_cut) slot += cfg.latency_shift;
+        if (cfg.latency_cut2>=0 && p.issued>=cfg.latency_cut2) slot += cfg.latency_shift2;
 #endif
         return p.issued + cfg.latency[slot%cfg.latency.size()];
     }
@@ -2001,6 +2002,9 @@ public:
         if (cfg.latency_cut>=0)
             o << R"(,"latency_step":{"clock":)" << cfg.latency_cut
               << R"(,"shift":)" << cfg.latency_shift << '}';
+        if (cfg.latency_cut2>=0)
+            o << R"(,"latency_step2":{"clock":)" << cfg.latency_cut2
+              << R"(,"shift":)" << cfg.latency_shift2 << '}';
 #endif
         if (!cfg.return_path.empty()) {
             o << R"(,"return_path":{"policy":")" << cfg.return_path << R"(","latency":[)";

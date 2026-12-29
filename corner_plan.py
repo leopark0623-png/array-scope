@@ -60,7 +60,7 @@ def occupancy(step, lanes, k, stride):
 
 
 def estimate(d, k, extension, p=Profile(), *, events=None, samples=0, decision_delay=0,
-             latency_step=None):
+             latency_step=None, latency_step2=None):
     """Predict one replacement job. Optionally log packet and advance clocks."""
     if type(d) is not int or not 2<=d<=16 or type(k) is not int or not 1<=k<=64:
         raise ValueError('expected side 2..16 and reduction length 1..64')
@@ -72,15 +72,21 @@ def estimate(d, k, extension, p=Profile(), *, events=None, samples=0, decision_d
     if type(decision_delay) is not int or not 0<=decision_delay<=64:
         raise ValueError('expected a decision delay in 0..64')
     start = p.latency
-    cut,after = 0,start
-    if latency_step is not None:
-        if not isinstance(latency_step,tuple) or len(latency_step)!=2:
+    changes = []
+    after = start
+    for index,pair in enumerate((latency_step,latency_step2)):
+        if pair is None:
+            continue
+        if not isinstance(pair,tuple) or len(pair)!=2:
             raise ValueError('expected (clock,shift)')
-        cut,shift = latency_step
+        cut,shift = pair
         if (type(cut) is not int or not 0<=cut<=10**9 or
                 type(shift) is not int or not 0<=shift<len(start)):
             raise ValueError('invalid latency step')
-        after = start[shift:]+start[:shift]
+        if index and (not changes or cut<=changes[-1][0]):
+            raise ValueError('latency steps must be in increasing clock order')
+        after = after[shift:]+after[:shift]
+        changes.append((cut,after))
     t = 1 + samples + decision_delay  # The selector cannot observe new bits.
     packets = 0
     ends = []
@@ -103,7 +109,11 @@ def estimate(d, k, extension, p=Profile(), *, events=None, samples=0, decision_d
                 refill = False
             for _ in range(count):
                 issue = t-int(refill)
-                pattern = start if issue<cut else after
+                pattern = start
+                for cut,after in changes:
+                    if issue<cut:
+                        break
+                    pattern = after
                 due = issue+pattern[issue%len(pattern)]
                 t = reply.finish(due,1)
                 if events is not None:

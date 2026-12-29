@@ -171,12 +171,13 @@ Config options(int argc, char** argv) {
 #ifdef ARRAYSCOPE_FLIGHT
         else if (key == "--skip-final-prefetch") c.skip_final_prefetch = number(s,0,1,key);
         else if (key == "--lookup-gap") c.lookup_gaps[0] = c.lookup_gaps[1] = number(s,0,8,key);
-        else if (key == "--latency-step") {
+        else if (key == "--latency-step" || key == "--latency-step2") {
+            bool second = key == "--latency-step2";
             auto comma = s.find(',');
             if (comma == std::string::npos)
                 throw std::invalid_argument(key+" requires clock,shift");
-            c.latency_cut = number(s.substr(0,comma),0,1000000000,key);
-            c.latency_shift = number(s.substr(comma+1),0,63,key);
+            (second ? c.latency_cut2 : c.latency_cut) = number(s.substr(0,comma),0,1000000000,key);
+            (second ? c.latency_shift2 : c.latency_shift) = number(s.substr(comma+1),0,63,key);
         }
         else if (key == "--lookup-gaps") {
             auto comma = s.find(',');
@@ -343,6 +344,9 @@ Config options(int argc, char** argv) {
     if (c.check_inputs && (c.return_path.empty() || c.reset_at<0 || c.credits!=1 ||
                            c.order!="snake" || c.stage || c.recycle || c.split_words))
         throw std::invalid_argument("--check-inputs needs unstaged single-credit snake returns and --reset-at without splits or recycling");
+    if (c.latency_cut2>=0 && (c.latency_cut<0 || c.latency_cut2<=c.latency_cut ||
+                             c.latency_shift2>=int(c.latency.size())))
+        throw std::invalid_argument("--latency-step2 needs an earlier --latency-step and shift below period");
     if (c.latency_cut>=0 && c.credits!=1)
         throw std::invalid_argument("--latency-step needs one credit");
     if (c.latency_cut>=0 && c.latency_shift>=int(c.latency.size()))

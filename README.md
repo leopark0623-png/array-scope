@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which launch survives a second delay change?
+
+[Inspect the two changes](latency-pair.html) · [Reproduce the bound](docs/LANE_WATCH.md#two-latency-steps)
+
+On a 4 × 4 array with K = 5, the extra-column test has the shorter worst case when the delay pattern can shift once (658 vs 662 clocks). Allow two shifts and the extra-row test wins (674 vs 676). This choice is useful only when either diagnostic is acceptable. They compute different output shapes.
+
+Run `make latency-pair-check`. In the offline page, select **Column worst case** and move the second change from clock 604 to 605 to 606. The finish jumps from 658 to 676 and back to 658. The original schedule ended its grants at 597, so searching only that schedule would miss this boundary. All times are synthetic model results.
+
 ## One clock later, 60 clocks sooner
 
 [Move the latency step](latency-step.html) · [Reproduce the counterexample and bound](docs/LANE_WATCH.md#one-latency-step)
