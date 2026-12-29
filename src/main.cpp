@@ -1,4 +1,7 @@
 #include "stream.hpp"
+#ifdef ARRAYSCOPE_FLIGHT
+#include "launch.hpp"
+#endif
 #include <charconv>
 #include <iostream>
 #include <set>
@@ -165,6 +168,12 @@ Config options(int argc, char** argv) {
         else if (key == "--audit-output") c.audit_output = number(s,0,1,key);
 #ifdef ARRAYSCOPE_FLIGHT
         else if (key == "--skip-final-prefetch") c.skip_final_prefetch = number(s,0,1,key);
+        else if (key == "--decision-delay") c.decision_delay = number(s,0,64,key);
+        else if (key == "--valid-only") c.valid_only = number(s,0,1,key);
+        else if (key == "--launch-tree") {
+            if (s.empty()) throw std::invalid_argument("empty launch tree");
+            c.launch_tree = s;
+        }
         else if (key == "--sample-ready") c.sample_ready = number(s,0,64,key);
         else if (key == "--check-inputs") c.check_inputs = number(s,0,3,key);
         else if (key == "--check-advance") c.check_advance = number(s,0,5,key);
@@ -312,7 +321,10 @@ Config options(int argc, char** argv) {
     if (c.check_inputs && (c.return_path.empty() || c.reset_at<0 || c.credits!=1 ||
                            c.order!="snake" || c.stage || c.recycle || c.split_words))
         throw std::invalid_argument("--check-inputs needs unstaged single-credit snake returns and --reset-at without splits or recycling");
-    if (c.sample_ready && (!c.check_inputs || !c.replace || c.reset_at!=0 || c.retain ||
+    if (!c.launch_tree.empty() && (seen.count("--sample-ready") || c.scripted))
+        throw std::invalid_argument("launch tree controls observation length and requires periodic ports");
+    if ((c.sample_ready || c.decision_delay || c.valid_only || !c.launch_tree.empty()) &&
+        (!c.check_inputs || !c.replace || c.reset_at!=0 || c.retain ||
                            c.tags || c.response.empty() || c.check_advance))
         throw std::invalid_argument("--sample-ready requires a monitored replacement at clock zero with responses and no advance checker");
     if (c.skip_final_prefetch && (c.check_advance!=3 || !c.stage))
@@ -377,6 +389,10 @@ void run(const Config& cfg, const Problem& p, const Problem* replacement, const 
         Stream stream(p,cfg,route);
         Matrix out = cfg.tags ? stream.series(retries) : stream.run(replacement,update);
         stream.report(cout);
+#ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.launch_choice)
+            cout << R"(,"launch_choice":")" << cfg.launch_choice << '"';
+#endif
         if (cfg.retain) {
             cout << R"(,"initial":)";
             print_matrix(stream.initial());
@@ -451,6 +467,22 @@ int main(int argc, char** argv) {
         }
         std::string extra;
         if (std::cin >> extra) throw std::invalid_argument("unexpected trailing input");
+#ifdef ARRAYSCOPE_FLIGHT
+        if (!cfg.launch_tree.empty()) {
+            // Dry-run only the idle prefix to choose the job dimensions
+            // before allocating its mesh. Stream replays these same clocks.
+            LaunchTree controller(cfg.launch_tree,cfg.valid_only);
+            while (!controller.action()) {
+                ++cfg.sample_ready;
+                controller.observe(cfg.valid_only ? 'x' :
+                    cfg.response_ready[cfg.sample_ready%cfg.response_ready.size()]);
+            }
+            cfg.launch_choice=controller.action();
+            const Problem& job=cfg.launch_choice=='R' ? first : second;
+            run(cfg,job,&job,nullptr,retries);
+            return 0;
+        }
+#endif
         run(cfg, first, cfg.replace && !cfg.tags ? &second : nullptr, cfg.retain ? &update : nullptr, retries);
         return 0;
     } catch (const std::invalid_argument& e) {

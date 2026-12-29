@@ -16,7 +16,10 @@ struct Config {
     int sum_guard = 0;
     int check_advance = 0;
     int check_inputs = 0;
-    int sample_ready = 0;
+    int sample_ready = 0, decision_delay = 0;
+    bool valid_only = false;
+    std::string launch_tree;
+    char launch_choice = 0;
     bool skip_final_prefetch = false;
 #endif
     int size = 4, cache = 2, bandwidth = 8, stage = 0;

@@ -215,3 +215,67 @@ The [checker](../examples/ready_check.py) uses the same 120 groups as the timing
 Across **3,840 C++ runs**, adaptive sampling improved 36 groups over immediate launch, by at most 24 clocks per group. Forcing three samples raised the sum to 49,294 and made 77 groups worse than immediate launch. Each row aggregates separate worst cases. No mean latency or device speedup follows from these sums.
 
 The receiver exposes a free-running READY level even while VALID is low. Choosing a test takes zero extra clocks and both test inputs are available. These assumptions need checking before using the policy with a registered selector or a demand-driven port. The [boundary tests](../tests/test_ready_plan.py) include wraparound, long indistinguishable prefixes, seeded profiles, invalid budgets and a detector for reading beyond a decision. RTL timing remains unverified.
+
+## Registered selection
+
+The previous experiment allows an immediate choice after the last sample. Here a register holds that decision for one clock. READY can change during this clock, but the controller cannot observe it. Read, response, write, latency and commit schedules continue in absolute time.
+
+### Try a later grant
+
+Open [selector.html](../selector.html) offline. In the 4 × 4, K = 5 example, choose mask `00110`. The same column test runs under both policies.
+
+| Event | Reused policy | Retuned policy |
+| --- | ---: | ---: |
+| Bits observed after reset | 0 | 011 |
+| Decision clock | 2 | 4 |
+| First accepted read | 4 | 6 |
+| First bank grant | 43 | 45 |
+| First accepted response | 52 | 47 |
+| Elapsed clocks for this rotation | 632 | 578 |
+| Maximum elapsed clocks across all five rotations | 632 | 608 |
+
+The latency sequence is 7, 1, 2, 9. Grant 43 selects delay 9 and becomes due at 52. Grant 45 selects delay 1 and becomes due at 46. READY is low at 46 and high at 47. Delaying the grant by two clocks advances acceptance by five. The 54-clock improvement for this rotation includes later memory events. Rotation `00011` sets the new 608-clock maximum.
+
+### Reproduce from the project root
+
+Use Python 3.10+, a C++17 compiler, Make and Node.js. The solver prints a table for the flight build. The second command sends both prepared jobs through the same path as the sweep.
+
+```sh
+make build/flight
+python3 ready_plan.py 4 5 --decision-delay 1 --response 10001 --latency 7,1,2,9 --read 10 --write 001 --commit 01 --stalls
+python3 -B - <<'PY'
+from dataclasses import replace
+from examples.registered_check import PROFILES, plan, replay
+p = PROFILES[2]
+q = replace(p, response='00110')
+for delay in (0, 1):
+    tree = plan(4, 5, p, decision_delay=delay).adaptive
+    print(tree.program(), replay(4, 5, q, tree, '011', 1))
+PY
+make selector-check
+```
+
+The [planner](../ready_plan.py) optimizes the worst completion time over rotations. It charges the decision delay at each possible stopping point, once per job. Only the sampling edges partition the possible phases. The [C++ selector](../src/launch.hpp) receives one symbol at a time. The old table is `0C,10C,11C`. The new table is `00C,011C,1C`. Each leaf contains the exact observed prefix followed by R for the first job or C for the second. All leaves in this example choose the column. The timing alone changes.
+
+In the flight build, `--launch-tree` uses the two input matrix pairs as candidate jobs under `--replace 1 --reset-at 0`. The driver evaluates the idle prefix before allocating the selected mesh. It then replays reset, observation and decision in the stream with the selected job as both initial and replacement input. The initial job transfers nothing. This works because the environment is periodic and independent of the idle controller. Without a tree, the original replacement interface is unchanged.
+
+- `--decision-delay N` inserts 0 to 64 silent `decide` edges. No read, response, sample or advance occurs there.
+- `--valid-only 1` hides idle READY. A waiting controller receives only `x` on each `blind` edge. The Python spelling is `--valid-only`. A single leaf such as `xxR` waits two clocks before choosing the row.
+- Tables allow up to 64 leaves and 64 observations per path. Duplicate or overlapping prefixes, illegal symbols, a missing observed branch and combining a tree with fixed `--sample-ready` fail explicitly. A missing branch outside the assumed rotations is allowed until encountered.
+
+### What survives the register?
+
+The [experiment](../examples/registered_check.py) crosses the same 120 groups and 480 phase cases with a three-observation budget. It runs eight fixed launches per phase (four delays and two tests) and six policy replays. The 6,720 synthetic C++ executions check matrices, input integrity, legal observations, grants, acceptances, mesh steps and tile boundaries. An [independent search](../examples/ready_check.py) enumerates stopping times and rejects assignments that make different decisions on indistinguishable histories.
+
+| Strategy | Decision delay | Sum of group maxima in clocks |
+| --- | ---: | ---: |
+| Test chosen in advance, no wait | 0 | 48,926 |
+| Adaptive, zero-delay model | 0 | 48,713 |
+| Registered choice without observation | 1 | 49,005 |
+| Reuse zero-delay table | 1 | 49,233 |
+| Retune with the register | 1 | 48,710 |
+| Retune with idle READY hidden | 1 | 48,912 |
+
+Reusing the original table exceeded its zero-delay bound in 43 groups. Retuning improved 56 groups over reuse and tied the rest. Seeing idle READY helped in 31 groups relative to the best fixed wait. Against a preselected test, retuning won 41 groups, tied 61 and lost 18. At 5 × 5 and K = 1, the preselected row takes at most 296 clocks. The best registered schedule needs 308. An implementation with both paths could choose between them only if bypass were available without extra delay.
+
+These sums combine separate worst cases. They do not estimate mean throughput. The model assumes both inputs are prepared and table traversal fits each sampling clock. Periodic READY is masked during idle for the VALID-only control. The experiment does not model a receiver that changes its behavior in response to VALID. Register timing, area and frequency have not been measured or verified in RTL.

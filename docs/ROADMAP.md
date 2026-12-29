@@ -852,7 +852,11 @@ The [phase planner](LANE_WATCH.md#planning-with-an-unknown-phase) predicted 480 
 
 [Adaptive sampling](LANE_WATCH.md#paying-for-observations) charges one clock per bit after reset. Keep the 4 × 4 case where launch timing alone matters and the 3 × 2 (side, K) case where the test also changes. The [interactive view](../ready.html) includes every reachable prefix of five examples. Run `make ready-plan-check` for 3,840 C++ executions and independent enumeration.
 
-Next, measure how much of the gain survives a registered decision. Advance all port schedules during the decision and check both the original tree and a tree optimized with the extra latency. Include a signal that becomes observable only on a valid transfer. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
+## Verified milestone — registered test selection
+
+[Registered selection](LANE_WATCH.md#registered-selection) separates idle observation from the delay after a decision. The C++ flight build consumes a prefix table and replays the selected job. Keep both the [later grant with an earlier response](../selector.html) and the 5 × 5 loss against preselection. Run `make selector-check` for the 120-group comparison with a VALID-only control.
+
+Next, test a selector with a finite number of table entries. Decide whether to preselect or observe under a hard entry budget. Charge for default and missing branches, compare storage against the worst completion time, and independently enumerate small trees. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
 
 ## Next experiment — hardware comparison and capture quality
 

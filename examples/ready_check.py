@@ -39,8 +39,8 @@ def exhaustive(rows, budget):
     return [fixed[0], blind, min(fixed.values()), best, fixed[budget]]
 
 
-def check(d, k, profile, budget=3):
-    result = plan(d, k, profile, budget)
+def check(d, k, profile, budget=3, *, decision_delay=0):
+    result = plan(d, k, profile, budget, decision_delay=decision_delay)
     rows = []
     for offset in range(len(profile.response)):
         bits = profile.response[offset:] + profile.response[:offset]
@@ -50,8 +50,10 @@ def check(d, k, profile, budget=3):
             pair = []
             for action in ('row', 'column'):
                 capture = []
-                actual = observe(d, k, q, action, samples=t, recorded=capture)
-                require(actual == estimate(d, k, action, q, samples=t), 'cost mismatch')
+                actual = observe(d, k, q, action, samples=t, recorded=capture,
+                                 decision_delay=decision_delay)
+                require(actual == estimate(d, k, action, q, samples=t, decision_delay=decision_delay),
+                        'cost mismatch')
                 obs = ''.join(capture)
                 require(obs.startswith(history) and len(obs) == t, 'inconsistent history')
                 history = obs

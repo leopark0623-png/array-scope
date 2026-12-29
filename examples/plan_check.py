@@ -20,12 +20,26 @@ PROFILES = (
 )
 
 
-def observe(d,k,p,ext,*,samples=0,recorded=None):
+def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=False,
+            program=None,detail=None):
     job = stimulus(d,k,-1,'row' if ext=='row' else 'coded')
-    run = execute(job,job,0,size=d,mode=p.mode,mask=p.response,watch=3,tap=False,
+    first,second = job,job
+    opts = []
+    if program is not None:
+        first,second = stimulus(d,k,-1,'row'),stimulus(d,k,-1,'coded')
+        opts.extend(['--launch-tree',program])
+    elif samples:
+        opts.extend(['--sample-ready',str(samples)])
+    if decision_delay:
+        opts.extend(['--decision-delay',str(decision_delay)])
+    if valid_only:
+        opts.extend(['--valid-only','1'])
+    run = execute(first,second,0,size=d,mode=p.mode,mask=p.response,watch=3,tap=False,
                   pattern=','.join(map(str,p.latency)),policy='tagged' if p.mode=='elastic' else 'drain',
                   extra=('--read-ready',p.read,'--write-ready',p.write,'--commit-ready',p.commit,
-                         '--stalls',str(int(p.stalls)),*(['--sample-ready',str(samples)] if samples else [])))
+                         '--stalls',str(int(p.stalls)),*opts))
+    if program is not None:
+        require(run['launch_choice']==('R' if ext=='row' else 'C'),'wrong test selected')
     trace = run['trace']
     require(run['c']==matmul(*job) and run['input_watch']['bad_lanes']==0,'bad matrix or input')
     require(len(trace)==run['stats']['cycles'] and trace[-1]['phase']=='commit'
@@ -34,16 +48,23 @@ def observe(d,k,p,ext,*,samples=0,recorded=None):
     grants,events = [],[]
     for t,e in enumerate(trace):
         require(t==e['cycle'],'bad time')
-        if 1<=t<=samples:
-            require(e['phase']=='sample' and not e['valid'] and not e['ready']
+        if 1<=t<=samples+decision_delay:
+            phase = 'decide' if t>samples else ('blind' if valid_only else 'sample')
+            require(e['phase']==phase and not e['valid'] and not e['ready']
                     and not e.get('grants') and not e.get('response') and not e['data'],
-                    'transfer during sampling')
-            bit = e['sample_ready']
-            require(bit is (p.response[t%len(p.response)]=='1'),'wrong sample')
-            if recorded is not None:
-                recorded.append(str(int(bit)))
+                    'invalid pre-launch activity')
+            if phase=='sample':
+                bit = e['sample_ready']
+                require(bit is (p.response[t%len(p.response)]=='1'),'wrong sample')
+                if recorded is not None:
+                    recorded.append(str(int(bit)))
+            else:
+                require('sample_ready' not in e,'leaked READY')
+                if phase=='blind' and recorded is not None:
+                    recorded.append('x')
             continue
-        require('sample_ready' not in e and e['phase']!='sample','stray sample')
+        require('sample_ready' not in e and e['phase'] not in ('sample','blind','decide'),
+                'unexpected pre-launch event')
         if e['phase'] in ('reset','commit'):
             continue
         slot = {'load':0,'mac':1,'stall':1,'store':2}[e['phase']]
@@ -57,7 +78,10 @@ def observe(d,k,p,ext,*,samples=0,recorded=None):
             events.append(('advance',e['tile'],e['step'],t))
     packets = len(grants)
     expected = []
-    estimate(d,k,ext,p,events=expected,samples=samples)
+    estimate(d,k,ext,p,events=expected,samples=samples,decision_delay=decision_delay)
+    if detail is not None:
+        detail.update(read=next(e['cycle'] for e in trace if e['phase']=='load' and e['ready']),
+                      grant=grants[0],accept=events[0][-1])
     require(packets==run['responses']['packets'] and
             grants==[e[1] for e in expected if e[0]=='packet'],'incorrect issue history')
     require(events==expected,f'bad acceptance or advance at {d} {k} {ext} {p}')

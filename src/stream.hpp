@@ -1681,6 +1681,8 @@ public:
           cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots,extra),
           allocation(mode) {
 #ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.decision_delay<0 || cfg.decision_delay>64)
+            throw std::invalid_argument("bad decision delay");
         if (cfg.sample_ready && (!cfg.trace || cfg.response_ready.empty() ||
                                  cfg.sample_ready<0 || cfg.sample_ready>64))
             throw std::invalid_argument("READY sampling requires a traced port and a valid budget");
@@ -1954,13 +1956,19 @@ public:
         try { return attempt(); }
         catch (const Restart&) {
 #ifdef ARRAYSCOPE_FLIGHT
-            // Passive, pre-transfer sampling. The free-running environment
-            // presents READY even without VALID. No other port may advance.
+            // VALID stays low until launch. With gated visibility the
+            // controller can count elapsed clocks but cannot read READY.
             for (int i=0; i<cfg.sample_ready; ++i) {
                 edge();
-                const bool bit = cfg.response_ready[s.cycles%cfg.response_ready.size()]=='1';
-                record("sample",-1,-1,false);
-                log.back().sampled_ready = bit;
+                record(cfg.valid_only ? "blind" : "sample",-1,-1,false);
+                if (!cfg.valid_only)
+                    log.back().sampled_ready = cfg.response_ready[(s.cycles-1)%cfg.response_ready.size()]=='1';
+            }
+            // The choice is latched. Time still advances but no further
+            // observations or bus transfers are allowed during selection.
+            for (int i=0; i<cfg.decision_delay; ++i) {
+                edge();
+                record("decide",-1,-1,false);
             }
 #endif
             if (replacement) select_job(*replacement);

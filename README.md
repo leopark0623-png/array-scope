@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a later request return sooner?
+
+[Replay the register experiment](selector.html) · [Run the controller and inspect its limits](docs/LANE_WATCH.md#registered-selection)
+
+A one-clock selector changes which memory slots a test reaches. On a 4 × 4 array with K = 5, reusing the zero-delay policy takes up to 632 clocks. Replanning for the register brings this down to **608**. Open the downloaded page at mask `00110`. The first grant moves from clock 43 to 45, yet the first response arrives at 47 instead of 52.
+
+Run `make selector-check` to compare the C++ selector against exhaustive launch schedules. The 5 × 5 case shows the cost of choosing at runtime when a test could be prepared in advance.
+
 ## Is it worth waiting for the memory port?
 
 [Try the READY decisions](ready.html) · [Inspect the timing experiment](docs/LANE_WATCH.md#paying-for-observations)

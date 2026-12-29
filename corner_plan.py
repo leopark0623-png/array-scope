@@ -59,7 +59,7 @@ def occupancy(step, lanes, k, stride):
     return (active+1)//2 if stride%2 else active
 
 
-def estimate(d, k, extension, p=Profile(), *, events=None, samples=0):
+def estimate(d, k, extension, p=Profile(), *, events=None, samples=0, decision_delay=0):
     """Predict one replacement job. Optionally log packet and advance clocks."""
     if type(d) is not int or not 2<=d<=16 or type(k) is not int or not 1<=k<=64:
         raise ValueError('expected side 2..16 and reduction length 1..64')
@@ -68,7 +68,9 @@ def estimate(d, k, extension, p=Profile(), *, events=None, samples=0):
     read,write,reply,commit = map(Service,(p.read,p.write,p.response,p.commit))
     if type(samples) is not int or not 0<=samples<=64:
         raise ValueError('expected 0..64 post-reset samples')
-    t = 1 + samples  # Reset, then one passive observation per clock.
+    if type(decision_delay) is not int or not 0<=decision_delay<=64:
+        raise ValueError('expected a decision delay in 0..64')
+    t = 1 + samples + decision_delay  # The selector cannot observe new bits.
     packets = 0
     ends = []
     h2,w2 = (2,1) if extension=='row' else (1,2)
