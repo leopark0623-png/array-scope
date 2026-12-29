@@ -711,6 +711,12 @@ build/dag-probe: tests/dag_probe.cpp src/launch_dag.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
+.PHONY: fixed-launch-check
+fixed-launch-check: build/flight
+	$(PYTHON) -B -m unittest discover -s tests -p test_fixed_launch.py
+	$(PYTHON) -B examples/fixed_launch.py
+	node tests/fixed_launch.cjs
+
 .PHONY: latency-pair-check
 latency-pair-check: build/flight
 	$(PYTHON) -B -m unittest discover -s tests -p test_latency_pair.py
@@ -755,7 +761,7 @@ rom-check: build/flight
 	node tests/selector_rom.cjs
 
 .PHONY: masked-check
-masked-check: latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

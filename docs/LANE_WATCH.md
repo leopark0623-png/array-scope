@@ -599,3 +599,57 @@ A shift can move forward to the next grant without changing an earlier reply. Tw
 - Use the same three-read launch class as in the [one-step bound](#one-latency-step). Fix both lookup waits at one clock and READY at rotation zero. For every stopping depth 0 through 3, decision delay 1 through 3 and job, the directed tests supply a hidden latency rotation and two changes that take at least 676 clocks, with one exception. An immediate row choice with delay one sees no READY samples, so it must also serve rotation two. At initial latency rotation three, shifts of +1 at 463 and 578 force 674 clocks there. Each of these 24 replays uses a fixed stopping depth. Any rule taking that path sees the same pre-launch observations. Thus every rule has a worst case of at least 674, and row 00 attains it.
 
 No external RTL simulation, synthesized resource count, clock frequency or measured hardware performance is implied.
+
+## Fixed product launch
+
+A deadline bounds the slowest finish. It says little about what happens on the same memory trace when a controller changes. The [paired inspector](../fixed-launch.html) shows both questions for one product.
+
+### What stays fixed
+
+A 2 × 2 array multiplies two signed matrices with K = 3. Each of the three rows of A contains its one-based row number three times. Every row of B is (−1, −2, −3, −4). The twelve results are −3 × row × column with one-based indices. Both runs keep the same four tiles, snake order and 20 memory packets. Both use the same periodic port masks, forced stalls and delay table as the [two-step example](#two-latency-steps). A clock-zero reset selects the replacement job. Only its start time changes.
+
+The reference spends one decision clock and begins loading on clock 2. A fixed delay can choose any first load clock from 2 through 9, spanning the entire adaptive budget. Ties use the earliest fixed start. The first load clock includes time spent waiting for read READY.
+
+### A live stopping rule
+
+On the monitored replacement path in `build/flight`, use `--start-mask 5 --decision-delay 2 --lookup-gaps 0,0`. Supply the same input job twice with `--replace 1 --reset-at 0`. The mask controls the idle prefix, leaving the replacement matrix untouched. It requires visible periodic READY and is mutually exclusive with a job selector or a fixed sample count.
+
+The seven low bits in a decimal mask represent the internal nodes of a binary tree. At node n, a clear bit ends sampling. A set bit reads READY and moves to 2n + 1 + READY. Nodes 7 through 14 stop unconditionally. Unreachable set bits are invalid. [Stream](../src/stream.hpp) makes this decision on each sampled edge. Only a path that actually reads again pays a lookup wait. No clock after the terminating observation contributes another bit.
+
+Mask 5 reads on clock 1. A zero ends sampling. A one requests one more sample regardless of its value. That second read consumes time and therefore cannot be removed just because both children stop. The first load is on clock 4, 5 or 6. Seven bits describe the rule itself. The count excludes wait and delay settings, state and logic. No synthesis result is inferred.
+
+### Deadline search
+
+For each starting READY rotation and pair of lookup waits (each zero or one), the [planner](../examples/fixed_launch.py) considers stopping or reading another bit. Stopping costs the largest finish over the four hidden latency rotations and all permitted changes for that start. Reading costs the larger of the two recursively optimized outcomes after splitting by the observed bit. A single decision delay of one, two or three clocks applies to the entire tree. The rule sees neither the latency phase nor the lookup wait settings.
+
+| Allowed changes | Best fixed finish bound | Best adaptive bound | Mask | Decision clocks |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 268 | 268 | 0 | 1 |
+| 1 | 278 | 278 | 0 | 1 |
+| 2 | 292 | 290 | 5 | 2 |
+
+With two changes, the eight fixed bounds are 292, 296, 296, 292, 292, 298, 298 and 302. An independent [test](../tests/test_fixed_launch.py) enumerates all 26 trees at all three decision delays. Only (mask, delay) pairs (5, 2), (69, 1) and (69, 2) reach 290. All three experience both 74-clock examples below.
+
+### Shared clocks versus separate maxima
+
+Across four latency rotations, five READY rotations and four lookup wait pairs, taking each policy's maximum separately gives 12 improved conditions, 48 ties and 20 worse conditions for mask 5. Those maxima can occur at different change times.
+
+For a paired comparison, give both runs the same initial rotations and **identical absolute step clocks and shifts**. Take the union of both grant lists. Moving the first change forward to the next grant in that union leaves every earlier grant unaffected in both runs. Recompute both schedules, then take the union again for the second change. Changes that affect the same first grant in the union compose into one rotation. A change after the last grant of both runs is immaterial. Searching the grants of just one run can skip a boundary in the other.
+
+| Latency, READY rotations | Changes (clock, added shift) | Fixed | Mask 5 | Difference |
+| --- | --- | ---: | ---: | ---: |
+| 2, 0 | (44, 3), (144, 1) | 292 | 218 | −74 |
+| 3, 2 | (27, 2), (73, 1) | 206 | 280 | +74 |
+
+Both examples observe zero on the first sample. In the loss case, the fixed and adaptive first grants occur at 13 and 15. Their first acceptances are 22 and 17. By packet three the acceptance order reverses to 27 and 37. The controller optimizes a deadline across possible runs. It cannot promise an improvement on every trace. Every one of the 80 starting conditions has examples of both signs. The grid supplies no probabilities.
+
+### Reproduce
+
+```sh
+make fixed-launch-check
+python3 -B examples/fixed_launch.py --replay 2 0 00 gain
+python3 -B examples/fixed_launch.py --replay 3 2 00 loss
+python3 -B examples/fixed_launch.py --grid
+```
+
+The regular check enumerates 125,539 joint representatives across 28 distinct timing cases after sharing equivalent waits. Four paired witnesses for each of the 80 conditions give 640 C++ runs, including repeats. They check observations, idle cycles, grants, acceptances, advances, tile boundaries and the signed product. The slower grid independently cross-checks the packet search with 283,360 single-schedule representatives across all eight load times using the corner planner. A smaller two-delay test compares the full set of paired completion counts against all integer clock pairs. The timing model assumes one credit, periodic service, visible idle READY and no staging.

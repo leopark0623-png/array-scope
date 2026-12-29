@@ -1690,7 +1690,7 @@ public:
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.decision_delay<0 || cfg.decision_delay>64)
             throw std::invalid_argument("bad decision delay");
-        if (cfg.sample_ready && (!cfg.trace || cfg.response_ready.empty() ||
+        if ((cfg.start_mask>=0 || cfg.sample_ready) && (!cfg.trace || cfg.response_ready.empty() ||
                                  cfg.sample_ready<0 || cfg.sample_ready>64))
             throw std::invalid_argument("READY sampling requires a traced port and a valid budget");
 #endif
@@ -1967,7 +1967,13 @@ public:
             // controller can count elapsed clocks but cannot read READY.
             // The root is available at reset. Fetch another address only
             // between two observations, never after reaching a terminal.
-            for (int i=0; i<cfg.sample_ready; ++i) {
+            // A start mask controls timing only. Traverse it on the live
+            // trace so each decision depends solely on bits already sampled.
+            int node = 0;
+            for (int i=0; ; ++i) {
+                if (cfg.start_mask<0) {
+                    if (i>=cfg.sample_ready) break;
+                } else if (node>=7 || !(cfg.start_mask & (1<<node))) break;
                 if (i) {
                     for (int j=0; j<cfg.wait_after(i); ++j) {
                         edge();
@@ -1978,6 +1984,7 @@ public:
                 record(cfg.valid_only ? "blind" : "sample",-1,-1,false);
                 if (!cfg.valid_only)
                     log.back().sampled_ready = cfg.response_ready[(s.cycles-1)%cfg.response_ready.size()]=='1';
+                if (cfg.start_mask>=0) node = 2*node+1+int(log.back().sampled_ready);
             }
             // The choice is latched. Time still advances but no further
             // observations or bus transfers are allowed during selection.
@@ -1999,6 +2006,7 @@ public:
           << R"({"policy":"resume","stage":)" << cfg.stage
           << R"(,"bandwidth":)" << cfg.bandwidth;
 #ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.start_mask>=0) o << R"(,"start_mask":)" << cfg.start_mask;
         if (cfg.latency_cut>=0)
             o << R"(,"latency_step":{"clock":)" << cfg.latency_cut
               << R"(,"shift":)" << cfg.latency_shift << '}';

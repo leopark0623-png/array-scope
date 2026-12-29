@@ -197,6 +197,7 @@ Config options(int argc, char** argv) {
             c.launch_rom = c.launch_dag || c.dense_rom || key=="--launch-rom";
             c.launch_tree = s;
         }
+        else if (key == "--start-mask") c.start_mask = number(s,0,127,key);
         else if (key == "--sample-ready") c.sample_ready = number(s,0,64,key);
         else if (key == "--check-inputs") c.check_inputs = number(s,0,3,key);
         else if (key == "--check-advance") c.check_advance = number(s,0,5,key);
@@ -353,13 +354,20 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--latency-step requires --latency and a shift below its period");
     if (seen.count("--lookup-gap") && seen.count("--lookup-gaps"))
         throw std::invalid_argument("choose one lookup timing option");
-    if ((seen.count("--lookup-gap") || seen.count("--lookup-gaps")) && !c.launch_dag)
-        throw std::invalid_argument("lookup timing requires --launch-dag");
+    if ((seen.count("--lookup-gap") || seen.count("--lookup-gaps")) && !c.launch_dag && c.start_mask<0)
+        throw std::invalid_argument("lookup timing requires --launch-dag or --start-mask");
+    if (c.start_mask>=0) {
+        if (seen.count("--sample-ready") || !c.launch_tree.empty() || c.valid_only || c.scripted)
+            throw std::invalid_argument("--start-mask requires sole control of visible periodic READY");
+        for (int node=1; node<7; ++node)
+            if ((c.start_mask & (1<<node)) && !(c.start_mask & (1<<((node-1)/2))))
+                throw std::invalid_argument("unreachable start mask bit");
+    }
     if (c.launch_rom && c.valid_only)
         throw std::invalid_argument("binary launch ROM requires visible idle READY");
     if (!c.launch_tree.empty() && (seen.count("--sample-ready") || c.scripted))
         throw std::invalid_argument("launch tree controls observation length and requires periodic ports");
-    if ((c.sample_ready || c.decision_delay || c.valid_only || !c.launch_tree.empty()) &&
+    if ((c.start_mask>=0 || c.sample_ready || c.decision_delay || c.valid_only || !c.launch_tree.empty()) &&
         (!c.check_inputs || !c.replace || c.reset_at!=0 || c.retain ||
                            c.tags || c.response.empty() || c.check_advance))
         throw std::invalid_argument("--sample-ready requires a monitored replacement at clock zero with responses and no advance checker");

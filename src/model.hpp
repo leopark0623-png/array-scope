@@ -16,12 +16,12 @@ struct Config {
     int sum_guard = 0;
     int check_advance = 0;
     int check_inputs = 0;
-    int sample_ready = 0, decision_delay = 0;
+    int sample_ready = 0, decision_delay = 0, start_mask = -1;
     int latency_cut = -1, latency_shift = 0;
     int latency_cut2 = -1, latency_shift2 = 0;
     int lookup_gaps[2] = {0, 0};
     int wait_after(int reads) const {
-        // Only a DAG can request waits, and its depth is at most three.
+        // Both launch controllers can wait between up to three observations.
         return reads == 1 || reads == 2 ? lookup_gaps[reads-1] : 0;
     }
     bool valid_only = false, launch_rom = false, dense_rom = false, launch_dag = false;

@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a tighter deadline still mean a slower run?
+
+[Compare identical workloads](fixed-launch.html) · [Reproduce the timing search](docs/LANE_WATCH.md#fixed-product-launch)
+
+A 2 × 2 array computes the same signed 3 × 4 output in the same tile order. A seven-bit controller reads idle READY and decides when to start. In this synthetic example it reduces the worst completion count from 292 to 290 clocks. For a particular pair of memory timing changes, it can **lose 74 clocks**. For another pair it saves 74.
+
+Run `make fixed-launch-check`, then open the offline page and try **Lose 74 clocks**. The adaptive schedule accepts the first packet sooner and still finishes later. The comparison assumes visible idle READY and up to two phase changes. It measures simulated clocks, with no frequency or area estimate.
+
 ## Which launch survives a second delay change?
 
 [Inspect the two changes](latency-pair.html) · [Reproduce the bound](docs/LANE_WATCH.md#two-latency-steps)

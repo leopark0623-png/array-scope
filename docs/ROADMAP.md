@@ -886,7 +886,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Two latency steps](LANE_WATCH.md#two-latency-steps) changes the optimal diagnostic from column to row. Keep the [604–606 replay](../latency-pair.html), exhaustive small clock pairs, held replies and the 674-clock lower bound in `make latency-pair-check`. Use `python3 -B examples/latency_pair.py --grid` to compare all 649,080 distinct-grant pairs including shifts and initial alignments.
 
-Next, test whether a fixed required output can benefit from launch timing alone. Hold the matrix and tile order constant. Separate a blind delay from a decision that samples READY, compare equal timing budgets, and check both winning and losing schedules with C++ packet histories. Keep staging separate.
+## Verified milestone — choosing when to start one product
+
+[Fixed product launch](LANE_WATCH.md#fixed-product-launch) adds a seven-bit stopping rule to the live C++ stream. Keep the [paired witnesses](../fixed-launch.html), the 26-tree check and both 74-clock extremes in `make fixed-launch-check`. Check all eight start times with `python3 -B examples/fixed_launch.py --grid`.
+
+Next, impose a limit on the slowdown relative to the same immediate launch under identical changes. Find the trade-off with worst completion time and identify which observations force a compromise. Keep the matrix fixed and the selector blind to future latency.
 
 ## Next experiment — hardware comparison and capture quality
 

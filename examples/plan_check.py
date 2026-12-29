@@ -21,7 +21,8 @@ PROFILES = (
 
 
 def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=False,
-            program=None,detail=None,rom=False,gap=0,packet_log=None,latency_step=None,latency_step2=None):
+            program=None,detail=None,rom=False,gap=0,packet_log=None,latency_step=None,latency_step2=None,
+            start_mask=None):
     job = stimulus(d,k,-1,'row' if ext=='row' else 'coded')
     first,second = job,job
     if isinstance(gap,tuple):
@@ -41,6 +42,8 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
         flag = {False: '--launch-tree', True: '--launch-rom',
                 'dense': '--dense-rom', 'dag': '--launch-dag'}[rom]
         opts.extend([flag,program])
+    elif start_mask is not None:
+        opts.extend(['--start-mask',str(start_mask)])
     elif samples:
         opts.extend(['--sample-ready',str(samples)])
     if decision_delay:
@@ -53,6 +56,8 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
                          '--stalls',str(int(p.stalls)),*opts))
     if program is not None:
         require(run['launch_choice']==('R' if ext=='row' else 'C'),'wrong test selected')
+    if start_mask is not None:
+        require(run.get('start_mask')==start_mask and 'launch_choice' not in run,'wrong timing controller')
     if latency_step is not None:
         from verify.return_path import audit
         audit(run,run['responses'])
