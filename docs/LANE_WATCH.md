@@ -466,3 +466,48 @@ Keep the 12-bit image `001001011001` and its two decision clocks, then rotate th
 | 9, 7, 1, 2 | 652 | 12 |
 
 These are reuse results. A search for a common graph across latency rotations remains open.
+
+## Hidden latency phase
+
+[Explore latency rotations](../selector-phase.html) after extracting the ZIP. Start at **Reduce the worst case** and change the rotation from 3 to 0. The shared rule reduces the maximum over all rotations but gives up 12 clocks on the original rotation.
+
+### Reproduce the experiment
+
+```sh
+make selector-phase-check
+python3 dag_plan.py 4 5 --variable --gaps 0,1 --pad 3 --latency-phase 0
+python3 dag_plan.py 4 5 --variable --gaps 0,1 --pad 3 --latency-phase all
+python3 dag_plan.py 4 1 --variable --gaps 0,1 --pad 3 --latency-phase all --bits 4
+```
+
+The default rotation is zero. Rotation j shifts the latency sequence to the left by j positions. A packet granted at clock t uses entry (t + j) modulo the sequence length. The rotation stays fixed for that run. READY has its own independent rotation. No packet is issued while the selector reads READY, so its history cannot reveal j.
+
+The planner considers an extra-row test and an extra-column test. They multiply different synthetic matrices with equal output element counts. R produces 6 × 5 and C produces 5 × 6 here. The objective is to finish either valid test as early as possible in the worst case. This experiment does not substitute one output shape for another in an application.
+
+For each group the program can read READY up to three times. Each lookup wait can be zero or one clock. Each program uses one fixed decision delay from one through three clocks. The following strategies have the same per-program bit cap.
+
+- **Reuse** keeps the rotation-zero program and delay.
+- **Shared** chooses one program and delay for the entire group. The [planner](../dag_plan.py) evaluates the worst latency rotation for each terminal, READY phase and elapsed time before choosing any branch. Only sampled bits determine the path.
+- **Informed** chooses a program and delay separately for each known latency rotation. This gives a lower bound on the shared worst time. It assumes free knowledge of rotation and excludes the cost of storing multiple programs.
+
+### Follow one packet
+
+For K = 5 and READY mask 10001, the first program uses 12 bits and a two-clock decision delay. The shared two-bit program selects C without reading READY and uses one decision clock.
+
+| Latency pattern | Reuse | Shared | Informed |
+| --- | ---: | ---: | ---: |
+| 7, 1, 2, 9 | 608 | 620 | 608 |
+| 1, 2, 9, 7 | 646 | 622 | 622 |
+| 2, 9, 7, 1 | 626 | 626 | 610 |
+| 9, 7, 1, 2 | 652 | 628 | 628 |
+| Worst | 652 | 628 | 628 |
+
+Each entry maximizes over all five READY rotations and four wait pairs. On the last row of inputs, take READY 00011 and waits (0,0). Both programs choose C. Reuse grants its first packet on clock 45 and accepts it on 53. Shared grants on 41 and accepts on 48. The two complete in 652 and 592 clocks on this specific input. Other inputs bring the shared maximum to 628.
+
+The informed and shared bounds coincide here. For the serial 0110 example at K = 4 they differ by eight clocks. Reuse takes up to 412, shared 404 and informed 396. The **When knowing helps** preset shows this case.
+
+### Check the scope of the result
+
+The [sweep](../examples/selector_phase.py) covers a 4 × 4 array, K from 1 to 6 and four [profiles](../examples/plan_check.py). Its 5,856 fixed C++ controls cover both jobs and eight idle durations. An [independent heap enumeration](../examples/dag_check.py) keeps every rotation as a separate row. It scores 192,564 candidates and checks 6,270 optima across 114 searches and 55 graph caps. The budget chart displays these optima. At the 56-bit cap 4,392 C++ graph replays check the selected jobs, matrix outputs, sampled bits, all grant and response times, tile boundaries and completion against matched controls. The Python timing model also checks the advance stream.
+
+The shared rule improves on reuse in 16 of 24 groups. Knowing the phase helps in 15 groups. Eight groups benefit from more than two shared graph bits. For example, K = 1 and READY 10001 take 316, 314 and 310 worst-case clocks at 2, 4 and 12 bits. Graph payload omits decision logic and counters. These simulated bounds assume periodic latency with one origin per run. They do not cover a mid-run change, physical clock rate or synthesized area.

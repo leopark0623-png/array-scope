@@ -21,7 +21,7 @@ PROFILES = (
 
 
 def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=False,
-            program=None,detail=None,rom=False,gap=0):
+            program=None,detail=None,rom=False,gap=0,packet_log=None):
     job = stimulus(d,k,-1,'row' if ext=='row' else 'coded')
     first,second = job,job
     if isinstance(gap,tuple):
@@ -95,6 +95,9 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
     require(packets==run['responses']['packets'] and
             grants==[e[1] for e in expected if e[0]=='packet'],'incorrect issue history')
     require(events==expected,f'bad acceptance or advance at {d} {k} {ext} {p}')
+    if packet_log is not None:
+        packet_log.extend(event[1:] for event in events
+                          if event[0]=='packet')
     return len(trace),packets,tuple(map(tuple,ends))
 
 

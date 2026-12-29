@@ -872,7 +872,13 @@ The [phase planner](LANE_WATCH.md#planning-with-an-unknown-phase) predicted 480 
 
 [Variable lookup waits](LANE_WATCH.md#variable-lookup-waits) separates a late result from a rejected launch. Keep the [four-clock miss](../selector-jitter.html), its stopping-time lower bound and the 4 × 4 storage tradeoff in `make selector-jitter-check`. A single static delay per group improves nine mixed bounds. Program size excludes the delay mechanism.
 
-Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH.md#stress-test-outside-the-search). Next, include those rotations in the optimization. Compare one shared rule with rules allowed to know that alignment. Check the first divergent grant against a fixed control and keep delay settings constant within each program. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
+Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH.md#stress-test-outside-the-search).
+
+## Verified milestone — unknown latency rotation
+
+[Hidden latency phase](LANE_WATCH.md#hidden-latency-phase) compares reuse, one shared program and phase-specific programs at equal graph caps. Keep the [652 to 628 example](../selector-phase.html), the 404 versus 396 information gap and the fixed-job packet checks in `make selector-phase-check`.
+
+Next, let the latency pattern change phase once during a run. Pin down which grants see the new phase and ensure previously issued packets keep their original due clock. Replay a counterexample to a fixed-rotation bound and compare the first divergent acceptance against an independent packet schedule. Keep staging separate until grant and consumption times can be matched across tiles.
 
 ## Next experiment — hardware comparison and capture quality
 

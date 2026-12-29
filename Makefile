@@ -711,6 +711,12 @@ build/dag-probe: tests/dag_probe.cpp src/launch_dag.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
+.PHONY: selector-phase-check
+selector-phase-check: build/flight
+	$(PYTHON) -B -m unittest discover -s tests -p test_selector_phase.py
+	$(PYTHON) -B examples/selector_phase.py
+	node tests/selector_phase.cjs
+
 .PHONY: selector-jitter-check
 selector-jitter-check: build/flight
 	$(PYTHON) -B -m unittest discover -s tests -p test_selector_jitter.py
@@ -737,7 +743,7 @@ rom-check: build/flight
 	node tests/selector_rom.cjs
 
 .PHONY: masked-check
-masked-check: selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

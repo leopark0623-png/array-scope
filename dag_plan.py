@@ -1,6 +1,7 @@
 """Exact size and latency search for at most three idle READY samples."""
 from dataclasses import dataclass, replace
 from itertools import product
+from functools import lru_cache
 
 from rom_plan import Choice, Profile, Tree, estimate
 
@@ -38,7 +39,17 @@ def compile_dag(tree, share=True):
     return Program(tuple(nodes), bits)
 
 
-def candidates(side, k, profile=Profile(), delay=1, *, gaps=(0,), variable=False):
+def alignments(profile, phase):
+    """Rotate the latency sequence once per launch. None includes every origin."""
+    n = len(profile.latency)
+    if phase is not None and (type(phase) is not int or not 0 <= phase < n):
+        raise ValueError(f'latency phase must be in 0..{n-1} or all')
+    shifts = range(n) if phase is None else (phase,)
+    return tuple(dict.fromkeys(profile.latency[i:] + profile.latency[:i] for i in shifts))
+
+
+def candidates(side, k, profile=Profile(), delay=1, *, gaps=(0,), variable=False,
+               latency_phase=0):
     """Enumerate before pruning. Local size dominance can vanish after sharing."""
     if not isinstance(profile, Profile):
         raise ValueError('expected a profile')
@@ -54,13 +65,21 @@ def candidates(side, k, profile=Profile(), delay=1, *, gaps=(0,), variable=False
     phases = [(replace(profile, response=mask[i:] + mask[:i]), gap)
               for i in range(len(mask)) for gap in schedules]
 
+    patterns = alignments(profile, latency_phase)
+
+    # Idle READY is independent of packet latency. Every hidden origin
+    # reaches the same terminal, so take the maximum at the terminal.
+    @lru_cache(maxsize=None)
+    def finish(name, p, elapsed):
+        return max(estimate(side,k,name,replace(p,latency=pattern),samples=elapsed,
+                            decision_delay=delay).cycles for pattern in patterns)
+
     def solve(group, t):
         if not group:
             yield Choice(0, Tree('!'))
             return
         for action, name in [('R', 'row'), ('C', 'column')]:
-            cost = max(estimate(side,k,name,p,samples=t+sum(gap[:max(t-1,0)]),
-                                decision_delay=delay).cycles for p,gap in group)
+            cost = max(finish(name,p,t+sum(gap[:max(t-1,0)])) for p,gap in group)
             yield Choice(cost, Tree(action))
         if t == 3:
             return
@@ -115,6 +134,8 @@ if __name__ == '__main__':
     preset = parser.add_mutually_exclusive_group()
     preset.add_argument('--response', default='10001')
     preset.add_argument('--serial-example', action='store_true', help='serial 0110 example')
+    parser.add_argument('--latency-phase', default='0', metavar='N|all',
+                        help='fixed zero-based latency rotation or one program for all rotations')
     parser.add_argument('--variable', action='store_true',
                         help='allow each lookup to independently take any listed gap')
     parser.add_argument('--bits', type=int, default=56)
@@ -128,10 +149,11 @@ if __name__ == '__main__':
         if args.serial_example:
             profile = Profile('0110',(1,8,2,5,3),'serial',False,'110','1001','0001')
         gaps = tuple(map(int,args.gaps.split(',')))
+        phase = None if args.latency_phase == "all" else int(args.latency_phase)
         delays = range(1,args.pad+1) if args.pad else (args.delay,)
         plans = timed_frontier(
             (delay, frontier(candidates(args.side, args.k, profile, delay, gaps=gaps,
-                                        variable=args.variable), not args.unshared))
+                                        variable=args.variable,latency_phase=phase), not args.unshared))
             for delay in delays)
     except ValueError as error:
         parser.error(str(error))

@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## What if the packet latency pattern starts at an unknown point?
+
+[Explore the four rotations](selector-phase.html) · [Replay the first packet](docs/LANE_WATCH.md#hidden-latency-phase)
+
+On a 4 × 4 array with K = 5, reusing the original launch rule takes up to 652 clocks. A single rule optimized across all four latency rotations brings that down to 628, matching the worst time achievable with advance knowledge of the rotation. The price is a slower worst case at rotation zero, from 608 to 620.
+
+Run `make selector-phase-check`. In 15 of 24 groups, knowing the rotation improves the bound. Try **When knowing helps** for an eight-clock gap. Each run uses a fixed synthetic latency rotation. Results are simulated.
+
 ## Can a later launch finish sooner?
 
 [Compare three launch rules](selector-jitter.html) · [Reproduce the timing experiment](docs/LANE_WATCH.md#variable-lookup-waits)
