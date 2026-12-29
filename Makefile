@@ -645,8 +645,15 @@ cache-boundary-check: build/flight build/advance-watch
 	$(PYTHON) -B examples/cache_boundary.py
 	node tests/cache_boundary.cjs
 
+.PHONY: staging-watch-check
+staging-watch-check: build/flight build/advance-watch
+	build/advance-watch
+	$(PYTHON) -B -m unittest discover -s tests -p test_staging_watch.py
+	$(PYTHON) -B examples/staging_watch.py
+	node tests/cache_boundary.cjs
+
 .PHONY: masked-check
-masked-check: cadence-check cache-boundary-check
+masked-check: cadence-check cache-boundary-check staging-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

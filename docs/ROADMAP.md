@@ -816,7 +816,11 @@ The [advance monitor](CADENCE.md) checks observed enables against accepted trans
 
 [Mode 2](CACHE_BOUNDARY.md) checks serial visits with independent cache stamps. Preserve the [202-clock counterexample](../cache-boundary.html), 210 redundant reads and 792 boundary resets in `make cache-boundary-check`.
 
-Next, allow bounded staging. Track the owner and accepted prefix of an early read, including an offer held across the last mesh advance. Check resumption after C writes and reset before promotion. Keep banked returns separate until shared-port arbitration agrees at every edge.
+## Verified milestone — staged reads across tile boundaries
+
+[Mode 3](STAGING_WATCH.md) predicts the accepted prefix, held owner and first demand after stores. Preserve the [write-phase reversal](../cache-boundary.html#stage), the 144 controls, 56 faults and boundary resets in `make staging-watch-check`.
+
+Next, isolate bank conflicts during demand loads before combining bank service with early reads. Check request acceptance and return timing separately and preserve the unbanked result as a control.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -15,6 +15,7 @@ struct Config {
 #ifdef ARRAYSCOPE_FLIGHT
     int sum_guard = 0;
     int check_advance = 0;
+    bool skip_final_prefetch = false;
 #endif
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     std::string response, response_ready = "1";

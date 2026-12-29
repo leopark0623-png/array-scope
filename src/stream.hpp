@@ -1577,7 +1577,13 @@ class Stream {
                     continue;
                 }
                 edge();
-                lookahead(id);
+                // Never cancel an existing offer. The optional policy avoids
+                // launching a fresh read on the last advance, without peeking
+                // at readiness. The ordinary transfer path still runs below.
+#ifdef ARRAYSCOPE_FLIGHT
+                if (!cfg.skip_final_prefetch || step+1<p.k+t.h+t.w-2 || port.valid())
+#endif
+                    lookahead(id);
                 mesh.tick_cached(p.k,t,step,inputs);
                 observe(mesh,t,id,resident,true);
                 read(staged,"mac",id,step);
@@ -2143,6 +2149,8 @@ public:
         }
 #ifdef ARRAYSCOPE_FLIGHT
         flight.report(o);
+        if (cfg.check_advance==3)
+            o << R"(,"skip_final_prefetch":)" << (cfg.skip_final_prefetch ? "true" : "false");
         if (cfg.check_advance) advance_watch.report(o);
 #endif
         if (cfg.inspect) inspection(o);

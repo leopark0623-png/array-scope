@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a larger buffer slow down a multiply?
+
+[Compare prefetch policies](cache-boundary.html#stage) · [Reproduce the timing reversal](docs/STAGING_WATCH.md)
+
+Increasing staging from one to two bytes raises the runtime from 25 to 27 clocks in a small synthetic example. A blocked early read takes the next write slot. Deferring a fresh read on the last multiply saves two clocks here, but shifting write readiness by one clock makes the same change cost two clocks. Run `make staging-watch-check` to replay the sweep and 56 timing faults that preserve the matrix.
+
 ## Can an extra read disappear from the runtime?
 
 [Inspect a lost cache hit](cache-boundary.html) · [Reproduce the experiment](docs/CACHE_BOUNDARY.md)

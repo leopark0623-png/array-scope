@@ -164,7 +164,8 @@ Config options(int argc, char** argv) {
         else if (key == "--stage") c.stage = number(s,0,4096,key);
         else if (key == "--audit-output") c.audit_output = number(s,0,1,key);
 #ifdef ARRAYSCOPE_FLIGHT
-        else if (key == "--check-advance") c.check_advance = number(s,0,2,key);
+        else if (key == "--skip-final-prefetch") c.skip_final_prefetch = number(s,0,1,key);
+        else if (key == "--check-advance") c.check_advance = number(s,0,3,key);
         else if (key == "--sum-guard") {
             if (s!="13" && s!="263")
                 throw std::invalid_argument("--sum-guard requires 13 or 263");
@@ -306,6 +307,8 @@ Config options(int argc, char** argv) {
 #ifdef ARRAYSCOPE_FLIGHT
     if (!c.resume || !c.trace)
         throw std::invalid_argument("flight requires --resume 1 --trace 1");
+    if (c.skip_final_prefetch && (c.check_advance!=3 || !c.stage))
+        throw std::invalid_argument("--skip-final-prefetch needs --check-advance 3 and positive stage");
 #endif
     if (c.tap && !c.inspect)
         throw std::invalid_argument("input tap requires --inspect 1");

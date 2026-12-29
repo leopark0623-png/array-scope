@@ -93,4 +93,36 @@ int main() {
     boundary.tick(6,'C',0,4,true,1);
     boundary.tick(7,'-',0,0,false);
     fault(boundary,7,"extra_clock",0,1);
+
+    // Read at the last advance is blocked. The next clock must still
+    // present the same target and byte even though the mesh has stopped.
+    Config staged;
+    staged.size = staged.bandwidth = staged.stage = 1;
+    staged.read_ready = "1100";
+    staged.check_advance = 3;
+    AdvanceWatch held(job,staged);
+    held.tick(0,'A',0,1,true,0);
+    held.tick(1,'B',0,1,true,0);
+    held.observe(true,0);
+    held.tick(2,'B',0,1,false,1,true);
+    auto withdrawn = held;
+    withdrawn.tick(3,'C',0,1,true,0);
+    fault(withdrawn,3,"panel",'B','C');
+    auto retagged = held;
+    retagged.tick(3,'B',0,1,false,0,true);
+    fault(retagged,3,"target",1,0);
+    auto wrong_offset = held;
+    wrong_offset.tick(3,'B',1,1,false,1,true);
+    fault(wrong_offset,3,"offset",0,1);
+    auto doubled = held;
+    doubled.tick(3,'B',0,2,false,1,true);
+    fault(doubled,3,"bytes",1,2);
+    auto premature = held;
+    premature.tick(3,'B',0,1,true,1,true);
+    fault(premature,3,"accepted",0,1);
+    held.tick(3,'B',0,1,false,1,true);
+    held.tick(4,'B',0,1,true,1,true);
+    for (int i=0;i<4;++i) held.tick(5+i,'C',i,1,true,0);
+    held.tick(9,'B',0,1,true,1);
+    fault(held,9,"action",2,0);
 }

@@ -26,18 +26,24 @@ class AdvanceWatch {
         recent.push_back({tag,stamp});
     }
 
+    struct Shape { int a, b, h, w; };
+    Shape shape(int visit) const {
+        int index = cfg.order=="custom" ? cfg.path.at(visit) : visit;
+        int r = index/cols, c = index%cols;
+        if (cfg.order=="col") { r=visit%rows; c=visit/rows; }
+        if (cfg.order=="snake" && r%2) c=cols-1-c;
+        return {2*r,2*c+1,std::min(cfg.size,m-r*cfg.size),std::min(cfg.size,n-c*cfg.size)};
+    }
+
+    // The prefix is a count of accepted bytes in the next visit's
+    // concatenated missing panels. It survives the current output writes.
+    int prefix = 0, next_a = 0, next_b = 0;
+
     void begin_tile() {
         offset = elapsed = issued = 0;
         if (tile==rows*cols) { panel='D'; return; }
-        int index = cfg.order=="custom" ? cfg.path.at(tile) : tile;
-        int r = index/cols, c = index%cols;
-        if (cfg.order=="col") { r=tile%rows; c=tile/rows; }
-        if (cfg.order=="snake" && r%2) c=cols-1-c;
-        const int h = std::min(cfg.size,m-r*cfg.size);
-        const int w = std::min(cfg.size,n-c*cfg.size);
-        const int a=2*r, b=2*c+1;
-        // Snapshot BOTH hits before touching either operand. A miss
-        // must never displace the B panel needed on this same tile.
+        auto [a,b,h,w] = shape(tile);
+        // Snapshot both hits before touching either operand.
         a_bytes = present(a) ? 0 : h*k;
         b_bytes = present(b) ? 0 : w*k;
         c_bytes = 4*h*w;
@@ -47,8 +53,41 @@ class AdvanceWatch {
         while (int(recent.size())>cfg.cache)
             recent.erase(std::min_element(recent.begin(),recent.end(),
                          [](Entry x, Entry y){ return x.stamp<y.stamp; }));
-        panel = a_bytes ? 'A' : b_bytes ? 'B' : 'M';
+        if (prefix<a_bytes) {
+            panel='A';
+            offset=prefix;
+        } else if (prefix<a_bytes+b_bytes) {
+            panel='B';
+            offset=prefix-a_bytes;
+        } else panel='M';
+        prefix = next_a = next_b = 0;
+        if (cfg.stage && tile+1<rows*cols) {
+            const auto next = shape(tile+1);
+            next_a = present(next.a) ? 0 : next.h*k;
+            next_b = present(next.b) ? 0 : next.w*k;
+        }
     }
+
+    struct Offer { char name; int pos, count, owner; bool ahead; };
+
+    bool outstanding = false;
+    Offer predict(bool reset, bool final_advance) const {
+        const Offer idle{'-',0,0,-1,false};
+        if (reset || (cfg.skip_final_prefetch && final_advance && !outstanding))
+            return idle;
+        if (panel=='M' || panel=='R') {
+            // R is the interval after the final advance while a refused
+            // read still owns the shared port. It cannot issue a new beat.
+            const bool left = prefix<next_a;
+            const int pos = left ? prefix : prefix-next_a;
+            const int count = std::min(cfg.bandwidth,(left ? next_a : next_b)-pos);
+            if (!count || prefix+count>cfg.stage) return idle;
+            return {left ? 'A' : 'B',pos,count,tile+1,true};
+        }
+        const int length = panel=='A' ? a_bytes : panel=='B' ? b_bytes : c_bytes;
+        return {panel,offset,std::min(cfg.bandwidth,length-offset),tile,false};
+    }
+
     char panel = 'A';
     int offset = 0, elapsed = 0, issued = 0, checked = 0;
     enum Action { Idle, Hold, Advance, Duplicate };
@@ -71,10 +110,10 @@ public:
           cols((n+c.size-1)/c.size) {
         if (c.check_advance==1 && rows*cols>1)
             throw std::invalid_argument("use --check-advance 2 for multiple tiles");
-        if (c.check_advance && (c.stage || c.banks ||
+        if (c.check_advance && ((c.stage && c.check_advance<3) || c.banks ||
             c.scripted || c.replace || c.retain || c.recycle || c.copy_width ||
             c.deny_read_at>=0 || c.split_words || c.align_reads || c.tags))
-            throw std::invalid_argument("advance check needs simple ready masks without staging or banks");
+            throw std::invalid_argument("advance check needs simple masks and unbanked reads. Staging requires mode 3");
         if (c.check_advance) begin_tile();
     }
 
@@ -97,38 +136,38 @@ public:
         // the bubble. The last group ends immediately after its last MAC.
         const Action due = !wave ? Idle : cfg.stalls && elapsed%6==2 ? Hold : Advance;
         if (!compare("action",due,observed)) return;
-        if (cfg.check_advance==2 && wave && !compare("tile",tile,sampled_tile)) return;
+        if (cfg.check_advance>=2 && wave && !compare("tile",tile,sampled_tile)) return;
         observed = Idle;
-        const char want = reset || wave ? '-' : panel;
-        if (!compare("panel",want,offer)) return;
-        if (cfg.check_advance==2 &&
-            (!compare("target",want=='-' ? -1 : tile,target) ||
-             !compare("early",0,early))) return;
-        if (reset || wave) {
-            if (!compare("bytes",0,bytes) || !compare("accepted",0,accepted)) return;
-            if (reset) {
-                recent.clear();
-                tile=0;
-                begin_tile();
-            } else {
+        const Offer want = predict(reset,due==Advance && issued+1==advances);
+        if (!compare("panel",want.name,offer)) return;
+        if (cfg.check_advance>=2 &&
+            (!compare("target",want.owner,target) || !compare("early",want.ahead,early))) return;
+        const auto& mask = want.name=='C' ? cfg.write_ready : cfg.read_ready;
+        const bool fire = want.count && mask[clock%mask.size()]=='1';
+        if (!compare("offset",want.pos,start) || !compare("bytes",want.count,bytes) ||
+            !compare("accepted",fire,accepted)) return;
+
+        outstanding = want.ahead && !fire;
+        if (reset) {
+            recent.clear();
+            tile = prefix = 0;
+            begin_tile();
+        } else if (wave || panel=='R') {
+            if (fire) prefix += want.count;
+            if (wave) {
                 ++elapsed;
-                if (due==Advance && ++issued==advances) panel = 'C';
-            }
-        } else {
+                if (due==Advance && ++issued==advances)
+                    panel = outstanding ? 'R' : 'C';
+            } else if (fire) panel='C';
+        } else if (fire) {
+            offset += want.count;
             const int length = panel=='A' ? a_bytes : panel=='B' ? b_bytes : c_bytes;
-            const auto& mask = panel=='C' ? cfg.write_ready : cfg.read_ready;
-            if (!compare("offset",offset,start) ||
-                !compare("bytes",std::min(length-offset,cfg.bandwidth),bytes) ||
-                !compare("accepted",mask[clock%mask.size()]=='1',accepted)) return;
-            if (accepted) {
-                offset += bytes;
-                if (offset==length) {
-                    offset = 0;
-                    if (panel=='C') {
-                        ++tile;
-                        begin_tile();
-                    } else panel = panel=='A' && b_bytes ? 'B' : 'M';
-                }
+            if (offset==length) {
+                offset = 0;
+                if (panel=='C') {
+                    ++tile;
+                    begin_tile();
+                } else panel = panel=='A' && b_bytes ? 'B' : 'M';
             }
         }
         ++checked;
