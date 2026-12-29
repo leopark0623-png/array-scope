@@ -26,7 +26,7 @@ def frames(job, size):
             tile += 1
 
 
-def audit(run, original, replacement, reset, *, exact=False):
+def audit(run, original, replacement, reset, *, exact=False, labels=False):
     """Validate the online summary, then report exact issue mismatches separately."""
     port_audit(run,run['responses'])
     d = run['size']
@@ -37,6 +37,9 @@ def audit(run, original, replacement, reset, *, exact=False):
     taps = iter(run['boundary'])
     pending = {}
     counts = dict(advances=0,tokens=0,data_errors=0,source_errors=0,bad_lanes=0,first=None)
+    if labels:
+        exact = True
+        counts['lane_errors'] = 0
     if exact:
         counts['issue_slots'] = 2*d
     mismatches = []
@@ -60,7 +63,12 @@ def audit(run, original, replacement, reset, *, exact=False):
         require(len(pairs)==len(issues)==2*d and all(type(n) is int for n in issues)
                 and all(len(v)==2 and all(type(n) is int for n in v) for v in pairs),
                 'invalid lane format')
+        if labels:
+            ids = tap.get('source_lanes')
+            require(isinstance(ids,list) and len(ids)==2*d and all(type(i) is int for i in ids),
+                    'invalid source lanes')
         if e['phase']=='stall':
+            require(not labels or ids==[-1]*(2*d),'hold retained source lanes')
             require(pairs==[[-1,0]]*(2*d) and issues==[-1]*(2*d),'hold consumed inputs')
             continue
         frame = next(expected,None)
@@ -81,13 +89,18 @@ def audit(run, original, replacement, reset, *, exact=False):
             source = source or (exact and issue!=origin)
             counts['data_errors'] += data
             counts['source_errors'] += source
-            if data or source:
+            routed = labels and ids[lane]!=(lane if lane in pending else -1)
+            if labels:
+                counts['lane_errors'] += routed
+            if data or source or routed:
                 counts['bad_lanes'] += 1
                 if counts['first'] is None:
                     counts['first'] = dict(cycle=t,generation=int(t>reset),tile=tile,step=step,
                                            lane=lane,expected=want,observed=pair,issued=issue)
                     if exact:
                         counts['first']['expected_issue'] = origin
+                    if labels:
+                        counts['first']['source_lane'] = ids[lane]
         pending.clear()
     require(not pending and next(expected,None) is None and next(taps,None) is None,
             'incomplete sweep or extra tap')

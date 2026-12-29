@@ -246,6 +246,7 @@ struct Token {
     int q = -1, value = 0;
 #ifdef ARRAYSCOPE_FLIGHT
     int issued = -1; // Simulation label travelling with the bank operand.
+    std::int32_t original_lane = -1; // Stamped before response routing in mode 3.
 #endif
 };
 struct PE {

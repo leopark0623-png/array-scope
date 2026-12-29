@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ArrayScope · Same job, wrong request</title>
+<title>ArrayScope · Where did this operand come from?</title>
 <style>
 *{box-sizing:border-box}
 body{margin:auto;max-width:980px;background:#f2f6f6;color:#163448;font:16px/1.5 system-ui;padding:clamp(14px,4vw,44px)}
@@ -14,7 +14,11 @@ select,button{color:inherit;border:1px solid #819ba8;background:white;font:inher
 select{width:100%;display:block;margin-top:5px}
 article,section{border:1px solid #ccdadc;border-radius:12px;padding:16px;background:white}
 article{font-size:14px}strong{display:block;font-size:22px}
-#exact{background:#d6ede9}#exact.alarm{color:#802901;background:#ffe5cf}
+nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+#exact,#route,#runtime{background:#d6ede9}#exact.alarm,#route.alarm,#runtime.alarm{color:#802901;background:#ffe5cf}
+#origin{padding:8px 12px;background:#f1f5f8;border-top:1px solid #ccdbe4}
+#reason{border-left:4px solid #15665b;padding-left:14px}
+@media(max-width:890px){nav{grid-template-columns:1fr 1fr}}
 table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
 td,th{border-bottom:1px solid #dfe7ea;padding:8px 4px}
 tr.focus{background:#d7ebfc}h2{margin:0;font-size:18px}
@@ -24,34 +28,36 @@ input{flex:1;min-width:55px;accent-color:#15665b}
 small{color:#476574}button:disabled{opacity:.4;cursor:default}
 @media(max-width:670px){nav,main{grid-template-columns:1fr;gap:8px}article,section{padding:10px}table{font-size:14px}}
 </style>
-<header>ARRAYSCOPE / BANK CONFLICTS</header>
+<header>ARRAYSCOPE / INPUT ROUTING</header>
 <h1>Can two identical operands trade places?</h1>
-<p>Two 3 × 3 matrices contain only ones. At the second advance a faulty selector swaps the values and request labels of A0 and A1. Each output still equals 3. Change the bank mapping to see when a swap leaves no evidence.</p>
+<p>A faulty selector swaps A0 and A1 on the second advance of a 3 × 3 multiply. Try separate banks to give both reads the same timestamp. Then swap only the bytes and try a test pattern that gives each row a different value.</p>
 <nav>
 <label>Response mode<select id="mode"><option value="elastic">Elastic</option><option value="serial">Serial</option></select></label>
 <label>Ready pattern<select id="mask"><option>101</option><option>0001</option><option>1</option></select></label>
 <label>Bank mapping for A<select id="skew"><option value="0">Same bank</option><option value="1">Separate banks</option></select></label>
+<label>Swap experiment<select id="fault"><option value="route">Bytes + labels</option><option value="fixed">Bytes only</option><option value="probe">Bytes only · probe</option></select></label>
 </nav>
 <main>
-<article>Job interval check<strong>Pass</strong>Both reads follow reset.</article>
 <article id="exact"></article>
+<article id="route"></article>
 <article id="runtime"></article>
 </main>
 <section>
 <h2>Second advance · first two A lanes</h2>
-<p>Each request label is its issue clock. The table follows only these lanes. A held response occupies the port until accepted. Other lanes can delay the advance.</p>
+<p>Each operand carries its issue clock and original lane. The table follows A0 and A1. A held response occupies the port until accepted. Other lanes can delay the advance.</p>
 <table><thead><tr><th>Clock</th><th>Grant</th><th>Return</th><th>Mesh</th></tr></thead><tbody id="rows"></tbody></table>
 <footer><button id="prev" aria-label="Earlier clock">−</button><input type="range" id="clock" aria-label="Clock"><button id="next" aria-label="Later clock">+</button><button id="end">Advance</button></footer>
 <div id="pins" aria-live="polite"></div>
+<div id="origin" aria-live="polite"></div>
 </section>
 <p id="reason"></p>
-<small>12 C++ replays · 2 banks per side · 1 clock read latency · reset at 0 · 6 issue slots (24 bytes of checker storage). Synthetic simulation. Run make lane-watch-check to reproduce.</small>
+<small>12 schedules × 3 C++ experiments · 2 banks per side · 1 clock read latency · reset at 0 · 6 issue slots (24 bytes) plus one source ID per token. Synthetic simulation. Run make lane-watch-check to reproduce.</small>
 <script>
-const cases={"elastic/0001/0":{"clock":23,"cycles":69,"errors":2,"events":[[15,[0],null,false],[16,[],15,false],[17,[],15,false],[18,[],15,false],[19,[1],15,true],[20,[],19,false],[21,[],19,false],[22,[],19,false],[23,[],19,true]],"issues":[15,19]},"elastic/0001/1":{"clock":23,"cycles":69,"errors":0,"events":[[15,[0,1],null,false],[16,[],15,false],[17,[],15,false],[18,[],15,false],[19,[],15,true],[20,[],null,false],[21,[],null,false],[22,[],null,false],[23,[],null,false]],"issues":[15,15]},"elastic/1/0":{"clock":14,"cycles":42,"errors":2,"events":[[12,[0],null,false],[13,[1],12,true],[14,[],13,true]],"issues":[12,13]},"elastic/1/1":{"clock":14,"cycles":42,"errors":0,"events":[[12,[0,1],null,false],[13,[],12,true],[14,[],null,false]],"issues":[12,12]},"elastic/101/0":{"clock":15,"cycles":46,"errors":2,"events":[[12,[0],null,false],[13,[],12,false],[14,[1],12,true],[15,[],14,true]],"issues":[12,14]},"elastic/101/1":{"clock":15,"cycles":46,"errors":0,"events":[[12,[0,1],null,false],[13,[],12,false],[14,[],12,true],[15,[],null,false]],"issues":[12,12]},"serial/0001/0":{"clock":23,"cycles":69,"errors":2,"events":[[16,[0],null,false],[17,[],16,false],[18,[],16,false],[19,[],16,true],[20,[1],null,false],[21,[],20,false],[22,[],20,false],[23,[],20,true]],"issues":[16,20]},"serial/0001/1":{"clock":23,"cycles":69,"errors":0,"events":[[16,[0,1],null,false],[17,[],16,false],[18,[],16,false],[19,[],16,true],[20,[],null,false],[21,[],null,false],[22,[],null,false],[23,[],null,false]],"issues":[16,16]},"serial/1/0":{"clock":16,"cycles":50,"errors":2,"events":[[13,[0],null,false],[14,[],13,true],[15,[1],null,false],[16,[],15,true]],"issues":[13,15]},"serial/1/1":{"clock":16,"cycles":50,"errors":0,"events":[[13,[0,1],null,false],[14,[],13,true],[15,[],null,false],[16,[],null,false]],"issues":[13,13]},"serial/101/0":{"clock":17,"cycles":57,"errors":2,"events":[[13,[0],null,false],[14,[],13,true],[15,[1],null,false],[16,[],15,false],[17,[],15,true]],"issues":[13,15]},"serial/101/1":{"clock":17,"cycles":57,"errors":0,"events":[[13,[0,1],null,false],[14,[],13,true],[15,[],null,false],[16,[],null,false],[17,[],null,false]],"issues":[13,13]}};
+const cases={"elastic/0001/0":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":23,"cycles":69,"errors":2,"events":[[15,[0],null,false],[16,[],15,false],[17,[],15,false],[18,[],15,false],[19,[1],15,true],[20,[],19,false],[21,[],19,false],[22,[],19,false],[23,[],19,true]],"fixed":[0,1],"issues":[15,19],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]},"elastic/0001/1":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":23,"cycles":69,"errors":0,"events":[[15,[0,1],null,false],[16,[],15,false],[17,[],15,false],[18,[],15,false],[19,[],15,true],[20,[],null,false],[21,[],null,false],[22,[],null,false],[23,[],null,false]],"fixed":[0,1],"issues":[15,15],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]},"elastic/1/0":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":14,"cycles":42,"errors":2,"events":[[12,[0],null,false],[13,[1],12,true],[14,[],13,true]],"fixed":[0,1],"issues":[12,13],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]},"elastic/1/1":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":14,"cycles":42,"errors":0,"events":[[12,[0,1],null,false],[13,[],12,true],[14,[],null,false]],"fixed":[0,1],"issues":[12,12],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]},"elastic/101/0":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":15,"cycles":46,"errors":2,"events":[[12,[0],null,false],[13,[],12,false],[14,[1],12,true],[15,[],14,true]],"fixed":[0,1],"issues":[12,14],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]},"elastic/101/1":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":15,"cycles":46,"errors":0,"events":[[12,[0,1],null,false],[13,[],12,false],[14,[],12,true],[15,[],null,false]],"fixed":[0,1],"issues":[12,12],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]},"serial/0001/0":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":23,"cycles":69,"errors":2,"events":[[16,[0],null,false],[17,[],16,false],[18,[],16,false],[19,[],16,true],[20,[1],null,false],[21,[],20,false],[22,[],20,false],[23,[],20,true]],"fixed":[0,1],"issues":[16,20],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]},"serial/0001/1":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":23,"cycles":69,"errors":0,"events":[[16,[0,1],null,false],[17,[],16,false],[18,[],16,false],[19,[],16,true],[20,[],null,false],[21,[],null,false],[22,[],null,false],[23,[],null,false]],"fixed":[0,1],"issues":[16,16],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]},"serial/1/0":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":16,"cycles":50,"errors":2,"events":[[13,[0],null,false],[14,[],13,true],[15,[1],null,false],[16,[],15,true]],"fixed":[0,1],"issues":[13,15],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]},"serial/1/1":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":16,"cycles":50,"errors":0,"events":[[13,[0,1],null,false],[14,[],13,true],[15,[],null,false],[16,[],null,false]],"fixed":[0,1],"issues":[13,13],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]},"serial/101/0":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":17,"cycles":57,"errors":2,"events":[[13,[0],null,false],[14,[],13,true],[15,[1],null,false],[16,[],15,false],[17,[],15,true]],"fixed":[0,1],"issues":[13,15],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]},"serial/101/1":{"after":[2,1],"before":[1,2],"byte_errors":0,"clock":17,"cycles":57,"errors":0,"events":[[13,[0,1],null,false],[14,[],13,true],[15,[],null,false],[16,[],null,false],[17,[],null,false]],"fixed":[0,1],"issues":[13,13],"lane_errors":2,"ones":[1,1],"probe":[3,4],"probe_errors":2,"sources":[1,0]}};
 const el=id=>document.getElementById(id);
 const controls=['mode','mask','skew'].map(el);
 const slider=el('clock');
-let run;
+let run,whole,probe;
 function draw(){
   const t=Number(slider.value);
   let accepted=[null,null];
@@ -62,22 +68,40 @@ function draw(){
     return '<tr'+(tick===t?' class="focus"':'')+'><td>'+tick+'</td><td>'+grant+'</td><td>'+result+'</td><td>'+(tick===run.clock?'Swap':'Wait')+'</td></tr>';
   }).join('');
   el('pins').textContent='Clock '+t+' · '+(t===run.clock?
-      'Expected ['+run.issues.join(', ')+'] → consumed ['+accepted.reverse().join(', ')+']':
+      'Expected ['+run.issues.join(', ')+'] → consumed ['+(whole?accepted.reverse():accepted).join(', ')+']':
       'Collected [A0, A1] = ['+accepted.map(n=>n===null?'…':n).join(', ')+']');
+  const ids=whole?run.sources:run.fixed;
+  const bytes=v=>'['+v.join(', ')+']';
+  el('origin').textContent=t===run.clock?
+      'Lane labels [A0, A1] → [A'+ids.join(', A')+'] · Bytes '+
+      bytes(probe?run.before:run.ones)+' → '+bytes(probe?run.after:run.ones):
+      'Waiting for the advance. No operands consumed.';
   el('prev').disabled=t===Number(slider.min);
   el('next').disabled=el('end').disabled=t===run.clock;
 }
 function select(){
   run=cases[controls.map(n=>n.value).join('/')];
   slider.max=run.clock;slider.min=run.events[0][0];slider.value=run.clock;
-  el('exact').className=run.errors?'alarm':'';
-  el('exact').innerHTML='Per-lane check<strong>'+(run.errors?'2 mismatches':'Pass')+'</strong>At clock '+run.clock;
-  el('runtime').innerHTML='Full job<strong>'+run.cycles+' clocks</strong>All nine outputs equal 3.';
-  el('reason').textContent=run.errors?
-    'A bank conflict splits the reads across clocks. Both labels are legal for this job, but each appears on the wrong lane.':
-    'Both reads share an issue clock and a value. The selector still swaps them. Detecting that swap would require another identifier, such as the source lane.';
+  whole=el('fault').value==='route';
+  probe=el('fault').value==='probe';
+  function result(id,title,errors){
+    el(id).className=errors?'alarm':'';
+    el(id).innerHTML=title+'<strong>'+(errors?errors+' mismatches':'Pass')+'</strong>At clock '+run.clock;
+  }
+  result('exact','Issue clock',whole?run.errors:0);
+  result('route','Source lane',whole?run.lane_errors:0);
+  const errors=probe?run.probe_errors:run.byte_errors;
+  el('runtime').className=errors?'alarm':'';
+  el('runtime').innerHTML='Value check · '+run.cycles+' clocks<strong>'+(errors?errors+' mismatches':'Pass')+
+    '</strong>'+(probe?'C[0,0] changes from '+run.probe.join(' to ')+'.':'All nine outputs equal 3.');
+  el('reason').textContent=probe?
+    'A rows and B columns carry 1, 2 and 3. Swapping bytes leaves both labels intact. The value check now detects the swap.':
+    !whole?'Both bytes equal 1 and the labels stay in place. The faulty and clean traces are identical. Try the probe.':
+    run.errors?'A bank conflict splits the reads across clocks. Both issue clocks and lane labels expose the swap.':
+    'Both reads issue together. Only the original lane labels distinguish the two operands.';
   draw();
 }
+el('fault').onchange=select;
 for(const n of controls)n.onchange=select;
 slider.oninput=draw;
 el('prev').onclick=()=>{slider.value=Math.max(Number(slider.min),Number(slider.value)-1);draw()};

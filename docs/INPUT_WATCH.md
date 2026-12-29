@@ -2,7 +2,7 @@
 
 [ArrayScope](../README.md) · [Open the comparison offline](../input-watch.html) · [Port arbitration](LINK_WATCH.md)
 
-This page describes mode 1. [Mode 2](LANE_WATCH.md) also checks per-lane issue clocks online.
+This page describes mode 1. [Modes 2 and 3](LANE_WATCH.md) check per-lane issue clocks and optionally track source lanes across a selector.
 
 The return port can select the right packet and the multiplier can still receive an old value. This experiment changes the data path **after** response acceptance. It tests a synthetic failure in a temporary controller build. The production model has no fault switch.
 

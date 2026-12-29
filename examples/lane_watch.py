@@ -1,4 +1,4 @@
-"""Swap equal operands after bank arbitration, keeping their issue labels attached."""
+"""Compare swaps of whole operands and swaps of data bytes alone."""
 from collections import Counter
 from contextlib import contextmanager
 from itertools import product
@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from examples.input_watch import EXE, audit, execute, matmul, replace_once, require
+from examples.input_watch import audit, execute, matmul, replace_once, require
 
 
 @contextmanager
@@ -22,9 +22,13 @@ def swapped():
     target = '            if (advance) mesh.tick_pins(t,step,lanes);\n            // Elastic refill'
     body = replace_once((src/'stream.hpp').read_text(),target,'''            if (advance && step==1) {
                 const char* side=std::getenv("INPUT_FAULT");
-                const int i=side && side[0]=='B' ? cfg.size : 0;
-                if (lanes[i].q>=0 && lanes[i+1].q>=0) {
-                    std::swap(lanes[i].issued,lanes[i+1].issued);
+                const std::string fault=side ? side : "";
+                const int i=fault[0]=='B' ? cfg.size : 0;
+                if (cfg.size>=2 && lanes[i].q>=0 && lanes[i+1].q>=0) {
+                    if (fault.size()==2 && fault[1]=='L')
+                        std::swap(lanes[i].original_lane,lanes[i+1].original_lane);
+                    if (fault.size()!=2 || fault[1]!='V')
+                        std::swap(lanes[i].issued,lanes[i+1].issued);
                     std::swap(lanes[i].value,lanes[i+1].value);
                 }
             }
@@ -63,7 +67,46 @@ def compare(exe, job, d, side, skew, mode, mask, latency):
     require((x<y)==split and x<=y<clock,'wrong conflict prediction')
     require(b==([(clock,lane,x,y),(clock,lane+1,y,x)] if split else []),
             'swap not localized')
-    return clean,interval,exact,clock,issues
+    baseline = execute(**opts,watch=3)
+    routed,fixed = [execute(**opts,exe=exe,watch=3,fault=side+kind) for kind in 'LV']
+    require(not audit(baseline,job,job,0,labels=True) and
+            not baseline['input_watch']['bad_lanes'],'false lane alarm')
+    require(audit(routed,job,job,0,labels=True)==b and not audit(fixed,job,job,0,labels=True),
+            'unexpected issue mismatch')
+    for ref,test in ((clean,baseline),(exact,routed),(exact,fixed)):
+        require(all(ref[k]==test[k] for k in ref if k not in ('input_watch','boundary')),
+                'labels affected execution')
+    report = routed['input_watch']
+    first = report['first']
+    require(report['bad_lanes']==report['lane_errors']==2 and
+            report['source_errors']==2*split and first['cycle']==clock and
+            first['lane']==lane and first['source_lane']==lane+1,'wrong route witness')
+    require(fixed['input_watch']['lane_errors']==fixed['input_watch']['source_errors']==0,
+            'labels moved during byte swap')
+    return clean,interval,exact,clock,issues,baseline,routed,fixed
+
+
+def probe_swap(exe, d, side, skew, mode, mask, latency, t):
+    # Distinguish A rows and B columns without changing any bank addresses.
+    probe = ([[i+1]*d for i in range(d)],[list(range(1,d+1)) for _ in range(d)])
+    opts = dict(old=probe,new=probe,size=d,reset=0,policy='tagged',pattern=latency,
+                mode=mode,mask=mask,extra=('--skew-'+side.lower(),str(skew)),watch=3)
+    normal = execute(**opts)
+    fault = execute(**opts,exe=exe,fault=side+'V')
+    require(not audit(normal,probe,probe,0,labels=True) and
+            not normal['input_watch']['bad_lanes'] and normal['c']==matmul(*probe),
+            'probe failed without injection')
+    require(not audit(fault,probe,probe,0,labels=True) and fault['c']!=normal['c'] and
+            fault['input_watch']['bad_lanes']==fault['input_watch']['data_errors']==2 and
+            fault['input_watch']['first']['cycle']==t and
+            fault['input_watch']['source_errors']==fault['input_watch']['lane_errors']==0,
+            'distinct probe failed')
+    # The first row (or column) gains one term, the second loses one.
+    sums = [d*(i+1)+(1 if i==0 else -1 if i==1 else 0) for i in range(d)]
+    expected = [[sums[i]*(j+1) if side=='A' else sums[j]*(i+1)
+                 for j in range(d)] for i in range(d)]
+    require(fault['c']==expected,'incorrect faulty matrix')
+    return normal,fault
 
 
 def sweep(exe):
@@ -72,10 +115,20 @@ def sweep(exe):
     for d,side,skew,mode,mask,latency in product(range(2,6),'AB',(0,1),('serial','elastic'),
                                                 ('1','101','0001'),('1','3,1,6')):
         job = ([[1]*d for _ in range(d)],[[1]*d for _ in range(d)])
-        base,old,new,t,(x,y) = compare(exe,job,d,side,skew,mode,mask,latency)
+        base,old,new,t,(x,y),baseline,routed,fixed = compare(exe,job,d,side,skew,mode,mask,latency)
         require(old['input_watch']['first'] is None,'interval check changed')
         require(all(base[k]==new[k] for k in base if k not in ('boundary','input_watch')),
                 'equal operands changed arithmetic or bus')
+        require(fixed==baseline and routed['input_watch']['data_errors']==0,
+                'identical byte swap became visible')
+        totals['routed'] += 1
+        normal,fault = probe_swap(exe,d,side,skew,mode,mask,latency,t)
+        for check in (normal,fault):
+            require(len(check['trace'])==len(base['trace']) and
+                    [(e['cycle'],e['issued']) for e in check['boundary']]==
+                    [(e['cycle'],e['issued']) for e in base['boundary']],
+                    'probe changed issue or advance timing')
+        totals['probe'] += 1
         if x==y:
             require(new==base,'identical input swap should be unobservable')
             totals['identical'] += 1
@@ -96,7 +149,25 @@ def sweep(exe):
                 if x<=now<=t:
                     events.append([now,grants,bus,bool(bus is not None and reply['ready'])])
             key = '/'.join((mode,mask,str(skew)))
-            cases[key] = dict(events=events,clock=t,issues=[x,y],cycles=len(base['trace']),
+            def pins(run):
+                return next(e for e in run['boundary'] if e['cycle']==t)
+
+            def origins(run):
+                return pins(run)['source_lanes'][:2]
+
+            def values(run):
+                return [value for _,value in pins(run)['lanes'][:2]]
+
+            require(origins(fault)==origins(fixed) and values(fixed)==values(routed),
+                    'inconsistent replay')
+
+            cases[key] = dict(sources=origins(routed),fixed=origins(fixed),
+                              ones=values(fixed),before=values(normal),after=values(fault),
+                              lane_errors=routed['input_watch']['lane_errors'],
+                              byte_errors=fixed['input_watch']['bad_lanes'],
+                              probe_errors=fault['input_watch']['data_errors'],
+                              probe=[normal['c'][0][0],fault['c'][0][0]],
+                              events=events,clock=t,issues=[x,y],cycles=len(base['trace']),
                               errors=new['input_watch']['source_errors'])
     return totals,cases
 
@@ -106,10 +177,12 @@ if __name__=='__main__':
         totals,cases = sweep(exe)
         job = ([[1,-2,3],[4,5,6],[7,8,9]],[[2,3,4],[-5,6,7],[8,9,10]])
         for side,skew in product('AB',(0,1)):
-            base,old,new,t,_ = compare(exe,job,3,side,skew,'elastic','101','1')
+            base,old,new,t,_,_,routed,fixed = compare(exe,job,3,side,skew,'elastic','101','1')
             require(new['c']!=base['c'] and old['input_watch']['data_errors']==2 and
-                    new['input_watch']['first']['cycle']==t,'distinct operand control failed')
-    require(totals==dict(identical=96,detected=96) and len(cases)==12,'unexpected count')
+                    new['input_watch']['first']['cycle']==t and
+                    routed['input_watch']['data_errors']==fixed['input_watch']['bad_lanes']==2,
+                    'distinct operand control failed')
+    require(totals==dict(identical=96,detected=96,routed=192,probe=192) and len(cases)==12,'unexpected count')
     data = json.dumps(cases,separators=(',',':'),sort_keys=True)
     page = ROOT/'lane-watch.html'
     before,after = page.read_text().split('const cases=')

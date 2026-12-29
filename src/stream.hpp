@@ -1033,7 +1033,8 @@ class Stream {
             packet.data.push_back({lane,{q,value}});
 #ifdef ARRAYSCOPE_FLIGHT
             if (cfg.check_inputs) packet.data.back().second.issued=s.cycles;
-            if (cfg.check_inputs==2) input_watch.grant(s.cycles,lane);
+            if (cfg.check_inputs==3) packet.data.back().second.original_lane=lane;
+            if (cfg.check_inputs>=2) input_watch.grant(s.cycles,lane);
 #endif
             ++bank_reads;
             if (cfg.trace) grants.push_back({s.cycles,lane,bank,off,value});
@@ -1062,7 +1063,7 @@ class Stream {
                 if (registered && cfg.trace) returns.push_back({s.cycles,ready,pending});
                 if (ready) {
 #ifdef ARRAYSCOPE_FLIGHT
-                    if (cfg.check_inputs==2)
+                    if (cfg.check_inputs>=2)
                         for (const auto& item : pending.data)
                             input_watch.accept(s.cycles,pending.issued,item.first);
 #endif
@@ -1208,6 +1209,14 @@ class Stream {
                         o << x.issued;
                     }
                     o << ']';
+                    if (cfg.check_inputs==3) {
+                        o << R"(,"source_lanes":[)";
+                        for (const auto& x : f.inputs) {
+                            if (&x!=&f.inputs.front()) o << ',';
+                            o << x.original_lane;
+                        }
+                        o << ']';
+                    }
                 }
 #endif
                 o << '}';
@@ -1363,7 +1372,7 @@ class Stream {
         // Reset wins over a returning packet, a split write and a prefix move.
         // The stack unwind also drops partial lanes, the mesh and resident slots.
 #ifdef ARRAYSCOPE_FLIGHT
-        if (cfg.check_inputs==2) input_watch.cancel();
+        if (cfg.check_inputs>=2) input_watch.cancel();
 #endif
         cancelled_issue = pending.issued;
         if (cfg.credits==2) cancel_pair();

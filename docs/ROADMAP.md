@@ -836,7 +836,11 @@ The [advance monitor](CADENCE.md) checks observed enables against accepted trans
 
 [Mode 2](LANE_WATCH.md) matches accepted operands with grants before the next elastic refill. Run `make lane-watch-check` to preserve all 192 comparisons and the [clock 15 swap](../lane-watch.html).
 
-Next, distinguish operands granted in the same clock. Carry the original physical lane through a temporary selector, including a control that routes only values and leaves labels in place. Compare the extra bits and the coverage limits before extending the checker to staging.
+## Verified milestone — operand origin within a single grant
+
+[Mode 3](LANE_WATCH.md) tracks each operand from grant to consumption. The [selector replay](../lane-watch.html) compares routing faults with byte-only swaps and a row and column test pattern. Keep the identical-byte negative control when extending the monitor.
+
+Next, check whether a test pattern that separates adjacent lanes also distinguishes lanes across the A and B ports. Enumerate active pairs on clipped tiles and compare detection at the boundary with changes to the final matrix. Keep staging outside this monitor until the grant and consumption times can be matched across tile boundaries.
 
 ## Next experiment — hardware comparison and capture quality
 

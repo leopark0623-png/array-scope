@@ -6,9 +6,11 @@
 
 ## Which read reached each lane?
 
-[Replay a bank conflict](lane-watch.html) · [Reproduce the swap and compare storage](docs/LANE_WATCH.md)
+[Replay a same-clock swap](lane-watch.html) · [Reproduce the experiment and compare storage](docs/LANE_WATCH.md)
 
-A faulty selector exchanges two identical operands from the same job. Tracking the grant clock per lane catches all 96 swaps between different requests in the sweep. Another 96 swaps share both the value and the issue clock and remain invisible. Run `make lane-watch-check`.
+After extracting the ZIP, open `lane-watch.html` and select **Separate banks**. Both reads issue at clock 12. Their values and timestamps match, but the original lane numbers reveal the swap at clock 15.
+
+In 192 synthetic swaps of equal values with their labels attached, tracking the issue clock caught 96. Adding a lane ID caught all 192. Choose **Bytes only** to leave both labels behind. The swap becomes invisible until a different test pattern distinguishes the bytes. Run `make lane-watch-check` to rebuild and verify the comparison.
 
 ## Can the right sum hide a cancelled read?
 

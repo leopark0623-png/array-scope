@@ -12,7 +12,8 @@ class InputWatch {
     // One entry per physical input. -1 means empty, -(t+2) is a grant
     // awaiting acceptance, and nonnegative t is ready for consumption.
     std::vector<std::int32_t> origins;
-    int expected_issue=-1;
+    int expected_issue=-1, wrong_lanes=0;
+    bool labels=false;
     struct Witness {
         int clock=-1, epoch=0, tile=0, step=0, lane=0, q=0, value=0;
         Token seen;
@@ -22,7 +23,8 @@ public:
     void begin(const Config& c, const Problem& job, const Problem* replacement) {
         d=c.size;
         reset=c.reset_at;
-        if (c.check_inputs==2) origins.assign(2*d,-1);
+        labels=c.check_inputs==3;
+        if (c.check_inputs>=2) origins.assign(2*d,-1);
         first=job;
         next=replacement ? *replacement : job;
     }
@@ -77,7 +79,9 @@ public:
             }
             wrong_values+=data;
             wrong_sources+=source;
-            if (data || source) {
+            bool routed=labels && x.original_lane!=(valid?lane:-1);
+            wrong_lanes+=routed;
+            if (data || source || routed) {
                 if (++bad==1) {
                     expected_issue=origin;
                     witness={clock,epoch,tile,diagonal,lane,valid?q:-1,value,x};
@@ -108,9 +112,11 @@ public:
                << R"(],"observed":[)" << f.seen.q << ',' << f.seen.value
                << R"(],"issued":)" << f.seen.issued;
             if (!origins.empty()) o << R"(,"expected_issue":)" << expected_issue;
+            if (labels) o << R"(,"source_lane":)" << f.seen.original_lane;
             o << '}';
         }
         if (!origins.empty()) o << R"(,"issue_slots":)" << origins.size();
+        if (labels) o << R"(,"lane_errors":)" << wrong_lanes;
         o << '}';
     }
 };
