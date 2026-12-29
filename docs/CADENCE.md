@@ -52,4 +52,4 @@ Each row spans four (M, K, N) tuples (1,3,1), (1,4,1), (3,5,2), (4,8,4), three b
 
 ## Boundaries
 
-Use one cold tile, one shared bus, ordinary ready masks and at most one absolute reset. Overlap, banking, scripted service, replacement and multi-tile reuse are outside this monitor. The C++ check trusts the supplied configuration and the observation point. It checks transfer metadata and timing, leaving payload contents to separate checks. A fault downstream of the tap can escape. The experiment uses a software model and does not establish RTL equivalence or measured hardware performance.
+For mode 1 use one cold tile, one shared bus, ordinary ready masks and at most one absolute reset. Overlap, banking, scripted service, replacement and multi-tile reuse are outside mode 1. [Mode 2](CACHE_BOUNDARY.md) adds multi-tile reuse on the same simple bus. The C++ check trusts the supplied configuration and the observation point. It checks transfer metadata and timing, leaving payload contents to separate checks. A fault downstream of the tap can escape. The experiment uses a software model and does not establish RTL equivalence or measured hardware performance.

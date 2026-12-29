@@ -1160,7 +1160,7 @@ class Stream {
 
     void observe(const Mesh& mesh, const Tile& t, int id, int resident, bool advance) {
 #ifdef ARRAYSCOPE_FLIGHT
-        if (cfg.check_advance) advance_watch.observe(advance);
+        if (cfg.check_advance) advance_watch.observe(advance,id);
         flight.sample(mesh,p,t,cfg.size,s.cycles,generation,id,advance);
 #endif
         if (!cfg.inspect) return;
@@ -1240,7 +1240,8 @@ class Stream {
                 const Beat* concurrent = nullptr, bool read_ready = false) {
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.check_advance)
-            advance_watch.tick(s.cycles,port.panel,port.offset,int(port.bytes.size()),accepted);
+            advance_watch.tick(s.cycles,port.panel,port.offset,int(port.bytes.size()),
+                               accepted,port.tile,port.early);
 #endif
         if (cfg.watch_store) store_watch.sample(s.cycles, s.cycles==reset_clock, port, accepted);
         if (cfg.trace) {

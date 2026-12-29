@@ -812,7 +812,11 @@ The [packed guard](SUM_GUARD.md) catches +257 within 36 bits. Keep the [coverage
 
 The [advance monitor](CADENCE.md) checks observed enables against accepted transfers, configured stalls and an absolute reset. Keep the [shifted hold](../cadence.html), 288 timing mutations, 96 controls and 540 reset trials in `make cadence-check`.
 
-Next, handle multiple tiles without lookahead. Predict omitted reads on cache hits, including a tile with both operands resident, and check the first clock after the last C handshake. Exercise clipped tiles and resets across that boundary before adding staged or banked returns.
+## Verified milestone — timing across cached tiles
+
+[Mode 2](CACHE_BOUNDARY.md) checks serial visits with independent cache stamps. Preserve the [202-clock counterexample](../cache-boundary.html), 210 redundant reads and 792 boundary resets in `make cache-boundary-check`.
+
+Next, allow bounded staging. Track the owner and accepted prefix of an early read, including an offer held across the last mesh advance. Check resumption after C writes and reset before promotion. Keep banked returns separate until shared-port arbitration agrees at every edge.
 
 ## Next experiment — hardware comparison and capture quality
 

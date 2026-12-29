@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Cache boundaries</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:940px;padding:4vw;color:#173045;background:#f4f6f4;font:16px/1.55 system-ui}
+header{font:700 13px monospace;letter-spacing:.08em;border-bottom:1px solid #abbabd;padding:16px 0}
+h1{font-size:clamp(2em,5vw,3.1em);line-height:1.08;letter-spacing:-.04em;margin-bottom:12px}
+p{max-width:75ch}section{padding:clamp(12px,3vw,26px);margin:24px 0;background:white;border:1px solid #cbd6d9;border-radius:16px}
+label{font-weight:700}select,button{font:inherit;color:inherit;background:white;border:1px solid #6b838d;border-radius:6px;padding:8px;max-width:100%;cursor:pointer}
+select{display:block;margin-top:4px}small{display:block;color:#405868;margin:14px 0}
+#metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+article{background:#e3f1ed;padding:14px;border-radius:10px;font-variant-numeric:tabular-nums}
+article+article{background:#fff0dd}strong{display:block;font-size:clamp(1.2em,3vw,1.65em)}
+#rows{display:grid;grid-template-columns:4.3em repeat(11,minmax(0,1fr));gap:3px;align-items:center;font:600 clamp(10px,2.2vw,16px) monospace;margin:20px 0}
+span{text-align:center;padding:9px 0;border-radius:3px}
+span.read{background:#e2ebf5}span.mac{background:#0e6760;color:white}span.write{background:#ded8ed}
+span.wait{background:#ffdf9a}span.first{box-shadow:inset 0 -4px #c64124}
+span.active{outline:2px solid #1a2933}
+nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}input{flex:1;min-width:100px;accent-color:#116860}
+output{display:block;margin-top:12px;font-weight:600}#why{border-left:4px solid #c64124;padding-left:14px}
+@media(max-width:520px){#rows{grid-template-columns:4em repeat(11,minmax(0,1fr));gap:1px}span.active{outline-width:1px}article{padding:8px}}
+</style>
+<header>ARRAYSCOPE / CACHE REPLAY</header>
+<h1>Can a redundant read cost zero clocks?</h1>
+<p>Drop a resident input and the array fetches it again. The output stays correct. Sometimes a shorter wait later in the run also hides the extra transfer from the total clock count.</p>
+<section>
+<label>Replay a C++ experiment<select id="pick">
+<option value="hidden">Same runtime, extra traffic</option>
+<option value="both">Both inputs resident, read blocked</option>
+<option value="single">One input resident, wrong panel</option>
+</select></label>
+<small id="config"></small>
+<div id="metrics">
+<article>Clean run<strong id="normal"></strong><div id="bytes"></div></article>
+<article>Dropped hit<strong id="modified"></strong><div id="cost"></div></article>
+</div>
+<div id="rows" role="group" aria-label="Clock, clean run and changed run"></div>
+<small>A / B input · C output · lowercase blocked · + advance · H hold<br>Red marks the first difference. Move the slider to inspect another clock.</small>
+<nav><input id="cursor" type="range" min="0" max="10" value="3" aria-label="Clock within replay"><button id="jump">First difference</button></nav>
+<output id="detail" aria-live="polite"></output>
+<p id="why"></p>
+</section>
+<p>All three jobs run in row order with an 8-byte bus. Read slots repeat 001 and write slots repeat 01. Only the final clock of each pattern accepts a transfer. The two masks run continuously, even while the mesh computes.</p>
+<small>Synthetic software traces · zero-based clocks and visits · no prefetch · matching output matrices and no arithmetic alarms in all three pairs</small>
+<script>
+const cases={"single":{"shape":[5,3,7],"layout":[4,3,"row"],"width":8,"visit":1,"panel":"A","clock":38,"base":[86,36,"CcCBbbB++H+"],"changed":[92,48,"CcCAaaAbbBb"]},"both":{"shape":[5,3,7],"layout":[4,3,"row"],"width":8,"visit":3,"panel":"A","clock":76,"base":[86,36,"CcC++H+++cC"],"changed":[88,39,"CcCaA++H+++"]},"hidden":{"shape":[9,4,10],"layout":[4,6,"row"],"width":8,"visit":5,"panel":"B","clock":152,"base":[202,76,"CcC++H+++++"],"changed":[202,84,"CcCB++H++++"]}};
+const el=id=>document.getElementById(id);
+const desc={A:'read A',B:'read B',C:'write C',a:'A blocked',b:'B blocked',c:'C blocked','+':'advance',H:'hold'};
+const why={
+  hidden:'Both inputs were resident. The extra B transfer uses one beat. One fewer blocked clock elsewhere cancels the delay, while the traffic counter still rises.',
+  both:'Both inputs were resident. Instead of advancing, the changed run offers A on a blocked clock. The checker catches the offer before it is accepted.',
+  single:'Only A was resident. The next read should fetch B. Watching the mesh enable alone would miss the wrong panel on this clock.'
+};
+function draw(){
+  const key=el('pick').value,x=cases[key],i=Number(el('cursor').value);
+  el('config').textContent='M × K × N = '+x.shape.join(' × ')+' · '+x.layout[1]+' cache slots · visit '+x.visit+' · dropped '+x.panel;
+  el('normal').textContent=x.base[0]+' clocks';
+  el('modified').textContent=x.changed[0]+' clocks';
+  el('bytes').textContent=x.base[1]+' bytes read';
+  el('cost').textContent=x.changed[1]+' bytes read';
+  const rows=el('rows');
+  rows.replaceChildren();
+  for(const [label,data] of [['Clock',null],['Clean',x.base[2]],['Drop',x.changed[2]]]){
+    const title=document.createElement('b');
+    title.textContent=label;
+    rows.appendChild(title);
+    for(let j=0;j<11;j++){
+      const v=data?data[j]:String(x.clock-3+j);
+      const s=document.createElement('span');
+      s.textContent=v;
+      const color=!data?'time':v==='+'?'mac':v==='C'?'write':'AB'.includes(v)?'read':'wait';
+      s.className=color+(j===3?' first':'')+(j===i?' active':'');
+      rows.appendChild(s);
+    }
+  }
+  el('detail').textContent='Clock '+(x.clock-3+i)+' · clean '+desc[x.base[2][i]]+' · changed '+desc[x.changed[2][i]];
+  el('why').textContent=why[key];
+}
+el('jump').onclick=el('pick').onchange=()=>{el('cursor').value=3;draw()};
+el('cursor').oninput=draw;
+draw();
+</script>
+</html>

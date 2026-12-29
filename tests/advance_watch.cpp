@@ -58,4 +58,39 @@ int main() {
     start.report(out);
     if (out.str()!=R"(,"advance_watch":{"matched":7,"first":null})")
         throw std::runtime_error(out.str());
+
+    // A 1x2 result. Visit one reuses A immediately after C fires.
+    Config multi;
+    multi.check_advance = 2;
+    multi.size = 1;
+    Problem job{1,1,2,{{1}},{{3,4}}};
+    AdvanceWatch boundary(job,multi);
+    boundary.tick(0,'A',0,1,true,0);
+    boundary.tick(1,'B',0,1,true,0);
+    boundary.observe(true,0);
+    boundary.tick(2,'-',0,0,false);
+    boundary.tick(3,'C',0,4,true,0);
+    auto missing = boundary;
+    missing.observe(true,1);
+    missing.tick(4,'-',0,0,false);
+    fault(missing,4,"action",0,2);
+    auto stale = boundary;
+    stale.tick(4,'B',0,1,true,0);
+    fault(stale,4,"target",1,0);
+    auto moved = boundary;
+    moved.tick(4,'B',1,1,true,1);
+    fault(moved,4,"offset",0,1);
+    auto prefetch = boundary;
+    prefetch.tick(4,'B',0,1,true,1,true);
+    fault(prefetch,4,"early",0,1);
+    boundary.tick(4,'B',0,1,true,1);
+    auto bad_id = boundary;
+    bad_id.observe(true,0);
+    bad_id.tick(5,'-',0,0,false);
+    fault(bad_id,5,"tile",1,0);
+    boundary.observe(true,1);
+    boundary.tick(5,'-',0,0,false);
+    boundary.tick(6,'C',0,4,true,1);
+    boundary.tick(7,'-',0,0,false);
+    fault(boundary,7,"extra_clock",0,1);
 }

@@ -164,7 +164,7 @@ Config options(int argc, char** argv) {
         else if (key == "--stage") c.stage = number(s,0,4096,key);
         else if (key == "--audit-output") c.audit_output = number(s,0,1,key);
 #ifdef ARRAYSCOPE_FLIGHT
-        else if (key == "--check-advance") c.check_advance = number(s,0,1,key);
+        else if (key == "--check-advance") c.check_advance = number(s,0,2,key);
         else if (key == "--sum-guard") {
             if (s!="13" && s!="263")
                 throw std::invalid_argument("--sum-guard requires 13 or 263");
