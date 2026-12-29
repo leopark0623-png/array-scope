@@ -878,7 +878,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Hidden latency phase](LANE_WATCH.md#hidden-latency-phase) compares reuse, one shared program and phase-specific programs at equal graph caps. Keep the [652 to 628 example](../selector-phase.html), the 404 versus 396 information gap and the fixed-job packet checks in `make selector-phase-check`.
 
-Next, let the latency pattern change phase once during a run. Pin down which grants see the new phase and ensure previously issued packets keep their original due clock. Replay a counterexample to a fixed-rotation bound and compare the first divergent acceptance against an independent packet schedule. Keep staging separate until grant and consumption times can be matched across tiles.
+## Verified milestone — one latency change at a grant boundary
+
+[One latency step](LANE_WATCH.md#one-latency-step) checks a change on the same edge as an elastic refill. Keep the [59 versus 60 replay](../latency-step.html), per-clock port audit, reset cases and matching 658-clock bounds in `make latency-step-check`.
+
+Next, quantify the cost of uncertainty when the phase may change twice. Compare a packet-level worst-case search with a small exhaustive clock-pair grid before scaling to larger jobs. Check that two shifts compose at the grant, including a second change during a held reply. Keep staging separate.
 
 ## Next experiment — hardware comparison and capture quality
 

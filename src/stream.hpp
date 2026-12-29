@@ -353,7 +353,13 @@ class Stream {
     int slow_read = -1, read_delay = 1, next_read = 0;
     int source_due(const Packet& p) const {
         if (p.fixed_delay) return p.issued + p.fixed_delay;
-        return p.issued + (cfg.latency.empty() ? 1 : cfg.latency[p.issued%cfg.latency.size()]);
+        if (cfg.latency.empty()) return p.issued + 1;
+        // A step affects grants on its edge, never a packet already in flight.
+        auto slot = std::size_t(p.issued);
+#ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.latency_cut>=0 && p.issued>=cfg.latency_cut) slot += cfg.latency_shift;
+#endif
+        return p.issued + cfg.latency[slot%cfg.latency.size()];
     }
     int cancelled_issue = -1, cancelled_suffix = 0, cancelled_prefix = 0;
     struct Return { int clock; bool ready; Packet packet; bool obsolete = false; };
@@ -1991,6 +1997,11 @@ public:
         o << std::boolalpha
           << R"({"policy":"resume","stage":)" << cfg.stage
           << R"(,"bandwidth":)" << cfg.bandwidth;
+#ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.latency_cut>=0)
+            o << R"(,"latency_step":{"clock":)" << cfg.latency_cut
+              << R"(,"shift":)" << cfg.latency_shift << '}';
+#endif
         if (!cfg.return_path.empty()) {
             o << R"(,"return_path":{"policy":")" << cfg.return_path << R"(","latency":[)";
             for (std::size_t j=0; j<cfg.latency.size(); ++j) {

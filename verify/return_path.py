@@ -6,6 +6,12 @@ def audit(run, channel):
     link = run.get('return_path')
     if not isinstance(link,dict) or 'credits' not in link:
         require(all('collect' not in e for e in run['trace']), 'unexpected collection')
+    if 'latency_step' in run:
+        step = run['latency_step']
+        require(isinstance(link,dict) and 'credits' not in link and
+                type(step) is dict and set(step)=={'clock','shift'} and
+                type(step['clock']) is int and 0<=step['clock']<=10**9 and
+                type(step['shift']) is int, 'invalid latency step')
     if link is None:
         require(all('stale' not in e for e in run['trace']), 'stale reply on local link')
         return
@@ -14,13 +20,17 @@ def audit(run, channel):
     latency = link.get('latency')
     require(type(latency) is list and 1 <= len(latency) <= 64 and
             all(type(v) is int and 1 <= v <= 64 for v in latency),'invalid latency')
+    step = run.get('latency_step',dict(clock=0,shift=0))
+    offset = step['shift']
+    require(0<=offset<len(latency),'invalid latency rotation')
+    rotated = latency[offset:]+latency[:offset]
     mask = channel['mask']
     if 'credits' in link:
         from .dual import audit as dual_audit
         require(link['credits']==2 and channel['mode']=='elastic', 'invalid credit count')
         return dual_audit(run,link,mask)
     slots = 1 if link['policy']=='drain' else 2
-    outstanding = {}
+    outstanding, arrivals = {}, {}
     peak = epoch = 0
     drop = -1
     for t, row in enumerate(run['trace']):
@@ -31,14 +41,14 @@ def audit(run, channel):
                     'wrong cancellation')
             epoch += 1
         elif outstanding:
-            due, issued = min((x+latency[x%len(latency)],x) for x in outstanding)
+            due, issued = min((arrivals[x],x) for x in outstanding)
             if due<=t:
                 owner, values = outstanding[issued]
                 ready = mask[t%len(mask)]=='1'
                 key = 'response' if owner==epoch else 'stale'
                 expected[key] = dict(ready=ready,issued=issued,lanes=values)
                 if ready:
-                    del outstanding[issued]
+                    del outstanding[issued], arrivals[issued]
                     if owner!=epoch:
                         drop = t
         require({k:row[k] for k in ('response','stale') if k in row}==expected,
@@ -46,6 +56,9 @@ def audit(run, channel):
         if row.get('grants'):
             require(len(outstanding)<slots and all(job!=epoch for job,_ in outstanding.values()),
                     'occupied response slot')
+            # Latch the due clock at the grant, including a same-edge refill.
+            pattern = rotated if t>=step['clock'] else latency
+            arrivals[t] = t + pattern[t%len(pattern)]
             outstanding[t] = epoch, [[g[0],g[3]] for g in row['grants']]
             peak = max(peak,len(outstanding))
     require(all(job!=epoch for job,_ in outstanding.values()),'active packet at completion')

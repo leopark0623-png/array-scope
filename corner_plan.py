@@ -59,7 +59,8 @@ def occupancy(step, lanes, k, stride):
     return (active+1)//2 if stride%2 else active
 
 
-def estimate(d, k, extension, p=Profile(), *, events=None, samples=0, decision_delay=0):
+def estimate(d, k, extension, p=Profile(), *, events=None, samples=0, decision_delay=0,
+             latency_step=None):
     """Predict one replacement job. Optionally log packet and advance clocks."""
     if type(d) is not int or not 2<=d<=16 or type(k) is not int or not 1<=k<=64:
         raise ValueError('expected side 2..16 and reduction length 1..64')
@@ -70,6 +71,16 @@ def estimate(d, k, extension, p=Profile(), *, events=None, samples=0, decision_d
         raise ValueError('expected 0..64 post-reset samples')
     if type(decision_delay) is not int or not 0<=decision_delay<=64:
         raise ValueError('expected a decision delay in 0..64')
+    start = p.latency
+    cut,after = 0,start
+    if latency_step is not None:
+        if not isinstance(latency_step,tuple) or len(latency_step)!=2:
+            raise ValueError('expected (clock,shift)')
+        cut,shift = latency_step
+        if (type(cut) is not int or not 0<=cut<=10**9 or
+                type(shift) is not int or not 0<=shift<len(start)):
+            raise ValueError('invalid latency step')
+        after = start[shift:]+start[:shift]
     t = 1 + samples + decision_delay  # The selector cannot observe new bits.
     packets = 0
     ends = []
@@ -92,7 +103,8 @@ def estimate(d, k, extension, p=Profile(), *, events=None, samples=0, decision_d
                 refill = False
             for _ in range(count):
                 issue = t-int(refill)
-                due = issue+p.latency[issue%len(p.latency)]
+                pattern = start if issue<cut else after
+                due = issue+pattern[issue%len(pattern)]
                 t = reply.finish(due,1)
                 if events is not None:
                     events.append(('packet',issue,t-1))

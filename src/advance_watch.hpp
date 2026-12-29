@@ -149,7 +149,14 @@ private:
     int old = -1;
     unsigned old_lanes = 0;
     int arrival(int issue) const {
-        return issue + (cfg.latency.empty() ? 1 : cfg.latency[issue%cfg.latency.size()]);
+        if (cfg.latency.empty()) return issue+1;
+        int period = int(cfg.latency.size());
+        int phase = issue%period;
+        if (cfg.latency_cut>=0 && cfg.latency_cut<=issue) {
+            phase += cfg.latency_shift;
+            if (phase>=period) phase -= period;
+        }
+        return issue + cfg.latency[phase];
     }
 
     void arbitrate(Pins& want, bool reset) {

@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## One clock later, 60 clocks sooner
+
+[Move the latency step](latency-step.html) · [Reproduce the counterexample and bound](docs/LANE_WATCH.md#one-latency-step)
+
+When a memory delay pattern changes on clock 59, a new request uses it immediately. Change the pattern on clock 60 instead and that request keeps its old due time. The same 4 × 4 simulation with K = 5 finishes in 658 and 598 clocks respectively. The matrix matches in both runs.
+
+Run `make latency-step-check`. The sweep checks 35,928 step times and alignments against C++ replays. A set of 24 directed cases shows why no rule in this three-read launch model can guarantee fewer than 658 clocks with one possible phase change. These are synthetic cycle counts.
+
 ## What if the packet latency pattern starts at an unknown point?
 
 [Explore the four rotations](selector-phase.html) · [Replay the first packet](docs/LANE_WATCH.md#hidden-latency-phase)

@@ -511,3 +511,46 @@ The informed and shared bounds coincide here. For the serial 0110 example at K =
 The [sweep](../examples/selector_phase.py) covers a 4 × 4 array, K from 1 to 6 and four [profiles](../examples/plan_check.py). Its 5,856 fixed C++ controls cover both jobs and eight idle durations. An [independent heap enumeration](../examples/dag_check.py) keeps every rotation as a separate row. It scores 192,564 candidates and checks 6,270 optima across 114 searches and 55 graph caps. The budget chart displays these optima. At the 56-bit cap 4,392 C++ graph replays check the selected jobs, matrix outputs, sampled bits, all grant and response times, tile boundaries and completion against matched controls. The Python timing model also checks the advance stream.
 
 The shared rule improves on reuse in 16 of 24 groups. Knowing the phase helps in 15 groups. Eight groups benefit from more than two shared graph bits. For example, K = 1 and READY 10001 take 316, 314 and 310 worst-case clocks at 2, 4 and 12 bits. Graph payload omits decision logic and counters. These simulated bounds assume periodic latency with one origin per run. They do not cover a mid-run change, physical clock rate or synthesized area.
+
+## One latency step
+
+[Move the step by one clock](../latency-step.html) in the extracted project. The synthetic test uses a 4 × 4 mesh, K = 5, a reset at clock zero and the two-bit program `01`. It picks the extra-column job with no READY reads and one decision clock. The result is a 5 × 6 matrix. The original [hidden phase](#hidden-latency-phase) experiment keeps a constant rotation. Here it may change once.
+
+### Replay the boundary
+
+```sh
+make build/flight
+python3 examples/latency_step.py --replay 3 0 2 59
+python3 examples/latency_step.py --replay 3 0 2 60
+make latency-step-check
+```
+
+Arguments are the initial left rotation of (7, 1, 2, 9), the left rotation of READY 10001, the additional shift and the clock when it takes effect. The driver returns total simulated clocks and all 58 grant and acceptance pairs.
+
+The flight option `--latency-step T,S` needs a single-credit registered link and a latency table. T is an absolute clock from 0 to 1,000,000,000. S ranges from zero through the table length minus one. For a grant at g, take the table entry at g modulo its length before T, and at (g + S) modulo its length from T onward. Add the entry to g to get the due clock. The table index continues from absolute time. A step does not restart the table or change READY. The trace includes `latency_step` with fields `clock` and `shift` when specified.
+
+| Additional shift of two | Packet 2 grant → acceptance | Packet 3 grant → due → acceptance | Completion |
+| --- | --- | --- | ---: |
+| None | 49 → 59 | 59 → 61 → 64 | 628 |
+| At 59 | 49 → 59 | 59 → 66 → 69 | 658 |
+| At 60 | 49 → 59 | 59 → 61 → 64 | 598 |
+
+At 59 the held response for packet 2 retires and the elastic link issues packet 3 on the same edge. Only the new grant sees the new phase. Moving the step to 60 preserves packet 3's original due time. Later grants still see the shift. The first acceptance difference is five clocks, but subsequent requests encounter different latency and READY slots. The final difference between these two replays is 60 clocks.
+
+### Why checking grant boundaries suffices
+
+Until the first grant at or after T, the original and changed executions have identical state apart from the phase setting. An outstanding packet keeps its original due time, even across a reset. Between two successive original grants, all step clocks strictly after the earlier grant and up to and including the later grant affect the same packets. Future grants may move. All of them use the new table. Steps after the last original grant have no effect.
+
+The [sweep](../examples/latency_step.py) runs 20 original C++ cases and 3,540 changed cases covering four initial latency rotations, five READY rotations, three nonzero shifts and 59 intervals per combination. An independent Python schedule evaluates every integer step clock from zero through the original completion count inclusive. Each comparison checks completion, tile boundaries and the entire packet sequence. Of 35,928 points, 3,146 exceed 628 clocks. These counts describe the grid, not a probability distribution.
+
+The [port auditor](../verify/return_path.py) latches a due time at each grant and checks reply ownership, lanes, holds and acceptance on every clock. The job checks also compare the signed product and array advances. Separate [directed tests](../tests/test_latency_step.py) cover reset cancellation, a held stale response, serial and elastic operation, tagged and drain policies, zero shift, malformed options and altered traces.
+
+### A matching lower bound
+
+Can a different launch graph beat 658 clocks in the worst case? Assume the same two allowed test jobs, zero to three READY samples, two independent lookup waits of zero or one clock and one fixed decision delay of one to three clocks. The graph sees only idle READY. It cannot see the latency rotation or step. The two jobs have different output shapes, so this choice applies only when either test is acceptable.
+
+1. Fix both lookup waits at one clock. Zero, one, two or three reads then take 0, 1, 3 or 5 clocks before the decision delay. These waits are allowed, so a worst-case guarantee must cover them.
+2. Fix READY to 10001. For each read count, decision delay and possible job, the [lower-bound test](../tests/test_latency_step.py) forces that stopping depth with equal branch targets. It supplies one latency rotation and step that takes at least 658 clocks. There is one exception to the fixed READY choice. An immediate extra-row decision with no reads and delay one takes 662 clocks on READY rotation four. Because it reads nothing, that rule must make the same choice on every READY rotation.
+3. These 24 C++ replays cover every possible decision on those observations. A graph that stops on a particular path cannot distinguish its latency witness before launching. The two-bit column program attains 658 across the entire grid, giving a matching upper bound.
+
+This bound uses synthetic periodic service and at most one phase change. It does not cover multiple changes, changing READY during a run, a different decision interface, or hardware timing.

@@ -21,7 +21,7 @@ PROFILES = (
 
 
 def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=False,
-            program=None,detail=None,rom=False,gap=0,packet_log=None):
+            program=None,detail=None,rom=False,gap=0,packet_log=None,latency_step=None):
     job = stimulus(d,k,-1,'row' if ext=='row' else 'coded')
     first,second = job,job
     if isinstance(gap,tuple):
@@ -32,6 +32,8 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
         opts = ['--lookup-gap',str(gap)] if gap else []
         reads = list(range(1,1+samples*(gap+1),gap+1))
     elapsed = reads[-1] if reads else 0
+    if latency_step is not None:
+        opts.extend(['--latency-step',','.join(map(str,latency_step))])
     if program is not None:
         first,second = stimulus(d,k,-1,'row'),stimulus(d,k,-1,'coded')
         flag = {False: '--launch-tree', True: '--launch-rom',
@@ -49,6 +51,11 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
                          '--stalls',str(int(p.stalls)),*opts))
     if program is not None:
         require(run['launch_choice']==('R' if ext=='row' else 'C'),'wrong test selected')
+    if latency_step is not None:
+        from verify.return_path import audit
+        audit(run,run['responses'])
+        require(run['latency_step']==dict(clock=latency_step[0],shift=latency_step[1]),
+                'missing step in trace')
     trace = run['trace']
     require(run['c']==matmul(*job) and run['input_watch']['bad_lanes']==0,'bad matrix or input')
     require(len(trace)==run['stats']['cycles'] and trace[-1]['phase']=='commit'
@@ -88,7 +95,8 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
             events.append(('advance',e['tile'],e['step'],t))
     packets = len(grants)
     expected = []
-    estimate(d,k,ext,p,events=expected,samples=elapsed,decision_delay=decision_delay)
+    estimate(d,k,ext,p,events=expected,samples=elapsed,decision_delay=decision_delay,
+             latency_step=latency_step)
     if detail is not None:
         detail.update(read=next(e['cycle'] for e in trace if e['phase']=='load' and e['ready']),
                       grant=grants[0],accept=events[0][-1])
