@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Choose a launch rule under a slowdown limit
+
+[Move the limit](launch-risk.html) · [Reproduce the search](docs/LANE_WATCH.md#slowdown-budget)
+
+Suppose no run may take more than 52 extra clocks compared with an immediate launch on the same memory trace. For the 2 × 2 array with K = 1 and the row job, sampling READY brings the worst finish from 176 down to 172 clocks. Allow two more clocks of slowdown and a fixed wait wins at 170. The matrix stays the same throughout.
+
+Run `python3 -B launch_risk.py 2 1 row 52` for the chosen mask, decision delay and two replay inputs. Run `make launch-risk-check` for C++ replays, tests and offline data checks. The bounds assume a fixed read alignment, synthetic periodic ports and up to two latency changes.
+
 ## Can a tighter deadline still mean a slower run?
 
 [Compare identical workloads](fixed-launch.html) · [Reproduce the timing search](docs/LANE_WATCH.md#fixed-product-launch)

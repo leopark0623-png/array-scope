@@ -890,7 +890,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Fixed product launch](LANE_WATCH.md#fixed-product-launch) adds a seven-bit stopping rule to the live C++ stream. Keep the [paired witnesses](../fixed-launch.html), the 26-tree check and both 74-clock extremes in `make fixed-launch-check`. Check all eight start times with `python3 -B examples/fixed_launch.py --grid`.
 
-Next, impose a limit on the slowdown relative to the same immediate launch under identical changes. Find the trade-off with worst completion time and identify which observations force a compromise. Keep the matrix fixed and the selector blind to future latency.
+## Verified milestone — matched slowdown budgets
+
+[Slowdown budget](LANE_WATCH.md#slowdown-budget) compares 78 rules with a common immediate reference. Preserve the [52 and 54 clock thresholds](../launch-risk.html), the three counterexamples covering all delayed starts and the larger array in `make launch-risk-check`. Run `python3 -B examples/risk_reference.py` for the independent wall-clock comparison.
+
+Next, change the initial read-port phase without changing bandwidth. Test whether a rule selected for one alignment still meets its slowdown limit. Compare one shared rule with separate phase-aware rules and check both with matched C++ traces. Keep idle READY observation costs explicit.
 
 ## Next experiment — hardware comparison and capture quality
 

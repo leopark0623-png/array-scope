@@ -653,3 +653,65 @@ python3 -B examples/fixed_launch.py --grid
 ```
 
 The regular check enumerates 125,539 joint representatives across 28 distinct timing cases after sharing equivalent waits. Four paired witnesses for each of the 80 conditions give 640 C++ runs, including repeats. They check observations, idle cycles, grants, acceptances, advances, tile boundaries and the signed product. The slower grid independently cross-checks the packet search with 283,360 single-schedule representatives across all eight load times using the corner planner. A smaller two-delay test compares the full set of paired completion counts against all integer clock pairs. The timing model assumes one credit, periodic service, visible idle READY and no staging.
+
+## Slowdown budget
+
+The [fixed product experiment](#fixed-product-launch) identified the best worst-case finish. Here the designer also specifies how much slower the chosen rule may be than an immediate launch on **any identical memory trace**. Try the [offline budget explorer](../launch-risk.html). Each dot groups rules with the same two bounds.
+
+### Reproduce the decision
+
+```sh
+python3 -B launch_risk.py 2 1 row 52
+python3 -B launch_risk.py 4 3 row 60
+make launch-risk-check
+python3 -B examples/risk_reference.py
+```
+
+The planner takes array side (2–4), K (1–5), job (row or column), and a nonnegative clock allowance. Use `--changes 0` or `--changes 1` to restrict the default two changes. Its JSON includes a frontier and two witnesses with initial phases, lookup waits, observed bits and cumulative changes. A witness gives the environment for one bound. The other bound can occur on a different trace.
+
+For each environment e, compare the immediate finish B(e) with the candidate finish T(e). Both receive the same absolute change clocks and rotations. The reference has mask 0 and one decision clock. It starts loading at clock 2. Compute two separate maxima.
+
+- Finish bound F = max over e of T(e).
+- Slowdown L = max of zero and the largest T(e) − B(e).
+
+Keep rules with L at most the allowance. Minimize F, breaking ties by L, mask and decision delay. Subtracting the two worst completion counts would pair unrelated traces.
+
+### Results with two possible changes
+
+| Array, K, fixed job | Allowance in clocks | Mask | Decision clocks | F | L |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2 × 2, 1, row | 0–51 | 0 | 1 | 176 | 0 |
+| 2 × 2, 1, row | 52–53 | 5 | 2 | 172 | 52 |
+| 2 × 2, 1, row | 54 or more | 0 | 2 | 170 | 54 |
+| 2 × 2, 3, column | 0–73 | 0 | 1 | 292 | 0 |
+| 2 × 2, 3, column | 74 or more | 5 | 2 | 290 | 74 |
+| 4 × 4, 3, row | 0–59 | 0 | 1 | 520 | 0 |
+| 4 × 4, 3, row | 60 or more | 3 | 2 | 514 | 60 |
+
+For the first workload, mask 5 makes a second observation only after a one. At allowance 52 the latest finish is 172 versus 142 for the immediate run on that trace. The largest loss occurs elsewhere, at 158 versus 106. At allowance 54, delaying by one extra clock without reading READY gives the earliest worst finish. On the larger array, mask 3 takes the second sample after a zero. The same observation is useful in different ways depending on the workload.
+
+### Matched search
+
+The [solver](../launch_risk.py) carries both packet positions and their next grant clocks, the shared latency phase and the remaining changes. It advances only the schedule with the earlier grant, or both on a tie. At that clock it tries keeping the phase and every permitted rotation. Previously issued requests keep their due times. Once a job finishes, its completion count is retained while the other job continues. With no changes left, the remaining deterministic suffixes can be cached separately.
+
+Between consecutive grants in the union, moving a transition to the next grant changes neither schedule. Two transitions before that grant reduce to at most one. This covers changes on the grant edge as well as changes during a held reply. Caching identical joint states preserves each maximum and its own witness.
+
+For every READY rotation, the solver computes the two bounds for all eight possible load times. A rule may only use the bits seen on its path. Evaluating 26 stopping trees and three decision delays reuses this table across all four lookup wait pairs. The resulting 78 choices are evaluated separately for each fixed matrix. The row job adds two rows and one column to the array side, the column job one row and two columns.
+
+### Why the column job has no intermediate choice
+
+At READY rotation 1, the following three synthetic environments cover every load attempt from clock 3 through 9. Each forces a 286-clock finish versus 212 for the immediate run for the starts listed.
+
+| First load clock | Latency rotation | Changes (clock, added shift) |
+| --- | ---: | --- |
+| 3, 4 | 0 | (18, 3), (63, 1) |
+| 5, 6, 9 | 2 | (33, 1), (79, 1) |
+| 7, 8 | 0 | (45, 3), (79, 1) |
+
+The rule cannot see the latency rotation. Its observed READY history for fixed lookup waits therefore determines which witness applies. Every choice other than immediate launch either samples or adds a decision clock, so each faces at least 74 clocks of loss somewhere. The [tests](../tests/test_launch_risk.py) replay all 77 such choices with four wait pairs in C++. This is a sufficient set of witnesses. Minimality of the set is untested.
+
+### Independent checks and scope
+
+The [reference](../examples/risk_reference.py) uses the corner planner to build single-run completion tables. It aligns them by absolute second-change clock and checks their differences. An unchanged set of first affected packet indices allows later first-clock choices to be skipped because they only shorten the legal suffix. A change after completion accounts for using fewer than two shifts. The three cases require 943,980 planner calls to check both maxima at 120 start and READY combinations. A separate short-period test iterates every integer clock pair for serial and elastic service.
+
+The [replay generator](../examples/launch_risk_check.py) runs both schedules for both witnesses for every rule, giving 936 C++ runs including repeats. It checks sampled bits, matrix values, grants, acceptances and tile boundaries. The explorer stores the frontier witnesses. The seven-bit mask is a rule encoding. Logic area, clock frequency and power are unknown. All comparisons assume fixed read READY 10, write READY 001, commit READY 01, rotating response READY 10001, rotating delays (7, 1, 2, 9), one credit, forced stalls, no staging and synthetic operands. Bounds do not extend to a different read alignment.
