@@ -26,7 +26,7 @@ def frames(job, size):
             tile += 1
 
 
-def audit(run, original, replacement, reset):
+def audit(run, original, replacement, reset, *, exact=False):
     """Validate the online summary, then report exact issue mismatches separately."""
     port_audit(run,run['responses'])
     d = run['size']
@@ -37,6 +37,8 @@ def audit(run, original, replacement, reset):
     taps = iter(run['boundary'])
     pending = {}
     counts = dict(advances=0,tokens=0,data_errors=0,source_errors=0,bad_lanes=0,first=None)
+    if exact:
+        counts['issue_slots'] = 2*d
     mismatches = []
     for t,e in enumerate(trace):
         require(e['cycle']==t and (e['phase']=='reset')==(t==reset),'wrong clock or reset')
@@ -76,6 +78,7 @@ def audit(run, original, replacement, reset):
                 mismatches.append((t,lane,origin,issue))
             data = pair[0]!=want[0] or (lane in lanes and pair[1]!=want[1])
             source = issue!=-1 if lane not in lanes else not (0<=issue<t and (t<reset or issue>reset))
+            source = source or (exact and issue!=origin)
             counts['data_errors'] += data
             counts['source_errors'] += source
             if data or source:
@@ -83,6 +86,8 @@ def audit(run, original, replacement, reset):
                 if counts['first'] is None:
                     counts['first'] = dict(cycle=t,generation=int(t>reset),tile=tile,step=step,
                                            lane=lane,expected=want,observed=pair,issued=issue)
+                    if exact:
+                        counts['first']['expected_issue'] = origin
         pending.clear()
     require(not pending and next(expected,None) is None and next(taps,None) is None,
             'incomplete sweep or extra tap')

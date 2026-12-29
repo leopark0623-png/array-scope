@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which read reached each lane?
+
+[Replay a bank conflict](lane-watch.html) · [Reproduce the swap and compare storage](docs/LANE_WATCH.md)
+
+A faulty selector exchanges two identical operands from the same job. Tracking the grant clock per lane catches all 96 swaps between different requests in the sweep. Another 96 swaps share both the value and the issue clock and remain invisible. Run `make lane-watch-check`.
+
 ## Can the right sum hide a cancelled read?
 
 [Compare bus and mesh inputs](input-watch.html) · [Reproduce the fault](docs/INPUT_WATCH.md)

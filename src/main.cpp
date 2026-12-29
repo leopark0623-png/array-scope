@@ -165,7 +165,7 @@ Config options(int argc, char** argv) {
         else if (key == "--audit-output") c.audit_output = number(s,0,1,key);
 #ifdef ARRAYSCOPE_FLIGHT
         else if (key == "--skip-final-prefetch") c.skip_final_prefetch = number(s,0,1,key);
-        else if (key == "--check-inputs") c.check_inputs = number(s,0,1,key);
+        else if (key == "--check-inputs") c.check_inputs = number(s,0,2,key);
         else if (key == "--check-advance") c.check_advance = number(s,0,5,key);
         else if (key == "--sum-guard") {
             if (s!="13" && s!="263")

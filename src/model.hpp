@@ -15,7 +15,7 @@ struct Config {
 #ifdef ARRAYSCOPE_FLIGHT
     int sum_guard = 0;
     int check_advance = 0;
-    bool check_inputs = false;
+    int check_inputs = 0;
     bool skip_final_prefetch = false;
 #endif
     int size = 4, cache = 2, bandwidth = 8, stage = 0;

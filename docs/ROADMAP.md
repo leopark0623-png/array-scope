@@ -832,7 +832,11 @@ The [advance monitor](CADENCE.md) checks observed enables against accepted trans
 
 [Input validation](INPUT_WATCH.md) checks the actual mesh boundary and records the first mismatched operand or issue interval. Preserve the [identical-byte example](../input-watch.html) and all 288 fault runs with `make input-watch-check`.
 
-Next, move exact per-lane issue matching online. Force a plausible but wrong same-generation label during a bank conflict and keep a response held across multiple clocks. Compare the extra state with the interval-only check before extending to staging.
+## Verified milestone — per-lane issue clocks
+
+[Mode 2](LANE_WATCH.md) matches accepted operands with grants before the next elastic refill. Run `make lane-watch-check` to preserve all 192 comparisons and the [clock 15 swap](../lane-watch.html).
+
+Next, distinguish operands granted in the same clock. Carry the original physical lane through a temporary selector, including a control that routes only values and leaves labels in place. Compare the extra bits and the coverage limits before extending the checker to staging.
 
 ## Next experiment — hardware comparison and capture quality
 

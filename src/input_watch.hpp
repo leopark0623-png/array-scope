@@ -9,6 +9,10 @@ class InputWatch {
     Problem first{}, next{};
     int d=0, reset=-1, epoch=0, tile=0, diagonal=0;
     int edges=0, tokens=0, wrong_values=0, wrong_sources=0, bad=0;
+    // One entry per physical input. -1 means empty, -(t+2) is a grant
+    // awaiting acceptance, and nonnegative t is ready for consumption.
+    std::vector<std::int32_t> origins;
+    int expected_issue=-1;
     struct Witness {
         int clock=-1, epoch=0, tile=0, step=0, lane=0, q=0, value=0;
         Token seen;
@@ -18,8 +22,26 @@ public:
     void begin(const Config& c, const Problem& job, const Problem* replacement) {
         d=c.size;
         reset=c.reset_at;
+        if (c.check_inputs==2) origins.assign(2*d,-1);
         first=job;
         next=replacement ? *replacement : job;
+    }
+
+    void cancel() {
+        std::fill(origins.begin(),origins.end(),-1);
+    }
+
+    void grant(int clock, int lane) {
+        auto& slot=origins.at(lane);
+        if (slot!=-1) throw std::logic_error("duplicate lane grant");
+        slot=-(clock+2);
+    }
+
+    void accept(int clock, int issued, int lane) {
+        auto& slot=origins.at(lane);
+        if (issued<0 || issued>=clock || slot!=-(issued+2))
+            throw std::logic_error("response does not match lane grant");
+        slot=issued;
     }
 
     void sample(int clock, const std::vector<Token>& pins) {
@@ -45,10 +67,22 @@ public:
             tokens+=valid;
             bool data=x.q!=(valid?q:-1) || (valid && x.value!=value);
             bool source=valid ? x.issued<=(epoch?reset:-1) || x.issued>=clock : x.issued!=-1;
+            int origin=-1;
+            if (!origins.empty()) {
+                origin=origins[lane];
+                if (valid ? origin<0 : origin!=-1)
+                    throw std::logic_error("advance without matching deliveries");
+                source=source || x.issued!=origin;
+                origins[lane]=-1;
+            }
             wrong_values+=data;
             wrong_sources+=source;
-            if ((data || source) && ++bad==1)
-                witness={clock,epoch,tile,diagonal,lane,valid?q:-1,value,x};
+            if (data || source) {
+                if (++bad==1) {
+                    expected_issue=origin;
+                    witness={clock,epoch,tile,diagonal,lane,valid?q:-1,value,x};
+                }
+            }
         }
         if (++diagonal==p.k+h+w-2) {
             ++tile;
@@ -60,16 +94,23 @@ public:
         const auto& p=epoch ? next : first;
         if (epoch!=(cycles>reset) || diagonal || tile!=((p.m+d-1)/d)*((p.n+d-1)/d))
             throw std::logic_error("incomplete input sweep");
+        if (std::any_of(origins.begin(),origins.end(),[](int x){ return x!=-1; }))
+            throw std::logic_error("unfinished lane grants");
         o << R"(,"input_watch":{"advances":)" << edges << R"(,"tokens":)" << tokens
           << R"(,"data_errors":)" << wrong_values << R"(,"source_errors":)" << wrong_sources
           << R"(,"bad_lanes":)" << bad << R"(,"first":)";
         const auto& f=witness;
         if (!bad) o << "null";
-        else o << R"({"cycle":)" << f.clock << R"(,"generation":)" << f.epoch
+        else {
+            o << R"({"cycle":)" << f.clock << R"(,"generation":)" << f.epoch
                << R"(,"tile":)" << f.tile << R"(,"step":)" << f.step
                << R"(,"lane":)" << f.lane << R"(,"expected":[)" << f.q << ',' << f.value
                << R"(],"observed":[)" << f.seen.q << ',' << f.seen.value
-               << R"(],"issued":)" << f.seen.issued << '}';
+               << R"(],"issued":)" << f.seen.issued;
+            if (!origins.empty()) o << R"(,"expected_issue":)" << expected_issue;
+            o << '}';
+        }
+        if (!origins.empty()) o << R"(,"issue_slots":)" << origins.size();
         o << '}';
     }
 };

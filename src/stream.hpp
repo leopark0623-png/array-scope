@@ -1033,6 +1033,7 @@ class Stream {
             packet.data.push_back({lane,{q,value}});
 #ifdef ARRAYSCOPE_FLIGHT
             if (cfg.check_inputs) packet.data.back().second.issued=s.cycles;
+            if (cfg.check_inputs==2) input_watch.grant(s.cycles,lane);
 #endif
             ++bank_reads;
             if (cfg.trace) grants.push_back({s.cycles,lane,bank,off,value});
@@ -1060,6 +1061,11 @@ class Stream {
                 bool ready = !registered || mask[s.cycles%mask.size()]=='1';
                 if (registered && cfg.trace) returns.push_back({s.cycles,ready,pending});
                 if (ready) {
+#ifdef ARRAYSCOPE_FLIGHT
+                    if (cfg.check_inputs==2)
+                        for (const auto& item : pending.data)
+                            input_watch.accept(s.cycles,pending.issued,item.first);
+#endif
                     for (const auto& item : pending.data)
                         lanes[item.first] = item.second;
                     ++rounds;
@@ -1068,7 +1074,10 @@ class Stream {
                 } else ++blocked_returns;
             }
             if (advance) mesh.tick_pins(t,step,lanes);
-            // Elastic refill can start the following diagonal on retirement.
+            // Elastic refill may immediately reuse the same physical lane.
+#ifdef ARRAYSCOPE_FLIGHT
+            if (cfg.check_inputs && advance) input_watch.sample(s.cycles,mesh.boundary());
+#endif
             // An explicit hold before that diagonal disables speculative issue.
             if (registered && !pending.valid() && step<=last_input &&
                 (!stale.valid() || cfg.return_path=="tagged") &&
@@ -1166,7 +1175,6 @@ class Stream {
     void observe(const Mesh& mesh, const Tile& t, int id, int resident, bool advance) {
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.check_advance) advance_watch.observe(advance,id);
-        if (cfg.check_inputs && advance) input_watch.sample(s.cycles,mesh.boundary());
         flight.sample(mesh,p,t,cfg.size,s.cycles,generation,id,advance);
 #endif
         if (!cfg.inspect) return;
@@ -1354,6 +1362,9 @@ class Stream {
             cfg.response_ready[s.cycles%cfg.response_ready.size()]=='1',nullptr);
         // Reset wins over a returning packet, a split write and a prefix move.
         // The stack unwind also drops partial lanes, the mesh and resident slots.
+#ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.check_inputs==2) input_watch.cancel();
+#endif
         cancelled_issue = pending.issued;
         if (cfg.credits==2) cancel_pair();
         if (!cfg.return_path.empty()) stale = std::move(pending);

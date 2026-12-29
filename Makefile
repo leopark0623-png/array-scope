@@ -672,8 +672,19 @@ input-watch-check: build/flight
 	$(PYTHON) -B examples/input_watch.py
 	node tests/input_watch.cjs
 
+build/lane-watch: tests/lane_watch.cpp src/input_watch.hpp src/model.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_FLIGHT -Isrc $< -o $@
+
+.PHONY: lane-watch-check
+lane-watch-check: build/flight build/lane-watch
+	build/lane-watch
+	$(PYTHON) -B -m unittest discover -s tests -p test_lane_watch.py
+	$(PYTHON) -B examples/lane_watch.py
+	node tests/lane_watch.cjs
+
 .PHONY: masked-check
-masked-check: input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py
@@ -1044,4 +1055,4 @@ check: test masked-check port-capture-check tile-origin-check write-capture-chec
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/advance-watch build/guard-sweep build/flight build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/lane-watch build/advance-watch build/guard-sweep build/flight build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
