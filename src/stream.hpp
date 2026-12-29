@@ -1962,7 +1962,7 @@ public:
             // between two observations, never after reaching a terminal.
             for (int i=0; i<cfg.sample_ready; ++i) {
                 if (i) {
-                    for (int j=0; j<cfg.lookup_gap; ++j) {
+                    for (int j=0; j<cfg.wait_after(i); ++j) {
                         edge();
                         record("lookup",-1,-1,false);
                     }

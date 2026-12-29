@@ -24,8 +24,13 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
             program=None,detail=None,rom=False,gap=0):
     job = stimulus(d,k,-1,'row' if ext=='row' else 'coded')
     first,second = job,job
-    opts = ['--lookup-gap',str(gap)] if gap else []
-    reads = list(range(1,1+samples*(gap+1),gap+1))
+    if isinstance(gap,tuple):
+        first_wait, second_wait = gap
+        opts = ['--lookup-gaps',f'{first_wait},{second_wait}']
+        reads = [1,2+first_wait,3+first_wait+second_wait][:samples]
+    else:
+        opts = ['--lookup-gap',str(gap)] if gap else []
+        reads = list(range(1,1+samples*(gap+1),gap+1))
     elapsed = reads[-1] if reads else 0
     if program is not None:
         first,second = stimulus(d,k,-1,'row'),stimulus(d,k,-1,'coded')

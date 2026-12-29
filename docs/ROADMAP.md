@@ -868,7 +868,11 @@ The [phase planner](LANE_WATCH.md#planning-with-an-unknown-phase) predicted 480 
 
 [Lookup timing](LANE_WATCH.md#lookup-timing) compares reuse, retuning and one graph shared by two fixed timings. Keep the [clock 5 rejection](../selector-lookup.html), the 608 versus 620 bound and all 480 phases in `make selector-lookup-check`.
 
-Next, allow a lookup to stall independently on each branch. Test both mixed sequences against the graph trained for two fixed gaps. Distinguish an unexpected history from a missed completion bound. Preserve a decision trace when the rule refuses to launch. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
+## Verified milestone — independent waits and launch timing
+
+[Variable lookup waits](LANE_WATCH.md#variable-lookup-waits) separates a late result from a rejected launch. Keep the [four-clock miss](../selector-jitter.html), its stopping-time lower bound and the 4 × 4 storage tradeoff in `make selector-jitter-check`. A single static delay per group improves nine mixed bounds. Program size excludes the delay mechanism.
+
+Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH.md#stress-test-outside-the-search). Next, include those rotations in the optimization. Compare one shared rule with rules allowed to know that alignment. Check the first divergent grant against a fixed control and keep delay settings constant within each program. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
 
 ## Next experiment — hardware comparison and capture quality
 

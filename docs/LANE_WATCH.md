@@ -414,3 +414,55 @@ The sweep covers sides 2 through 6, K from 1 through 6 and four [profiles](../ex
 Another 2,400 flight runs cover five strategies or timing settings per phase. All 24 rejections occurred under reuse, affecting 11 groups. In 14 additional groups reuse completed but had a worse bound than retuning. For nine groups a common graph cost more than the larger of the two separately optimized bounds. Successful replays check matrix output, idle activity, sample values, packet grants and acceptance, array advances and completion against fixed controls and the Python model.
 
 The timing study models lookup latency. It excludes varying delays within a run, initial table loading, RTL memory inference, synthesis and physical measurements.
+
+## Variable lookup waits
+
+[Open the launch timing explorer](../selector-jitter.html) locally. Select **Miss by four**, then change the waits from 1, 0 to 0, 1. The first program finishes in 216 and 184 clocks respectively. In the second run it stops after two samples, so the last wait never occurs.
+
+### Reproduce the search
+
+```sh
+make selector-jitter-check
+python3 dag_plan.py 2 3 --serial-example --gaps 0,1
+python3 dag_plan.py 2 3 --serial-example --gaps 0,1 --variable
+python3 dag_plan.py 2 3 --serial-example --gaps 0,1 --variable --pad 3
+python3 dag_plan.py 4 5 --gaps 0,1 --variable --pad 3
+```
+
+With fixed waits the planner considers only (0,0) and (1,1). With `--variable` it takes the Cartesian product of the listed waits. All cases in one search share a program and one decision delay. The controller sees READY bits only. The planner knows the set of possible delays but the program cannot branch on the wait or starting phase. The optional `--pad N` searches total decision delays from 1 through N, up to 8. The table retains strict improvements in worst completion time as graph size grows. For equal time prefer fewer bits, then less delay.
+
+For the flight executable, supply `--lookup-gaps 1,0` with `--launch-dag` in place of `--lookup-gap 1`. Each wait is an integer from 0 to 8. Reset is clock 0. For waits a and b the possible read clocks are 1, 2 + a and 3 + a + b. An early terminal skips the remaining reads and waits. No READY samples or transactions occur on lookup or decision clocks. A reached reject terminal reports the observed prefix and last read clock on stderr and returns status 2 without a matrix. A late completion still returns the matrix. The [sweep](../examples/selector_jitter.py) checks elapsed time separately.
+
+### Why one decision clock cannot meet 212
+
+For side 2, K = 3 and serial mask 0110, the fixed program has 18 bits and a worst time of 212 on its two allowed schedules. With waits (1,0) at rotation zero, READY reads 100. The graph chooses the column test and takes 216 clocks. Even a controller that knows this rotation cannot do better with one decision clock and the same stopping points.
+
+| Reads consumed | Last sample clock | Extra row | Extra column |
+| ---: | ---: | ---: | ---: |
+| 0 | none | 224 | 216 |
+| 1 | 1 | 224 | 216 |
+| 2 | 3 | 224 | 216 |
+| 3 | 4 | 224 | 216 |
+
+The [directed tests](../tests/test_selector_jitter.py) run all eight controls. With a fixed three-clock decision delay, the two-bit program `01` always selects the column test immediately. Its four rotations take 184, 212, 196 and 200 clocks for every wait pair. On rotation zero the first grant moves from clock 11 to 13 compared with immediate column selection and one decision clock. The periodic latency sequence (1,8,2,5,3) changes that packet's latency from 8 to 5. READY accepts it on clock 18 instead of 21. Both runs transfer 20 packets.
+
+### What the bound covers
+
+The [independent enumerator](../examples/dag_check.py) visits branch masks and terminal assignments and scores 247,560 candidate programs using 7,680 fixed C++ controls. Controls cover both jobs at zero through seven idle clocks followed by one decision clock. For each tested cap of 2 through 56 bits the planner must hit the independent optimum for fixed waits, mixed waits and mixed waits with padding. The 5,760 C++ graph replays check all three winning strategies at all four wait pairs on 480 rotations, including the extrapolation of the first strategy. One extrapolation missed its bound. None rejected. Rejection is exercised separately in the negative tests.
+
+Nine of 120 groups improve their mixed bound with padding. Another 19 need fewer graph bits at the same bound. For side 4, K = 5 and mask 10001, the bound drops from 620 to 608 clocks at a cost of 12 bits instead of 2. Rotation 1 with waits (0,0) gets slower, from 592 to 608. The objective minimizes the worst case across rotations. It does not guarantee a speedup on every run.
+
+These results assume the specified periodic service patterns, idle READY visibility, at most three reads and independent waits in {0,1}. The bit count covers the graph image only. Delay control, counters, memory, wiring, clock rate and silicon area are outside the comparison. The numbers come from simulated clocks.
+
+### Stress test outside the search
+
+Keep the 12-bit image `001001011001` and its two decision clocks, then rotate the packet latency pattern independently of READY. The last three rows change a design assumption. Their misses are outside the original guarantee. The directed test compares all 80 graph runs with fixed jobs at matching launch times.
+
+| Latencies in clock order | Worst clocks | Completions over 608 out of 20 |
+| --- | ---: | ---: |
+| 7, 1, 2, 9 | 608 | 0 |
+| 1, 2, 9, 7 | 646 | 12 |
+| 2, 9, 7, 1 | 626 | 8 |
+| 9, 7, 1, 2 | 652 | 12 |
+
+These are reuse results. A search for a common graph across latency rotations remains open.

@@ -170,7 +170,14 @@ Config options(int argc, char** argv) {
         else if (key == "--audit-output") c.audit_output = number(s,0,1,key);
 #ifdef ARRAYSCOPE_FLIGHT
         else if (key == "--skip-final-prefetch") c.skip_final_prefetch = number(s,0,1,key);
-        else if (key == "--lookup-gap") c.lookup_gap = number(s,0,8,key);
+        else if (key == "--lookup-gap") c.lookup_gaps[0] = c.lookup_gaps[1] = number(s,0,8,key);
+        else if (key == "--lookup-gaps") {
+            auto comma = s.find(',');
+            if (comma == std::string::npos)
+                throw std::invalid_argument(key+" requires two comma-separated waits");
+            c.lookup_gaps[0] = number(s.substr(0,comma),0,8,key);
+            c.lookup_gaps[1] = number(s.substr(comma+1),0,8,key);
+        }
         else if (key == "--decision-delay") c.decision_delay = number(s,0,64,key);
         else if (key == "--valid-only") c.valid_only = number(s,0,1,key);
         else if (key == "--launch-tree" || key == "--launch-rom" ||
@@ -329,8 +336,10 @@ Config options(int argc, char** argv) {
     if (c.check_inputs && (c.return_path.empty() || c.reset_at<0 || c.credits!=1 ||
                            c.order!="snake" || c.stage || c.recycle || c.split_words))
         throw std::invalid_argument("--check-inputs needs unstaged single-credit snake returns and --reset-at without splits or recycling");
-    if (seen.count("--lookup-gap") && !c.launch_dag)
-        throw std::invalid_argument("--lookup-gap requires --launch-dag");
+    if (seen.count("--lookup-gap") && seen.count("--lookup-gaps"))
+        throw std::invalid_argument("choose one lookup timing option");
+    if ((seen.count("--lookup-gap") || seen.count("--lookup-gaps")) && !c.launch_dag)
+        throw std::invalid_argument("lookup timing requires --launch-dag");
     if (c.launch_rom && c.valid_only)
         throw std::invalid_argument("binary launch ROM requires visible idle READY");
     if (!c.launch_tree.empty() && (seen.count("--sample-ready") || c.scripted))
@@ -484,22 +493,23 @@ int main(int argc, char** argv) {
             // Dry-run only the idle prefix to choose the job dimensions
             // before allocating its mesh. Stream replays these same clocks.
             auto choose = [&](auto controller) {
-                int clock = 1;
+                int clock = 1, last_read = 0;
                 std::string history;
                 for (;;) {
                     try {
                         if (char choice = controller.action()) return choice;
                     } catch (const std::invalid_argument& error) {
-                        if (!cfg.lookup_gap || history.empty()) throw;
+                        if (!cfg.launch_dag || history.empty()) throw;
                         throw std::invalid_argument(std::string(error.what())+" "+history+
-                            " at clock "+std::to_string(clock-1-cfg.lookup_gap));
+                            " at clock "+std::to_string(last_read));
                     }
                     char bit = cfg.valid_only ? 'x' :
                         cfg.response_ready[clock%cfg.response_ready.size()];
                     controller.observe(bit);
                     history.push_back(bit);
                     ++cfg.sample_ready;
-                    clock += 1+cfg.lookup_gap;
+                    last_read = clock;
+                    clock += 1+cfg.wait_after(cfg.sample_ready);
                 }
             };
             cfg.launch_choice = cfg.launch_dag ? choose(LaunchDag(cfg.launch_tree)) :

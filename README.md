@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a later launch finish sooner?
+
+[Compare three launch rules](selector-jitter.html) · [Reproduce the timing experiment](docs/LANE_WATCH.md#variable-lookup-waits)
+
+A lookup can stall between READY samples. On the 2 × 2 serial example, varying those waits breaks a 212-clock bound even though the matrix is correct. Allowing a three-clock decision delay restores the bound with a two-bit rule. The first packet is issued later and accepted earlier.
+
+Run `make selector-jitter-check`. Searching delays of one through three clocks reduces worst-case time in nine of 120 synthetic groups. Select **Trade bits for time** to see a 4 × 4 case improve from 620 to 608 clocks while one rotation gets slower. A separate [latency rotation](docs/LANE_WATCH.md#stress-test-outside-the-search) pushes the same rule to 652 clocks. Graph bits exclude delay logic. All times are simulated.
+
 ## Can one extra clock reject a valid test?
 
 [Replay the failing phase](selector-lookup.html) · [Run the timing comparison](docs/LANE_WATCH.md#lookup-timing)
