@@ -21,7 +21,7 @@ from verify.bank_watch import Policy, audit, schedule
 SMALL = ([[1,1]],[[2],[3]])
 
 
-def run(job,p,exe=EXE,miss=-1,watch=4):
+def run(job,p,exe=EXE,miss=-1,watch=4,*,link=None,reverse_tie=False):
     args = [exe,*'--resume 1 --trace 1 --order snake --cache 2 --sum-guard 13'.split(),
             '--check-advance',str(watch),'--banks',str(p.banks),'--size',str(p.size),
             '--skew-a',str(p.a),'--skew-b',str(p.b),'--copy-width',str(p.width),
@@ -29,13 +29,15 @@ def run(job,p,exe=EXE,miss=-1,watch=4):
             '--read-ready',p.read,'--write-ready',p.write]
     if p.mode:
         args += ['--response',p.mode,'--response-ready',p.mask]
+    if link:
+        args += ['--return-path',link.policy,'--latency',','.join(map(str,link.latency))]
     if p.reset>=0:
         args += ['--reset-at',str(p.reset)]
     result = json.loads(subprocess.check_output(args,input=encode(*job),text=True,timeout=10,
                                                env=dict(os.environ,MISS=str(miss))))
     require(result['c']==matmul(*job),'wrong matrix')
     if watch:
-        audit(result,job,p,miss)
+        audit(result,job,p,miss,link=link,reverse_tie=reverse_tie)
     return result
 
 

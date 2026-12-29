@@ -6,6 +6,7 @@ from .banking import rounds, calendar
 from .cadence import tiled
 from .edges import require
 from .flight import word
+from .return_path import reservation
 
 
 class Policy(NamedTuple):
@@ -22,7 +23,12 @@ class Policy(NamedTuple):
     reset: int = -1
 
 
-def schedule(job, p, skip=None):
+class Link(NamedTuple):
+    policy: str
+    latency: tuple[int, ...]
+
+
+def schedule(job, p, skip=None, *, link=None, reverse_tie=False):
     """Expand an always-ready bus plan, replacing mesh slots by bank queues."""
     a,b = job
     d = p.size
@@ -36,7 +42,16 @@ def schedule(job, p, skip=None):
     bus = list(tiled(a,b,p.width,'1','1',-1,False,d,2,'snake'))
     cols = (len(b[0])+d-1)//d
 
-    def attempt(t,g):
+    def attempt(t,g,cancelled=-1):
+        slots = None
+        if link is not None:
+            require(link.policy in ('drain','tagged') and p.mode in ('serial','elastic')
+                    and 1<=len(link.latency)<=64
+                    and all(type(x) is int and 1<=x<=64 for x in link.latency),
+                    'bad variable-latency link')
+            slots = reservation(link._asdict(),p.mask,cancelled,t)
+            slots['reverse_tie'] = reverse_tie
+
         for visit,block in groupby(bus,lambda e:e[-1]):
             row,col = divmod(visit,cols)
             i,j = row*d,(cols-1-col if row%2 else col)*d
@@ -57,7 +72,7 @@ def schedule(job, p, skip=None):
                 # Dot-product prefixes at each physical PE, including padded zeros.
                 sums = [0]*(d*d)
                 signature = 0
-                for phase,step,grants,response in calendar(plan,t,p.stalls,p.mode,p.mask,skip_refill=skip):
+                for phase,step,grants,response in calendar(plan,t,p.stalls,p.mode,p.mask,slots,skip_refill=skip):
                     enable = int(phase=='mac')
                     if enable:
                         for r,values in enumerate(left):
@@ -68,11 +83,16 @@ def schedule(job, p, skip=None):
                     yield ('-',0,'',False,-1),grants,response,[t,g,visit,enable,signature]
                     t += 1
 
+    issued = -1
     for t,event in enumerate(attempt(0,0)):
         if t==p.reset:
             yield ('-',0,'',False,-1),[],None,None
-            yield from attempt(t+1,1)
+            yield from attempt(t+1,1,issued)
             return
+        if event[2] and event[2]['ready']:
+            issued = -1
+        if event[1] and p.mode:
+            issued = t
         yield event
 
 
@@ -86,7 +106,7 @@ def exact(a,b):
     return a==b
 
 
-def audit(run,job,p,miss=-1):
+def audit(run,job,p,miss=-1,*,link=None,reverse_tie=False):
     """Check the first divergence and replay the entire faulty suffix."""
     trace = run['trace']
     flight = run['flight']
@@ -100,7 +120,18 @@ def audit(run,job,p,miss=-1):
         require(original and original[1] and original[2] and original[2]['ready'],
                 'injection needs a simultaneous refill and acceptance')
         first = dict(cycle=miss,field='grant',expected=sum(1<<x[0] for x in original[1]),actual=0)
-    plan = schedule(job,p,miss if first else None)
+    if link is not None:
+        require(miss==-1,'mixed injections')
+    else:
+        require(not reverse_tie and 'return_path' not in run,'unexpected link')
+    plan = schedule(job,p,miss if first else None,link=link,reverse_tie=reverse_tie)
+    old = drop = -1
+    peak = 0
+    payload = []
+    cancelled = []
+    def due(issue):
+        return issue+link.latency[issue%len(link.latency)]
+
     for t,(bus,grants,reply,sample) in enumerate(plan):
         require(t<len(trace),'missing clock')
         e = trace[t]
@@ -111,8 +142,22 @@ def audit(run,job,p,miss=-1):
         if t==p.reset:
             require(exact(run['cancelled'],dict(issued=pending,suffix=0,prefix=0)),
                     'wrong cancellation')
+            if link:
+                old,cancelled = pending,payload
             pending = -1
-        require('stale' not in e and ('response' in e)==(reply is not None)
+        # Fill any unreserved slot after the cancelled packet becomes due.
+        # Only expected grants and responses determine ownership.
+        stale = None
+        if old>=0 and t>p.reset and t>=due(old):
+            if reverse_tie and first is None and pending>=0 and due(pending)==due(old):
+                first = dict(cycle=t,field='stale',expected=1,actual=0)
+            if not reply:
+                stale = dict(issued=old,lanes=cancelled,ready=p.mask[t%len(p.mask)]=='1')
+                if stale['ready']:
+                    old,drop = -1,t
+        require(('stale' in e)==(stale is not None) and exact(e.get('stale'),stale),
+                'wrong stale reply'+note)
+        require(('response' in e)==(reply is not None)
                 and exact(e.get('response'),reply),'wrong reply'+note)
         if reply and reply['ready']:
             pending = -1
@@ -124,6 +169,15 @@ def audit(run,job,p,miss=-1):
                 'wrong grant'+note)
         if grants and p.mode:
             pending = t
+            payload = [[g[0],g[3]] for g in grants]
+            peak = max(peak,1+int(old>=0))
     require(len(trace)==t+1 and count==len(flight['samples']) and pending==-1,
             'bad trace length or unfinished packet')
-    require(exact(run['advance_watch'],dict(matched=miss if first else t+1,first=first)),'monitor mismatch')
+    if link:
+        capacity = (4 if link.policy=='tagged' else 2)*min(p.banks,p.size)
+        expected = dict(policy=link.policy,latency=list(link.latency),peak=peak,
+                        outstanding=old,drop=drop,payload_bytes=capacity)
+        require(exact(run['return_path'],expected),'wrong link accounting')
+    require(('cancelled' in run)==(0<=p.reset<=t),'bad reset record')
+    matched = first['cycle'] if first else t+1
+    require(exact(run['advance_watch'],dict(matched=matched,first=first)),'monitor mismatch')

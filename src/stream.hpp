@@ -1241,12 +1241,13 @@ class Stream {
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.check_advance) {
             AdvanceWatch::Pins pins;
-            if (cfg.check_advance==4) {
+            if (cfg.check_advance>=4) {
                 for (auto it=grants.rbegin(); it!=grants.rend() && it->clock==s.cycles; ++it)
                     pins.grant |= 1u<<it->lane;
                 if (!returns.empty() && returns.back().clock==s.cycles) {
                     const auto& r = returns.back();
                     pins.ready = r.ready;
+                    pins.stale = r.obsolete;
                     pins.source = r.packet.issued;
                     for (const auto& item : r.packet.data) pins.reply |= 1u<<item.first;
                 }

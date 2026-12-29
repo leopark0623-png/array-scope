@@ -824,7 +824,11 @@ The [advance monitor](CADENCE.md) checks observed enables against accepted trans
 
 [Mode 4](BANK_WATCH.md) checks unstaged bank service, including immediate, serial and elastic returns. Preserve the [clock 3 missed refill](../bank-watch.html), the 220 single omissions and the local cancellation sweep in `make bank-watch-check`.
 
-Next, distinguish the old response from a new request after reset on a variable-latency link. Check coincident due clocks and held replies against the local cancellation control before introducing staging.
+## Verified milestone — reset arbitration with variable latency
+
+[Mode 5](LINK_WATCH.md) follows an obsolete response across restart. Preserve the [second live read collision](../link-watch.html), the 213 reversed priorities and the 963 non-tie controls in `make link-watch-check`.
+
+Next, test replacement operands across reset. Separate a priority violation that preserves the output from an obsolete payload actually reaching the new accumulation. Keep the same-input retry as a control before combining returns with staging.
 
 ## Next experiment — hardware comparison and capture quality
 

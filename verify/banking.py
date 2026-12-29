@@ -71,7 +71,8 @@ def calendar(plan, begin, holds, mode, mask, link=None, *, skip_refill=None):
             # Reserve the first available slot. An earlier current packet
             # can move the old reservation once, even across a tile boundary.
             if link and due <= link['release']:
-                if due >= link['due']:
+                # A fault replay can explicitly give the newer issue a tie.
+                if due > link['due'] or (due==link['due'] and not link.get('reverse_tie')):
                     due = link['release']+1
                 elif '1' not in ''.join(mask[t%len(mask)] for t in range(due,link['release'])):
                     release = link['release']+1

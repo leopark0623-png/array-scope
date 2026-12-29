@@ -157,4 +157,32 @@ int main() {
     local.observe(false);
     local.tick(5,'-',0,0,false,-1,false,{0,5,3,true});
     fault(local,5,"action",2,1);
+
+    Config link = banks;
+    link.check_advance = 5;
+    link.return_path = "tagged";
+    link.latency = {1,1,5};
+    link.response_ready = "10";
+    link.reset_at = 3;
+    AdvanceWatch retry(dot,link);
+    for (int base : {0,4}) {
+        retry.tick(base,'A',0,2,true,0);
+        retry.tick(base+1,'B',0,2,true,0);
+        retry.observe(false);
+        retry.tick(base+2,'-',0,0,false,-1,false,{5,0,-1,false});
+        if (!base) retry.tick(3,'-',0,0,false);
+    }
+    retry.observe(false);
+    auto mislabel = retry;
+    mislabel.tick(7,'-',0,0,false,-1,false,{0,5,2,false,false});
+    fault(mislabel,7,"stale",1,0);
+    retry.tick(7,'-',0,0,false,-1,false,{0,5,2,false,true});
+    retry.observe(false);
+    auto switched = retry;
+    switched.tick(8,'-',0,0,false,-1,false,{0,5,6,true,true});
+    fault(switched,8,"source",2,6);
+    retry.tick(8,'-',0,0,false,-1,false,{0,5,2,true,true});
+    retry.observe(false);
+    retry.tick(9,'-',0,0,false,-1,false,{0,5,6,false,true});
+    fault(retry,9,"stale",0,1);
 }

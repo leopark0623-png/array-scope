@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Should a restarted tile wait for the old read?
+
+[Compare 1,176 pairs of timelines](link-watch.html) · [Reproduce reset arbitration](docs/LINK_WATCH.md)
+
+Allowing a new request before the old reply is discarded saves eight clocks in one example and costs two in another. The model reserves eight versus four payload bytes. A clock-by-clock ownership check catches 213 reversed priority decisions, including 45 collisions with the second live read. Run `make link-watch-check`.
+
 ## Can a missing bank request leave every multiply on time?
 
 [Replay a missed refill](bank-watch.html) · [Reproduce the bank experiment](docs/BANK_WATCH.md)

@@ -78,7 +78,7 @@ class AdvanceWatch {
         b_bytes = present(b) ? 0 : w*k;
         c_bytes = 4*h*w;
         advances = k+h+w-2;
-        if (cfg.check_advance==4) plan_banks(h,w);
+        if (cfg.check_advance>=4) plan_banks(h,w);
         touch(a,2*tile);
         touch(b,2*tile+1);
         while (int(recent.size())>cfg.cache)
@@ -140,12 +140,39 @@ public:
         unsigned grant = 0, reply = 0;
         int source = -1;
         bool ready = false;
+        bool stale = false;
     };
 
 private:
+    // Only an external link can retain a pre-reset packet. Its source clock
+    // and physical lane mask must survive a cold restart of the tile plan.
+    int old = -1;
+    unsigned old_lanes = 0;
+    int arrival(int issue) const {
+        return issue + (cfg.latency.empty() ? 1 : cfg.latency[issue%cfg.latency.size()]);
+    }
+
+    void arbitrate(Pins& want, bool reset) {
+        if (reset) {
+            old = sent;
+            if (old>=0) old_lanes = turns.at(cursor).lanes;
+            return;
+        }
+        if (old<0 || arrival(old)>checked) return;
+        // Rank by scheduled arrival and then by issue time. A held winner
+        // keeps its rank, even if a second response becomes eligible.
+        if (sent>=0 && arrival(sent)<arrival(old)) return;
+        want.stale = true;
+        want.reply = old_lanes;
+        want.source = old;
+        want.ready = cfg.response_ready[checked%cfg.response_ready.size()]=='1';
+        if (want.ready) old = -1;
+    }
+
     Action service(Pins& want) {
         const Turn t = turns.at(cursor);
         if (sent>=0) {
+            if (want.stale || arrival(sent)>checked) return Hold;
             want.reply = t.lanes;
             want.source = sent;
             const auto& mask = cfg.response_ready;
@@ -159,6 +186,8 @@ private:
                 sent = checked;
             }
         } else {
+            // Draining frees the slot on the acceptance edge itself.
+            if (t.lanes && old>=0 && cfg.return_path=="drain") return Hold;
             want.grant = t.lanes;
             if (t.lanes && !cfg.response.empty()) {
                 sent = checked;
@@ -175,14 +204,19 @@ public:
           cols((n+c.size-1)/c.size) {
         if (c.check_advance==1 && rows*cols>1)
             throw std::invalid_argument("use --check-advance 2 for multiple tiles");
-        if (c.check_advance==4 && (!c.banks || c.banks>16 || !c.copy_width ||
-            c.stage || !c.return_path.empty() || c.credits!=1 || c.size>16))
-            throw std::invalid_argument("mode 4 needs unstaged banks with local returns");
+        if (c.check_advance>=4 && (!c.banks || c.banks>16 || !c.copy_width ||
+            c.stage || c.credits!=1 || c.size>16))
+            throw std::invalid_argument("bank checks need an unstaged, single-credit configuration");
+        if (c.check_advance==4 && !c.return_path.empty())
+            throw std::invalid_argument("mode 4 needs local returns");
+        if (c.check_advance==5 && (c.response.empty() || c.latency.empty() ||
+            (c.return_path!="tagged" && c.return_path!="drain")))
+            throw std::invalid_argument("mode 5 needs a registered drain or tagged link");
         if (c.check_advance && ((c.stage && c.check_advance<3) ||
-            (c.check_advance!=4 && (c.banks || c.copy_width)) ||
+            (c.check_advance<4 && (c.banks || c.copy_width)) ||
             c.scripted || c.replace || c.retain || c.recycle ||
             c.deny_read_at>=0 || c.split_words || c.align_reads || c.tags))
-            throw std::invalid_argument("advance check needs simple masks. Use mode 3 for staging or 4 for local banks");
+            throw std::invalid_argument("advance check needs simple masks. Use mode 3 for staging or 4/5 for banks");
         if (c.check_advance) begin_tile();
     }
 
@@ -209,9 +243,12 @@ public:
         // Every group of five advances occupies six slots. Slot two is
         // the bubble. The last group ends immediately after its last MAC.
         Pins expected;
-        const Action due = !wave ? Idle : cfg.check_advance==4 ? service(expected)
+        if (cfg.check_advance==5) arbitrate(expected,reset);
+        const Action due = !wave ? Idle : cfg.check_advance>=4 ? service(expected)
                          : cfg.stalls && elapsed%6==2 ? Hold : Advance;
-        if (cfg.check_advance==4 &&
+        // Diagnose ownership before its downstream effect on refill.
+        if (cfg.check_advance==5 && !compare("stale",expected.stale,pins.stale)) return;
+        if (cfg.check_advance>=4 &&
             (!compare("grant",expected.grant,pins.grant) ||
              !compare("reply",expected.reply,pins.reply) ||
              !compare("source",expected.source,pins.source) ||
