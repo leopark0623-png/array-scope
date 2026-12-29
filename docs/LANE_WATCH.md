@@ -166,3 +166,52 @@ Of 480 pairs, 44 tied on time, 277 had equal packet counts but different times a
 Each group contributes its own largest loss against a phase-aware choice. The 34.4% decrease from 651 to 427 describes that score only. Actual runtime depends on the phase distribution.
 
 The estimator supports d = 2…16 and K = 1…64. It assumes a reset on clock zero, identical replacement data, snake traversal, two cached panels, two banks per operand, a two-byte port, one response credit and no skew, staging or split words. [Tests](../tests/test_corner_plan.py) include endpoints and twelve seeded profiles outside the sweep. Arbitrary changes to latency or phase during a run invalidate the bound. Large predictions may exceed the simulator trace limit. All numbers describe a software model. Hardware timing and RTL equivalence remain open.
+
+## Paying for observations
+
+A test controller can use the first few response-ready bits to choose when to start. Waiting costs time and also changes which memory slots the job reaches. The [decision explorer](../ready.html) lets you choose each possible observation and see the remaining phases, launch costs and worst-case guarantee.
+
+### Reproduce the experiment
+
+From the project root with Python 3.10+, a C++17 compiler, Make and Node.js, run the following commands.
+
+```sh
+python3 ready_plan.py 4 5 --budget 3 --response 10001 --latency 7,1,2,9 --read 10 --write 001 --commit 01 --stalls
+python3 ready_plan.py 3 2 --budget 3 --response 10001 --latency 7,1,2,9 --read 10 --write 001 --commit 01 --stalls
+make ready-plan-check
+```
+
+The first command produces a policy with two launch times. Reset owns clock 0. Sample on clock 1. On a zero, launch the column test on clock 2. On a one, wait through clock 2 and launch the column test on clock 3 regardless of that second bit. Launch permits the first read request. A blocked port can still defer acceptance.
+
+| Response mask from clock 0 | Observed prefix | Immediate column | Column after two samples | Adaptive completion |
+| --- | --- | ---: | ---: | ---: |
+| 10001 | 0 | 590 | 590 | 590 |
+| 00011 | 0 | 592 | 608 | 592 |
+| 00110 | 0 | 578 | 632 | 578 |
+| 01100 | 11 | 596 | 580 | 580 |
+| 11000 | 10 | 620 | 604 | 604 |
+
+The read mask is 10. After reset the port already blocks the first read on clock 1. The first sample fits in that gap. A second sample skips the available slot on clock 2. For mask 00110 that raises completion time by 54 clocks. For 11000 the later grant aligns better with the latency and response schedules and saves 16 clocks. The second command changes the choice as well as the start time. Prefix 10 selects the row, while 0 and 11 select the column.
+
+### How the policy works
+
+The [Python solver](../ready_plan.py) enumerates cyclic shifts of one known periodic response mask. All other schedules have known phase. At each observed prefix, only rotations consistent with every bit remain. For each launch action, take the largest elapsed completion time across that group. Waiting costs the larger of the two child bounds, ignoring impossible bits. The [timing model](../corner_plan.py) starts transfers at absolute clock 1 + prefix length, so those clocks are already included. Choose the smallest bound. Ties favor launching now, then the row. A single remaining phase can still benefit from waiting.
+
+There are at most P reachable groups at each depth for P phases. For budget B, the solver evaluates at most 2P(B + 1) job schedules before pruning and the deployed decision needs at most B bits. The experiment minimizes worst total elapsed clocks. It makes no assumption about how frequently a phase occurs.
+
+### Independent check and controls
+
+The flight build accepts `--sample-ready N` for 0 through 64 clocks with a monitored replacement at reset 0 and registered responses. A sample is an idle transfer with a separate `sample_ready` field. The C++ model keeps its absolute clock throughout. The Python controller is evaluated offline against the resulting traces. It does not control live hardware.
+
+The [checker](../examples/ready_check.py) uses the same 120 groups as the timing planner. It runs both extensions with delays 0 through 3 under every rotation, checking the output matrix, sampled bits, absence of traffic during sampling, packet grants and acceptances, mesh advances and tile boundaries. It then enumerates every assignment of stopping times to rotations using the observed C++ bits. If one rotation stops after a prefix, every rotation with that prefix must stop there and use the same test. This independent search recovers the same adaptive bounds in all groups.
+
+| Allowed decision | Sum of 120 worst completion times (clocks) | Groups improved over preceding control |
+| --- | ---: | ---: |
+| Select a test and start immediately | 48,926 | — |
+| Choose a constant delay and test without sampling | 48,831 | 17 |
+| Choose a fixed sample count, then select a test | 48,771 | 14 |
+| Stop early based on observed bits | 48,713 | 10 |
+
+Across **3,840 C++ runs**, adaptive sampling improved 36 groups over immediate launch, by at most 24 clocks per group. Forcing three samples raised the sum to 49,294 and made 77 groups worse than immediate launch. Each row aggregates separate worst cases. No mean latency or device speedup follows from these sums.
+
+The receiver exposes a free-running READY level even while VALID is low. Choosing a test takes zero extra clocks and both test inputs are available. These assumptions need checking before using the policy with a registered selector or a demand-driven port. The [boundary tests](../tests/test_ready_plan.py) include wraparound, long indistinguishable prefixes, seeded profiles, invalid budgets and a detector for reading beyond a decision. RTL timing remains unverified.

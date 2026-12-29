@@ -150,6 +150,9 @@ struct Sample {
     int generation, pending, visible;
     Beat concurrent{};
     bool read_ready = false;
+#ifdef ARRAYSCOPE_FLIGHT
+    int sampled_ready = -1;
+#endif
 };
 
 struct StreamStats {
@@ -1677,6 +1680,11 @@ public:
         : p(problem), address_watch(config), store_watch(config.watch_store==2), reset_clock(config.reset_at), retry_delay(config.retry_wait),
           cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots,extra),
           allocation(mode) {
+#ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.sample_ready && (!cfg.trace || cfg.response_ready.empty() ||
+                                 cfg.sample_ready<0 || cfg.sample_ready>64))
+            throw std::invalid_argument("READY sampling requires a traced port and a valid budget");
+#endif
         if (extra && mode!=Allocation::pool)
             throw std::invalid_argument("extensions require pooled capture");
         // Recorded JSON and legacy auditors assume generation modulo tags.
@@ -1945,6 +1953,16 @@ public:
 #endif
         try { return attempt(); }
         catch (const Restart&) {
+#ifdef ARRAYSCOPE_FLIGHT
+            // Passive, pre-transfer sampling. The free-running environment
+            // presents READY even without VALID. No other port may advance.
+            for (int i=0; i<cfg.sample_ready; ++i) {
+                edge();
+                const bool bit = cfg.response_ready[s.cycles%cfg.response_ready.size()]=='1';
+                record("sample",-1,-1,false);
+                log.back().sampled_ready = bit;
+            }
+#endif
             if (replacement) select_job(*replacement);
             Matrix result = attempt();
             if (cfg.deny_read_at>=0 && !denied)
@@ -2227,6 +2245,10 @@ public:
               << R"(,"early":)" << b.early << R"(,"data":")";
             for (int x : b.bytes) o << digits[(x&255)>>4] << digits[x&15];
             o << '"';
+#ifdef ARRAYSCOPE_FLIGHT
+            if (f.sampled_ready>=0)
+                o << R"(,"sample_ready":)" << bool(f.sampled_ready);
+#endif
             if (fragment<fragments.size() && fragments[fragment].clock==tick-1) {
                 const auto& x = fragments[fragment++].beat;
                 o << R"(,"fragment":{"panel":")" << x.panel << R"(","target":)" << x.tile

@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Is it worth waiting for the memory port?
+
+[Try the READY decisions](ready.html) · [Inspect the timing experiment](docs/LANE_WATCH.md#paying-for-observations)
+
+On a 4 × 4 array with K = 5, launching the column test immediately takes up to 620 clocks. Always observing three bits first raises that bound to 632. Stopping after one or two observations lowers it to **604 clocks**. Every path still runs the column test. The first read lands in a different slot of the memory schedule.
+
+Open `ready.html` locally and try **Observe 0**, then restart and try **Observe 1**. The [planner](ready_plan.py) computes the decision tree offline. Run `make ready-plan-check` to replay the launch options with the C++ simulator and independently enumerate causal schedules.
+
 ## Which test fits a deadline?
 
 [Compare the timelines](lane-watch.html#planner) · [Reproduce the experiment](docs/LANE_WATCH.md#planning-with-an-unknown-phase)

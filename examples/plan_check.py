@@ -20,12 +20,12 @@ PROFILES = (
 )
 
 
-def observe(d,k,p,ext):
+def observe(d,k,p,ext,*,samples=0,recorded=None):
     job = stimulus(d,k,-1,'row' if ext=='row' else 'coded')
     run = execute(job,job,0,size=d,mode=p.mode,mask=p.response,watch=3,tap=False,
                   pattern=','.join(map(str,p.latency)),policy='tagged' if p.mode=='elastic' else 'drain',
                   extra=('--read-ready',p.read,'--write-ready',p.write,'--commit-ready',p.commit,
-                         '--stalls',str(int(p.stalls))))
+                         '--stalls',str(int(p.stalls)),*(['--sample-ready',str(samples)] if samples else [])))
     trace = run['trace']
     require(run['c']==matmul(*job) and run['input_watch']['bad_lanes']==0,'bad matrix or input')
     require(len(trace)==run['stats']['cycles'] and trace[-1]['phase']=='commit'
@@ -34,6 +34,16 @@ def observe(d,k,p,ext):
     grants,events = [],[]
     for t,e in enumerate(trace):
         require(t==e['cycle'],'bad time')
+        if 1<=t<=samples:
+            require(e['phase']=='sample' and not e['valid'] and not e['ready']
+                    and not e.get('grants') and not e.get('response') and not e['data'],
+                    'transfer during sampling')
+            bit = e['sample_ready']
+            require(bit is (p.response[t%len(p.response)]=='1'),'wrong sample')
+            if recorded is not None:
+                recorded.append(str(int(bit)))
+            continue
+        require('sample_ready' not in e and e['phase']!='sample','stray sample')
         if e['phase'] in ('reset','commit'):
             continue
         slot = {'load':0,'mac':1,'stall':1,'store':2}[e['phase']]
@@ -47,7 +57,7 @@ def observe(d,k,p,ext):
             events.append(('advance',e['tile'],e['step'],t))
     packets = len(grants)
     expected = []
-    estimate(d,k,ext,p,events=expected)
+    estimate(d,k,ext,p,events=expected,samples=samples)
     require(packets==run['responses']['packets'] and
             grants==[e[1] for e in expected if e[0]=='packet'],'incorrect issue history')
     require(events==expected,f'bad acceptance or advance at {d} {k} {ext} {p}')

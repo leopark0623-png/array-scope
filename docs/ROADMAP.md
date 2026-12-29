@@ -848,7 +848,11 @@ The [corner experiment](LANE_WATCH.md#can-a-final-matrix-certify-a-swap-test) en
 
 The [phase planner](LANE_WATCH.md#planning-with-an-unknown-phase) predicted 480 pairs of synthetic C++ timelines including grant, acceptance and advance clocks. In 13 of 120 groups the two objectives chose opposite extensions. Keep both objectives and the [four-tile comparison](../lane-watch.html#planner) under `make corner-plan-check`.
 
-Next, determine when a short sample of response-ready bits resolves the choice. Charge for observation time, preserve absolute port phases and test indistinguishable prefixes against the simulator. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
+## Verified milestone — paying for READY observations
+
+[Adaptive sampling](LANE_WATCH.md#paying-for-observations) charges one clock per bit after reset. Keep the 4 × 4 case where launch timing alone matters and the 3 × 2 (side, K) case where the test also changes. The [interactive view](../ready.html) includes every reachable prefix of five examples. Run `make ready-plan-check` for 3,840 C++ executions and independent enumeration.
+
+Next, measure how much of the gain survives a registered decision. Advance all port schedules during the decision and check both the original tree and a tree optimized with the extra latency. Include a signal that becomes observable only on a valid transfer. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
 
 ## Next experiment — hardware comparison and capture quality
 

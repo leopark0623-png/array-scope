@@ -695,8 +695,14 @@ corner-plan-check: build/flight
 	$(PYTHON) -B examples/plan_check.py
 	node tests/lane_watch.cjs
 
+.PHONY: ready-plan-check
+ready-plan-check: build/flight
+	$(PYTHON) -B -m unittest discover -s tests -p test_ready_plan.py
+	$(PYTHON) -B examples/ready_check.py
+	node tests/ready.cjs
+
 .PHONY: masked-check
-masked-check: corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · The cost of waiting</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1000px;padding:clamp(12px,4vw,44px);background:#f2f6f6;color:#153246;font:16px/1.5 system-ui}
+header{font:bold 13px monospace;letter-spacing:.1em;border-bottom:1px solid #a9b8bf;padding-bottom:14px}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.1;margin:24px 0 10px}h2{font-size:20px;margin:0 0 12px}
+p{max-width:78ch;margin:10px 0 18px}small{color:#456073;display:block}
+main{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+section{min-width:0;padding:20px;background:white;border-radius:12px;border:1px solid #ccdadd}
+label,th{font-size:14px;font-weight:600}select,button{font:inherit;padding:10px;border:1px solid #92a6b0;border-radius:6px;cursor:pointer;color:inherit;background:white}
+select{margin:6px 0 0;width:100%}button{font-size:15px;font-weight:600}button:disabled{cursor:default;opacity:.5}
+#zero,#one{background:#075e57;color:white;border-color:#075e57}
+#bits{font:bold 26px monospace;letter-spacing:.35em;padding:12px 0;color:#07685f}
+#hint{background:#e5f5ef;padding:13px;border-radius:6px;margin:16px 0}
+nav{display:flex;gap:10px;flex-wrap:wrap}table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-collapse:collapse}
+th,td{padding:9px 4px;border-bottom:1px solid #e3eaed}td:first-child,th:first-child{text-align:left}td:first-child{font-family:monospace}
+tfoot{font-weight:bold}#chart{display:grid;gap:10px;font-size:14px}
+.track{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+.track div{flex:1;background:#f1f4f8;border-radius:4px;overflow:hidden}
+i{display:block;background:#5363a7;height:12px}.best i{background:#087267}.best{color:#00695d;font-weight:bold}
+#reason{margin:18px 0 0;border-left:4px solid #087267;padding-left:12px}
+@media(max-width:710px){main{grid-template-columns:1fr}section{padding:14px}td,th{font-size:13px}}
+</style>
+<header>ARRAYSCOPE / TEST SCHEDULING</header>
+<h1>Is one more clock worth it?</h1>
+<p>Two matrix tests expose the same corner swap. Add a row of ones or a negative column. The memory port follows a repeating pattern with an unknown starting phase. Each READY bit you observe costs one clock.</p>
+<label>Array and memory profile<select id="scenario"></select></label>
+<small id="config"></small>
+<main>
+<section>
+<h2>Observe the port</h2>
+<small>Reset on clock 0. Choose a possible next bit to narrow the set of phases. A 1 means the receiver is ready.</small>
+<div id="bits"></div>
+<nav><button id="zero">Observe 0</button><button id="one">Observe 1</button><button id="reset">Restart</button></nav>
+<div id="hint" aria-live="polite"></div>
+<small id="status"></small>
+<table><thead><tr><th>Mask</th><th>Row now</th><th>Column now</th></tr></thead>
+<tbody id="rows"></tbody><tfoot id="maxima"></tfoot></table>
+<p><small>Each mask starts at clock 0. The first observation uses its second bit. Values include the reset, observations and final commit. You can keep sampling after a launch recommendation to explore alternatives.</small></p>
+</section>
+<section>
+<h2>Worst completion time</h2>
+<small>All starting phases · clocks from reset</small>
+<div id="chart"></div>
+<p id="reason"></p>
+<p><small>Blind wait chooses one delay and test in advance. Fixed sampling chooses one delay, then picks a test using the bits. Adaptive sampling can also change the delay. All three can launch immediately. The last strategy always waits three clocks.</small></p>
+</section>
+</main>
+<small>Synthetic C++ traces with one response credit. The offline policy assumes READY remains visible during idle clocks and selection takes no extra time. The table explores possible inputs to a model. No hardware measurements are included.</small>
+<script>
+const cases=[{"d":4,"k":5,"profile":{"response":"10001","latency":[7,1,2,9],"mode":"elastic","stalls":true,"read":"10","write":"001","commit":"01"},"scores":[620,620,620,604,632],"rows":[{"mask":"10001","bits":"000","costs":[[634,590],[634,590],[634,590],[634,590]],"prefix":"0","action":"column","elapsed":590},{"mask":"00011","bits":"001","costs":[[614,592],[614,592],[634,608],[634,608]],"prefix":"0","action":"column","elapsed":592},{"mask":"00110","bits":"011","costs":[[622,578],[622,578],[638,632],[638,632]],"prefix":"0","action":"column","elapsed":578},{"mask":"01100","bits":"110","costs":[[622,596],[622,596],[622,580],[622,580]],"prefix":"11","action":"column","elapsed":580},{"mask":"11000","bits":"100","costs":[[626,620],[626,620],[626,604],[626,604]],"prefix":"10","action":"column","elapsed":604}]},{"d":5,"k":2,"profile":{"response":"0110","latency":[1,8,2,5,3],"mode":"serial","stalls":false,"read":"110","write":"1001","commit":"0001"},"scores":[388,384,384,380,388],"rows":[{"mask":"0110","bits":"110","costs":[[380,396],[380,376],[380,376],[380,376]],"prefix":"1","action":"column","elapsed":376},{"mask":"1100","bits":"100","costs":[[384,376],[384,376],[384,376],[384,376]],"prefix":"1","action":"column","elapsed":376},{"mask":"1001","bits":"001","costs":[[388,392],[388,380],[388,380],[388,392]],"prefix":"00","action":"column","elapsed":380},{"mask":"0011","bits":"011","costs":[[376,384],[384,384],[384,384],[376,384]],"prefix":"011","action":"row","elapsed":376}]},{"d":3,"k":2,"profile":{"response":"10001","latency":[7,1,2,9],"mode":"elastic","stalls":true,"read":"10","write":"001","commit":"01"},"scores":[290,290,280,278,292],"rows":[{"mask":"10001","bits":"000","costs":[[298,260],[298,260],[298,290],[298,290]],"prefix":"0","action":"column","elapsed":260},{"mask":"00011","bits":"001","costs":[[262,274],[262,274],[292,302],[292,302]],"prefix":"0","action":"column","elapsed":274},{"mask":"00110","bits":"011","costs":[[286,278],[286,278],[286,266],[286,266]],"prefix":"0","action":"column","elapsed":278},{"mask":"01100","bits":"110","costs":[[280,290],[280,290],[310,272],[310,272]],"prefix":"11","action":"column","elapsed":272},{"mask":"11000","bits":"100","costs":[[274,254],[274,254],[274,286],[274,286]],"prefix":"10","action":"row","elapsed":274}]},{"d":3,"k":1,"profile":{"response":"0110","latency":[1,8,2,5,3],"mode":"serial","stalls":false,"read":"110","write":"1001","commit":"0001"},"scores":[160,160,160,152,168],"rows":[{"mask":"0110","bits":"110","costs":[[164,152],[144,152],[144,152],[144,152]],"prefix":"11","action":"row","elapsed":144},{"mask":"1100","bits":"100","costs":[[156,148],[156,148],[156,148],[168,168]],"prefix":"10","action":"column","elapsed":148},{"mask":"1001","bits":"001","costs":[[152,160],[164,160],[164,160],[152,160]],"prefix":"001","action":"row","elapsed":152},{"mask":"0011","bits":"011","costs":[[152,156],[152,156],[152,156],[152,164]],"prefix":"01","action":"row","elapsed":152}]},{"d":2,"k":1,"profile":{"response":"0001","latency":[3,1,6],"mode":"serial","stalls":true,"read":"101","write":"01","commit":"1"},"scores":[99,99,99,99,101],"rows":[{"mask":"0001","bits":"001","costs":[[99,101],[99,101],[99,101],[99,101]],"prefix":"","action":"row","elapsed":99},{"mask":"0010","bits":"010","costs":[[97,91],[97,91],[97,91],[97,91]],"prefix":"","action":"row","elapsed":97},{"mask":"0100","bits":"100","costs":[[93,95],[93,95],[101,103],[101,103]],"prefix":"","action":"row","elapsed":93},{"mask":"1000","bits":"000","costs":[[91,85],[91,85],[103,97],[91,85]],"prefix":"","action":"row","elapsed":91}]}];
+const el=id=>document.getElementById(id);
+const select=el('scenario');
+select.innerHTML=cases.map(({d,k,profile:p},i)=>
+  '<option value="'+i+'">'+d+' × '+d+' · K = '+k+' · '+p.mode+' · '+p.response+'</option>').join('');
+let path='';
+function bound(rows,t){
+  const costs=[0,1].map(a=>Math.max(...rows.map(r=>r.costs[t][a])));
+  if(t<3){
+    const groups=['0','1'].map(b=>rows.filter(r=>r.bits[t]===b)).filter(g=>g.length);
+    costs.push(Math.max(...groups.map(g=>bound(g,t+1).value)));
+  }
+  const value=Math.min(...costs);
+  return {value,action:costs.indexOf(value),costs};
+}
+function render(){
+  const {rows,profile:p,scores}=cases[Number(select.value)];
+  const group=rows.filter(r=>r.bits.startsWith(path));
+  const t=path.length;
+  el('config').textContent='Latency '+p.latency.join(', ')+' · read '+p.read+' · write '+p.write+
+    ' · commit '+p.commit+' · extra holds '+(p.stalls?'on':'off');
+  el('bits').textContent=path.padEnd(3,'·');
+  el('zero').disabled=!group.some(r=>r.bits[t]==='0');
+  el('one').disabled=!group.some(r=>r.bits[t]==='1');
+  const {value,action,costs}=bound(group,t);
+  el('hint').textContent=['Launch the row test','Launch the column test','Observe one more bit'][action]+
+    ' · at most '+value+' clocks.'+(t<3?' Waiting now guarantees at most '+costs[2]+' clocks.':' Sample budget used.');
+  el('status').textContent=group.length+' of '+rows.length+' phases remain · '+t+' clocks spent observing';
+  el('rows').innerHTML=group.map(r=>'<tr><td>'+r.mask+'</td><td>'+r.costs[t][0]+'</td><td>'+r.costs[t][1]+'</td></tr>').join('');
+  el('maxima').innerHTML='<tr><td>Worst</td><td>'+costs[0]+'</td><td>'+costs[1]+'</td></tr>';
+  const labels=['Launch immediately','Best blind wait','Best fixed sampling','Adaptive sampling','Always sample three bits'];
+  el('chart').innerHTML=scores.map((v,i)=>'<div class="'+(i===3?'best':'')+'">'+labels[i]+
+    '<div class="track"><div><i style="width:'+100*v/Math.max(...scores)+'%"></i></div>'+v+'</div></div>').join('');
+  const gain=scores[2]-scores[3];
+  el('reason').textContent=(gain?'Adapting the launch time saves '+gain+' clocks over the best fixed sampling schedule.':
+    'Launching immediately already achieves the best worst-case time.')+
+    (rows.every(r=>r.action==='column')?' Every adaptive path picks the column. Only the start time changes.':'');
+}
+function restart(){path='';render()}
+select.onchange=el('reset').onclick=restart;
+el('zero').onclick=()=>{path+='0';render()};
+el('one').onclick=()=>{path+='1';render()};
+select.value='0';
+restart();
+</script>
+</html>
