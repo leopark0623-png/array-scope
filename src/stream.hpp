@@ -1239,9 +1239,21 @@ class Stream {
     void record(const char* phase, int id, int step, bool accepted,
                 const Beat* concurrent = nullptr, bool read_ready = false) {
 #ifdef ARRAYSCOPE_FLIGHT
-        if (cfg.check_advance)
+        if (cfg.check_advance) {
+            AdvanceWatch::Pins pins;
+            if (cfg.check_advance==4) {
+                for (auto it=grants.rbegin(); it!=grants.rend() && it->clock==s.cycles; ++it)
+                    pins.grant |= 1u<<it->lane;
+                if (!returns.empty() && returns.back().clock==s.cycles) {
+                    const auto& r = returns.back();
+                    pins.ready = r.ready;
+                    pins.source = r.packet.issued;
+                    for (const auto& item : r.packet.data) pins.reply |= 1u<<item.first;
+                }
+            }
             advance_watch.tick(s.cycles,port.panel,port.offset,int(port.bytes.size()),
-                               accepted,port.tile,port.early);
+                               accepted,port.tile,port.early,pins);
+        }
 #endif
         if (cfg.watch_store) store_watch.sample(s.cycles, s.cycles==reset_clock, port, accepted);
         if (cfg.trace) {

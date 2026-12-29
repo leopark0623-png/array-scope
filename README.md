@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a missing bank request leave every multiply on time?
+
+[Replay a missed refill](bank-watch.html) · [Reproduce the bank experiment](docs/BANK_WATCH.md)
+
+At clock 3 a response leaves the register. A faulty controller waits one clock to issue the next read. Under backpressure both runs finish in eight clocks, with identical accumulator samples. Checking the grant lanes detects all 220 injected delays, including 137 with unchanged mesh samples. Run `make bank-watch-check`.
+
 ## Can a larger buffer slow down a multiply?
 
 [Compare prefetch policies](cache-boundary.html#stage) · [Reproduce the timing reversal](docs/STAGING_WATCH.md)

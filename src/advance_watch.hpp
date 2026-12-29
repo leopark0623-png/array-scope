@@ -39,6 +39,36 @@ class AdvanceWatch {
     // concatenated missing panels. It survives the current output writes.
     int prefix = 0, next_a = 0, next_b = 0;
 
+    // Rank simultaneous operands by their position within each physical
+    // bank queue. A and B have independent ports. Build one tile at a time.
+    struct Turn { unsigned lanes; bool advance; };
+    std::vector<Turn> turns;
+    std::size_t cursor = 0;
+    int sent = -1;
+    void plan_banks(int h, int w) {
+        turns.clear();
+        cursor = 0;
+        sent = -1;
+        for (int d=0; d<advances; ++d) {
+            if (cfg.stalls && d%5==2) turns.push_back({0,false});
+            const auto start = turns.size();
+            turns.push_back({0,false}); // empty tail diagonals still advance
+            for (int side=0; side<2; ++side) {
+                int depth[16] = {};
+                const int skew = side ? cfg.skew_b : cfg.skew_a;
+                for (int i=std::max(0,d-k+1); i<std::min(d+1,side ? w : h); ++i) {
+                    const int addr = side ? d*w-i*(w-1) : i*(k-1)+d;
+                    const int word = addr/cfg.banks;
+                    const int bank = (addr%cfg.banks+word*skew)%cfg.banks;
+                    const auto slot = start+depth[bank]++;
+                    if (slot==turns.size()) turns.push_back({0,false});
+                    turns[slot].lanes |= 1u<<(side*cfg.size+i);
+                }
+            }
+            turns.back().advance = true;
+        }
+    }
+
     void begin_tile() {
         offset = elapsed = issued = 0;
         if (tile==rows*cols) { panel='D'; return; }
@@ -48,6 +78,7 @@ class AdvanceWatch {
         b_bytes = present(b) ? 0 : w*k;
         c_bytes = 4*h*w;
         advances = k+h+w-2;
+        if (cfg.check_advance==4) plan_banks(h,w);
         touch(a,2*tile);
         touch(b,2*tile+1);
         while (int(recent.size())>cfg.cache)
@@ -95,13 +126,47 @@ class AdvanceWatch {
     struct Fault {
         int cycle = -1;
         const char* field = "";
-        int expected = 0, actual = 0;
+        long long expected = 0, actual = 0;
     } first;
 
-    bool compare(const char* field, int expected, int actual) {
+    bool compare(const char* field, long long expected, long long actual) {
         if (expected==actual) return true;
         first = {checked,field,expected,actual};
         return false;
+    }
+
+public:
+    struct Pins {
+        unsigned grant = 0, reply = 0;
+        int source = -1;
+        bool ready = false;
+    };
+
+private:
+    Action service(Pins& want) {
+        const Turn t = turns.at(cursor);
+        if (sent>=0) {
+            want.reply = t.lanes;
+            want.source = sent;
+            const auto& mask = cfg.response_ready;
+            want.ready = mask[checked%mask.size()]=='1';
+            if (!want.ready) return Hold;
+            sent = -1;
+            ++cursor;
+            // A response can coincide with issue for a different diagonal.
+            if (cfg.response=="elastic" && cursor<turns.size() && turns[cursor].lanes) {
+                want.grant = turns[cursor].lanes;
+                sent = checked;
+            }
+        } else {
+            want.grant = t.lanes;
+            if (t.lanes && !cfg.response.empty()) {
+                sent = checked;
+                return Hold;
+            }
+            ++cursor;
+        }
+        return t.advance ? Advance : Hold;
     }
 
 public:
@@ -110,10 +175,14 @@ public:
           cols((n+c.size-1)/c.size) {
         if (c.check_advance==1 && rows*cols>1)
             throw std::invalid_argument("use --check-advance 2 for multiple tiles");
-        if (c.check_advance && ((c.stage && c.check_advance<3) || c.banks ||
-            c.scripted || c.replace || c.retain || c.recycle || c.copy_width ||
+        if (c.check_advance==4 && (!c.banks || c.banks>16 || !c.copy_width ||
+            c.stage || !c.return_path.empty() || c.credits!=1 || c.size>16))
+            throw std::invalid_argument("mode 4 needs unstaged banks with local returns");
+        if (c.check_advance && ((c.stage && c.check_advance<3) ||
+            (c.check_advance!=4 && (c.banks || c.copy_width)) ||
+            c.scripted || c.replace || c.retain || c.recycle ||
             c.deny_read_at>=0 || c.split_words || c.align_reads || c.tags))
-            throw std::invalid_argument("advance check needs simple masks and unbanked reads. Staging requires mode 3");
+            throw std::invalid_argument("advance check needs simple masks. Use mode 3 for staging or 4 for local banks");
         if (c.check_advance) begin_tile();
     }
 
@@ -124,6 +193,11 @@ public:
 
     void tick(int clock, char offer, int start, int bytes, bool accepted,
               int target=-1, bool early=false) {
+        tick(clock,offer,start,bytes,accepted,target,early,Pins{});
+    }
+
+    void tick(int clock, char offer, int start, int bytes, bool accepted,
+              int target, bool early, Pins pins) {
         if (first.cycle>=0) return;
         if (!compare("clock",checked,clock)) return;
         if (panel=='D') {
@@ -134,7 +208,14 @@ public:
         const bool wave = !reset && panel=='M';
         // Every group of five advances occupies six slots. Slot two is
         // the bubble. The last group ends immediately after its last MAC.
-        const Action due = !wave ? Idle : cfg.stalls && elapsed%6==2 ? Hold : Advance;
+        Pins expected;
+        const Action due = !wave ? Idle : cfg.check_advance==4 ? service(expected)
+                         : cfg.stalls && elapsed%6==2 ? Hold : Advance;
+        if (cfg.check_advance==4 &&
+            (!compare("grant",expected.grant,pins.grant) ||
+             !compare("reply",expected.reply,pins.reply) ||
+             !compare("source",expected.source,pins.source) ||
+             !compare("ready",expected.ready,pins.ready))) return;
         if (!compare("action",due,observed)) return;
         if (cfg.check_advance>=2 && wave && !compare("tile",tile,sampled_tile)) return;
         observed = Idle;

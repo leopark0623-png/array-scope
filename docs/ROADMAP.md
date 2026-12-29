@@ -820,7 +820,11 @@ The [advance monitor](CADENCE.md) checks observed enables against accepted trans
 
 [Mode 3](STAGING_WATCH.md) predicts the accepted prefix, held owner and first demand after stores. Preserve the [write-phase reversal](../cache-boundary.html#stage), the 144 controls, 56 faults and boundary resets in `make staging-watch-check`.
 
-Next, isolate bank conflicts during demand loads before combining bank service with early reads. Check request acceptance and return timing separately and preserve the unbanked result as a control.
+## Verified milestone — bank grants and local replies
+
+[Mode 4](BANK_WATCH.md) checks unstaged bank service, including immediate, serial and elastic returns. Preserve the [clock 3 missed refill](../bank-watch.html), the 220 single omissions and the local cancellation sweep in `make bank-watch-check`.
+
+Next, distinguish the old response from a new request after reset on a variable-latency link. Check coincident due clocks and held replies against the local cancellation control before introducing staging.
 
 ## Next experiment — hardware comparison and capture quality
 

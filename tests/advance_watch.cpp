@@ -125,4 +125,36 @@ int main() {
     for (int i=0;i<4;++i) held.tick(5+i,'C',i,1,true,0);
     held.tick(9,'B',0,1,true,1);
     fault(held,9,"action",2,0);
+
+    Config banks;
+    banks.check_advance = 4;
+    banks.banks = banks.size = banks.bandwidth = banks.copy_width = 2;
+    banks.order = "snake";
+    banks.response = "elastic";
+    banks.response_ready = "01";
+    Problem dot{1,2,1,{{1,1}},{{2},{3}}};
+    AdvanceWatch local(dot,banks);
+    local.tick(0,'A',0,2,true,0);
+    local.tick(1,'B',0,2,true,0);
+    local.observe(false);
+    local.tick(2,'-',0,0,false,-1,false,{5,0,-1,false});
+    local.observe(true);
+    auto lost = local;
+    lost.tick(3,'-',0,0,false,-1,false,{0,5,2,true});
+    fault(lost,3,"grant",5,0);
+    local.tick(3,'-',0,0,false,-1,false,{5,5,2,true});
+    local.observe(false);
+    auto missing_lane = local;
+    missing_lane.tick(4,'-',0,0,false,-1,false,{0,1,3,false});
+    fault(missing_lane,4,"reply",5,1);
+    auto stale_reply = local;
+    stale_reply.tick(4,'-',0,0,false,-1,false,{0,5,2,false});
+    fault(stale_reply,4,"source",3,2);
+    auto rushed = local;
+    rushed.tick(4,'-',0,0,false,-1,false,{0,5,3,true});
+    fault(rushed,4,"ready",0,1);
+    local.tick(4,'-',0,0,false,-1,false,{0,5,3,false});
+    local.observe(false);
+    local.tick(5,'-',0,0,false,-1,false,{0,5,3,true});
+    fault(local,5,"action",2,1);
 }

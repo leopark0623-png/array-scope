@@ -652,8 +652,15 @@ staging-watch-check: build/flight build/advance-watch
 	$(PYTHON) -B examples/staging_watch.py
 	node tests/cache_boundary.cjs
 
+.PHONY: bank-watch-check
+bank-watch-check: build/flight build/advance-watch
+	build/advance-watch
+	$(PYTHON) -B -m unittest discover -s tests -p test_bank_watch.py
+	$(PYTHON) -B examples/bank_watch.py
+	node tests/bank_watch.cjs
+
 .PHONY: masked-check
-masked-check: cadence-check cache-boundary-check staging-watch-check
+masked-check: cadence-check cache-boundary-check staging-watch-check bank-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

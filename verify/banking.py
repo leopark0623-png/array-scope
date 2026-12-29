@@ -37,12 +37,16 @@ def rounds(left, top, d, count, skew_a, skew_b):
                for row in zip_longest(*queues)] or [[]]
 
 
-def calendar(plan, begin, holds, mode, mask, link=None):
+def calendar(plan, begin, holds, mode, mask, link=None, *, skip_refill=None):
     """Reserve the earliest legal service slot for each precomputed bank round.
 
     A row contains the mesh phase, active diagonal, issues and visible response.
+    A test may suppress one local elastic refill by absolute clock.
     Refill can annotate a previous row without advancing its diagonal again.
     """
+    if skip_refill is not None:
+        require(not link and mode=="elastic" and type(skip_refill) is int and skip_refill>=0,
+                "invalid refill injection")
     if link and link.get('credits')==2:
         from .dual import calendar as dual_calendar
         return dual_calendar(plan,begin,holds,mask,link)
@@ -54,7 +58,8 @@ def calendar(plan, begin, holds, mode, mask, link=None):
             if not group or not mode:
                 rows.append(['stall',step,group,None])
                 continue
-            if mode!='elastic' or not rows or rows[-1][3] is None:
+            if (mode!='elastic' or not rows or rows[-1][3] is None
+                    or begin+len(rows)-1==skip_refill):
                 rows.append(['stall',step,[],None])
             if link and link['policy']=='drain':
                 while begin+len(rows)-1 < link['release']:

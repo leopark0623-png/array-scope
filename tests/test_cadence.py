@@ -91,7 +91,7 @@ class CadenceTests(unittest.TestCase):
             audit(clean,*JOB,*args,13)
 
     def test_reject_unsupported(self):
-        for extra in ('--stage 1','--size 1','--deny-read-at 0','--check-advance 4'):
+        for extra in ('--stage 1','--size 1','--deny-read-at 0','--check-advance 5'):
             job = ([[1],[2]],[[1]])
             proc = subprocess.run([EXE,*'--resume 1 --trace 1 --check-advance 1'.split(),
                                    *extra.split()],input=encode(*job),capture_output=True,text=True)
