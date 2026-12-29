@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Why did a bad input pass the matrix test?
+
+[Try the corner test](lane-watch.html#corner) · [See the coverage and cost tables](docs/LANE_WATCH.md#can-a-final-matrix-certify-a-swap-test)
+
+A one-cell tile can hide a swap because 3 × (−3) and (−3) × 3 agree. Add a test row or column and check the extra outputs. On the 2 × 2 elastic example, the row exposes the swap in 100 clocks and the column takes 104. At 3 × 3 the column wins, 247 to 254. Run `make corner-check` for the synthetic C++ injections and independent Python predictions.
+
 ## Which read reached each lane?
 
 [Replay a same-clock swap](lane-watch.html) · [Reproduce the experiment and compare storage](docs/LANE_WATCH.md)

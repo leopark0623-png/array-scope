@@ -840,7 +840,11 @@ The [advance monitor](CADENCE.md) checks observed enables against accepted trans
 
 [Mode 3](LANE_WATCH.md) tracks each operand from grant to consumption. The [selector replay](../lane-watch.html) compares routing faults with byte-only swaps and a row and column test pattern. Keep the identical-byte negative control when extending the monitor.
 
-Next, check whether a test pattern that separates adjacent lanes also distinguishes lanes across the A and B ports. Enumerate active pairs on clipped tiles and compare detection at the boundary with changes to the final matrix. Keep staging outside this monitor until the grant and consumption times can be matched across tile boundaries.
+## Verified milestone — cross-port swaps on clipped tiles
+
+The [corner experiment](LANE_WATCH.md#can-a-final-matrix-certify-a-swap-test) enumerates every active pair for its finite test suite. Keep the [zero column and equal-byte controls](../lane-watch.html#corner) in `make corner-check`. A signed extra column and an extra row both cover all tested sites but differ in clock cost.
+
+Next, predict the cheaper extension from the bank and return schedule without running both faulty workloads. Check unseen dimensions and backpressure patterns against the simulator. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
 
 ## Next experiment — hardware comparison and capture quality
 

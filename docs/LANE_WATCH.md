@@ -69,3 +69,46 @@ Select **Bytes only**. When both bytes are 1, the full JSON is identical to the 
 Select **Bytes only · probe**. With zero-based indices, set A[i,q] = i+1 and B[q,j] = j+1. The clean output is d(i+1)(j+1). At the second advance, swapping A0 and A1 adds j+1 to the first output row and subtracts it from the second. Swapping B0 and B1 changes the first two columns by ±(i+1). The demo shows C[0,0] moving from 3 to 4. All 192 repeated byte swaps now trigger the value check, with zero label errors. The test verifies the entire faulty matrix and checks that issue and advance clocks stay fixed.
 
 This probe needs a reproducible fault. Equal bytes on different ports or a transient that disappears on replay may escape it. The injection targets the first two active inputs of one side on the second diagonal. The monitor requires a single credit, one scheduled reset and unstaged snake order. Checking origin at consumption cannot rule out an earlier timing fault or prove correct physical routing.
+
+## Can a final matrix certify a swap test?
+
+[Open the corner comparison](../lane-watch.html#corner) after extracting the project. Choose **2 × 2 · q = 0**, **Elastic · 101**, then change the extension. The tables are recorded C++ results. Reproduce them with `make corner-check` from the project directory.
+
+The job multiplies a 3 × 2 matrix by a 2 × 3 matrix on a 2 × 2 array. Each row of A holds its one-based row number and each column of B holds its negative one-based column number. The bottom-right tile has only one active output. At clock 59 the injected selector exchanges 3 and −3 at that tile's input. The checker reports two bad bytes. The output at C[2,2] stays −18 because swapping factors in one product leaves it unchanged.
+
+Adding a column of zeros to B costs 15 extra clocks but multiplies the swapped A input by zero. With a column of ones, C[2,3] changes from 6 to 0. With a column of −4, C[2,3] changes from −24 to 0. Both extensions leave every original output unchanged. **Inspect the extra output before cropping the result.**
+
+### Count every eligible swap
+
+The [experiment](../examples/corner.py) builds a temporary copy of the C++ model. It swaps only two value bytes on one advance, preserving the reduction indices, issue clocks and lane labels. Each injected run must execute exactly one swap. A separate [Python calculation](../verify/swap.py) enumerates pairs without consulting the trace. For local positions u and v, the valid diagonals overlap for max(0, K − |u − v|) advances. The program requires exact agreement with all active pairs seen at the pins.
+
+The reference edits copies of the affected tile's operands and recomputes the product differences. At the intersection of a changed row and column, both modifications apply to the same multiplication if their reduction indices match. Computing the two differences independently and adding them would miss the cross term. Every run checks the full matrix, boundary trace, first alarm, counters and schedule costs against predictions or its clean control.
+
+| Synthetic pattern | Injections | Identical bytes | Unequal bytes, same matrix | Matrix changed |
+|---|---:|---:|---:|---:|
+| Positive A and B | 212 | 56 | 0 | 156 |
+| Positive A, negative B | 212 | 0 | 14 | 198 |
+| Add a zero column to negative B | 264 | 0 | 14 | 250 |
+| Add a +1 column instead | 264 | 8 | 0 | 256 |
+| Add a −(d+2) column instead | 264 | 0 | 0 | 264 |
+| Add a +1 row to A instead | 264 | 0 | 0 | 264 |
+| Mixed signed extremes and zeros | 42 | 4 | 6 | 32 |
+
+The first six rows use (array side d, reduction length K) of (2,2), (3,3) and (4,2), with d+1 original rows and columns. The last row uses a separate 3 × 3 by 3 × 2 control on side 2. Each pattern runs under both schedules below. Every unequal swap produces two value errors on its injected clock. Equal swaps reproduce the full clean JSON.
+
+The 70 interactive captures follow the same 14 corner sites across five shapes. The nonzero extensions expose all 14 original corner faults. An extension also creates new injection sites. For example, a +1 column can now swap with a +1 input from A in the upper-right tile. The negative column avoids those eight collisions at the same simulated cost.
+
+### Compare the cost of one run
+
+| d | K | Schedule | Original clocks | Extra +1 row | Extra negative column | Read bytes, original → extended | Write bytes, original → extended |
+|---:|---:|---|---:|---:|---:|---:|---:|
+| 2 | 2 | Elastic | 89 | 100 | 104 | 16 → 18 | 36 → 48 |
+| 3 | 3 | Elastic | 229 | 254 | 247 | 33 → 36 | 64 → 80 |
+| 4 | 2 | Elastic | 159 | 180 | 180 | 28 → 30 | 100 → 120 |
+| 2 | 2 | Serial | 117 | 125 | 129 | 16 → 18 | 36 → 48 |
+| 3 | 3 | Serial | 269 | 305 | 285 | 33 → 36 | 64 → 80 |
+| 4 | 2 | Serial | 217 | 241 | 249 | 28 → 30 | 100 → 120 |
+
+Both schedules use two banks per side, one credit, snake ordering, a reset at clock zero and an identical replacement job. Elastic uses tagged returns, ready 101 and latencies 1,1,5. Serial uses drain, ready 0001, latencies 3,1,6, explicit stalls, read ready 101 and write ready 01. These are two workload profiles. Several settings change together, so compare extensions within a row. The cheaper extension depends on the schedule and dimensions even with identical byte totals.
+
+Changing the matrix shape moves the injection clock. Replay targets a logical site by tile, diagonal and lanes. This assumes a repeatable fault. The counts cover single swaps at the mesh input under the specified patterns only. They exclude simultaneous faults, physical wiring, RTL and measured hardware performance.

@@ -683,8 +683,14 @@ lane-watch-check: build/flight build/lane-watch
 	$(PYTHON) -B examples/lane_watch.py
 	node tests/lane_watch.cjs
 
+.PHONY: corner-check
+corner-check: build/flight
+	$(PYTHON) -B -m unittest discover -s tests -p test_swap.py
+	$(PYTHON) -B examples/corner.py
+	node tests/lane_watch.cjs
+
 .PHONY: masked-check
-masked-check: lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

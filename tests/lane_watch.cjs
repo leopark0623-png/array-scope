@@ -64,3 +64,38 @@ for(const kind of fault.values)for(const m of mode.values)for(const bits of mask
 }
 assert.equal(cases,36);
 console.log('Mock DOM verified',cases,'replays and',positions,'clock positions');
+
+const {shape,schedule,extension,matrices,evidence,equation,costs}=nodes;
+let count=0;
+for(const pair of shape.values)for(const rate of schedule.values)for(const ext of extension.values){
+  shape.value=pair;shape.onchange();
+  schedule.value=rate;schedule.onchange();
+  extension.value=ext;extension.onchange();
+  const [d,q]=pair.split('/').map(Number),k=d===3?3:2;
+  const n=d+1,row=ext==='row',col=ext==='column'||ext==='coded',zero=ext==='zero';
+  const pad=ext==='coded'?-d-2:Number(col);
+  const expected=[],observed=[];
+  for(let i=0;i<n+row;i++)for(let j=0;j<n+(col||zero);j++){
+    const a=i===n?1:i+1,b=j===n?pad:-j-1;
+    expected.push(k*a*b);
+    observed.push(k*a*b+(i===n&&j===d?2*n:i===d&&j===n&&col?-2*n*pad:0));
+  }
+  const cells=[...matrices.innerHTML.matchAll(/<td class="(\w*)">(-?\d+)(\*?)<\/td>/g)];
+  assert.deepEqual(cells.map(m=>Number(m[2])),expected.concat(observed));
+  assert.equal(cells.filter(m=>m[1]==='cross').length,2);
+  assert.equal(cells.filter(m=>m[1]==='hit'&&m[3]==='*').length,Number(row||col));
+  assert.ok(equation.textContent.includes('Term index '+q+' of 0–'+(k-1)));
+  assert.ok(equation.textContent.includes('2 input mismatches'));
+  assert.equal(evidence.textContent.includes('Only C['),row||col);
+  const focus=costs.innerHTML.match(/<tr class="focus">(.+?)<\/tr>/)[1];
+  const total=(ext==='bare'?[18,54,34]:[24,67,41])[d-2];
+  const missed=ext==='bare'||zero?k:ext==='column'?k-1:0;
+  assert.ok(focus.endsWith('<td>'+(total-missed)+' / '+total+'</td>'));
+  assert.ok(focus.includes('<td>'+4*expected.length+'</td>'));
+  if(d===2&&rate==='fast'){
+    assert.ok(focus.includes('<td>'+({bare:89,row:100,column:104,zero:104,coded:104})[ext]+'</td>'));
+  }
+  count++;
+}
+assert.equal(count,70);
+console.log('Verified',count,'corner comparisons');
