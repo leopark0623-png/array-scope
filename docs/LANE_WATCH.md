@@ -321,3 +321,52 @@ Pass the final binary string from the planner in place of `--launch-tree` in the
 [The independent search](../examples/rom_check.py) tries all subsets of the seven possible branch positions through depth three, rules out disconnected or unobserved branches and enumerates both actions at every reached leaf. It scores 31,920 policies against fixed C++ traces across 120 groups, checking all eight terminal budgets per group. The sweep covers sides 2–6, K from 1–6 and four [port profiles](../examples/plan_check.py). There are 4,800 fixed runs and 724 replays per encoding. Checks cover test choice, output matrix, idle observations, grants, accepted replies, array advances and completion. Run `python3 -B examples/rom_check.py --write` after building flight to refresh the 13 selected examples.
 
 With one decision clock and no bypass, the sum of group maxima is 48,724 clocks for split fields at 64 bits and 48,710 for dense codes. Three groups lose time with split fields. All dense choices match their unconstrained three-sample optimum. These sums do not predict application throughput. The model assumes equal traversal and decode costs for the formats. Bit counts exclude alignment, address registers, decode logic, candidate storage and host objects. Byte counts include final padding only. This experiment provides no synthesis, RTL timing or physical memory result.
+
+## Sharing branches
+
+The [graph explorer](../selector-dag.html) follows the actual response bits used by a launch rule. Pick the 6 × 6 array with K = 2 and change the storage limit from 18 to 24 bits. The objective is minimum worst completion time across cyclic shifts of a known periodic response mask. Every rule pays one decision clock and reads up to three idle READY samples. No free bypass is included.
+
+### Reproduce
+
+```sh
+make dag-check
+python3 -B dag_plan.py 6 2 --bits 18 --unshared
+python3 -B dag_plan.py 6 2 --bits 18
+python3 -B dag_plan.py 2 2 --bits 30
+```
+
+These commands use the elastic profile with response mask 10001, delays 7, 1, 2, 9, read mask 10, write mask 001, commit mask 01 and stalls enabled. The [planner](../dag_plan.py) prints the exact bit string for the flight argument `--launch-dag`. Use this option in place of the tree option with the two prepared tests, reset at clock zero and `--decision-delay 1`. [The driver](../examples/plan_check.py) constructs the inputs and checks grant, packet acceptance and array advancement times against the timing model.
+
+### Why the order of optimization matters
+
+| 6 × 6, K = 2 | At 18 bits | At 24 bits |
+| --- | ---: | ---: |
+| Store separate branch occurrences with implicit terminals | 550 | 548 |
+| Merge identical branches of the previous tree finalists | 550 | 548 |
+| Score each candidate with sharing before pruning | 548 | 548 |
+
+The tree planner keeps one winner per terminal count and discards ties. For 548 clocks it picks `000R,001C,01C,10C,11R`. Swapping the two actions under `00` to `000C,001R` still meets that time. Now both prefixes `00` and `1` need the same decision, C on zero and R on one. Those branches can share a single entry. This removes one of four address pairs. A different tree tie break could find this particular rule by chance.
+
+The [C++ decoder](../src/launch_dag.hpp) assigns 0 to R, 1 to C and 2 to rejection. Branches start at 3. Each pair gives the next address for zero and one, in that order. With N branches, each address uses ceil(log₂(N + 3)) bits. The root is last. A constant program uses a two-bit terminal alone. The decoder infers the layout from the exact bit length, checks every target points backward, rejects unused entries and enforces depth three.
+
+| Address | READY 0 | READY 1 | Encoded pair |
+| ---: | ---: | ---: | --- |
+| 3 | 1 | 0 | 001000 |
+| 4 | 3 | 1 | 011001 |
+| 5 | 4 | 3 | 100011 |
+
+With response mask 10001, the first three bits after reset are 000. The addresses are 5, 4, 3, then 1. With mask 01100, bits 11 take the path from 5 to 3 to 0. Both runs take 548 clocks including execution of the selected matrix job.
+
+### A merge that changes the protocol
+
+For the 2 × 2, K = 2 rule, the dense tree takes 52 bits. Implicit terminals with separate branch pairs take 48 bits. Sharing one pair reduces six entries to five and address width from four to three bits, giving **30 bits** at the same 182-clock bound. Under a 30-bit limit the best unshared rule takes 190 clocks.
+
+Node 6 points to node 5 on either bit. Removing node 6 consumes one fewer observation. For history 110, the correct path reaches node 5 after two reads and uses the final zero to choose R. The shortened path sees the second one at node 5 and rejects. [The regression](../tests/test_dag.py) runs both images through flight and also checks a case that silently loses a clock.
+
+### Verification scope
+
+Every bounded graph unfolds into a tree. Merging equal ordered subtrees preserves their number of reads, even when reached at different depths. We require an immediate reject on each missing child. Enumerating all legal unfolded trees and merging identical subtrees therefore covers the minimum size for each such behavior. This argument depends on equal lookup time for every node.
+
+[The independent enumeration](../examples/dag_check.py) uses heap branch masks, structural strings and fixed C++ costs. It checks both layouts at all 55 budgets from 2 through 56 bits. Across 120 groups and 31,920 candidate evaluations, sharing improves at least one budget in three groups. Searching beyond the previous finalists helps in two. The driver runs 3,840 fixed jobs and 829 graph replays. [Separate decoder checks](../examples/dag_probe.py) include 4,116 short bit strings and 31,264 paths through compiled images, including unexpected observations.
+
+The graph occupies a 64-bit host integer in this model. Reported sizes count payload bits only. They exclude decode logic, physical memory granularity and input storage. All examples use synthetic schedules with visible idle READY. Synchronous memory latency, RTL timing and circuit area remain open.

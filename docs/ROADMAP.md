@@ -860,7 +860,11 @@ The [phase planner](LANE_WATCH.md#planning-with-an-unknown-phase) predicted 480 
 
 [Selector storage](LANE_WATCH.md#selector-storage) includes missing branches and compares two packed C++ layouts under a hard bit budget. Keep the [64 to 65 bit transition](../selector-rom.html), the three-clock delay control and the case where bypass wins. Run `make rom-check` for independent enumeration, invalid images and replay.
 
-Next, check whether sharing repeated subtrees still saves space once the encoding includes child addresses. Search small graphs independently because the cost of a shared node depends on both branches. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
+## Verified milestone — shared launch decisions
+
+[Shared branches](LANE_WATCH.md#sharing-branches) account for both child addresses. Keep the [18-bit counterexample](../selector-dag.html), the equal-target read and the case with no sharing gain under `make dag-check`. Search before pruning because a local tie can affect reuse elsewhere.
+
+Next, challenge the single-clock lookup assumption. Model a synchronous table with explicit idle clocks between reads. Compare a reused graph against a retuned graph with changed sample positions. Check rejection on formerly impossible prefixes. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
 
 ## Next experiment — hardware comparison and capture quality
 

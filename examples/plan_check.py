@@ -27,7 +27,8 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
     opts = []
     if program is not None:
         first,second = stimulus(d,k,-1,'row'),stimulus(d,k,-1,'coded')
-        flag = '--dense-rom' if rom=='dense' else '--launch-rom' if rom else '--launch-tree'
+        flag = {False: '--launch-tree', True: '--launch-rom',
+                'dense': '--dense-rom', 'dag': '--launch-dag'}[rom]
         opts.extend([flag,program])
     elif samples:
         opts.extend(['--sample-ready',str(samples)])

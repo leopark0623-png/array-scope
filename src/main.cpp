@@ -2,6 +2,7 @@
 #ifdef ARRAYSCOPE_FLIGHT
 #include "launch.hpp"
 #include "launch_rom.hpp"
+#include "launch_dag.hpp"
 #endif
 #include <charconv>
 #include <iostream>
@@ -171,11 +172,13 @@ Config options(int argc, char** argv) {
         else if (key == "--skip-final-prefetch") c.skip_final_prefetch = number(s,0,1,key);
         else if (key == "--decision-delay") c.decision_delay = number(s,0,64,key);
         else if (key == "--valid-only") c.valid_only = number(s,0,1,key);
-        else if (key == "--launch-tree" || key == "--launch-rom" || key == "--dense-rom") {
+        else if (key == "--launch-tree" || key == "--launch-rom" ||
+                 key == "--dense-rom" || key == "--launch-dag") {
             if (s.empty() || !c.launch_tree.empty())
                 throw std::invalid_argument("specify one nonempty launch controller");
             c.dense_rom = key=="--dense-rom";
-            c.launch_rom = c.dense_rom || key=="--launch-rom";
+            c.launch_dag = key=="--launch-dag";
+            c.launch_rom = c.launch_dag || c.dense_rom || key=="--launch-rom";
             c.launch_tree = s;
         }
         else if (key == "--sample-ready") c.sample_ready = number(s,0,64,key);
@@ -485,7 +488,8 @@ int main(int argc, char** argv) {
                 }
                 return controller.action();
             };
-            cfg.launch_choice = cfg.launch_rom ? choose(LaunchRom(cfg.launch_tree,cfg.dense_rom))
+            cfg.launch_choice = cfg.launch_dag ? choose(LaunchDag(cfg.launch_tree)) :
+                                cfg.launch_rom ? choose(LaunchRom(cfg.launch_tree,cfg.dense_rom))
                                                 : choose(LaunchTree(cfg.launch_tree,cfg.valid_only));
             const Problem& job=cfg.launch_choice=='R' ? first : second;
             run(cfg,job,&job,nullptr,retries);

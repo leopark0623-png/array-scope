@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can pruning discard a faster controller?
+
+[Trace a shared decision](selector-dag.html) · [Reproduce the search and a failure](docs/LANE_WATCH.md#sharing-branches)
+
+A 6 × 6 array with K = 2 has 18 bits to store a rule for choosing a lane test. Compressing the previous tree finalists gives a worst case of 550 clocks. Searching before discarding alternatives finds a rule that reuses one comparison at two depths and finishes in **548 clocks**. At 24 bits the gap disappears. The difference occurs because two otherwise equivalent choices can have different storage costs when combined with another branch.
+
+Run `make dag-check` to reproduce the C++ replays and independent search. Of 120 synthetic groups, only two benefited from changing the search order. Select the 2 × 2 example to see why skipping a read with identical targets can reject a valid history.
+
 ## What fits in a 64-bit selector?
 
 [Try the ROM budget slider](selector-rom.html) · [Reproduce the experiment](docs/LANE_WATCH.md#selector-storage)

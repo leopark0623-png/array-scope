@@ -36,7 +36,7 @@ build/probe: src/probe.cpp src/model.hpp
 build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/main.cpp -o $@
-build/flight: src/launch_rom.hpp src/launch.hpp src/input_watch.hpp src/advance_watch.hpp src/flight.hpp src/compact.hpp src/main.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp
+build/flight: src/launch_dag.hpp src/launch_rom.hpp src/launch.hpp src/input_watch.hpp src/advance_watch.hpp src/flight.hpp src/compact.hpp src/main.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_FLIGHT src/main.cpp -o $@
 build/probe22: src/probe.cpp src/model.hpp src/residue22.hpp
@@ -707,6 +707,17 @@ selector-check: build/flight
 	$(PYTHON) -B examples/registered_check.py
 	node tests/selector.cjs
 
+build/dag-probe: tests/dag_probe.cpp src/launch_dag.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+.PHONY: dag-check
+dag-check: build/flight build/dag-probe
+	$(PYTHON) -B -m unittest discover -s tests -p test_dag.py
+	$(PYTHON) -B examples/dag_probe.py
+	$(PYTHON) -B examples/dag_check.py
+	node tests/selector_dag.cjs
+
 .PHONY: rom-check
 rom-check: build/flight
 	$(PYTHON) -B -m unittest discover -s tests -p test_rom.py
@@ -714,7 +725,7 @@ rom-check: build/flight
 	node tests/selector_rom.cjs
 
 .PHONY: masked-check
-masked-check: rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py
