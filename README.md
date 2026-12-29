@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can the dot product be right on the wrong clock?
+
+[Step through a shifted hold](cadence.html) · [Reproduce the independent timing check](docs/CADENCE.md)
+
+Moving a hold from clock 4 to clock 3 leaves the sum at 32 and the duration at seven clocks. Both arithmetic guards follow the same enable as the mesh. A new single-tile monitor predicts the next advance from accepted bytes and the stall policy. It flagged 288 of 288 synthetic timing mutations with no alarms on 96 controls. Try reset at clock 4 to see which failures survive a restart.
+
 ## Can the recorder catch +257 without a wider trace?
 
 [Explore missed pairs](sum-guard.html) · [Reproduce the guard comparison](docs/SUM_GUARD.md)

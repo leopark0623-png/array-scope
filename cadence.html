@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · The shifted hold</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1040px;padding:5vw 4vw;color:#122e3b;background:#f5f6f2;font:16px/1.5 system-ui}
+header{display:flex;justify-content:space-between;border-bottom:1px solid #adbfbd;padding-bottom:12px;font:700 13px monospace;letter-spacing:.05em}
+h1{font-size:clamp(2em,5vw,3.6em);line-height:1.05;letter-spacing:-.05em;max-width:800px;margin:.6em 0 .3em}
+p{max-width:72ch}section{border:1px solid #cad4d2;background:white;padding:clamp(12px,3vw,28px);border-radius:16px;margin:24px 0}
+.controls,nav{display:flex;gap:12px;flex-wrap:wrap;align-items:center}label{font-size:.88rem;font-weight:600}
+select,button{font:inherit;background:white;padding:8px;border-radius:6px;border:1px solid #879ca1;color:inherit;cursor:pointer}
+select{display:block;margin-top:4px}button:disabled{opacity:.45;cursor:default}button#jump{background:#173e50;color:white}
+#summary{margin:22px 0 0;font-size:1.15em;font-weight:650}#summary.warn{color:#a4321d}
+#board{overflow:auto;padding:10px 0 14px}table{border-spacing:4px;min-width:100%;font:600 15px monospace}th{text-align:left;font-size:13px;position:sticky;left:0;background:white}
+td{text-align:center;min-width:36px;height:42px;border-radius:5px;background:#e6edf0}
+td.advance{color:white;background:#116860}td.hold{background:#f9da84;color:#503914}td.active{outline:2px solid #0d2c3c}td.fault{box-shadow:inset 0 -5px #ed553c}
+input{min-width:100px;flex:1;accent-color:#106962}small{display:block;color:#415b68;margin:10px 0}
+#detail{font-family:monospace;background:#eef3f3;padding:12px;border-radius:6px;min-height:3em}
+</style>
+<header><span>ARRAYSCOPE / 01</span><span>C++ REPLAY</span></header>
+<h1>Right sum. Wrong clock?</h1>
+<p>The arithmetic checker and the array share an enable signal. Move a hold by one clock and both can agree on every sum. An independent monitor predicts when the array should advance from the accepted input transfers.</p>
+<section>
+<div class="controls">
+<label>Hold policy<select id="mode"><option value="0">As specified</option><option value="1" selected>One clock early</option><option value="2">One clock late</option><option value="3">Omitted</option></select></label>
+<label>Dot product<select id="k"><option value="3">3 terms</option><option value="4">4 terms</option></select></label>
+<label>Reset<select id="reset"><option value="-1">None</option><option value="4">At clock 4</option></select></label>
+</div>
+<div id="summary" aria-live="polite"></div>
+<small id="score"></small>
+<div id="board"><table aria-label="Mesh action by clock"><tbody id="rows"></tbody></table></div>
+<small>+ advance · H hold · R reset · A / B input · C output · – ended<br>Coral bar marks the first difference. The outline follows the selected clock.</small>
+<nav aria-label="Inspect a clock">
+<button id="prev" aria-label="Previous clock">←</button>
+<input id="cursor" type="range" min="0" max="12" value="0" aria-label="Clock">
+<button id="next" aria-label="Next clock">→</button>
+<button id="jump">First difference</button>
+</nav>
+<div id="detail" aria-live="polite"></div>
+<p id="note"></p>
+</section>
+<h2>How to read the trace</h2>
+<p>Each input fits in one 8-byte beat. The mesh should pause before its third multiply. A reset takes priority over the scheduled action and restarts both reads. The first recorded discrepancy survives a reset.</p>
+<p>Try moving the hold late for three terms. The mesh finishes its arithmetic before the delayed hold, so only the output write remains. Omitting the hold brings that write forward one clock.</p>
+<small>16 precomputed synthetic runs · one output cell · always ready · arithmetic guard 13 · zero-based clocks · software model only</small>
+<script>
+const trials=[{"k":3,"reset":-1,"mode":0,"output":32,"expected":[0,0,2,2,1,2,0],"observed":[0,0,2,2,1,2,0],"first":null},{"k":3,"reset":-1,"mode":1,"output":32,"expected":[0,0,2,2,1,2,0],"observed":[0,0,2,1,2,2,0],"first":{"cycle":3,"field":"action","expected":2,"actual":1}},{"k":3,"reset":-1,"mode":2,"output":32,"expected":[0,0,2,2,1,2,0],"observed":[0,0,2,2,2,1,0],"first":{"cycle":4,"field":"action","expected":1,"actual":2}},{"k":3,"reset":-1,"mode":3,"output":32,"expected":[0,0,2,2,1,2,0],"observed":[0,0,2,2,2,0],"first":{"cycle":4,"field":"action","expected":1,"actual":2}},{"k":3,"reset":4,"mode":0,"output":32,"expected":[0,0,2,2,0,0,0,2,2,1,2,0],"observed":[0,0,2,2,0,0,0,2,2,1,2,0],"first":null},{"k":3,"reset":4,"mode":1,"output":32,"expected":[0,0,2,2,0,0,0,2,2,1,2,0],"observed":[0,0,2,1,0,0,0,2,1,2,2,0],"first":{"cycle":3,"field":"action","expected":2,"actual":1}},{"k":3,"reset":4,"mode":2,"output":32,"expected":[0,0,2,2,0,0,0,2,2,1,2,0],"observed":[0,0,2,2,0,0,0,2,2,2,1,0],"first":{"cycle":9,"field":"action","expected":1,"actual":2}},{"k":3,"reset":4,"mode":3,"output":32,"expected":[0,0,2,2,0,0,0,2,2,1,2,0],"observed":[0,0,2,2,0,0,0,2,2,2,0],"first":{"cycle":9,"field":"action","expected":1,"actual":2}},{"k":4,"reset":-1,"mode":0,"output":60,"expected":[0,0,2,2,1,2,2,0],"observed":[0,0,2,2,1,2,2,0],"first":null},{"k":4,"reset":-1,"mode":1,"output":60,"expected":[0,0,2,2,1,2,2,0],"observed":[0,0,2,1,2,2,2,0],"first":{"cycle":3,"field":"action","expected":2,"actual":1}},{"k":4,"reset":-1,"mode":2,"output":60,"expected":[0,0,2,2,1,2,2,0],"observed":[0,0,2,2,2,1,2,0],"first":{"cycle":4,"field":"action","expected":1,"actual":2}},{"k":4,"reset":-1,"mode":3,"output":60,"expected":[0,0,2,2,1,2,2,0],"observed":[0,0,2,2,2,2,0],"first":{"cycle":4,"field":"action","expected":1,"actual":2}},{"k":4,"reset":4,"mode":0,"output":60,"expected":[0,0,2,2,0,0,0,2,2,1,2,2,0],"observed":[0,0,2,2,0,0,0,2,2,1,2,2,0],"first":null},{"k":4,"reset":4,"mode":1,"output":60,"expected":[0,0,2,2,0,0,0,2,2,1,2,2,0],"observed":[0,0,2,1,0,0,0,2,1,2,2,2,0],"first":{"cycle":3,"field":"action","expected":2,"actual":1}},{"k":4,"reset":4,"mode":2,"output":60,"expected":[0,0,2,2,0,0,0,2,2,1,2,2,0],"observed":[0,0,2,2,0,0,0,2,2,2,1,2,0],"first":{"cycle":9,"field":"action","expected":1,"actual":2}},{"k":4,"reset":4,"mode":3,"output":60,"expected":[0,0,2,2,0,0,0,2,2,1,2,2,0],"observed":[0,0,2,2,0,0,0,2,2,2,2,0],"first":{"cycle":9,"field":"action","expected":1,"actual":2}}];
+const el=id=>document.getElementById(id);
+const names=['idle','hold','advance'];
+let trial;
+function symbol(row,t){
+  if(t>=row.length) return '–';
+  if(t===trial.reset) return 'R';
+  if(row[t]) return row[t]===1?'H':'+';
+  const age=trial.reset>=0&&t>trial.reset?t-trial.reset-1:t;
+  return age===0?'A':age===1?'B':'C';
+}
+function draw(){
+  const t=Number(el('cursor').value),last=Number(el('cursor').max);
+  const {first,expected,observed}=trial;
+  const body=el('rows');
+  body.replaceChildren();
+  for(const [title,row] of [['Clock',null],['Expected',expected],['Observed',observed]]){
+    const tr=document.createElement('tr'),head=document.createElement('th');
+    head.textContent=title;head.scope='row';tr.appendChild(head);
+    for(let i=0;i<=last;i++){
+      const cell=document.createElement('td');
+      cell.textContent=row?symbol(row,i):String(i);
+      cell.className=[row?names[row[i]]||'end':'time',i===t?'active':'',first?.cycle===i?'fault':''].join(' ');
+      tr.appendChild(cell);
+    }
+    body.appendChild(tr);
+  }
+  const active=body.children[0].children[t+1];
+  const board=el('board');
+  if(active.offsetLeft!==undefined){
+    const x=active.getBoundingClientRect().left-board.getBoundingClientRect().left;
+    if(x<90||x+active.offsetWidth>board.clientWidth) board.scrollLeft+=x-board.clientWidth*.6;
+  }
+  el('prev').disabled=t===0;
+  el('next').disabled=t===last;
+  const describe=row=>({'+':'advance',H:'hold',A:'read A',B:'read B',C:'write C',R:'reset','–':'ended'})[symbol(row,t)];
+  el('detail').textContent='Clock '+t+' · expected '+describe(expected)+' · observed '+describe(observed);
+}
+function select(){
+  trial=trials.find(x=>['mode','k','reset'].every(id=>x[id]===Number(el(id).value)));
+  const {first,output,expected,observed,k,reset}=trial;
+  el('summary').textContent=first?'First difference at clock '+first.cycle:'All clocks match';
+  el('summary').className=first?'warn':'';
+  el('score').textContent=(k===3?'1×4 + 2×5 + 3×6':'1×4 + 2×5 + 3×6 + 4×7')+' = '+output+' · arithmetic alarm off · '+observed.length+' clocks observed / '+expected.length+' expected';
+  el('note').textContent=reset<0?'Compare the two rows even when their lengths match.':
+    first&&first.cycle<reset?'The fault precedes reset. Recomputing the sum cannot erase the timing evidence.':
+    'Reset cancels the original hold at clock 4. The next hold is due at clock 9.';
+  el('jump').disabled=!first;
+  el('cursor').max=Math.max(expected.length,observed.length)-1;
+  el('cursor').value=first?.cycle??2;
+  draw();
+}
+for(const id of ['mode','k','reset']) el(id).onchange=select;
+el('cursor').oninput=draw;
+el('prev').onclick=()=>{el('cursor').value--;draw()};
+el('next').onclick=()=>{el('cursor').value++;draw()};
+el('jump').onclick=()=>{el('cursor').value=trial.first.cycle;draw()};
+select();
+</script>
+</html>

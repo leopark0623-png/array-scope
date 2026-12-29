@@ -3,6 +3,7 @@
 #include "sink.hpp"
 #ifdef ARRAYSCOPE_FLIGHT
 #include "flight.hpp"
+#include "advance_watch.hpp"
 #endif
 #include "store_reference.hpp"
 #include "flight_range.hpp"
@@ -1154,10 +1155,12 @@ class Stream {
     std::vector<Capture> captures;
 #ifdef ARRAYSCOPE_FLIGHT
     Flight flight{cfg.sum_guard};
+    AdvanceWatch advance_watch{p,cfg};
 #endif
 
     void observe(const Mesh& mesh, const Tile& t, int id, int resident, bool advance) {
 #ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.check_advance) advance_watch.observe(advance);
         flight.sample(mesh,p,t,cfg.size,s.cycles,generation,id,advance);
 #endif
         if (!cfg.inspect) return;
@@ -1235,6 +1238,10 @@ class Stream {
 
     void record(const char* phase, int id, int step, bool accepted,
                 const Beat* concurrent = nullptr, bool read_ready = false) {
+#ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.check_advance)
+            advance_watch.tick(s.cycles,port.panel,port.offset,int(port.bytes.size()),accepted);
+#endif
         if (cfg.watch_store) store_watch.sample(s.cycles, s.cycles==reset_clock, port, accepted);
         if (cfg.trace) {
             payload += int(port.bytes.size());
@@ -2135,6 +2142,7 @@ public:
         }
 #ifdef ARRAYSCOPE_FLIGHT
         flight.report(o);
+        if (cfg.check_advance) advance_watch.report(o);
 #endif
         if (cfg.inspect) inspection(o);
         o << R"(,"trace":[)";

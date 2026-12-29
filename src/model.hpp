@@ -14,6 +14,7 @@ using Matrix = std::vector<std::vector<int>>;
 struct Config {
 #ifdef ARRAYSCOPE_FLIGHT
     int sum_guard = 0;
+    bool check_advance = false;
 #endif
     int size = 4, cache = 2, bandwidth = 8, stage = 0;
     std::string response, response_ready = "1";

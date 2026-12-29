@@ -808,7 +808,11 @@ The [stream recorder](FLIGHT.md) keeps 36-bit observations plus a five-frame win
 
 The [packed guard](SUM_GUARD.md) catches +257 within 36 bits. Keep the [coverage map](../sum-guard.html), signed sweep, unequal cancellation and reversed +67,591 result in `make guard-check`. Moving a hold from clock 4 to 3 escaped both online triggers but failed the independent schedule comparison.
 
-Next, derive expected advance decisions independently from accepted transfers and the configured stall policy. Start with the one-cell shifted hold, including reset and clipped tiles. Check early, delayed and missing advances before extending the monitor to banked return paths.
+## Verified milestone — independent advance timing for one cold tile
+
+The [advance monitor](CADENCE.md) checks observed enables against accepted transfers, configured stalls and an absolute reset. Keep the [shifted hold](../cadence.html), 288 timing mutations, 96 controls and 540 reset trials in `make cadence-check`.
+
+Next, handle multiple tiles without lookahead. Predict omitted reads on cache hits, including a tile with both operands resident, and check the first clock after the last C handshake. Exercise clipped tiles and resets across that boundary before adding staged or banked returns.
 
 ## Next experiment — hardware comparison and capture quality
 
