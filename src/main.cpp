@@ -197,6 +197,7 @@ Config options(int argc, char** argv) {
             c.launch_rom = c.launch_dag || c.dense_rom || key=="--launch-rom";
             c.launch_tree = s;
         }
+        else if (key == "--read-bypass") c.read_bypass = number(s,0,1,key);
         else if (key == "--start-mask") c.start_mask = number(s,0,127,key);
         else if (key == "--sample-ready") c.sample_ready = number(s,0,64,key);
         else if (key == "--check-inputs") c.check_inputs = number(s,0,3,key);
@@ -356,6 +357,9 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("choose one lookup timing option");
     if ((seen.count("--lookup-gap") || seen.count("--lookup-gaps")) && !c.launch_dag && c.start_mask<0)
         throw std::invalid_argument("lookup timing requires --launch-dag or --start-mask");
+    if (c.read_bypass && (c.start_mask<0 || !c.decision_delay ||
+                          (c.read_ready!="10" && c.read_ready!="01")))
+        throw std::invalid_argument("--read-bypass needs a start mask, positive decision delay and alternating read READY");
     if (c.start_mask>=0) {
         if (seen.count("--sample-ready") || !c.launch_tree.empty() || c.valid_only || c.scripted)
             throw std::invalid_argument("--start-mask requires sole control of visible periodic READY");

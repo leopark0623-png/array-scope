@@ -1,4 +1,5 @@
 """Check paired bounds with independent single-run tables indexed by wall clock."""
+from dataclasses import replace
 from bisect import bisect_left
 from functools import lru_cache
 from itertools import product
@@ -12,11 +13,11 @@ from examples.latency_step import profile
 from examples.plan_check import require
 
 
-def reference(d,k,job,i):
+def reference(d,k,job,i,read="10"):
     worst = [[0,0] for _ in range(8)]
     evaluations = 0
     for j in range(4):
-        p = profile(j,i)
+        p = replace(profile(j,i),read=read)
 
         def predict(n,first=None,second=None,trace=False):
             nonlocal evaluations
@@ -30,7 +31,10 @@ def reference(d,k,job,i):
 
         base = [predict(n,trace=True) for n in range(8)]
         # Starts with identical first grants have identical remaining work.
-        roots = {gs[0]:n for n,(_,gs) in enumerate(base)}
+        roots = {}
+        for n,(_,gs) in enumerate(base):
+            owner = roots.setdefault(gs[0],n)
+            require(base[owner]==base[n],"inconsistent grant alias")
         owners = [roots[gs[0]] for _,gs in base]
 
         @lru_cache(None)
@@ -79,19 +83,20 @@ def reference(d,k,job,i):
     return [worst[n] for n in owners],evaluations
 
 
-def check(d,k,job):
-    from launch_risk import table
-    fast = table(d,k,job)
+def check(d,k,job,read="10"):
+    from launch_risk import paired
+    fast = [paired(d,k,job,replace(profile(0,i),read=read)) for i in range(5)]
     total = 0
     for i in range(5):
-        expected,count = reference(d,k,job,i)
+        expected,count = reference(d,k,job,i,read)
         total += count
         actual = [[v.value for v in row] for row in fast[i]]
         require(actual==expected,f'mismatch {d} {k} {job} {i}: {actual} vs {expected}')
-    print(d,k,job,total,'corner planner calls, 40 start/READY pairs verified',flush=True)
+    print(d,k,job,read,total,'corner planner calls, 40 start/READY pairs verified',flush=True)
 
 
 if __name__=='__main__':
-    check(2,1,'row')
-    check(2,3,'column')
-    check(4,3,'row')
+    for alignment in ('10','01'):
+        check(2,1,'row',alignment)
+        check(2,3,'column',alignment)
+        check(4,3,'row',alignment)

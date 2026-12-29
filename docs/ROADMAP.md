@@ -894,7 +894,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Slowdown budget](LANE_WATCH.md#slowdown-budget) compares 78 rules with a common immediate reference. Preserve the [52 and 54 clock thresholds](../launch-risk.html), the three counterexamples covering all delayed starts and the larger array in `make launch-risk-check`. Run `python3 -B examples/risk_reference.py` for the independent wall-clock comparison.
 
-Next, change the initial read-port phase without changing bandwidth. Test whether a rule selected for one alignment still meets its slowdown limit. Compare one shared rule with separate phase-aware rules and check both with matched C++ traces. Keep idle READY observation costs explicit.
+## Verified milestone — alternating read phase
+
+[Alternating read phase](LANE_WATCH.md#alternating-read-phase) adds a live read-pin bypass. Keep the [comparison](../launch-risk.html#phase) and all three workloads in `make read-phase-check`. Run `python3 -B examples/risk_reference.py` to check both phases independently.
+
+Next, charge a full observation clock before the first response sample. Shift the sample times as well as the first load. Check whether the benefit survives and whether an unavailable idle pin requires a shared fallback.
 
 ## Next experiment — hardware comparison and capture quality
 

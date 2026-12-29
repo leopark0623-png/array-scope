@@ -151,7 +151,7 @@ struct Sample {
     Beat concurrent{};
     bool read_ready = false;
 #ifdef ARRAYSCOPE_FLIGHT
-    int sampled_ready = -1;
+    int sampled_ready = -1, sampled_read = -1;
 #endif
 };
 
@@ -1688,6 +1688,9 @@ public:
           cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots,extra),
           allocation(mode) {
 #ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.read_bypass && (cfg.start_mask<0 || cfg.decision_delay<1 || cfg.reset_at!=0 ||
+                                (cfg.read_ready!="10" && cfg.read_ready!="01")))
+            throw std::invalid_argument("invalid read bypass timing");
         if (cfg.decision_delay<0 || cfg.decision_delay>64)
             throw std::invalid_argument("bad decision delay");
         if ((cfg.start_mask>=0 || cfg.sample_ready) && (!cfg.trace || cfg.response_ready.empty() ||
@@ -1969,8 +1972,12 @@ public:
             // between two observations, never after reaching a terminal.
             // A start mask controls timing only. Traverse it on the live
             // trace so each decision depends solely on bits already sampled.
+            // Clock one is already reserved for a sample or a decision.
+            // A high idle read pin turns that edge into the entire decision.
+            const bool bypass = cfg.read_bypass && cfg.read_ready[s.cycles%2]=='1';
+            const int decision = bypass ? 1 : cfg.decision_delay;
             int node = 0;
-            for (int i=0; ; ++i) {
+            for (int i=0; !bypass; ++i) {
                 if (cfg.start_mask<0) {
                     if (i>=cfg.sample_ready) break;
                 } else if (node>=7 || !(cfg.start_mask & (1<<node))) break;
@@ -1982,15 +1989,18 @@ public:
                 }
                 edge();
                 record(cfg.valid_only ? "blind" : "sample",-1,-1,false);
+                if (cfg.read_bypass && !i) log.back().sampled_read = 0;
                 if (!cfg.valid_only)
                     log.back().sampled_ready = cfg.response_ready[(s.cycles-1)%cfg.response_ready.size()]=='1';
                 if (cfg.start_mask>=0) node = 2*node+1+int(log.back().sampled_ready);
             }
             // The choice is latched. Time still advances but no further
             // observations or bus transfers are allowed during selection.
-            for (int i=0; i<cfg.decision_delay; ++i) {
+            for (int i=0; i<decision; ++i) {
                 edge();
                 record("decide",-1,-1,false);
+                if (cfg.read_bypass && !i && (bypass || !cfg.start_mask))
+                    log.back().sampled_read = int(bypass);
             }
 #endif
             if (replacement) select_job(*replacement);
@@ -2285,6 +2295,8 @@ public:
             for (int x : b.bytes) o << digits[(x&255)>>4] << digits[x&15];
             o << '"';
 #ifdef ARRAYSCOPE_FLIGHT
+            if (f.sampled_read>=0)
+                o << R"(,"sample_read":)" << bool(f.sampled_read);
             if (f.sampled_ready>=0)
                 o << R"(,"sample_ready":)" << bool(f.sampled_ready);
 #endif

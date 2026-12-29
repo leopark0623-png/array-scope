@@ -22,7 +22,7 @@ PROFILES = (
 
 def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=False,
             program=None,detail=None,rom=False,gap=0,packet_log=None,latency_step=None,latency_step2=None,
-            start_mask=None):
+            start_mask=None,read_bypass=False):
     job = stimulus(d,k,-1,'row' if ext=='row' else 'coded')
     first,second = job,job
     if isinstance(gap,tuple):
@@ -50,6 +50,10 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
         opts.extend(['--decision-delay',str(decision_delay)])
     if valid_only:
         opts.extend(['--valid-only','1'])
+    if read_bypass:
+        opts.extend(['--read-bypass','1'])
+        if p.read[1]=='1':
+            reads,elapsed,decision_delay = [],0,1
     run = execute(first,second,0,size=d,mode=p.mode,mask=p.response,watch=3,tap=False,
                   pattern=','.join(map(str,p.latency)),policy='tagged' if p.mode=='elastic' else 'drain',
                   extra=('--read-ready',p.read,'--write-ready',p.write,'--commit-ready',p.commit,
@@ -73,6 +77,10 @@ def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=Fals
     grants,events = [],[]
     for t,e in enumerate(trace):
         require(t==e['cycle'],'bad time')
+        if read_bypass and t==1:
+            require(e.get('sample_read') is (p.read[1]=='1'),'wrong idle read pin')
+        else:
+            require('sample_read' not in e,'unexpected read sample')
         if 1<=t<=elapsed+decision_delay:
             phase = 'decide' if t>elapsed else 'lookup' if t not in reads else (
                 'blind' if valid_only else 'sample')

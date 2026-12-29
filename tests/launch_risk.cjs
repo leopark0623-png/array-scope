@@ -62,3 +62,21 @@ for(const [index,model] of data.entries()){
     }
 }
 console.log('Mock DOM checked',selections,'budget and witness selections,',packets,'packet rows');
+
+for(let j=0;j<3;j++){
+    nodes.job.value=String(j);
+    nodes.job.onchange();
+    for(let c=0;c<=100;c++){
+        nodes.cap.value=String(c);
+        nodes.cap.oninput();
+        const values=[...nodes.comparison.innerHTML.matchAll(/<td>(\d+)<\/td>/g)].map(m=>+m[1]);
+        const start=[52,74,60][j], shared=[54,76,80][j];
+        const slow=[176,292,520][j], fast=[172,290,518][j];
+        const reuse=c<start || (j===0 && c>=54) ? [fast,0] : [[178,60],[296,76],[524,82]][j];
+        assert.deepEqual(values,[...reuse,...(c<shared?[slow,0]:[fast,shared]),
+                                 ...(c<start?[slow,0]:[fast,start])]);
+        assert.equal(nodes.verdict.textContent.includes('(+'),reuse[1]>c);
+        assert.ok(nodes.phasecmd.textContent.endsWith(' '+c+' --check'));
+        if(j===2 && c===60) assert.equal(nodes.example.textContent,'430 → 512 · Δ 82');
+    }
+}

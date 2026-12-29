@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a one-clock shift break the slowdown limit?
+
+[Compare both read phases](launch-risk.html#phase) · [Replay the 82-clock failure](docs/LANE_WATCH.md#alternating-read-phase)
+
+Select **4 × 4, K = 3, row** and set the limit to **60**. Moving read READY from even to odd clocks keeps bandwidth constant. The same launch rule now costs up to 82 extra clocks. A C++ controller samples the idle read pin at clock one and bypasses the rule when high. Across both phases the maximum penalty returns to 60 and the worst finish falls from 524 to 518 clocks. A shared rule meeting the limit finishes in at most 520.
+
+Run `make build/flight` then `python3 -B read_phase.py 4 3 row 60 --check`. This synthetic experiment assumes idle READY is visible and alternating. The bypass shares an existing decision or sampling edge. A registered pin could add latency.
+
 ## Choose a launch rule under a slowdown limit
 
 [Move the limit](launch-risk.html) · [Reproduce the search](docs/LANE_WATCH.md#slowdown-budget)

@@ -715,3 +715,28 @@ The rule cannot see the latency rotation. Its observed READY history for fixed l
 The [reference](../examples/risk_reference.py) uses the corner planner to build single-run completion tables. It aligns them by absolute second-change clock and checks their differences. An unchanged set of first affected packet indices allows later first-clock choices to be skipped because they only shorten the legal suffix. A change after completion accounts for using fewer than two shifts. The three cases require 943,980 planner calls to check both maxima at 120 start and READY combinations. A separate short-period test iterates every integer clock pair for serial and elastic service.
 
 The [replay generator](../examples/launch_risk_check.py) runs both schedules for both witnesses for every rule, giving 936 C++ runs including repeats. It checks sampled bits, matrix values, grants, acceptances and tile boundaries. The explorer stores the frontier witnesses. The seven-bit mask is a rule encoding. Logic area, clock frequency and power are unknown. All comparisons assume fixed read READY 10, write READY 001, commit READY 01, rotating response READY 10001, rotating delays (7, 1, 2, 9), one credit, forced stalls, no staging and synthetic operands. Bounds do not extend to a different read alignment.
+
+## Alternating read phase
+
+Keep the [slowdown experiment](#slowdown-budget) fixed except for the read port. Starting at reset clock zero, `10` accepts even clocks and `01` accepts odd clocks. Both offer half a beat per clock. The [comparison](../launch-risk.html#phase) updates with the workload and allowance above it.
+
+```sh
+make build/flight
+python3 -B read_phase.py 4 3 row 60 --check
+make read-phase-check
+python3 -B examples/risk_reference.py
+```
+
+The [planner](../read_phase.py) first selects a rule on 10 and tests it unchanged on 01. It then compares two controllers, each scored on both alignments with the immediate baseline on the **same** alignment. The shared controller keeps the same mask and delay. The bypass controller uses the same rule on 10 and always launches immediately on 01.
+
+In `build/flight`, add `--read-bypass 1` to a monitored `--start-mask` run with a positive decision delay and either alternating read mask. The idle read pin appears as `sample_read` only on clock 1. High makes this the sole decision clock, with loading starting at 2. Low lets the normal first response sample or decision occupy that edge. VALID is low in either case. The two READY signals are distinct. This assumes simultaneous visibility, no extra register and no change to read phase during a job. The option rejects other patterns. Use a shared rule if the idle read pin is unavailable.
+
+| Side, K, job | Cap | Reuse on 01 | Best shared across both | Best bypass across both |
+| --- | ---: | ---: | ---: | ---: |
+| 2, 1, row | 52 | 178 / 60 | 176 / 0 | 172 / 52 |
+| 2, 3, column | 74 | 296 / 76 | 292 / 0 | 290 / 74 |
+| 4, 3, row | 60 | 524 / 82 | 520 / 0 | 518 / 60 |
+
+Each cell shows worst finish / maximum extra clocks. For the last row, mask 3 with decision delay 2 on 01 sees response bit 1 with lookup gaps 00, initial latency and response rotations both 3, and cumulative shifts +2 at clock 41 and +3 at 330. Immediate takes 430 clocks and reuse takes 512. The bypass also takes 430 on this trace. The 524-clock finish occurs on a different trace. The shared controller needs an allowance of 80 to reach 518.
+
+The [replay check](../examples/read_phase_check.py) runs 3 workloads × 78 rules × 2 controllers × 2 alignments × 2 extrema × 2 schedules, including repeats. It compares the bypass frontier to all 6,084 pairs of independently selectable phase rules per job. They coincide on these three jobs. The [independent check](../examples/risk_reference.py) uses 1,699,260 planner calls across 240 start and response combinations. On 01, loading at clock 2 or 3 gives the same first accepted beat at 3. The reference keeps the earliest representative and checks grant histories before sharing a timeline. These are simulated clock counts. The cost of the additional pin and selection logic has not been synthesized.
