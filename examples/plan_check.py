@@ -21,13 +21,14 @@ PROFILES = (
 
 
 def observe(d,k,p,ext,*,samples=0,recorded=None,decision_delay=0,valid_only=False,
-            program=None,detail=None):
+            program=None,detail=None,rom=False):
     job = stimulus(d,k,-1,'row' if ext=='row' else 'coded')
     first,second = job,job
     opts = []
     if program is not None:
         first,second = stimulus(d,k,-1,'row'),stimulus(d,k,-1,'coded')
-        opts.extend(['--launch-tree',program])
+        flag = '--dense-rom' if rom=='dense' else '--launch-rom' if rom else '--launch-tree'
+        opts.extend([flag,program])
     elif samples:
         opts.extend(['--sample-ready',str(samples)])
     if decision_delay:

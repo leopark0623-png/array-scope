@@ -1,6 +1,7 @@
 #include "stream.hpp"
 #ifdef ARRAYSCOPE_FLIGHT
 #include "launch.hpp"
+#include "launch_rom.hpp"
 #endif
 #include <charconv>
 #include <iostream>
@@ -170,8 +171,11 @@ Config options(int argc, char** argv) {
         else if (key == "--skip-final-prefetch") c.skip_final_prefetch = number(s,0,1,key);
         else if (key == "--decision-delay") c.decision_delay = number(s,0,64,key);
         else if (key == "--valid-only") c.valid_only = number(s,0,1,key);
-        else if (key == "--launch-tree") {
-            if (s.empty()) throw std::invalid_argument("empty launch tree");
+        else if (key == "--launch-tree" || key == "--launch-rom" || key == "--dense-rom") {
+            if (s.empty() || !c.launch_tree.empty())
+                throw std::invalid_argument("specify one nonempty launch controller");
+            c.dense_rom = key=="--dense-rom";
+            c.launch_rom = c.dense_rom || key=="--launch-rom";
             c.launch_tree = s;
         }
         else if (key == "--sample-ready") c.sample_ready = number(s,0,64,key);
@@ -321,6 +325,8 @@ Config options(int argc, char** argv) {
     if (c.check_inputs && (c.return_path.empty() || c.reset_at<0 || c.credits!=1 ||
                            c.order!="snake" || c.stage || c.recycle || c.split_words))
         throw std::invalid_argument("--check-inputs needs unstaged single-credit snake returns and --reset-at without splits or recycling");
+    if (c.launch_rom && c.valid_only)
+        throw std::invalid_argument("binary launch ROM requires visible idle READY");
     if (!c.launch_tree.empty() && (seen.count("--sample-ready") || c.scripted))
         throw std::invalid_argument("launch tree controls observation length and requires periodic ports");
     if ((c.sample_ready || c.decision_delay || c.valid_only || !c.launch_tree.empty()) &&
@@ -471,13 +477,16 @@ int main(int argc, char** argv) {
         if (!cfg.launch_tree.empty()) {
             // Dry-run only the idle prefix to choose the job dimensions
             // before allocating its mesh. Stream replays these same clocks.
-            LaunchTree controller(cfg.launch_tree,cfg.valid_only);
-            while (!controller.action()) {
-                ++cfg.sample_ready;
-                controller.observe(cfg.valid_only ? 'x' :
-                    cfg.response_ready[cfg.sample_ready%cfg.response_ready.size()]);
-            }
-            cfg.launch_choice=controller.action();
+            auto choose = [&](auto controller) {
+                while (!controller.action()) {
+                    ++cfg.sample_ready;
+                    controller.observe(cfg.valid_only ? 'x' :
+                        cfg.response_ready[cfg.sample_ready%cfg.response_ready.size()]);
+                }
+                return controller.action();
+            };
+            cfg.launch_choice = cfg.launch_rom ? choose(LaunchRom(cfg.launch_tree,cfg.dense_rom))
+                                                : choose(LaunchTree(cfg.launch_tree,cfg.valid_only));
             const Problem& job=cfg.launch_choice=='R' ? first : second;
             run(cfg,job,&job,nullptr,retries);
             return 0;

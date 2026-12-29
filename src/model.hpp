@@ -17,7 +17,7 @@ struct Config {
     int check_advance = 0;
     int check_inputs = 0;
     int sample_ready = 0, decision_delay = 0;
-    bool valid_only = false;
+    bool valid_only = false, launch_rom = false, dense_rom = false;
     std::string launch_tree;
     char launch_choice = 0;
     bool skip_final_prefetch = false;

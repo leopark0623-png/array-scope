@@ -856,7 +856,11 @@ The [phase planner](LANE_WATCH.md#planning-with-an-unknown-phase) predicted 480 
 
 [Registered selection](LANE_WATCH.md#registered-selection) separates idle observation from the delay after a decision. The C++ flight build consumes a prefix table and replays the selected job. Keep both the [later grant with an earlier response](../selector.html) and the 5 × 5 loss against preselection. Run `make selector-check` for the 120-group comparison with a VALID-only control.
 
-Next, test a selector with a finite number of table entries. Decide whether to preselect or observe under a hard entry budget. Charge for default and missing branches, compare storage against the worst completion time, and independently enumerate small trees. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
+## Verified milestone — bounded launch ROM
+
+[Selector storage](LANE_WATCH.md#selector-storage) includes missing branches and compares two packed C++ layouts under a hard bit budget. Keep the [64 to 65 bit transition](../selector-rom.html), the three-clock delay control and the case where bypass wins. Run `make rom-check` for independent enumeration, invalid images and replay.
+
+Next, check whether sharing repeated subtrees still saves space once the encoding includes child addresses. Search small graphs independently because the cost of a shared node depends on both branches. Keep staging outside this monitor until grant and consumption times can be matched across tiles.
 
 ## Next experiment — hardware comparison and capture quality
 

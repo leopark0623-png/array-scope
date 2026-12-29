@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope | Selector ROM</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1040px;background:#f2f4f2;padding:4vw 22px;color:#132e33;font:16px/1.5 system-ui,sans-serif}
+header,section,footer{margin:0 0 22px}
+h1{font-size:clamp(27px,4vw,42px);line-height:1.12;letter-spacing:-.04em;margin:10px 0}
+p{margin:8px 0}small,footer,summary{color:#455f64}summary{cursor:pointer}
+strong,output{font-variant-numeric:tabular-nums}
+b{color:#076750;letter-spacing:.08em;font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+section,article{background:white;border:1px solid #ccd7d5;padding:19px;border-radius:12px;min-width:0}
+section.grid{align-items:center}article{border-top:5px solid #365c9c}
+article+article{border-top-color:#00755c}
+h2{font-size:19px;margin:0}
+output{font-size:38px;line-height:1.45;font-weight:700}
+button,select{background:white;color:inherit;font:inherit;border:1px solid #99aeaf;padding:8px;border-radius:7px;cursor:pointer}
+select{display:block;width:100%;margin-top:6px}
+.bar{display:flex;gap:12px;align-items:center}
+button{min-width:42px}input{width:100%;min-width:0;accent-color:#00755c}
+code{display:block;background:#eef3f5;font-size:14px;padding:10px;border-radius:6px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right}
+th,td{border-bottom:1px solid #dbe3e1;padding:7px 3px}th:first-child,td:first-child{text-align:left}
+td i{width:50%;display:inline-block;background:#365c9c;height:7px;vertical-align:middle;margin-right:10px;border-radius:4px}
+td:last-child i{background:#00755c}
+#choice{background:#12383c;color:white;padding:16px 20px;border-radius:10px;margin:16px 0}
+@media(max-width:670px){.grid{grid-template-columns:1fr}body{padding:22px 12px}td i{display:none}section{padding:14px}}
+</style>
+<header><b>ARRAYSCOPE &nbsp; / &nbsp; LAUNCH CONTROL</b>
+<h1>What does one more bit buy?</h1>
+<p>Pick a row or column test after observing up to three READY bits. Minimize the slowest run across all starting phases. Try 64 → 65 bits, then step down to 52.</p></header>
+<section class="grid">
+<label>Array side · inner dimension · READY
+<select id="scenario"></select></label>
+<div><label for="budget">Payload budget &nbsp; <strong id="limit"></strong> bits</label>
+<div class="bar"><button id="minus" aria-label="Subtract one bit">−</button>
+<input type="range" id="budget" min="2" max="120" value="64">
+<button id="plus" aria-label="Add one bit">+</button></div></div>
+</section>
+<div class="grid" aria-live="polite">
+<article><h2>Split fields</h2><output id="split"></output> clocks
+<div><strong id="splitBits"></strong> bits · <span id="splitShape"></span></div>
+<p id="splitRules"></p><code id="splitWords"></code><small id="splitNext"></small></article>
+<article><h2>Dense codes</h2><output id="dense"></output> clocks
+<div><strong id="denseBits"></strong> bits · <span id="denseShape"></span></div>
+<p id="denseRules"></p><code id="denseWords"></code><small id="denseNext"></small></article>
+</div>
+<div id="choice">Preselected test &nbsp; <strong id="direct"></strong> clocks &nbsp; · &nbsp; Best with free bypass &nbsp; <strong id="fast"></strong> clocks &nbsp; · &nbsp; <span id="pick"></span></div>
+<section><h2>Completion by phase</h2>
+<p>Every row rotates the same periodic response mask. Bars start at zero. Bold values mark each column’s worst case.</p>
+<table><thead><tr><th>Mask</th><th style="width:27%">Preselected</th><th style="width:27%">Split</th><th style="width:27%">Dense</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="setup"></p></section>
+<footer><p>Read each prefix from clock 1 after reset. R adds a row, C adds a column and ! rejects an unexpected prefix. A dash means no observations. A selector pays one extra clock after deciding. Preselection skips both costs.</p>
+<details><summary>How to read the ROM</summary>
+<p>Each group of bits is a node in preorder. Split words reserve two bits for the operation and the rest for the left terminal count. Dense words use 0, 1 and 2 for R, C and rejection. Larger codes give the left count plus two. Both include the space for rejection.</p>
+<p>These are stored C++ simulation results for synthetic jobs. The bit count excludes padding, control logic and the test matrices. Byte counts round up only at the end of the image. Both formats assume equal decode time. No hardware measurements.</p></details></footer>
+<script>
+const cases=[{"d":4,"k":5,"mask":"10001","direct":620,"baseline":[[634,590],[614,592],[622,578],[622,596],[626,620]],"best":[620,620,620,608,608,608,608,608],"count":470,"records":[{"leaves":1,"image":"10","dense":"01","rules":[["","C"]],"cycles":[590,592,578,596,620]},{"leaves":4,"image":"0011000110000001110010001000","dense":"101011001011010001001","rules":[["00","C"],["010","!"],["011","C"],["1","C"]],"cycles":[590,608,578,580,604]}]},{"d":2,"k":2,"mask":"10001","direct":194,"baseline":[[170,194],[170,182],[194,160],[202,190],[182,148]],"best":[194,194,194,194,194,190,182,182],"count":470,"records":[{"leaves":1,"image":"10","dense":"01","rules":[["","C"]],"cycles":[194,182,160,190,148]},{"leaves":6,"image":"0001100010000010100010000100000001000001010001100010000","dense":"101100011000001001100011000010001","rules":[["000","R"],["001","C"],["01","C"],["100","R"],["101","!"],["11","C"]],"cycles":[170,182,160,190,182]},{"leaves":7,"image":"00011000100000101000100001000000010000010100011000000010100011000","dense":"0101010000110000000100010100001100000010001100000010","rules":[["000","R"],["001","C"],["01","C"],["100","R"],["101","!"],["110","R"],["111","!"]],"cycles":[170,182,160,182,182]}]},{"d":2,"k":3,"mask":"0110","direct":200,"baseline":[[216,184],[228,200],[224,196],[212,192]],"best":[216,216,212,200,200,200,200,200],"count":326,"records":[{"leaves":1,"image":"10","dense":"01","rules":[["","C"]],"cycles":[216,212,196,200]},{"leaves":3,"image":"00011000000110001000","dense":"011001011001001","rules":[["0","C"],["10","C"],["11","C"]],"cycles":[184,212,196,200]},{"leaves":4,"image":"0001100000100001100011001000","dense":"011001100011001010001","rules":[["0","C"],["100","C"],["101","!"],["11","C"]],"cycles":[184,200,196,200]}]},{"d":2,"k":6,"mask":"10001","direct":326,"baseline":[[278,322],[302,328],[326,310],[290,316],[314,298]],"best":[326,326,326,314,310,310,310,310],"count":470,"records":[{"leaves":1,"image":"01","dense":"00","rules":[["","R"]],"cycles":[278,302,326,290,314]},{"leaves":4,"image":"0011001000010100100010000100","dense":"101100011000001001000","rules":[["000","R"],["001","C"],["01","C"],["1","R"]],"cycles":[298,286,310,310,314]},{"leaves":5,"image":"000110001000001010001000010000000011000001000","dense":"101100011000001001011001000","rules":[["000","R"],["001","C"],["01","C"],["10","C"],["11","R"]],"cycles":[298,286,310,310,298]}]},{"d":3,"k":1,"mask":"0110","direct":160,"baseline":[[164,152],[156,148],[152,160],[152,156]],"best":[160,160,152,152,152,152,152,152],"count":326,"records":[{"leaves":1,"image":"10","dense":"01","rules":[["","C"]],"cycles":[152,148,160,156]},{"leaves":3,"image":"00100001010001001000","dense":"100011000000001","rules":[["00","R"],["01","R"],["1","C"]],"cycles":[152,148,152,152]}]},{"d":3,"k":5,"mask":"0110","direct":464,"baseline":[[472,448],[480,464],[496,460],[492,456]],"best":[472,472,472,468,464,464,464,464],"count":326,"records":[{"leaves":1,"image":"10","dense":"01","rules":[["","C"]],"cycles":[452,468,472,456]},{"leaves":4,"image":"0011001000011100100010001000","dense":"101100011010001001001","rules":[["000","!"],["001","C"],["01","C"],["1","C"]],"cycles":[452,468,460,456]},{"leaves":5,"image":"000110001000001110001000010000000011000010000","dense":"101100011010001001011001001","rules":[["000","!"],["001","C"],["01","C"],["10","C"],["11","C"]],"cycles":[452,464,460,456]}]},{"d":4,"k":1,"mask":"10001","direct":310,"baseline":[[280,274],[290,278],[314,302],[296,310],[302,290]],"best":[310,310,310,310,308,302,298,298],"count":470,"records":[{"leaves":1,"image":"10","dense":"01","rules":[["","C"]],"cycles":[274,278,302,310,290]},{"leaves":5,"image":"000100000101000100000001000001100001100001000","dense":"100011000001100011001010000","rules":[["00","R"],["01","C"],["100","C"],["101","!"],["11","R"]],"cycles":[298,308,302,296,290]},{"leaves":6,"image":"0001100010000011000010000100000001000001100001100001000","dense":"101100011001001001100011001010000","rules":[["000","C"],["001","C"],["01","C"],["100","C"],["101","!"],["11","R"]],"cycles":[274,298,302,296,290]},{"leaves":7,"image":"00100000100000110000100000000111000010000001000001100001100001000","dense":"0110010000110001000100110010000001000011000100100000","rules":[["000","C"],["001","C"],["010","!"],["011","R"],["100","C"],["101","!"],["11","R"]],"cycles":[274,298,286,296,290]}]},{"d":4,"k":4,"mask":"0110","direct":384,"baseline":[[380,376],[384,400],[364,396],[368,388]],"best":[400,400,400,396,388,388,388,388],"count":326,"records":[{"leaves":1,"image":"10","dense":"01","rules":[["","C"]],"cycles":[376,400,396,400]},{"leaves":4,"image":"0010000110000100000101001000","dense":"100011001000011000001","rules":[["00","C"],["01","R"],["10","R"],["11","C"]],"cycles":[376,384,396,388]},{"leaves":5,"image":"000110001000001110000100001000000010100010000","dense":"101100011010000000011000001","rules":[["000","!"],["001","R"],["01","R"],["10","R"],["11","C"]],"cycles":[376,384,364,388]}]},{"d":5,"k":1,"mask":"0110","direct":296,"baseline":[[288,296],[296,296],[288,292],[276,284]],"best":[308,308,308,308,308,308,308,308],"count":326,"records":[{"leaves":1,"image":"10","dense":"01","rules":[["","C"]],"cycles":[300,296,308,304]}]},{"d":5,"k":4,"mask":"10001","direct":670,"baseline":[[668,670],[668,658],[674,658],[656,668],[662,670]],"best":[670,670,670,670,670,670,668,668],"count":470,"records":[{"leaves":1,"image":"10","dense":"01","rules":[["","C"]],"cycles":[670,658,658,668,670]},{"leaves":7,"image":"00100000100000101000010000000111000100000001000001010001100010000","dense":"0110010000110000000000110010000101000011000000100001","rules":[["000","R"],["001","R"],["010","!"],["011","C"],["100","R"],["101","!"],["11","C"]],"cycles":[668,668,658,646,662]}]},{"d":5,"k":5,"mask":"10001","direct":826,"baseline":[[812,820],[826,784],[808,830],[824,814],[808,796]],"best":[826,826,826,826,824,814,814,814],"count":470,"records":[{"leaves":1,"image":"01","dense":"00","rules":[["","R"]],"cycles":[812,826,808,824,808]},{"leaves":5,"image":"000110001000001010001000010000000011000001000","dense":"101100011000001001011001000","rules":[["000","R"],["001","C"],["01","C"],["10","C"],["11","R"]],"cycles":[812,806,808,824,796]},{"leaves":6,"image":"0001100010000010100010000100000000110000000011000011000","dense":"101100011000001001011001011001010","rules":[["000","R"],["001","C"],["01","C"],["10","C"],["110","C"],["111","!"]],"cycles":[812,806,808,814,796]}]},{"d":6,"k":1,"mask":"0110","direct":372,"baseline":[[368,372],[372,368],[360,372],[352,356]],"best":[376,376,372,368,368,368,368,368],"count":326,"records":[{"leaves":1,"image":"01","dense":"00","rules":[["","R"]],"cycles":[368,372,368,376]},{"leaves":3,"image":"00100001010010000100","dense":"100011000001000","rules":[["00","R"],["01","C"],["1","R"]],"cycles":[368,372,368,368]},{"leaves":4,"image":"0010000101001000000110000100","dense":"100011000001011001000","rules":[["00","R"],["01","C"],["10","C"],["11","R"]],"cycles":[368,368,368,368]}]},{"d":6,"k":2,"mask":"10001","direct":560,"baseline":[[536,536],[560,560],[554,536],[548,548],[542,544]],"best":[560,560,560,550,548,548,548,548],"count":470,"records":[{"leaves":1,"image":"01","dense":"00","rules":[["","R"]],"cycles":[536,560,554,548,542]},{"leaves":4,"image":"0011001000010100100010000100","dense":"101100011000001001000","rules":[["000","R"],["001","C"],["01","C"],["1","R"]],"cycles":[536,520,536,548,550]},{"leaves":5,"image":"000110001000001010001000010000000011000001000","dense":"101100011000001001011001000","rules":[["000","R"],["001","C"],["01","C"],["10","C"],["11","R"]],"cycles":[536,520,536,548,532]}]}];
+const el=id=>document.getElementById(id);
+const select=el('scenario'), budget=el('budget');
+select.innerHTML=cases.map((c,i)=>'<option value="'+i+'">'+c.d+' × '+c.d+' · K = '+c.k+' · '+c.mask+'</option>').join('');
+select.value=1;
+budget.value=64;
+function draw(){
+  const c=cases[select.value], cap=Number(budget.value);
+  el('limit').textContent=cap;
+  function choose(id,field){
+    const fit=c.records.filter(r=>r[field].length<=cap);
+    const r=fit[fit.length-1], next=c.records[fit.length];
+    const bits=r[field].length, n=2*r.leaves-1, width=bits/n;
+    el(id).textContent=Math.max(...r.cycles);
+    el(id+'Bits').textContent=bits;
+    el(id+'Shape').textContent=n+' nodes × '+width+' bits · '+Math.ceil(bits/8)+' B';
+    el(id+'Rules').textContent=r.rules.map(([p,a])=>(p||'–')+' → '+a).join('   /   ');
+    el(id+'Words').textContent=r[field].match(new RegExp('.{'+width+'}','g')).join(' ');
+    el(id+'Next').textContent=next?'Next improvement at '+next[field].length+' bits → '+Math.max(...next.cycles)+' clocks':'Best attainable within three samples';
+    return r.cycles;
+  }
+  const col=[0,1].find(j=>Math.max(...c.baseline.map(pair=>pair[j]))===c.direct);
+  const runs=[c.baseline.map(pair=>pair[col]),choose('split','image'),choose('dense','dense')];
+  const worst=runs.map(a=>Math.max(...a)), best=Math.min(...worst), scale=Math.max(...worst);
+  el('direct').textContent=c.direct;
+  el('fast').textContent=best;
+  el('pick').textContent=best===c.direct?'Preselect '+['R','C'][col]:worst[1]===worst[2]?'Either layout':'Dense codes';
+  el('rows').innerHTML=runs[0].map((_,i)=>'<tr><td>'+c.mask.slice(i)+c.mask.slice(0,i)+'</td>'+
+    runs.map((a,j)=>'<td><i style="width:'+45*a[i]/scale+'%"></i>'+
+      (a[i]===worst[j]?'<strong>'+a[i]+'</strong>':a[i])+'</td>').join('')+'</tr>').join('');
+  el('setup').textContent=c.count+' policies checked · '+(c.mask==='10001'?'Elastic · delays 7, 1, 2, 9 · stalls enabled':'Serial · delays 1, 8, 2, 5, 3 · stalls disabled');
+}
+budget.oninput=select.onchange=draw;
+function step(delta){budget.value=Math.max(2,Math.min(120,Number(budget.value)+delta));draw()}
+el('minus').onclick=()=>step(-1);
+el('plus').onclick=()=>step(1);
+draw();
+</script></html>

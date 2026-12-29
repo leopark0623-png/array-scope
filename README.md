@@ -4,6 +4,14 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## What fits in a 64-bit selector?
+
+[Try the ROM budget slider](selector-rom.html) · [Reproduce the experiment](docs/LANE_WATCH.md#selector-storage)
+
+A 2 × 2 array with K = 2 can choose a lane test in advance and finish in at most 194 clocks. Observing up to three READY bits cuts that bound to 182 clocks, but the rule takes **65 bits** with separate operation and branch fields. Give it only 64 and the best fitting rule needs 190 clocks. A dense encoding stores the same seven terminals in **52 bits** and recovers 182 clocks. Try moving the slider one bit to the right. Both layouts now fit.
+
+Run `make rom-check` to compare a Python planner against exhaustive small trees and replay both packed formats in C++. The limit mattered in just 3 of 120 synthetic groups. Both layouts assume a one-clock decision delay. The bit counts cover the ROM payload alone.
+
 ## Can a later request return sooner?
 
 [Replay the register experiment](selector.html) · [Run the controller and inspect its limits](docs/LANE_WATCH.md#registered-selection)

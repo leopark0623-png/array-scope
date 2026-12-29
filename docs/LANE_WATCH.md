@@ -279,3 +279,45 @@ The [experiment](../examples/registered_check.py) crosses the same 120 groups an
 Reusing the original table exceeded its zero-delay bound in 43 groups. Retuning improved 56 groups over reuse and tied the rest. Seeing idle READY helped in 31 groups relative to the best fixed wait. Against a preselected test, retuning won 41 groups, tied 61 and lost 18. At 5 × 5 and K = 1, the preselected row takes at most 296 clocks. The best registered schedule needs 308. An implementation with both paths could choose between them only if bypass were available without extra delay.
 
 These sums combine separate worst cases. They do not estimate mean throughput. The model assumes both inputs are prepared and table traversal fits each sampling clock. Periodic READY is masked during idle for the VALID-only control. The experiment does not model a receiver that changes its behavior in response to VALID. Register timing, area and frequency have not been measured or verified in RTL.
+
+## Selector storage
+
+A selector that waits for READY must remember what to do for every prefix it reads. How much time does a smaller ROM cost? Open the [offline comparison](../selector-rom.html) and move from 64 to 65 bits. Each point uses the slowest completion across rotations of the response mask. The optimizer can pick a different program for each budget, but must use one program for every rotation in a group.
+
+### Run the experiment
+
+From the project root, use the existing C++17, Python and Node toolchain.
+
+```sh
+make rom-check
+python3 -B rom_plan.py 2 2 --response 10001 --latency 7,1,2,9 --read 10 --write 001 --commit 01 --stalls --bits 64
+python3 -B rom_plan.py 2 2 --response 10001 --latency 7,1,2,9 --read 10 --write 001 --commit 01 --stalls --bits 64 --dense
+```
+
+The example runs two candidate matrix tests on a 2 × 2 array with K = 2. Both extend a 3 × 3 output. R adds a row and C adds a coded column. Clock 0 resets the model. Each branch samples one idle response READY bit, starting at clock 1. A terminal chooses a test and pays one decision clock. Preselection uses neither observation nor decision clocks. Bypass comparisons assume that path is available at no extra cost.
+
+| Path | Terminals | Words × bits | Packed bytes | Worst clocks |
+| --- | ---: | ---: | ---: | ---: |
+| Preselect C | — | — | — | 194 |
+| Split at 64 bits | 6 | 11 × 5 | 7 | 190 |
+| Split at 65 bits | 7 | 13 × 5 | 9 | 182 |
+| Dense at 64 bits | 7 | 13 × 4 | 7 | 182 |
+
+The seven-terminal rule is `000R,001C,01C,100R,101!,110R,111!`. Two histories never occur under these rotations. They take space and reject if reached. With a two-clock decision delay, retuning instead gives 182 clocks in five terminals (27 dense bits). At three clocks the best worst case is 194, tying preselection. Additional delay can change the phase of later memory service.
+
+### Compile and execute
+
+[rom_plan.py](../rom_plan.py) compares stopping now against splitting the group by the next observed bit. Stopping takes the better worst case of R and C. Splitting adds the terminal counts and takes the larger child time. An empty child contributes one rejection terminal and no timed run. Both operations preserve dominance, so at each prefix we keep only strict improvements as the budget grows. The planner limits the number of observations and terminals separately. Defaults are three and eight. For each layout payload size increases with terminal count, so filtering the resulting choices by bits is exact.
+
+[LaunchRom](../src/launch_rom.hpp) stores a full tree in preorder. For L terminals there are 2L − 1 words. A zero observation moves to the next word. A one skips the left subtree with s terminals, advancing the address by 2s. The two layouts encode the same tree.
+
+* `--launch-rom` uses two opcode bits followed by ceil(log₂ L) bits. Opcode 00 carries s. The other opcodes 01, 10 and 11 mean R, C and reject with zero payload.
+* `--dense-rom` uses ceil(log₂(L + 2)) bits. Codes 0, 1 and 2 mean R, C and reject. A branch uses s + 2, with 1 ≤ s < L.
+
+Pass the final binary string from the planner in place of `--launch-tree` in the registered controller, preserving the same inputs, port masks and `--decision-delay`. Supply exact bits without byte padding. The model infers the geometry from the length, packs bytes from the most significant bit and validates every node before launch, including untaken branches. The format supports 1 to 64 terminals and requires observable idle READY. A rejection is an input error. It detects only histories that reach a rejection terminal.
+
+### Evidence and limits
+
+[The independent search](../examples/rom_check.py) tries all subsets of the seven possible branch positions through depth three, rules out disconnected or unobserved branches and enumerates both actions at every reached leaf. It scores 31,920 policies against fixed C++ traces across 120 groups, checking all eight terminal budgets per group. The sweep covers sides 2–6, K from 1–6 and four [port profiles](../examples/plan_check.py). There are 4,800 fixed runs and 724 replays per encoding. Checks cover test choice, output matrix, idle observations, grants, accepted replies, array advances and completion. Run `python3 -B examples/rom_check.py --write` after building flight to refresh the 13 selected examples.
+
+With one decision clock and no bypass, the sum of group maxima is 48,724 clocks for split fields at 64 bits and 48,710 for dense codes. Three groups lose time with split fields. All dense choices match their unconstrained three-sample optimum. These sums do not predict application throughput. The model assumes equal traversal and decode costs for the formats. Bit counts exclude alignment, address registers, decode logic, candidate storage and host objects. Byte counts include final padding only. This experiment provides no synthesis, RTL timing or physical memory result.
