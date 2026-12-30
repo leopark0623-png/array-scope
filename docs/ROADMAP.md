@@ -914,7 +914,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Compare the three retry policies](../panel-restart.html) and [reproduce the byte counts](PANEL_RESTART.md). The simulator records accepted bytes per panel and gives reset priority through the first grant edge. Keep the 16 → 17 timing reversal, tail beats and repeated resets in `make panel-restart-check`.
 
-Next, isolate a single outstanding bank response before the first mesh advance. Test reset on arrival, during backpressure and at acceptance. Require a stale packet to leave the new generation untouched. Compare tagged rejection and draining before widening the reset window.
+## Verified milestone — reset with one bank reply in flight
+
+[Inspect return timing](../response-restart.html) and [reproduce the comparison](RESPONSE_RESTART.md). Keep the deadline tie, held response, outstanding packet at commit and latency reversal in `make response-restart-check`. The single cancellation window ends on the first would-be response acceptance.
+
+Next, follow outstanding replies beyond result commit until the port is idle. Check that retirement cannot change published data. Establish the required packet storage and a safe admission rule before permitting another cancellation.
 
 ## Next experiment — hardware comparison and capture quality
 

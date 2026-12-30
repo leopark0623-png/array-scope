@@ -18,6 +18,10 @@ def audit(run, channel):
         require(index==len(steps) and (not steps or steps[-1]['clock']<step['clock']),
                 'missing or unordered latency step')
         steps.append(step)
+    restart = run.get('response_reset')
+    if 'response_reset' in run:
+        require(type(restart) is int and restart>0 and run.get('reset_at')==0 and
+                isinstance(link,dict) and 'credits' not in link, 'invalid response reset')
     if link is None:
         require(all('stale' not in e for e in run['trace']), 'stale reply on local link')
         return
@@ -39,9 +43,17 @@ def audit(run, channel):
     for t, row in enumerate(run['trace']):
         expected = {}
         if row['phase']=='reset':
-            require(not epoch and not row.get('grants') and t==run['reset_at'],'invalid reset')
-            require(run.get('cancelled',{}).get('issued')==next(iter(outstanding),-1),
-                    'wrong cancellation')
+            require(not row.get('grants'), 'grant during reset')
+            issued = next(iter(outstanding),-1)
+            if restart is None:
+                require(not epoch and t==run['reset_at'],'invalid reset')
+            elif epoch==0:
+                require(t==0 and not outstanding, 'missing cold reset')
+            else:
+                require(epoch==1 and t==restart and issued>=0 and
+                        issued==run.get('aborted_issue'), 'wrong interrupted issue')
+            if restart is None or epoch:
+                require(run.get('cancelled',{}).get('issued')==issued, 'wrong cancellation')
             epoch += 1
         elif outstanding:
             due, issued = min((arrivals[x],x) for x in outstanding)
@@ -51,6 +63,7 @@ def audit(run, channel):
                 key = 'response' if owner==epoch else 'stale'
                 expected[key] = dict(ready=ready,issued=issued,lanes=values)
                 if ready:
+                    require(restart is None or epoch==2, 'reset after response acceptance')
                     del outstanding[issued], arrivals[issued]
                     if owner!=epoch:
                         drop = t
@@ -64,6 +77,7 @@ def audit(run, channel):
             arrivals[t] = t + latency[(t+offset)%len(latency)]
             outstanding[t] = epoch, [[g[0],g[3]] for g in row['grants']]
             peak = max(peak,len(outstanding))
+    require(restart is None or epoch==2, 'missing response reset')
     require(all(job!=epoch for job,_ in outstanding.values()),'active packet at completion')
     require(link==dict(policy=link['policy'],latency=latency,drop=drop,peak=peak,
                        outstanding=next(iter(outstanding),-1),

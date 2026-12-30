@@ -1050,7 +1050,7 @@ class Stream {
 #ifdef ARRAYSCOPE_FLIGHT
             // edge() has already given a simultaneous reset priority.
             // After the first grant, a response could survive a restart.
-            if (cfg.panel_resets && reset_clock>s.cycles)
+            if (cfg.panel_resets && !cfg.response_reset && reset_clock>s.cycles)
                 throw std::invalid_argument("panel reset after first bank grant");
             if (cfg.check_inputs) packet.data.back().second.issued=s.cycles;
             if (cfg.check_inputs==3) packet.data.back().second.original_lane=lane;
@@ -1083,6 +1083,9 @@ class Stream {
                 if (registered && cfg.trace) returns.push_back({s.cycles,ready,pending});
                 if (ready) {
 #ifdef ARRAYSCOPE_FLIGHT
+                    // edge() handles a simultaneous reset before acceptance.
+                    if (cfg.response_reset && reset_clock>s.cycles)
+                        throw std::invalid_argument("response reset after first acceptance");
                     if (cfg.check_inputs>=2)
                         for (const auto& item : pending.data)
                             input_watch.accept(s.cycles,pending.issued,item.first);
@@ -1393,6 +1396,8 @@ class Stream {
         // The stack unwind also drops partial lanes, the mesh and resident slots.
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.panel_resets && generation>0) {
+            if (cfg.response_reset && !pending.valid())
+                throw std::invalid_argument("response reset needs an outstanding grant");
             panel_losses.push_back({s.cycles,generation,accepted_a,accepted_b});
             lost_input += accepted_a + accepted_b;
             if (lost_input!=s.read_bytes)
@@ -1745,6 +1750,10 @@ public:
           cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots,extra),
           allocation(mode) {
 #ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.response_reset && (!cfg.panel_resets || cfg.launch_resets.size()!=1 ||
+            cfg.launch_resets.front()<1 || cfg.start_mask<0 || cfg.check_inputs!=3 ||
+            cfg.credits!=1 || cfg.return_path.empty() || cfg.response.empty()))
+            throw std::invalid_argument("expected one monitored response reset");
         if (cfg.start_mask>=0 && (!cfg.replace || cfg.reset_at!=0 || cfg.tags ||
                                   cfg.retain || !cfg.check_inputs))
             throw std::invalid_argument("start mask requires monitored replacement at clock zero");
@@ -2031,8 +2040,8 @@ public:
             // VALID stays low until launch. With gated visibility the
             // controller can count elapsed clocks but cannot read READY.
             if (cfg.start_mask>=0) {
-                // Every restart selects the same replacement. A partial
-                // panel may be discarded, but no bank grant can survive.
+                // Only the single response reset can leave a stale packet.
+                // Further cuts would need storage for another cancelled grant.
                 select_job(*replacement);
                 for (int clock : cfg.launch_resets) {
                     reset_clock = clock;
@@ -2074,6 +2083,9 @@ public:
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.start_mask>=0) o << R"(,"start_mask":)" << cfg.start_mask;
         if (cfg.panel_resets) {
+            if (cfg.response_reset)
+                o << R"(,"response_reset":)" << cfg.launch_resets.front()
+                  << R"(,"aborted_issue":)" << cancelled_issue;
             o << R"(,"discarded_input_bytes":)" << lost_input << R"(,"panel_resets":[)";
             for (const auto& loss : panel_losses) {
                 if (&loss!=&panel_losses.front()) o << ',';

@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Should a reset wait for a cancelled reply?
+
+[Inspect the two return policies](response-restart.html) · [Read the experiment](docs/RESPONSE_RESTART.md) · [View the graph](examples/response-restart.svg)
+
+The tagged retry can issue nine clocks earlier and still finish 24 clocks later when another request lands on a slow memory slot. Change the latency and tagging saves 88 clocks instead. The modeled payload capacity rises from 4 to 8 bytes. Run `make response-restart-check` to compare the C++ traces with Python schedules and verify the graph.
+
 ## Why can losing two more bytes save twelve clocks?
 
 [Compare reset times and port widths](panel-restart.html) · [Reproduce the traces](docs/PANEL_RESTART.md)

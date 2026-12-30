@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 524" role="img">
+<title>Commit clocks saved by tagged returns versus draining</title>
+<desc>At period 64 tagging loses 24 clocks at latency 24 and saves 88 at latency 48. At period 62 it never loses in this sweep.</desc>
+<rect width="960" height="524" rx="16" fill="#102835"/>
+<g font-family="sans-serif" fill="#ecf7f9" font-size="16">
+<text x="40" y="44" font-size="25" font-weight="bold">How many clocks does tagging save?</text>
+<text x="40" y="75" fill="#bdd0d7">Drain commit − tagged commit  /  Synthetic 3 × 3 product  /  Reset at 16</text>
+<path stroke="#365362" d="M80 116h838"/>
+<text x="64" y="121" text-anchor="end">96</text>
+<path stroke="#365362" d="M80 180h838"/>
+<text x="64" y="185" text-anchor="end">64</text>
+<path stroke="#365362" d="M80 244h838"/>
+<text x="64" y="249" text-anchor="end">32</text>
+<path stroke="#b2c8ca" d="M80 308h838"/>
+<text x="64" y="313" text-anchor="end">0</text>
+<path stroke="#365362" d="M80 372h838"/>
+<text x="64" y="377" text-anchor="end">-32</text>
+<path stroke="#365362" d="M80 436h838"/>
+<text x="64" y="441" text-anchor="end">-64</text>
+<text x="88" y="461" text-anchor="middle">1</text>
+<text x="179" y="461" text-anchor="middle">8</text>
+<text x="283" y="461" text-anchor="middle">16</text>
+<text x="387" y="461" text-anchor="middle">24</text>
+<text x="491" y="461" text-anchor="middle">32</text>
+<text x="595" y="461" text-anchor="middle">40</text>
+<text x="699" y="461" text-anchor="middle">48</text>
+<text x="803" y="461" text-anchor="middle">56</text>
+<text x="907" y="461" text-anchor="middle">64</text>
+<rect x="83" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="96" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="109" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="122" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="135" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="148" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="161" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="174" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="187" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="200" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="213" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="226" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="239" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="252" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="265" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="278" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="291" y="308" width="10" height="2" fill="#a9bcc8"/>
+<rect x="304" y="308" width="10" height="48" fill="#ff956d"/>
+<rect x="317" y="308" width="10" height="48" fill="#ff956d"/>
+<rect x="330" y="308" width="10" height="48" fill="#ff956d"/>
+<rect x="343" y="308" width="10" height="48" fill="#ff956d"/>
+<rect x="356" y="308" width="10" height="48" fill="#ff956d"/>
+<rect x="369" y="308" width="10" height="48" fill="#ff956d"/>
+<rect x="382" y="308" width="10" height="48" fill="#ff956d"/>
+<rect x="395" y="308" width="10" height="48" fill="#ff956d"/>
+<rect x="408" y="308" width="10" height="96" fill="#ff956d"/>
+<rect x="421" y="308" width="10" height="96" fill="#ff956d"/>
+<rect x="434" y="308" width="10" height="96" fill="#ff956d"/>
+<rect x="447" y="308" width="10" height="96" fill="#ff956d"/>
+<rect x="460" y="308" width="10" height="96" fill="#ff956d"/>
+<rect x="473" y="308" width="10" height="96" fill="#ff956d"/>
+<rect x="486" y="308" width="10" height="96" fill="#ff956d"/>
+<rect x="499" y="308" width="10" height="96" fill="#ff956d"/>
+<rect x="512" y="308" width="10" height="16" fill="#ff956d"/>
+<rect x="525" y="228" width="10" height="80" fill="#65debf"/>
+<rect x="538" y="228" width="10" height="80" fill="#65debf"/>
+<rect x="551" y="228" width="10" height="80" fill="#65debf"/>
+<rect x="564" y="228" width="10" height="80" fill="#65debf"/>
+<rect x="577" y="228" width="10" height="80" fill="#65debf"/>
+<rect x="590" y="228" width="10" height="80" fill="#65debf"/>
+<rect x="603" y="228" width="10" height="80" fill="#65debf"/>
+<rect x="616" y="132" width="10" height="176" fill="#65debf"/>
+<rect x="629" y="132" width="10" height="176" fill="#65debf"/>
+<rect x="642" y="132" width="10" height="176" fill="#65debf"/>
+<rect x="655" y="132" width="10" height="176" fill="#65debf"/>
+<rect x="668" y="132" width="10" height="176" fill="#65debf"/>
+<rect x="681" y="132" width="10" height="176" fill="#65debf"/>
+<rect x="694" y="132" width="10" height="176" fill="#65debf"/>
+<rect x="707" y="132" width="10" height="176" fill="#65debf"/>
+<rect x="720" y="244" width="10" height="64" fill="#65debf"/>
+<rect x="733" y="244" width="10" height="64" fill="#65debf"/>
+<rect x="746" y="244" width="10" height="64" fill="#65debf"/>
+<rect x="759" y="244" width="10" height="64" fill="#65debf"/>
+<rect x="772" y="244" width="10" height="64" fill="#65debf"/>
+<rect x="785" y="244" width="10" height="64" fill="#65debf"/>
+<rect x="798" y="244" width="10" height="64" fill="#65debf"/>
+<rect x="811" y="244" width="10" height="64" fill="#65debf"/>
+<rect x="824" y="212" width="10" height="96" fill="#65debf"/>
+<rect x="837" y="212" width="10" height="96" fill="#65debf"/>
+<rect x="850" y="212" width="10" height="96" fill="#65debf"/>
+<rect x="863" y="212" width="10" height="96" fill="#65debf"/>
+<rect x="876" y="212" width="10" height="96" fill="#65debf"/>
+<rect x="889" y="212" width="10" height="96" fill="#65debf"/>
+<rect x="902" y="212" width="10" height="96" fill="#65debf"/>
+<polyline fill="none" stroke="#fff5be" stroke-width="3" points="88,308 101,308 114,308 127,308 140,308 153,308 166,308 179,308 192,308 205,308 218,308 231,308 244,308 257,308 270,308 283,308 296,308 309,308 322,308 335,308 348,308 361,308 374,308 387,308 400,308 413,292 426,292 439,292 452,292 465,292 478,292 491,292 504,292 517,260 530,228 543,228 556,228 569,228 582,228 595,228 608,228 621,228 634,228 647,228 660,228 673,228 686,228 699,228 712,228 725,244 738,244 751,244 764,244 777,244 790,244 803,244 816,244 829,212 842,212 855,212 868,212 881,212 894,212 907,212"/>
+<text x="88" y="500">Slow latency (clocks)</text>
+<text x="391" y="500" fill="#65debf">64 · earlier</text>
+<text x="523" y="500" fill="#ff956d">64 · later</text>
+<path d="M665 494h31" stroke="#fff5be" stroke-width="3"/>
+<text x="706" y="500" fill="#fff5be">62-clock period</text>
+</g></svg>
