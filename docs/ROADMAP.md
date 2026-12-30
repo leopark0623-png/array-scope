@@ -902,7 +902,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Registered read observation](LANE_WATCH.md#registered-read-observation) prices the pin sample and shifts the response tree. Preserve the [four matched traces](../launch-risk.html#registered), the infeasible budgets and the shared fallback in `make read-phase-check`. The independent wall-clock sweep now includes first load clock 10.
 
-Next, isolate the launch controller from the simulator. Check cycle-by-cycle pin inputs and launch outputs against an independent state machine, including reset during observation, lookup or decision. Keep the distinction between model checks and external RTL simulation explicit.
+## Verified milestone — restart during launch
+
+[Launch control](LAUNCH_GATE.md) checks every reachable pair of C++ and Python controller states for all supported start masks, delays, lookup waits and read modes. Keep the [four-edge counterexample](../launch-gate.html) and the first valid request checks in `make launch-gate-check`. This result covers software only.
+
+Next, connect the restart contract to the scheduler. Preserve the replacement job across interrupted observation and check the boundary between a held load request and reset. Track accepted requests separately from enable and compare against a fresh run with the same absolute pin phase.
 
 ## Next experiment — hardware comparison and capture quality
 

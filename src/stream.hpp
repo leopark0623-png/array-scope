@@ -3,6 +3,7 @@
 #include "sink.hpp"
 #ifdef ARRAYSCOPE_FLIGHT
 #include "flight.hpp"
+#include "launch_gate.hpp"
 #include "input_watch.hpp"
 #include "advance_watch.hpp"
 #endif
@@ -1970,45 +1971,41 @@ public:
 #ifdef ARRAYSCOPE_FLIGHT
             // VALID stays low until launch. With gated visibility the
             // controller can count elapsed clocks but cannot read READY.
-            // The root is available at reset. Fetch another address only
-            // between two observations, never after reaching a terminal.
-            // A start mask controls timing only. Traverse it on the live
-            // trace so each decision depends solely on bits already sampled.
-            // Latch only the read pin on a dedicated edge if requested.
-            // This moves every later observation, including lookup waits.
-            const bool bypass = cfg.read_bypass && cfg.read_ready[s.cycles%2]=='1';
-            const bool concurrent_read = cfg.read_bypass && !cfg.register_read;
-            if (cfg.register_read) {
-                edge();
-                record("read_sample",-1,-1,false);
-                log.back().sampled_read = int(bypass);
-            }
-            const int decision = bypass ? 1 : cfg.decision_delay;
-            int node = 0;
-            for (int i=0; !bypass; ++i) {
-                if (cfg.start_mask<0) {
-                    if (i>=cfg.sample_ready) break;
-                } else if (node>=7 || !(cfg.start_mask & (1<<node))) break;
-                if (i) {
-                    for (int j=0; j<cfg.wait_after(i); ++j) {
-                        edge();
-                        record("lookup",-1,-1,false);
-                    }
+            if (cfg.start_mask>=0) {
+                using Phase = LaunchGate::Phase;
+                const LaunchGate gate(cfg.start_mask,cfg.decision_delay,cfg.wait_after(1),
+                                      cfg.wait_after(2),cfg.read_bypass,cfg.register_read);
+                auto state = gate.initial();
+                while (state.phase!=Phase::load) {
+                    const bool read = cfg.read_bypass && cfg.read_ready[s.cycles%2]=='1';
+                    const bool response = cfg.response_ready[s.cycles%cfg.response_ready.size()]=='1';
+                    const auto out = gate.step(state,false,read,response);
+                    const char* name = out.phase==Phase::read ? "read_sample" :
+                                       out.phase==Phase::sample ? "sample" :
+                                       out.phase==Phase::lookup ? "lookup" : "decide";
+                    edge();
+                    record(name,-1,-1,false);
+                    if (out.read_sample) log.back().sampled_read = int(read);
+                    if (out.phase==Phase::sample) log.back().sampled_ready = int(response);
+                    state = out.next;
                 }
-                edge();
-                record(cfg.valid_only ? "blind" : "sample",-1,-1,false);
-                if (concurrent_read && !i) log.back().sampled_read = 0;
-                if (!cfg.valid_only)
-                    log.back().sampled_ready = cfg.response_ready[(s.cycles-1)%cfg.response_ready.size()]=='1';
-                if (cfg.start_mask>=0) node = 2*node+1+int(log.back().sampled_ready);
-            }
-            // The choice is latched. Time still advances but no further
-            // observations or bus transfers are allowed during selection.
-            for (int i=0; i<decision; ++i) {
-                edge();
-                record("decide",-1,-1,false);
-                if (concurrent_read && !i && (bypass || !cfg.start_mask))
-                    log.back().sampled_read = int(bypass);
+            } else {
+                for (int i=0; i<cfg.sample_ready; ++i) {
+                    if (i) {
+                        for (int j=0; j<cfg.wait_after(i); ++j) {
+                            edge();
+                            record("lookup",-1,-1,false);
+                        }
+                    }
+                    edge();
+                    record(cfg.valid_only ? "blind" : "sample",-1,-1,false);
+                    if (!cfg.valid_only)
+                        log.back().sampled_ready = cfg.response_ready[(s.cycles-1)%cfg.response_ready.size()]=='1';
+                }
+                for (int i=0; i<cfg.decision_delay; ++i) {
+                    edge();
+                    record("decide",-1,-1,false);
+                }
             }
 #endif
             if (replacement) select_job(*replacement);

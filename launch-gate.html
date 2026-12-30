@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Reset during lookup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f2;color:#162c32;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1080px,94%);margin:4vh auto}
+header,.controls,.legend{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem}
+header{justify-content:space-between;text-transform:uppercase;font:bold .77rem monospace;letter-spacing:.09em;border-bottom:1px solid #afbfb7;padding-bottom:1rem}
+h1{font-size:clamp(1.85rem,4.5vw,3.4rem);letter-spacing:-.045em;line-height:1.1;margin:.55em 0 .25em}
+p{max-width:78ch;margin:.8rem 0 1.2rem}
+button{border:1px solid #bacbc5;background:white;border-radius:6px;color:inherit;cursor:pointer;padding:.62rem .82rem;font:inherit}
+button:hover,button:focus-visible{outline:2px solid #25859a;outline-offset:1px}
+.controls button{font-size:.92rem;font-weight:600}
+.controls button:first-child{background:#173d46;color:white}
+.panel{border:1px solid #c8d3ce;padding:clamp(.5rem,2vw,1.3rem);background:white;border-radius:12px;margin:1rem 0}
+.scroll{overflow:auto;padding:5px 2px}
+table{min-width:735px;width:100%;border-spacing:4px;table-layout:fixed;text-align:center;font:600 .92rem monospace}
+th:first-child{width:8.4rem;text-align:left;position:sticky;left:0;background:white}
+td,th{height:38px;padding:0;border-radius:5px}
+td button{width:100%;height:100%;padding:0;font:bold 1rem monospace;background:#f3f5f5}
+td button[aria-pressed=true]{background:#194951;color:white}
+td.ok{background:#ecf3f0}td.release{background:#c2ebda;color:#0c4f3c}
+td.bad{background:#ffdfc3;color:#873800;box-shadow:inset 0 -3px #b44810}
+td.reset{background:#dbe5ff}
+#summary{font-weight:700;font-size:1.15rem}
+.legend,small{font-size:.85rem;color:#425b62}
+code{display:block;background:#162c32;color:#d6f7ef;padding:.9rem;border-radius:6px;overflow:auto;white-space:nowrap}
+#hint{margin:.65rem 0 0}
+</style>
+<main>
+<header><span>ArrayScope / Launch control</span><span>Software model • Synthetic pins</span></header>
+<h1>What survives a reset?</h1>
+<p>Compare the C++ gate with a deliberately faulty copy that keeps its lookup state through reset. Both can end at Load. Watch which one gets there first.</p>
+<div class="controls"><button id="fault">Reset in lookup</button><button id="clean">No reset</button><button id="twice">Two resets</button><button id="fast">Read bypass</button></div>
+<section class="panel">
+<div id="summary" role="status"></div>
+<p id="hint">Toggle a bit in the first three rows. Each column is one rising edge. Scroll sideways on small screens.</p>
+<div class="scroll">
+<table aria-label="Launch timing trace"><thead><tr id="clock"><th scope="col">Edge</th></tr></thead>
+<tbody>
+<tr id="reset"><th scope="row">Reset</th></tr>
+<tr id="read"><th scope="row">Read READY</th></tr>
+<tr id="response"><th scope="row">Reply READY</th></tr>
+<tr id="good"><th scope="row">C++ gate</th></tr>
+<tr id="stale"><th scope="row">Fault copy</th></tr>
+</tbody></table>
+</div>
+<div class="legend"><span>R · read pin</span><span>S · reply pin</span><span>W · lookup</span><span>D · decide</span><span>X · reset</span><span>L · load enabled</span><span>* · mismatch</span></div>
+</section>
+<strong>Replay the fault against the independent Python clock model</strong>
+<code id="command"></code>
+<p>Run <b>make build/launch-gate</b> first. Remove <b>--stale</b> to check the original gate. A mismatch returns exit code 1. The fault affects the exported copy only.</p>
+<small>Registered read • Mask 3 • Delay 2 • Gaps 1, 0. Load permits scheduling. It does not imply an accepted transfer. This page uses an embedded C++ transition table. No RTL or physical hardware is involved.</small>
+</main>
+<script type="text/plain" id="edges">R1 R1 R2 R2 X0 X0 X0 X0 S3 S4 S3 S4 X0 X0 X0 X0 D5 D5 D5 D5 X0 X0 X0 X0 W6 W6 W6 W6 X0 X0 X0 X0 D2 D2 D2 D2 X0 X0 X0 X0 L5 L5 L5 L5 X0 X0 X0 X0 S4 S4 S4 S4 X0 X0 X0 X0</script>
+<script>
+const el = id => document.getElementById(id)
+const edges = el('edges').textContent.trim().split(/\s+/)
+const bits = ['reset','read','response']
+const presets = {fault:'0040000000', clean:'0000000000', twice:'0044000000', fast:'2000000000'}
+const pins = [], buttons = [], good = [], stale = []
+function cell(row, tag='td'){
+  const node=document.createElement(tag)
+  el(row).appendChild(node)
+  return node
+}
+function run(path, inject){
+  let state=0
+  return path.map(input=>{
+    const offset=8*state
+    const word=edges[offset+input]
+    const hold=inject && input>=4 && edges[offset][0]==='W'
+    if(!hold) state=Number(word.slice(1))
+    return word[0]
+  })
+}
+function draw(){
+  const a=run(pins,false), b=run(pins,true)
+  const first=a.findIndex((v,i)=>v!==b[i])
+  const load=trace=>trace.indexOf('L')<0?'outside window':trace.indexOf('L')
+  el('summary').textContent=(first<0?'No mismatch':'First mismatch at edge '+first)+
+    ' · First load edge (gate / fault) '+load(a)+' / '+load(b)
+  el('command').textContent='python3 -B examples/launch_gate.py --stale --replay '+pins.join('')
+  for(let i=0;i<pins.length;i++){
+    buttons[i].forEach((btn,j)=>{
+      const high=Boolean(pins[i] & (4>>j))
+      btn.textContent=high?'1':'0'
+      btn.setAttribute('aria-pressed',String(high))
+    })
+    for(const [node,v] of [[good[i],a[i]],[stale[i],b[i]]]){
+      const diff=a[i]!==b[i]
+      node.className=diff?'bad':v==='L'?'release':v==='X'?'reset':'ok'
+      node.textContent=v+(diff?'*':'')
+    }
+  }
+}
+for(let i=0;i<presets.fault.length;i++){
+  cell('clock','th').textContent=i
+  buttons.push(bits.map((name,j)=>{
+    const button=document.createElement('button')
+    button.setAttribute('aria-label',name+' at edge '+i)
+    button.onclick=()=>{pins[i]^=4>>j;draw()}
+    cell(name).appendChild(button)
+    return button
+  }))
+  good.push(cell('good'))
+  stale.push(cell('stale'))
+}
+for(const [id,path] of Object.entries(presets)){
+  el(id).onclick=()=>{pins.splice(0,pins.length,...Array.from(path,Number));draw()}
+}
+el('fault').onclick()
+</script>
+</html>

@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a reset leave a launch decision alive?
+
+[Toggle the pins](launch-gate.html) · [Reproduce the four-edge failure](docs/LAUNCH_GATE.md)
+
+A deliberately faulty controller keeps a lookup alive across reset. It enables loads at edge 7 instead of 9, yet both controllers agree at edge 9. Run `make launch-gate-check` for the quick regression. The full sweep compared the C++ start gate with an independent Python clock model across all 406,458 supported configurations and found no output mismatch. This covers the isolated software controller under arbitrary pin sequences. Full-system reset behavior and RTL require separate checks.
+
 ## What does one observation clock cost?
 
 [Step through 39 packets](launch-risk.html#registered) · [Timing contract and results](docs/LANE_WATCH.md#registered-read-observation)
