@@ -974,7 +974,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Setup on a running clock](PHASE_SETUP.md) separates launch alignment from a probe using a matched waiting control. Keep `make phase-setup-check`, the [65-point sweeps](../phase-setup.html) and the 7-to-8 edge transition. The 9,467-job crossover assumes independent starts.
 
-Next, chain launches on a common external clock. Compare independent starts with commit-driven starts, retaining the original timing masks and validating the boundary between jobs. Check whether the setup model still predicts the sign of a gain before changing defaults.
+[Back-to-back launches](PHASE_CHAIN.md) carry the absolute timing phase across commits. Keep `make phase-chain-check`, the [job seven reversal](../phase-chain.html) and the different eventual rates at starts 6 and 28. The long-run projections require deterministic, gapless launches.
+
+Next, test how scheduler gaps change the phase graph. Account for idle clocks only between jobs, include odd offsets and compare short unrolled sequences to a model that tracks both launch phase and position in the gap pattern.
 
 ## Next experiment — hardware comparison and capture quality
 

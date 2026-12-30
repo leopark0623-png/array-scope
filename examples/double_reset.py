@@ -14,16 +14,19 @@ from examples.response_restart import (DEMO, EXE, arguments, audit, calendar, en
                                        idle, offers, pattern, plan, require, reservation)
 
 
-def window(job, width, mask, latency, cut, mode):
+PORTS = ('10','001','01')  # read, write, commit at local clock zero
+
+
+def window(job, width, mask, latency, cut, mode, ports=PORTS):
     """Predict the second reset window without using a DUT event."""
-    rows, _, old = plan(job,width,mask,latency,'tagged',cut,mode)
+    rows, _, old = plan(job,width,mask,latency,'tagged',cut,mode,ports)
     first = next(e['cycle'] for e in rows[cut+1:] if e.get('grants'))
     last = next(e['cycle'] for e in rows[cut+1:] if e.get('response',{}).get('ready'))
     return rows,old,first,last
 
 
-def predict(job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None, waits=None, learner=None, motion=None, setup=0):
-    rows,old,live,last = window(job,width,mask,latency,cut,mode)
+def predict(job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None, waits=None, learner=None, motion=None, setup=0, ports=PORTS):
+    rows,old,live,last = window(job,width,mask,latency,cut,mode,ports)
     require(live<second<=last, 'outside second window')
     rows = rows[:second]
     left = [live]
@@ -35,7 +38,7 @@ def predict(job, width, mask, latency, cut, second, rule, mode, registered=False
     rows.extend(idle(t,'phase_setup',3) for t in range(second+1,second+1+setup))
     # Shift only the gate start. Reservations still begin on the
     # first clock following reset, even if setup outlasts both drops.
-    for t,phase,_,_,_,valid,_,read,ready in offers(width,('10',mask),DEMO,job,second+setup):
+    for t,phase,_,_,_,valid,_,read,ready in offers(width,(ports[0],mask),DEMO,job,second+setup):
         if valid:
             break
         row = idle(t,phase,3)
@@ -70,14 +73,14 @@ def predict(job, width, mask, latency, cut, second, rule, mode, registered=False
         require(type(avoid) is int and 0<=avoid<64 and len(latency)==64 and
                 rule=='all' and mode=='elastic', 'invalid avoidance policy')
         old_slot.update(forbidden=(avoid-origin)%64, origin=origin, waits=waits, learner=learner)
-    c,_,body = calendar(job,origin,3,2,'snake',2,width,0,0,'10','001','01',
+    c,_,body = calendar(job,origin,3,2,'snake',2,width,0,0,*ports,
                         banks=4,copy_width=2,response=mode,response_ready=mask,link=old_slot)
     rows.extend(body)
     return rows,c,[old,live]
 
 
 def check(run, job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None,
-          sensor=None, delayed=0, motion=None, recovery=None, probe=0, setup=0):
+          sensor=None, delayed=0, motion=None, recovery=None, probe=0, setup=0, ports=PORTS):
     if setup:
         require(type(run.get('phase_setup')) is int and run['phase_setup']==setup,
                 'wrong setup time')
@@ -96,7 +99,7 @@ def check(run, job, width, mask, latency, cut, second, rule, mode, registered=Fa
         require(run.get('latency_step')==dict(clock=change,shift=(-delta)%64),'wrong motion')
     else:
         require('latency_step' not in run,'unexpected motion')
-    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode,registered,avoid,waits,learner,motion,setup)
+    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode,registered,avoid,waits,learner,motion,setup,ports)
     if recovery is not None:
         require(learner and motion and run.get('phase_recovery')==recovery and
                 run.get('conflicts')==learner.conflicts and all(type(t) is int for t in run['conflicts']),
@@ -154,7 +157,7 @@ def check(run, job, width, mask, latency, cut, second, rule, mode, registered=Fa
             run['discarded_input_bytes']==2*(left+right),'panel accounting')
     reads = sum(len(e['data'])//2 for e in rows if e['ready'] and e['panel'] in ('A','B'))
     require(run['stats']['resets']==3 and run['stats']['read_bytes']==reads,'read accounting')
-    require(run['transaction']==dict(generation=3,commit_ready='01',commit_cycle=len(rows)-1,
+    require(run['transaction']==dict(generation=3,commit_ready=ports[2],commit_cycle=len(rows)-1,
             discarded_bytes=0,committed_bytes=4*len(a)*len(b[0])) and run['c']==c,'publication')
     watch = run['input_watch']
     require(not any(watch[k] for k in ('bad_lanes','source_errors','data_errors','lane_errors'))
@@ -167,8 +170,11 @@ def command(width, mask, latency, cut, second, rule, exe=EXE, mode='elastic'):
 
 
 def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode='elastic', registered=False, avoid=None,
-          sensor=None, delayed=0, motion=None, recovery=None, probe=0, setup=0):
+          sensor=None, delayed=0, motion=None, recovery=None, probe=0, setup=0, ports=PORTS):
     cmd = command(width,mask,latency,cut,second,rule,exe,mode)
+    read,write,commit = ports
+    for option,bits in [('--read-ready',read),('--write-ready',write),('--commit-ready',commit)]:
+        cmd[cmd.index(option)+1] = bits
     if setup:
         cmd += ['--phase-setup',str(setup)]
     if motion is not None:
@@ -185,7 +191,7 @@ def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode=
     if sensor:
         cmd += ['--learn-phase',sensor,'--learn-delay',str(delayed)]
     run = json.loads(subprocess.check_output(cmd,input=encode(*job)*2,text=True,timeout=10))
-    check(run,job,width,mask,latency,cut,second,rule,mode,registered,avoid,sensor,delayed,motion,recovery,probe,setup)
+    check(run,job,width,mask,latency,cut,second,rule,mode,registered,avoid,sensor,delayed,motion,recovery,probe,setup,ports)
     return run
 
 

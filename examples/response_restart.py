@@ -29,9 +29,10 @@ def idle(t, phase, generation):
     return dict(sample(t,phase),generation=generation,pending=0,visible=-1)
 
 
-def plan(job, width, reply, latency, policy, cut, mode):
+def plan(job, width, reply, latency, policy, cut, mode, ports=('10','001','01')):
     """Generate both launches, all grants, response holds and result writes from operands."""
-    pins = '10', reply
+    read_mask,write_mask,commit_mask = ports
+    pins = read_mask,reply
     issue = grant(width,pins,DEMO,job,0)
     rows = []
     for generation, reset in enumerate((0,cut)):
@@ -49,7 +50,7 @@ def plan(job, width, reply, latency, policy, cut, mode):
         # A stale packet can return while the retry gate is still sampling.
         old = reservation(dict(policy=policy,latency=latency),reply,
                           issue if generation else -1,reset+1,origin=origin)
-        c, _, body = calendar(job,origin,generation+1,2,'snake',2,width,0,0,'10','001','01',
+        c, _, body = calendar(job,origin,generation+1,2,'snake',2,width,0,0,read_mask,write_mask,commit_mask,
                               banks=4,copy_width=2,response=mode,response_ready=reply,link=old)
         rows.extend(body)
         if generation==0:

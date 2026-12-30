@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## What happens when the next job starts immediately?
+
+[Explore back-to-back jobs](phase-chain.html) · [Reproduce the phase graph](docs/PHASE_CHAIN.md)
+
+A 40-clock lead on job one becomes an 832-clock loss after 64 jobs. In a moving-latency simulation, 199 of 1,056 start phases reversed the winner predicted by independent starts. The driver checks individual C++ flights against a Python calendar, then finds repeated launch phases to project longer sequences.
+
 ## Can eight setup clocks save forty?
 
 [Slide the launch time and vary plan reuse](phase-setup.html) · [Reproduce the controls](docs/PHASE_SETUP.md)
