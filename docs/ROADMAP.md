@@ -934,7 +934,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Grant comparison](../latency-order.html) and [fixed-delay argument](LATENCY_ORDER.md). Keep the seventh-grant reversal and the periodic boundary case in `make latency-order-check`. The fixed scalar sweep has no earlier registered commits across 325,888 pairs. Preserve the distinction between a table property and an observation on tiled workloads.
 
-Next, test whether a change in service order can be diagnosed from a partial capture. Identify which grant times and payload identities must survive a short trace buffer. Compare the smallest useful window with a full trace and flag ambiguous cases.
+## Verified milestone — sparse retry timestamps
+
+[Experiment](RETRY_CAPTURE.md) · [Interactive recorder](../latency-order.html#capture). Preserve the five disjoint witnesses, five-bit collision and reset alignment test in `make retry-capture-check`. For 2,560 paired runs, five six-bit samples per run locate the first earlier acceptance. The result assumes matching grant identities.
+
+Next, inject a lost or repeated observation while keeping the final count at fifteen. Test whether an ordinal or identity check detects false diagnoses before increasing the capture budget. Separate errors in the recorder from actual changes in bank timing.
 
 ## Next experiment — hardware comparison and capture quality
 

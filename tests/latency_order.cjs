@@ -7,6 +7,10 @@ function element(){
 }
 const ui=Object.fromEntries([...html.matchAll(/\bid="(\w+)"/g)].map(m=>[m[1],element()]));
 ui.records.textContent=html.split('id="records">')[1].split('</script>')[0];
+ui.observations.textContent=html.split('id="observations">')[1].split('</script>')[0];
+ui.delay.value='56';
+ui.pos.value='35';
+ui.width.value='6';
 const data=JSON.parse(ui.records.textContent);
 ui.mode.value='raw';
 ui.phase.value='17';
@@ -49,3 +53,41 @@ for(const mode of ['raw','padded','base','peak']){
 }
 assert.equal(checked,1950);
 console.log('Mock DOM checked',checked,'grant selections');
+const series=JSON.parse(ui.observations.textContent);
+const symbols='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+assert.equal(series.length,2560);
+ui.alias.onclick();
+assert.match(ui.answer.textContent,/Ambiguous · #3, #4$/);
+assert.match(ui.budget.textContent,/150 bits per pair · 8 of /);
+const readings=()=>ui.samples.children.map(c=>c.innerHTML);
+const first=readings();
+ui.partner.onclick();
+assert.equal(+ui.pos.value,59);
+assert.deepEqual(readings(),first);
+ui.sparse.onclick();
+assert.equal(ui.partner.disabled,true);
+assert.match(ui.answer.textContent,/#4$/);
+assert.match(ui.budget.textContent,/60 bits per pair · 0 of /);
+series.forEach((s,n)=>{
+  ui.pos.value=n%64;
+  ui.delay.value=25+Math.floor(n/64);
+  ui.pos.oninput();
+  const label=symbols.indexOf(s[30]);
+  assert.equal(ui.answer.textContent,'First earlier response · '+(label?'#'+label:'none'));
+  ui.samples.children.forEach((button,j)=>{
+    const keep=[1,2,5,7,14].includes(j+1);
+    assert.equal(button['aria-pressed'],String(keep));
+    assert.equal(button.innerHTML.split('<br>').slice(1).join(','),
+      keep?[symbols.indexOf(s[j]),symbols.indexOf(s[15+j])].join(','):'–,–');
+  });
+});
+ui.every.onclick();
+assert.match(ui.budget.textContent,/180 bits per pair · 0 of /);
+ui.samples.children[0].onclick();
+assert.match(ui.budget.textContent,/168 bits per pair · 64 of /);
+for(const b of ui.samples.children.slice(1))b.onclick();
+assert.match(ui.budget.textContent,/^0 bits per pair · 2560 of /);
+ui.width.value='1';
+ui.width.onchange();
+assert.match(ui.explain.textContent,/every 2 clocks/);
+console.log('Checked 2560 sparse diagnoses, 38400 displayed columns and ambiguous controls');

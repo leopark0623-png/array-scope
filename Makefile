@@ -715,9 +715,19 @@ build/launch-gate: tests/launch_gate.cpp src/launch_gate.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-build/free-slot: tests/free_slot.cpp $(wildcard src/*.hpp)
+build/retry-sample: tests/retry_sample.cpp tests/retry_fixture.hpp $(wildcard src/*.hpp)
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_FLIGHT $< -o $@
+
+build/free-slot: tests/free_slot.cpp tests/retry_fixture.hpp $(wildcard src/*.hpp)
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_FLIGHT $< -o $@
+
+.PHONY: retry-capture-check
+retry-capture-check: build/flight build/retry-sample
+	$(PYTHON) -B -m unittest discover -s tests -p test_retry_capture.py
+	$(PYTHON) -B examples/retry_capture_scan.py
+	node tests/latency_order.cjs
 
 .PHONY: latency-order-check
 latency-order-check: build/flight build/free-slot
@@ -831,7 +841,7 @@ rom-check: build/flight
 	node tests/selector_rom.cjs
 
 .PHONY: masked-check
-masked-check: latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: retry-capture-check latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

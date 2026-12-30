@@ -212,6 +212,15 @@ public:
 
 enum class Allocation { cyclic, whole, pool };
 
+#ifdef ARRAYSCOPE_FLIGHT
+// Passive observation of accepted live bank packets after two cancellations.
+// Never pass the memory phase, deadline, payload or a reference to the stream.
+struct RetryObserver {
+    virtual ~RetryObserver() = default;
+    virtual void accepted(int clock) = 0;
+};
+#endif
+
 class Stream {
     struct Restart {};
     Problem p;
@@ -221,6 +230,7 @@ class Stream {
     StoreReference store_reference;
     int discarded = 0, generation = 0;
 #ifdef ARRAYSCOPE_FLIGHT
+    RetryObserver* retry_observer = nullptr;
     struct PanelLoss { int clock, generation, a, b; };
     std::vector<PanelLoss> panel_losses;
     int accepted_a = 0, accepted_b = 0, lost_input = 0;
@@ -1174,6 +1184,7 @@ class Stream {
                     // edge() handles a simultaneous reset before acceptance.
                     if (cfg.response_reset && reset_clock>s.cycles)
                         throw std::invalid_argument("response reset after first acceptance");
+                    if (retry_observer && generation==3) retry_observer->accepted(s.cycles);
                     if (cfg.check_inputs>=2)
                         for (const auto& item : pending.data)
                             input_watch.accept(s.cycles,pending.issued,item.first);
@@ -1894,6 +1905,13 @@ public:
     }
 
 #ifdef ARRAYSCOPE_FLIGHT
+    // The caller owns the observer for the duration of run().
+    void observe_retry(RetryObserver& observer) {
+        if (cfg.refill_after.empty() || s.cycles!=0 || retry_observer)
+            throw std::logic_error("attach once before a double-reset run");
+        retry_observer = &observer;
+    }
+
     // Compact observations for large sweeps. Read the actual trace instead
     // of reconstructing a grant or service time from configuration values.
     struct RetryTiming {

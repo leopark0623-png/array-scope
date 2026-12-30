@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## How many timestamps does the debugger need?
+
+[Try a 5-bit collision](latency-order.html#capture) · [Reproduce the minimum](docs/RETRY_CAPTURE.md)
+
+Recording all 15 response clocks at five bits can hide which grant first returned earlier. For 2,560 synthetic timing pairs, six bits at just five selected positions resolve every case. This trims paired timestamp payload from 180 to 60 bits at the same six-bit width. Run `make retry-capture-check` to test the online sampler against full traces.
+
 ## Which bank request changes the result time?
 
 [Inspect the 15 grants offline](latency-order.html) · [Follow grant 7](docs/LATENCY_ORDER.md) · [Check a latency table](latency_order.py)
