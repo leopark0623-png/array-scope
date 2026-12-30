@@ -78,13 +78,14 @@ def probe_key(t,hint,registered,lag,pairs):
 
 class Adaptive(Hypotheses):
     """Clock-level reference using a full list of completed transfers."""
-    def __init__(self,hint,sensor,lag,mask,recovery,registered):
+    def __init__(self,hint,sensor,lag,mask,recovery,registered,guarded=False):
         if sensor!='accept' or recovery!='restart':
             raise ValueError('adaptive probe requires accept and restart')
         super().__init__(hint,sensor,lag,mask,recovery)
         self.hint = hint
         self.registered = registered
         self.pairs = []
+        self.guarded = guarded
 
     def observe(self,issue,first,take):
         super().observe(issue,first,take)
@@ -93,6 +94,17 @@ class Adaptive(Hypotheses):
     def block(self,t):
         if not super().block(t):
             return False
+        if self.guarded:
+            if not self.pairs:
+                return True
+            g,u = self.pairs[0]
+            # Earliest transfer under normal service, using only the
+            # prefix up to this completed response.
+            if u>t-self.delayed or g%64!=self.hint:
+                return True
+            normal = next((x for x in range(g+24,u+1) if self.mask[x%len(self.mask)]=='1'),u)
+            if normal==u:
+                return True
         if len(self.chances)==1 and probe_key(t,self.hint,self.registered,
                                              self.delayed,self.pairs) in PROBE_KEYS:
             self.probe = 1

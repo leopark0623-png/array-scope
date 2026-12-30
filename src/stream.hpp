@@ -254,7 +254,10 @@ class Stream {
                              int(deferred_issues.size())+1==cfg.probe_wait;
         if (cfg.adaptive_probe && decision_clock<0) {
             decision_clock = s.cycles; // A refusal also spends the decision.
-            override_wait = probe_policy.select(s.cycles,cfg.avoid_phase,cfg.register_free,cfg.learn_delay);
+            // The adaptive rule needs at least four earlier grants, so
+            // the first acceptance is visible even with delayed evidence.
+            override_wait = probe_policy.select(s.cycles,cfg.avoid_phase,cfg.register_free,cfg.learn_delay)
+                            && (!cfg.guarded_probe || learner.confirmed());
         }
         if (override_wait) {
             probe_clock = s.cycles;
@@ -1923,6 +1926,8 @@ public:
             (cfg.avoid_phase<0 || (cfg.learn_phase!="accept" && cfg.learn_phase!="valid" &&
              cfg.learn_phase!="naive")))
             throw std::invalid_argument("invalid phase learner");
+        if (cfg.guarded_probe && !cfg.adaptive_probe)
+            throw std::invalid_argument("guarded probe requires the adaptive rule");
         if (cfg.adaptive_probe && (cfg.probe_wait || cfg.learn_phase!="accept" ||
                                    cfg.phase_recovery!="restart"))
             throw std::invalid_argument("adaptive probe requires accept and restart");
@@ -2324,7 +2329,8 @@ public:
                     o << "]}";
                 }
                 if (cfg.adaptive_probe)
-                    o << R"(,"probe_wait":{"policy":"adaptive","decision":)" << decision_clock
+                    o << R"(,"probe_wait":{"policy":")" << (cfg.guarded_probe ? "guarded" : "adaptive")
+                      << R"(","decision":)" << decision_clock
                       << R"(,"clock":)" << probe_clock << '}';
                 if (cfg.probe_wait)
                     o << R"(,"probe_wait":{"ordinal":)" << cfg.probe_wait

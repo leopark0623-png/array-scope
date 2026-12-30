@@ -968,7 +968,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Test the frozen rule](../phase-drift.html#policy) and [audit the held-out split](PHASE_POLICY.md). Preserve `make phase-policy-check`, including the opposite 80-clock outcomes under the same prefix and the 3,716-clock aggregate cost of one-edge delay with the rule enabled.
 
-Next, stress the frozen rule on off-center hints and different workload shapes. Report fixed-bank regret and the largest loss, compare against waiting at equal lag and keep a separate distribution for evaluation. Do not assume the 15-grant fit transfers to a longer job.
+[Vary hint errors](../phase-drift.html#hint) and [check the first transfer](PHASE_HINT.md). Preserve `make phase-hint-check`, the indistinguishable pair at clock 435 and the 29-grant regression. The guard remains opt-in.
+
+Next, replace absolute grant buckets in an experimental policy with workload progress available from the issue plan. Compare fixed and moving banks at equal lag on unseen shapes. Check the hardware cost of tracking remaining grants and the largest slowdown before considering a default change.
 
 ## Next experiment — hardware comparison and capture quality
 

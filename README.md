@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## What if the initial bank hint is wrong?
+
+[Change the hint error rate](phase-drift.html#hint) · [Timing and workload results](docs/PHASE_HINT.md)
+
+On 135,168 synthetic 3×3 jobs with equally frequent exact and ±1 offsets, the adaptive scheduler cost 1,188 clocks in total versus waiting. Checking the first live transfer before allowing a probe saved 300 clocks versus waiting. The guard missed profitable probes when hints were accurate and lost time on a 29-grant workload. Run `make phase-hint-check` to reproduce the comparison.
+
 ## Can past replies tell us when to probe?
 
 [Replay an 80-clock reversal](phase-drift.html#policy) · [Held-out timing study](docs/PHASE_POLICY.md)

@@ -76,8 +76,8 @@ def check(run, job, width, mask, latency, cut, second, rule, mode, registered=Fa
           sensor=None, delayed=0, motion=None, recovery=None, probe=0):
     require(('registered_free' in run)==registered, 'slot timing mode')
     waits = []
-    if probe=='adaptive':
-        learner = Adaptive(avoid,sensor,delayed,mask,recovery,registered)
+    if probe in ('adaptive','guarded'):
+        learner = Adaptive(avoid,sensor,delayed,mask,recovery,registered,probe=='guarded')
     else:
         learner = Hypotheses(avoid,sensor,delayed,mask,recovery,probe) if sensor else None
     require('latency_step2' not in run,'unexpected second step')
@@ -97,7 +97,7 @@ def check(run, job, width, mask, latency, cut, second, rule, mode, registered=Fa
         record = run.get('probe_wait')
         require(learner is not None,'missing probe learner')
         expected = dict(ordinal=probe,clock=learner.probe_clock())
-        if probe=='adaptive':
+        if probe in ('adaptive','guarded'):
             expected = dict(policy=probe,clock=learner.probe_clock(),
                             decision=learner.chances[0] if learner.chances else -1)
         require(record==expected and all(type(record[k]) is type(v) for k,v in expected.items()),

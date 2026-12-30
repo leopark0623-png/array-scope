@@ -36,12 +36,17 @@ public:
 class PhaseLearner {
     int candidates = 7, before = 7, changed = -1;
     bool ready_seen = false, offered_at_24 = false;
+    bool initial_miss = false;
 
     static int bit(int clock, int hint) {
         const int index = (clock + 65 - hint) % 64;
         return index < 3 ? 1 << index : 0;
     }
 public:
+    // The first live packet missed an available transfer at the
+    // hinted phase. A late acceptance alone cannot establish this.
+    bool confirmed() const { return initial_miss; }
+
     bool block(int clock, int hint, bool delayed) const {
         int visible = delayed && changed==clock ? before : candidates;
         return visible && visible==bit(clock,hint);
@@ -57,6 +62,7 @@ public:
             return -1;
         }
         const int here = bit(issue,hint);
+        if (changed<0) initial_miss = here==2 && ready_seen;
         before = candidates;
         changed = t;
         // Evidence from this packet alone. Both speeds may explain a held reply.

@@ -5,8 +5,8 @@ const html=require('node:fs').readFileSync('phase-drift.html','utf8');
 const ui=Object.fromEntries([...html.matchAll(/\bid="(\w+)"/g)].map(m=>[m[1],{
   setAttribute(key,value){this[key]=value}
 }]));
-const {simulate,presets,trials}=vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+
-  '\n;({simulate,presets,trials})',{document:{getElementById:id=>ui[id]}});
+const {simulate,presets,trials,hintPairs}=vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+
+  '\n;({simulate,presets,trials,hintPairs})',{document:{getElementById:id=>ui[id]}});
 assert.match(ui.summary.textContent,/162 clocks earlier/);
 assert.match(ui.reason.textContent,/Conflict at 204/);
 ui.lag.value=1;ui.lag.onchange();
@@ -68,6 +68,20 @@ assert.match(ui.verdict.textContent,/44 clocks later/);
 ui.trial.value=3;ui.trial.onchange();
 ui.delayPolicy.value=1;ui.delayPolicy.onchange();
 assert.match(ui.known.textContent,/No predicted wait/);
+assert.match(ui.hintWhy.textContent,/435 .*allows/);
+assert.match(ui.twins.innerHTML,/529.*489.*489.*40.*489.*525.*525.*-36/);
+ui.pairHint.value=1;ui.pairHint.onchange();
+assert.match(ui.hintWhy.textContent,/331 .*vetoes/);
+assert.match(ui.twins.innerHTML,/529.*489.*529.*489.*529.*489/);
+for(const lag of [0,1]){
+  ui.hintLag.value=lag;ui.hintLag.onchange();
+  for(let q=0;q<=100;q++){
+    ui.errorRate.value=q;ui.errorRate.oninput();
+    const winner=q<=(lag?43:34)?'Adaptive':q<=(lag?85:81)?'Guarded':'Wait';
+    assert.ok(ui.hintBest.textContent.split(' leads')[0].includes(winner));
+    assert.doesNotMatch(ui.hintChart.innerHTML,/NaN|Infinity/);
+  }
+}
 if(process.argv.includes('--controls'))process.exit(0);
 const requests=[],cases=[];
 for(const [,args] of Object.values(presets)){
@@ -141,4 +155,22 @@ if(process.argv.includes('--policy')){
     }
   }
   console.log(checked,'policy timelines matched C++');
+}
+
+if(process.argv.includes('--hint')){
+  const inputs=hintPairs.flatMap(([mask,h])=>[[h,97],[h-1,35]].map(([p,cut])=>[mask,61,p,h,cut,1]));
+  let count=0;
+  for(const k of [0,'adaptive','guarded']){
+    const lines=execFileSync('build/phase-wait',['accept','0','restart',String(k)],
+      {input:inputs.map(row=>row.join(' ')).join('\n')+'\n',encoding:'utf8'}).trim().split('\n');
+    assert.equal(lines.length,2*inputs.length);
+    for(const [i,[m,d,p,h,t,s]] of inputs.entries()){
+      const r=simulate([m,d,p,0,t,s],'accept',0,2,k,h);
+      const row=[...stamps(r),...r.rows.map(a=>a.set),r.conflicts.length,...r.conflicts,
+        r.probe,...r.rows.map(a=>a.first),...r.waits];
+      assert.equal(row.join(' '),lines[2*i]);
+      count++;
+    }
+  }
+  console.log(count,'hint timelines matched C++ and 202 error weights checked');
 }

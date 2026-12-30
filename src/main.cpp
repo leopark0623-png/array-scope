@@ -210,7 +210,10 @@ Config options(int argc, char** argv) {
         else if (key=="--phase-recovery" && (s=="disable" || s=="restart"))
             c.phase_recovery=s;
         else if (key=="--probe-wait") {
-            if (s=="adaptive") c.adaptive_probe=true;
+            if (s=="adaptive" || s=="guarded") {
+                c.adaptive_probe=true;
+                c.guarded_probe=s=="guarded";
+            }
             else c.probe_wait=number(s,1,2,key);
         }
         else if (key=="--learn-delay") c.learn_delay=number(s,0,1,key);
