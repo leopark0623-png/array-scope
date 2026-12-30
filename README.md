@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which bank request changes the result time?
+
+[Inspect the 15 grants offline](latency-order.html) · [Follow grant 7](docs/LATENCY_ORDER.md) · [Check a latency table](latency_order.py)
+
+A signed 3 × 3 retry trails for six responses, then finishes 36 clocks earlier. With bank delay fixed at 24 both runs commit at 445. Switch between the original and padded latency tables to see how preserving reply order affects cost. Run `make latency-order-check` to replay the comparisons.
+
 ## Can waiting one clock make a retry finish sooner?
 
 ![Two READY phases reverse the effect of a one-clock delay](examples/free-slot.svg)

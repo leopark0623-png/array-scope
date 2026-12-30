@@ -930,7 +930,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Compare two READY phases](FREE_SLOT.md) with `make free-slot-check`. The C++ model and independent event schedule agree on 409,216 pairs. With first-free admission, registration never helps in the single-pulse sweep. With three pulses per 64 clocks it helps in 76 cases and hurts in 1,413. Direct reuse remains the default.
 
-Next, separate the effects of latency variation and port arbitration. Hold bank latency constant, vary READY phase and test whether a later grant can ever publish earlier. Check with more than one output before extending a scalar observation to larger jobs.
+## Verified milestone — bank due-time order
+
+[Grant comparison](../latency-order.html) and [fixed-delay argument](LATENCY_ORDER.md). Keep the seventh-grant reversal and the periodic boundary case in `make latency-order-check`. The fixed scalar sweep has no earlier registered commits across 325,888 pairs. Preserve the distinction between a table property and an observation on tiled workloads.
+
+Next, test whether a change in service order can be diagnosed from a partial capture. Identify which grant times and payload identities must survive a short trace buffer. Compare the smallest useful window with a full trace and flag ambiguous cases.
 
 ## Next experiment — hardware comparison and capture quality
 
