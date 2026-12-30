@@ -25,7 +25,7 @@ struct Config {
     bool trace_retirement = false, register_free = false;
     std::string learn_phase, phase_recovery;
     bool learn_delay = false;
-    bool adaptive_probe = false, guarded_probe = false;
+    bool adaptive_probe = false, guarded_probe = false, progress_probe = false;
     int probe_wait = 0; // ordinal of a single predicted wait to override
     int avoid_phase = -1; // absolute clock modulo 64, final launch only
     std::string refill_after; // after the second response reset only

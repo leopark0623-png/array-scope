@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · The decision at 571</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f2ed;color:#172f37;font:16px/1.5 system-ui,sans-serif}
+main{width:min(930px,94%);margin:28px auto}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:2px solid;padding-bottom:10px}header b,small{font:600 13px monospace;letter-spacing:.08em;text-transform:uppercase}
+a{color:#09655f}h1{font-size:clamp(31px,5vw,52px);line-height:1.06;letter-spacing:-.045em;margin:30px 0 10px}
+p{max-width:78ch;margin:10px 0 18px}section{background:white;border:1px solid #c9d3cf;border-radius:14px;margin:18px 0;padding:clamp(14px,3vw,26px)}
+h2{margin:0;font-size:20px}button,select{font:inherit;cursor:pointer;color:inherit;border-radius:7px;border:1px solid #9baba9;padding:7px 12px;background:white}
+button[aria-pressed=true]{background:#17383e;color:white}strong{font-size:22px;color:#03695d}
+input{width:100%;accent-color:#09655f;cursor:pointer}svg{display:block;width:100%;margin:5px 0}
+#trace{background:#112e36;color:#fbfbf7}#trace button{color:#17383e}#trace button[aria-pressed=true]{background:#96eee0}
+#trace small{color:#b8d5d5}#trace strong{color:#9cebdc}#trace p:last-child{margin-bottom:0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:8px 4px;text-align:right;border-bottom:1px solid #ccd7d4}th:first-child,td:first-child{text-align:left}
+@media(max-width:520px){table{font-size:13px}section{padding:12px}button,select{font-size:14px}}
+</style>
+<main>
+<header><b>ArrayScope / Bank scheduling</b><a href="docs/PHASE_PROGRESS.md">Method and limitations</a></header>
+<h1>Would you issue at clock 571?</h1>
+<p>The 3 × 5 by 5 × 4 multiplication has completed 19 of 32 bank requests. The old rule waits. The progress rule issues request 20 immediately. Both see the same replies up to this decision. Switch the hidden latency pattern to see the cost.</p>
+<section id="trace">
+<div class="row"><small>Simulated clocks · lag 0</small><nav><button id="fixed">Fixed phase</button><button id="moving">Phase shifts at 133</button></nav></div>
+<p><strong id="outcome" aria-live="polite"></strong></p>
+<svg id="plot" viewBox="0 0 760 160" role="img" aria-label="Paired request intervals from issue to acceptance. The selected request is highlighted."></svg>
+<div class="row"><label for="packet" id="number"></label><button id="jump">Return to decision</button></div>
+<input id="packet" type="range" min="1" max="32" value="20">
+<table><thead><tr><th>Rule</th><th>Issue</th><th>Take</th><th>Age</th><th>Commit</th></tr></thead><tbody id="events"></tbody></table>
+<p id="why"></p>
+</section>
+<section>
+<h2>Does the result survive a different workload?</h2>
+<p>Compare total clocks saved against waiting in each group. Negative values mean slower completion. The directed grids target the first live request. The phase grid covers all 64 initial phases with fewer timing settings.</p>
+<nav><select id="panel" aria-label="Workload group"><option value="directed">Four new shapes</option><option value="phase">All initial phases</option><option value="pilot">Four pilot shapes</option></select>
+<select id="lag" aria-label="Evidence delay"><option value="0">Same edge</option><option value="1">One clock later</option></select></nav>
+<table><thead><tr><th>Pattern</th><th>Jobs</th><th>Guarded</th><th>Progress</th><th>Probes¹</th></tr></thead><tbody id="scores"></tbody></table>
+<p id="total" aria-live="polite"></p>
+<small>¹ Progress probes · synthetic jobs · software model</small>
+</section>
+<footer>One outstanding live request. Each bar ends when READY accepts the reply. No RTL or physical timing results.</footer>
+</main>
+<script id="data" type="application/json">{"summary":{"directed-0-fixed":{"guarded":-292,"guarded_uses":13,"guarded_worst":36,"jobs":128,"losses":14,"progress":-274,"progress_uses":15,"progress_worst":30,"wins":11},"directed-0-moving":{"guarded":338,"guarded_uses":49,"guarded_worst":34,"jobs":512,"losses":20,"progress":468,"progress_uses":54,"progress_worst":0,"wins":27},"directed-1-fixed":{"guarded":-156,"guarded_uses":8,"guarded_worst":36,"jobs":128,"losses":6,"progress":-118,"progress_uses":6,"progress_worst":28,"wins":7},"directed-1-moving":{"guarded":206,"guarded_uses":29,"guarded_worst":0,"jobs":512,"losses":11,"progress":252,"progress_uses":20,"progress_worst":0,"wins":12},"phase-0-fixed":{"guarded":-70,"guarded_uses":2,"guarded_worst":36,"jobs":512,"losses":1,"progress":-26,"progress_uses":1,"progress_worst":26,"wins":2},"phase-0-moving":{"guarded":38,"guarded_uses":4,"guarded_worst":34,"jobs":1024,"losses":2,"progress":32,"progress_uses":2,"progress_worst":0,"wins":2},"phase-1-fixed":{"guarded":-36,"guarded_uses":1,"guarded_worst":36,"jobs":512,"losses":0,"progress":0,"progress_uses":0,"progress_worst":0,"wins":1},"phase-1-moving":{"guarded":36,"guarded_uses":2,"guarded_worst":0,"jobs":1024,"losses":1,"progress":0,"progress_uses":0,"progress_worst":0,"wins":0},"pilot-0-fixed":{"guarded":-154,"guarded_uses":10,"guarded_worst":36,"jobs":256,"losses":23,"progress":-636,"progress_uses":32,"progress_worst":38,"wins":4},"pilot-0-moving":{"guarded":174,"guarded_uses":17,"guarded_worst":0,"jobs":512,"losses":4,"progress":660,"progress_uses":53,"progress_worst":0,"wins":27},"pilot-1-fixed":{"guarded":-122,"guarded_uses":5,"guarded_worst":36,"jobs":256,"losses":20,"progress":-488,"progress_uses":26,"progress_worst":36,"wins":2},"pilot-1-moving":{"guarded":128,"guarded_uses":10,"guarded_worst":0,"jobs":512,"losses":1,"progress":472,"progress_uses":41,"progress_worst":0,"wins":23}},"witness":{"fixed":[{"commit":925,"pairs":[[59,118],[118,143],[143,167],[167,191],[191,215],[215,239],[239,263],[263,288],[288,312],[312,336],[353,377],[377,402],[402,426],[426,451],[451,475],[475,499],[499,523],[523,547],[547,571],[572,596],[613,637],[637,662],[662,686],[686,710],[710,734],[734,759],[771,795],[795,820],[820,844],[844,869],[869,893],[893,917]]},{"commit":951,"pairs":[[59,118],[118,143],[143,167],[167,191],[191,215],[215,239],[239,263],[263,288],[288,312],[312,336],[353,377],[377,402],[402,426],[426,451],[451,475],[475,499],[499,523],[523,547],[547,571],[571,630],[645,669],[669,693],[693,717],[717,741],[741,765],[765,789],[801,825],[825,849],[849,873],[873,897],[897,921],[921,945]]}],"moving":[{"commit":957,"pairs":[[59,118],[118,143],[143,167],[167,191],[191,215],[215,239],[239,263],[263,288],[288,312],[312,336],[353,377],[377,402],[402,426],[426,451],[451,475],[475,499],[499,523],[523,547],[547,571],[572,631],[649,673],[673,697],[697,721],[721,745],[745,769],[769,794],[807,831],[831,855],[855,879],[879,904],[904,928],[928,952]]},{"commit":925,"pairs":[[59,118],[118,143],[143,167],[167,191],[191,215],[215,239],[239,263],[263,288],[288,312],[312,336],[353,377],[377,402],[402,426],[426,451],[451,475],[475,499],[499,523],[523,547],[547,571],[571,596],[613,637],[637,662],[662,686],[686,710],[710,734],[734,759],[771,795],[795,820],[820,844],[844,869],[869,893],[893,917]]}]}}</script>
+<script>
+const el=id=>document.getElementById(id), data=JSON.parse(el('data').textContent);
+const names=['Guarded','Progress'];
+let active='moving';
+function show(state){
+  active=state;
+  for(const id of ['moving','fixed']) el(id).setAttribute('aria-pressed',String(id===state));
+  const rows=data.witness[state], k=Number(el('packet').value)-1;
+  const delta=rows[0].commit-rows[1].commit;
+  el('outcome').textContent='Progress commits '+Math.abs(delta)+' clocks '+(delta>0?'earlier':'later');
+  el('number').textContent='Request '+(k+1)+' of 32';
+  el('events').innerHTML=rows.map(({commit,pairs},i)=>{
+    const [g,u]=pairs[k];
+    return '<tr><th>'+names[i]+'</th><td>'+g+'</td><td>'+u+'</td><td>'+(u-g)+'</td><td>'+commit+'</td></tr>';
+  }).join('');
+  const x=t=>115+t*0.64;
+  let svg='';
+  for(const t of [0,250,500,750,950,571]){
+    svg+='<path d="M'+x(t)+' 30v110" stroke="'+(t===571?'#ffce7d':'#587478')+'"/><text x="'+x(t)+'" y="23" text-anchor="middle" font-size="17" fill="white">'+t+'</text>';
+  }
+  rows.forEach(({pairs,commit},i)=>{
+    const y=50+i*55;
+    svg+='<text x="0" y="'+(y+17)+'" font-size="19" fill="white">'+names[i]+'</text>';
+    pairs.forEach(([g,u],j)=>{
+      svg+='<rect x="'+x(g)+'" y="'+y+'" width="'+((u-g)*.64-.8)+'" height="23" rx="2" fill="'+(j===k?'#ffce7d':'#73beb9')+'"/>';
+    });
+    svg+='<path d="M'+x(commit)+' '+(y-6)+'v35" stroke="white" stroke-width="3"/>';
+  });
+  el('plot').innerHTML=svg;
+  el('why').textContent=state==='fixed'?'Phase 59 stays slow. Waiting one clock avoids it. Request 20 takes 59 clocks under progress and 24 under guarded.':'The slow phase moves from 59 to 60. Waiting places request 20 on the slow phase. Progress takes 25 clocks including READY stalls, guarded takes 59.';
+}
+function compare(){
+  const key=el('panel').value+'-'+el('lag').value+'-';
+  let delta=0, jobs=0, losses=0;
+  el('scores').innerHTML=['fixed','moving'].map(group=>{
+    const r=data.summary[key+group];
+    jobs+=r.jobs; losses+=r.losses; delta+=r.progress-r.guarded;
+    return '<tr><th>'+group+'</th><td>'+r.jobs+'</td><td>'+r.guarded+'</td><td>'+r.progress+'</td><td>'+r.progress_uses+'</td></tr>';
+  }).join('');
+  const verdict=delta===0?'the same total clocks as':Math.abs(delta)+' '+(delta>0?'fewer':'more')+' clocks than';
+  el('total').textContent='Across '+jobs+' jobs, progress uses '+verdict+' guarded and is slower on '+losses+' jobs.';
+}
+el('packet').oninput=()=>show(active);
+el('jump').onclick=()=>{el('packet').value='20';show(active)};
+for(const id of ['fixed','moving']) el(id).onclick=()=>show(id);
+el('panel').onchange=el('lag').onchange=compare;
+show(active);compare();
+</script>
+</html>

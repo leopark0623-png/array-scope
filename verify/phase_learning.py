@@ -76,9 +76,22 @@ def probe_key(t,hint,registered,lag,pairs):
     return lag,len(pairs)//4,int(registered),(hint-t)%64,u-g>25,u==horizon
 
 
+def planned_grants(job, size=2, banks=4, skew_a=0, skew_b=0):
+    """Count nonempty transposed bank queues without a response calendar."""
+    from .banking import rounds
+    left,right = job
+    total = 0
+    for i in range(0,len(left),size):
+        for j in range(0,len(right[0]),size):
+            top = [row[j:j+size] for row in right]
+            for groups in rounds(left[i:i+size],top,size,banks,skew_a,skew_b):
+                total += sum(bool(g) for g in groups)
+    return total
+
+
 class Adaptive(Hypotheses):
     """Clock-level reference using a full list of completed transfers."""
-    def __init__(self,hint,sensor,lag,mask,recovery,registered,guarded=False):
+    def __init__(self,hint,sensor,lag,mask,recovery,registered,guarded=False,planned=None):
         if sensor!='accept' or recovery!='restart':
             raise ValueError('adaptive probe requires accept and restart')
         super().__init__(hint,sensor,lag,mask,recovery)
@@ -86,6 +99,10 @@ class Adaptive(Hypotheses):
         self.registered = registered
         self.pairs = []
         self.guarded = guarded
+        if planned is not None and (not guarded or type(planned) is not int or planned<=0):
+            raise ValueError('invalid progress configuration')
+        self.planned = planned
+        self.prior = self.bucket = -1
 
     def observe(self,issue,first,take):
         super().observe(issue,first,take)
@@ -94,6 +111,14 @@ class Adaptive(Hypotheses):
     def block(self,t):
         if not super().block(t):
             return False
+        if len(self.chances)!=1:
+            return True
+        key = probe_key(t,self.hint,self.registered,self.delayed,self.pairs)
+        if self.planned is not None:
+            self.prior = len(self.pairs)
+            self.bucket = 4*self.prior//self.planned
+            if key is not None:
+                key = (key[0],self.bucket,*key[2:])
         if self.guarded:
             if not self.pairs:
                 return True
@@ -105,8 +130,7 @@ class Adaptive(Hypotheses):
             normal = next((x for x in range(g+24,u+1) if self.mask[x%len(self.mask)]=='1'),u)
             if normal==u:
                 return True
-        if len(self.chances)==1 and probe_key(t,self.hint,self.registered,
-                                             self.delayed,self.pairs) in PROBE_KEYS:
+        if key in PROBE_KEYS:
             self.probe = 1
             return False
         return True

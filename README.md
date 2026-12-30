@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Would you issue request 20 at clock 571?
+
+[Compare both schedules offline](phase-progress.html) · [Reproduce the progress study](docs/PHASE_PROGRESS.md)
+
+The same decision saves 32 clocks when a slow phase moves and costs 26 when it stays fixed. A bank-aware plan lets the C++ model use job progress instead of an absolute request count. Across 1,280 targeted settings on new shapes, progress saved 328 simulated clocks versus waiting. Across a separate 3,072-setting initial-phase sweep it saved just six. The policy remains opt-in.
+
 ## What if the initial bank hint is wrong?
 
 [Change the hint error rate](phase-drift.html#hint) · [Timing and workload results](docs/PHASE_HINT.md)

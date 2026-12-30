@@ -970,7 +970,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Vary hint errors](../phase-drift.html#hint) and [check the first transfer](PHASE_HINT.md). Preserve `make phase-hint-check`, the indistinguishable pair at clock 435 and the 29-grant regression. The guard remains opt-in.
 
-Next, replace absolute grant buckets in an experimental policy with workload progress available from the issue plan. Compare fixed and moving banks at equal lag on unseen shapes. Check the hardware cost of tracking remaining grants and the largest slowdown before considering a default change.
+[Job progress](PHASE_PROGRESS.md) now uses precomputed bank thresholds. Preserve `make phase-progress-check`, the [clock 571 reversal](../phase-progress.html) and the 38-clock pilot loss. The targeted gains almost vanish when the initial phase varies.
+
+Next, quantify the cost of computing and loading thresholds. Compare reuse across repeated shapes against one-off jobs. Measure the break-even setup budget under different fixed and moving mixes before changing any default.
 
 ## Next experiment — hardware comparison and capture quality
 

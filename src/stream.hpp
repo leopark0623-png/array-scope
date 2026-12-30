@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <limits>
 #include "sink.hpp"
 #ifdef ARRAYSCOPE_FLIGHT
 #include "flight.hpp"
@@ -242,6 +243,7 @@ class Stream {
     PhaseLearner learner;
     ProbePolicy probe_policy;
     int decision_clock = -1, probe_clock = -1;
+    int decision_prior = -1, decision_bucket = -1;
 
     // Called only for a real issue opportunity, after retiring the old reply.
     bool defer_issue() {
@@ -254,8 +256,10 @@ class Stream {
                              int(deferred_issues.size())+1==cfg.probe_wait;
         if (cfg.adaptive_probe && decision_clock<0) {
             decision_clock = s.cycles; // A refusal also spends the decision.
-            // The adaptive rule needs at least four earlier grants, so
-            // the first acceptance is visible even with delayed evidence.
+            decision_prior = probe_policy.completed();
+            decision_bucket = probe_policy.bucket();
+            // select rejects a hidden first reply before consulting
+            // confirmation, including on very short replacement jobs.
             override_wait = probe_policy.select(s.cycles,cfg.avoid_phase,cfg.register_free,cfg.learn_delay)
                             && (!cfg.guarded_probe || learner.confirmed());
         }
@@ -367,11 +371,42 @@ class Stream {
     unsigned busy[2] = {};
     int rotate_bit = -1;
 
-    int claim(int side, int offset) {
+    int bank_index(int side, int offset) const {
         int skew = side ? cfg.skew_b : cfg.skew_a;
         int bank = (offset + (offset/cfg.banks)*skew) % cfg.banks;
         if (!side && rotate_bit>=0)
             bank = (bank+((offset>>rotate_bit)&1))%4;
+        return bank;
+    }
+
+#ifdef ARRAYSCOPE_FLIGHT
+    // One lane per (side, bank) per grant. Each nonempty queue drains
+    // in parallel so the longest queue determines the diagonal cost.
+    int planned_grants() const {
+        long long total = 0;
+        for (const auto& t : tiles) {
+            for (int step=0; step<p.k+std::max(t.h,t.w)-1; ++step) {
+                int depth[2][16] = {};
+                int longest = 0;
+                for (int side=0; side<2; ++side) {
+                    for (int i=0; i<(side ? t.w : t.h); ++i) {
+                        const int q = step-i;
+                        if (q<0 || q>=p.k) continue;
+                        const int offset = side ? q*t.w+i : i*p.k+q;
+                        longest = std::max(longest,++depth[side][bank_index(side,offset)]);
+                    }
+                }
+                total += longest;
+            }
+        }
+        if (total<=0 || total>std::numeric_limits<int>::max())
+            throw std::logic_error("invalid grant plan");
+        return int(total);
+    }
+#endif
+
+    int claim(int side, int offset) {
+        int bank = bank_index(side,offset);
         unsigned bit = 1u << bank;
         if (busy[side] & bit) return -1;
         busy[side] |= bit;
@@ -1926,6 +1961,8 @@ public:
             (cfg.avoid_phase<0 || (cfg.learn_phase!="accept" && cfg.learn_phase!="valid" &&
              cfg.learn_phase!="naive")))
             throw std::invalid_argument("invalid phase learner");
+        if (cfg.progress_probe && (!cfg.guarded_probe || cfg.banks<1 || cfg.banks>16))
+            throw std::invalid_argument("progress probe requires banked guarded issue");
         if (cfg.guarded_probe && !cfg.adaptive_probe)
             throw std::invalid_argument("guarded probe requires the adaptive rule");
         if (cfg.adaptive_probe && (cfg.probe_wait || cfg.learn_phase!="accept" ||
@@ -2274,13 +2311,17 @@ public:
                 // Each retry keeps the replacement operands. Outstanding
                 // replies retain their original grant clocks across cuts.
                 select_job(*replacement);
+                if (cfg.progress_probe) probe_policy.plan(planned_grants());
                 for (int clock : cfg.launch_resets) {
                     reset_clock = clock;
                     try { return attempt(); }
                     catch (const Restart&) { continue; }
                 }
                 reset_clock = cfg.reset_at;
-                return attempt();
+                auto result = attempt();
+                if (cfg.progress_probe && probe_policy.completed()!=probe_policy.planned())
+                    throw std::logic_error("live reply count disagrees with grant plan");
+                return result;
             }
             for (int i=0; i<cfg.sample_ready; ++i) {
                 if (i) {
@@ -2328,10 +2369,16 @@ public:
                     }
                     o << "]}";
                 }
-                if (cfg.adaptive_probe)
-                    o << R"(,"probe_wait":{"policy":")" << (cfg.guarded_probe ? "guarded" : "adaptive")
+                if (cfg.adaptive_probe) {
+                    o << R"(,"probe_wait":{"policy":")"
+                      << (cfg.progress_probe ? "progress" : cfg.guarded_probe ? "guarded" : "adaptive")
                       << R"(","decision":)" << decision_clock
-                      << R"(,"clock":)" << probe_clock << '}';
+                      << R"(,"clock":)" << probe_clock;
+                    if (cfg.progress_probe)
+                        o << R"(,"planned":)" << probe_policy.planned()
+                          << R"(,"prior":)" << decision_prior << R"(,"bucket":)" << decision_bucket;
+                    o << '}';
+                }
                 if (cfg.probe_wait)
                     o << R"(,"probe_wait":{"ordinal":)" << cfg.probe_wait
                       << R"(,"clock":)" << probe_clock << '}';

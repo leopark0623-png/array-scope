@@ -10,7 +10,22 @@ class ProbePolicy {
     struct Reply { int take = -1; bool late = false; };
     Reply last, prior;
     int count = 0;
+    int thresholds[3] = {};
+    int total = 0;
 public:
+    // Program once from the replacement descriptor. Equal thresholds
+    // are intentional on jobs shorter than four grants.
+    void plan(int grants) {
+        total = grants;
+        for (int i=1; i<=3; ++i) thresholds[i-1] = int((1LL*i*total+3)/4);
+    }
+    int planned() const { return total; }
+    int completed() const { return count; }
+    int bucket() const {
+        if (!total) return count/4;
+        return (count>=thresholds[0]) + (count>=thresholds[1]) + (count>=thresholds[2]);
+    }
+
     void accepted(int issue, int take) {
         prior = last;
         last = {take, take-issue>25};
@@ -18,12 +33,12 @@ public:
     }
 
     bool select(int t, int hint, bool registered_free, bool delayed) const {
-        if (t%64!=hint || count>=16) return false;
+        if (t%64!=hint || count>=(total ? total : 16)) return false;
         const int horizon = t-int(delayed);
         const Reply& r = last.take>horizon ? prior : last;
         if (r.take<0) return false;
         const bool fresh = r.take==horizon;
-        const int bucket = count/4;
+        const int bucket = this->bucket();
         if (delayed) return bucket==3 && !r.late && !fresh;
         if (bucket==3) return fresh && (registered_free || !r.late);
         if (registered_free || r.late) return false;

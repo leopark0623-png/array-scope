@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from verify.phase_learning import Adaptive, Hypotheses
+from verify.phase_learning import Adaptive, Hypotheses, planned_grants
 from examples.retirement import SIGNED, MASKS, SPARSE
 from examples.response_restart import (DEMO, EXE, arguments, audit, calendar, encode,
                                        idle, offers, pattern, plan, require, reservation)
@@ -76,8 +76,9 @@ def check(run, job, width, mask, latency, cut, second, rule, mode, registered=Fa
           sensor=None, delayed=0, motion=None, recovery=None, probe=0):
     require(('registered_free' in run)==registered, 'slot timing mode')
     waits = []
-    if probe in ('adaptive','guarded'):
-        learner = Adaptive(avoid,sensor,delayed,mask,recovery,registered,probe=='guarded')
+    if probe in ('adaptive','guarded','progress'):
+        total = planned_grants(job) if probe=='progress' else None
+        learner = Adaptive(avoid,sensor,delayed,mask,recovery,registered,probe!='adaptive',total)
     else:
         learner = Hypotheses(avoid,sensor,delayed,mask,recovery,probe) if sensor else None
     require('latency_step2' not in run,'unexpected second step')
@@ -97,9 +98,12 @@ def check(run, job, width, mask, latency, cut, second, rule, mode, registered=Fa
         record = run.get('probe_wait')
         require(learner is not None,'missing probe learner')
         expected = dict(ordinal=probe,clock=learner.probe_clock())
-        if probe in ('adaptive','guarded'):
+        if probe in ('adaptive','guarded','progress'):
             expected = dict(policy=probe,clock=learner.probe_clock(),
                             decision=learner.chances[0] if learner.chances else -1)
+        if probe=='progress':
+            require(total==len(learner.pairs),'wrong planned count')
+            expected.update(planned=total,prior=learner.prior,bucket=learner.bucket)
         require(record==expected and all(type(record[k]) is type(v) for k,v in expected.items()),
                 'wrong probe record')
         t = record['clock']
