@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Where should six idle clocks go?
+
+[Compare scheduler gaps](phase-gaps.html) · [Reproduce the false winner](docs/PHASE_GAPS.md)
+
+Moving six idle clocks from three short gaps to one midpoint pause reverses the faster policy at 277 of 2,112 starting phases in a synthetic 64-job sweep. The explorer shows why a repeated clock phase can predict the wrong winner when the next gap is still several jobs away. Run `make phase-gaps-check` to rebuild the timing table and check the counterexamples.
+
 ## What happens when the next job starts immediately?
 
 [Explore back-to-back jobs](phase-chain.html) · [Reproduce the phase graph](docs/PHASE_CHAIN.md)
