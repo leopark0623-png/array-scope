@@ -209,6 +209,7 @@ Config options(int argc, char** argv) {
         else if (key=="--learn-phase" && (s=="accept" || s=="valid" || s=="naive")) c.learn_phase=s;
         else if (key=="--phase-recovery" && (s=="disable" || s=="restart"))
             c.phase_recovery=s;
+        else if (key=="--phase-setup") c.phase_setup=number(s,1,256,key);
         else if (key=="--probe-wait") {
             if (s=="adaptive" || s=="guarded" || s=="progress") {
                 c.adaptive_probe=true;

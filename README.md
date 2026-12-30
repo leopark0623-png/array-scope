@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can eight setup clocks save forty?
+
+[Slide the launch time and vary plan reuse](phase-setup.html) · [Reproduce the controls](docs/PHASE_SETUP.md)
+
+A delayed retry can miss a slow memory slot. In one trace, adding eight clocks of setup moved commit from 925 to 885. Waiting with the same delay also finished at 885. Across 3,072 initial-phase settings, scanning the plan and loading thresholds cost 56,792 clocks versus waiting. Three writes alone fit under the existing stalls in every tested setting.
+
 ## Would you issue request 20 at clock 571?
 
 [Compare both schedules offline](phase-progress.html) · [Reproduce the progress study](docs/PHASE_PROGRESS.md)

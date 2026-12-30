@@ -22,7 +22,7 @@ def window(job, width, mask, latency, cut, mode):
     return rows,old,first,last
 
 
-def predict(job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None, waits=None, learner=None, motion=None):
+def predict(job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None, waits=None, learner=None, motion=None, setup=0):
     rows,old,live,last = window(job,width,mask,latency,cut,mode)
     require(live<second<=last, 'outside second window')
     rows = rows[:second]
@@ -31,7 +31,11 @@ def predict(job, width, mask, latency, cut, second, rule, mode, registered=False
         left.append(old)
     left.sort(key=lambda i:(i+latency[i%len(latency)],i))
     rows.append(idle(second,'reset',2))
-    for t,phase,_,_,_,valid,_,read,ready in offers(width,('10',mask),DEMO,job,second):
+    require(type(setup) is int and 0<=setup<=256,'invalid setup')
+    rows.extend(idle(t,'phase_setup',3) for t in range(second+1,second+1+setup))
+    # Shift only the gate start. Reservations still begin on the
+    # first clock following reset, even if setup outlasts both drops.
+    for t,phase,_,_,_,valid,_,read,ready in offers(width,('10',mask),DEMO,job,second+setup):
         if valid:
             break
         row = idle(t,phase,3)
@@ -73,7 +77,12 @@ def predict(job, width, mask, latency, cut, second, rule, mode, registered=False
 
 
 def check(run, job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None,
-          sensor=None, delayed=0, motion=None, recovery=None, probe=0):
+          sensor=None, delayed=0, motion=None, recovery=None, probe=0, setup=0):
+    if setup:
+        require(type(run.get('phase_setup')) is int and run['phase_setup']==setup,
+                'wrong setup time')
+    else:
+        require('phase_setup' not in run,'unexpected setup')
     require(('registered_free' in run)==registered, 'slot timing mode')
     waits = []
     if probe in ('adaptive','guarded','progress'):
@@ -87,7 +96,7 @@ def check(run, job, width, mask, latency, cut, second, rule, mode, registered=Fa
         require(run.get('latency_step')==dict(clock=change,shift=(-delta)%64),'wrong motion')
     else:
         require('latency_step' not in run,'unexpected motion')
-    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode,registered,avoid,waits,learner,motion)
+    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode,registered,avoid,waits,learner,motion,setup)
     if recovery is not None:
         require(learner and motion and run.get('phase_recovery')==recovery and
                 run.get('conflicts')==learner.conflicts and all(type(t) is int for t in run['conflicts']),
@@ -158,8 +167,10 @@ def command(width, mask, latency, cut, second, rule, exe=EXE, mode='elastic'):
 
 
 def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode='elastic', registered=False, avoid=None,
-          sensor=None, delayed=0, motion=None, recovery=None, probe=0):
+          sensor=None, delayed=0, motion=None, recovery=None, probe=0, setup=0):
     cmd = command(width,mask,latency,cut,second,rule,exe,mode)
+    if setup:
+        cmd += ['--phase-setup',str(setup)]
     if motion is not None:
         change,delta = motion
         cmd += ['--latency-step',f'{change},{(-delta)%64}']
@@ -174,7 +185,7 @@ def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode=
     if sensor:
         cmd += ['--learn-phase',sensor,'--learn-delay',str(delayed)]
     run = json.loads(subprocess.check_output(cmd,input=encode(*job)*2,text=True,timeout=10))
-    check(run,job,width,mask,latency,cut,second,rule,mode,registered,avoid,sensor,delayed,motion,recovery,probe)
+    check(run,job,width,mask,latency,cut,second,rule,mode,registered,avoid,sensor,delayed,motion,recovery,probe,setup)
     return run
 
 

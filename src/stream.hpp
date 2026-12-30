@@ -1834,6 +1834,14 @@ class Stream {
 #ifdef ARRAYSCOPE_FLIGHT
         // Open the output transaction first so a reset during observation
         // unwinds through the same abort path as a held memory request.
+        // A serial setup port owns the final launch gate. The response
+        // path stays live, including stale offers and registered releases.
+        if (generation==3) {
+            for (int clock=0; clock<cfg.phase_setup; ++clock) {
+                edge();
+                record("phase_setup",-1,-1,false);
+            }
+        }
         if (generation && cfg.start_mask>=0) launch();
 #endif
         // The new layout takes effect at entry. Setup blocks transfers, but
@@ -1963,6 +1971,10 @@ public:
             throw std::invalid_argument("invalid phase learner");
         if (cfg.progress_probe && (!cfg.guarded_probe || cfg.banks<1 || cfg.banks>16))
             throw std::invalid_argument("progress probe requires banked guarded issue");
+        if (cfg.phase_setup<0 || cfg.phase_setup>256 ||
+            (cfg.phase_setup && (cfg.phase_recovery!="restart" || cfg.learn_phase!="accept" ||
+                                 cfg.start_mask<0 || cfg.refill_after!="all")))
+            throw std::invalid_argument("phase setup requires final launch, all, accept and restart");
         if (cfg.guarded_probe && !cfg.adaptive_probe)
             throw std::invalid_argument("guarded probe requires the adaptive rule");
         if (cfg.adaptive_probe && (cfg.probe_wait || cfg.learn_phase!="accept" ||
@@ -2369,6 +2381,7 @@ public:
                     }
                     o << "]}";
                 }
+                if (cfg.phase_setup) o << R"(,"phase_setup":)" << cfg.phase_setup;
                 if (cfg.adaptive_probe) {
                     o << R"(,"probe_wait":{"policy":")"
                       << (cfg.progress_probe ? "progress" : cfg.guarded_probe ? "guarded" : "adaptive")

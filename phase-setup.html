@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Setup on a live clock</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eeeae2;color:#183239;font:16px/1.48 system-ui,sans-serif}
+main{width:min(950px,94%);margin:24px auto}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:2px solid;padding-bottom:10px}header b,small{font:600 13px monospace;letter-spacing:.06em;text-transform:uppercase}
+a{color:#09655f}h1{font-size:clamp(30px,5vw,50px);line-height:1.05;letter-spacing:-.045em;margin:30px 0 12px}
+p{max-width:81ch;margin:10px 0 16px}section{background:white;border-radius:16px;margin:20px 0;padding:clamp(14px,3vw,27px)}
+h2{margin:0;font-size:21px}button,select{font:inherit;cursor:pointer;color:#17383e;border-radius:7px;border:1px solid #9baba9;padding:7px;background:white}
+output{font-weight:700;font-variant-numeric:tabular-nums}
+input{width:100%;accent-color:#148d7f;cursor:pointer;margin:12px 0}svg{display:block;width:100%;margin:12px 0}
+#trace{background:#102e38;color:#fbfbf7}#trace output{color:#92f2db}#trace p:last-child{margin-bottom:0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:9px 4px;text-align:right;border-bottom:1px solid #aec1bf}th:first-child,td:first-child{text-align:left}
+#pay{display:block;padding:14px;background:#e2f5ee;border-left:4px solid #00765e;margin:15px 0}
+@media(max-width:520px){table{font-size:13px}section{padding:12px}select{font-size:14px}}
+</style>
+<main>
+<header><b>ArrayScope / Retry timing</b><a href="docs/PHASE_SETUP.md">Study &amp; reproduction</a></header>
+<h1>Can waiting eight clocks save forty?</h1>
+<p>Two requests were cancelled. Their replies keep arriving while a controller prepares the last retry. Slide the setup duration to change when the next request reaches memory. All clocks come from synthetic C++ runs.</p>
+<section id="trace">
+<nav><h2>One matrix, 65 launch times</h2><select id="state" aria-label="Memory latency"><option value="moving">Shift at clock 133</option><option value="fixed">Fixed slow phase</option></select></nav>
+<p><span style="color:#92f2db">━━ Progress commit</span> &nbsp; <span style="color:#ffd18c">┄┄ Warm commit + setup</span> &nbsp; Lower finishes earlier.</p>
+<svg id="graph" viewBox="0 0 780 236" role="img" aria-label="Commit clock versus setup clocks from zero through 64"></svg>
+<div class="row"><label for="cost">Setup after reset at clock 36</label><output id="length" for="cost"></output></div>
+<input type="range" min="0" max="64" value="8" id="cost">
+<table><thead><tr><th>Setup</th><th>First grant</th><th>Wait commit</th><th>Progress commit</th><th>Probe</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="why" aria-live="polite"></p>
+</section>
+<section>
+<h2>How often must the plan be reused?</h2>
+<p>Choose a group and adjust the share of jobs where the slow phase moves. Each sequence pays setup once and starts every job on the same external schedule. The comparison uses the group average for each launch. Restore the study mix after switching groups. The chart uses exact weights before rounding.</p>
+<nav>
+<select id="panel" aria-label="Sample"><option value="directed">Targeted first grant</option><option value="phase" selected>64 initial phases</option></select>
+<select id="lag" aria-label="Evidence lag"><option value="both">Both lags</option><option value="0">Same edge</option><option value="1">One edge later</option></select>
+<select id="method" aria-label="Setup model"><option value="scan">Scan + write</option><option value="load">Three writes</option></select>
+<select id="ref" aria-label="Reference policy"><option value="wait">vs waiting</option><option value="guarded">vs guarded</option></select>
+</nav>
+<div class="row" style="margin-top:18px"><label for="share">Moving phase share</label><button id="reset">Restore study mix</button><output id="mix" for="share"></output></div>
+<input id="share" type="range" min="0" max="300" value="200">
+<table><thead><tr><th>Clocks saved / job</th><th>Fixed</th><th>Moving</th><th>Mix</th></tr></thead><tbody id="means"></tbody></table>
+<output id="pay" aria-live="polite"></output>
+<p>Positive savings mean earlier commit. A cold job includes setup. A warm job reuses all three thresholds. The model charges one clock per active diagonal for a scan, plus three for writes. Choose three writes if the host has already computed the thresholds.</p>
+<small>Modeled costs · independent starts · no measured hardware timing</small>
+</section>
+</main>
+<script id="data" type="application/json">{"curve":{"fixed":[[59,925,951,571],[59,925,951,571],[59,925,951,571],[59,925,951,571],[59,925,951,571],[59,925,951,571],[59,925,951,571],[59,925,951,571],[61,925,925,-1],[59,925,951,571],[63,891,891,-1],[61,925,925,-1],[65,927,927,-1],[63,891,891,-1],[67,901,901,-1],[65,927,927,-1],[71,901,901,-1],[67,901,901,-1],[73,901,901,-1],[69,901,901,-1],[73,901,901,-1],[71,901,901,-1],[75,933,933,-1],[73,901,901,-1],[79,943,943,-1],[75,933,933,-1],[79,943,943,-1],[77,943,943,-1],[81,943,943,-1],[79,943,943,-1],[83,949,949,-1],[81,943,943,-1],[85,949,949,-1],[83,949,949,-1],[87,915,915,-1],[85,949,949,-1],[89,951,951,-1],[87,915,915,-1],[93,951,951,-1],[89,951,951,-1],[95,951,951,-1],[91,951,951,-1],[95,951,951,-1],[93,951,951,-1],[97,925,925,-1],[95,951,951,-1],[101,927,927,-1],[97,925,925,-1],[101,927,927,-1],[99,967,967,-1],[103,927,927,-1],[101,927,927,-1],[105,967,967,-1],[103,927,927,-1],[107,973,973,-1],[105,967,967,-1],[109,973,973,-1],[107,973,973,-1],[111,943,943,-1],[109,973,973,-1],[115,975,975,-1],[111,943,943,-1],[117,975,975,-1],[113,975,975,-1],[117,975,975,-1]],"moving":[[59,957,925,571],[59,957,925,571],[59,957,925,571],[59,957,925,571],[59,957,925,571],[59,957,925,571],[59,957,925,571],[59,957,925,571],[61,885,885,-1],[59,957,925,571],[63,925,925,-1],[61,885,885,-1],[65,891,891,-1],[63,925,925,-1],[67,901,901,-1],[65,891,891,-1],[71,901,901,-1],[67,901,901,-1],[73,901,901,-1],[69,901,901,-1],[73,901,901,-1],[71,901,901,-1],[75,969,969,-1],[73,901,901,-1],[79,943,943,-1],[75,969,969,-1],[79,943,943,-1],[77,943,943,-1],[81,907,907,-1],[79,943,943,-1],[83,909,909,-1],[81,907,907,-1],[85,909,909,-1],[83,909,909,-1],[87,949,949,-1],[85,909,909,-1],[89,915,915,-1],[87,949,949,-1],[93,925,925,-1],[89,915,915,-1],[95,925,925,-1],[91,925,925,-1],[95,925,925,-1],[93,925,925,-1],[97,925,925,-1],[95,925,925,-1],[101,967,967,-1],[97,925,925,-1],[101,967,967,-1],[99,997,997,-1],[103,967,967,-1],[101,967,967,-1],[105,931,931,-1],[103,967,967,-1],[107,933,933,-1],[105,931,931,-1],[109,933,933,-1],[107,933,933,-1],[111,973,973,-1],[109,933,933,-1],[115,943,943,-1],[111,973,973,-1],[117,949,949,-1],[113,943,943,-1],[117,949,949,-1]]},"groups":{"directed-0-fixed":{"guarded":-292,"jobs":128,"load_alignment":0,"load_budget":384,"load_faster":0,"load_hidden":128,"load_naive_error":384,"load_penalty":0,"load_policy":-274,"load_probes":15,"load_saved":-274,"load_slower":0,"scan_alignment":-774,"scan_budget":3840,"scan_faster":38,"scan_hidden":0,"scan_naive_error":3340,"scan_penalty":36,"scan_policy":0,"scan_probes":0,"scan_saved":-774,"scan_slower":64,"warm":-274},"directed-0-moving":{"guarded":338,"jobs":512,"load_alignment":0,"load_budget":1536,"load_faster":0,"load_hidden":512,"load_naive_error":1536,"load_penalty":0,"load_policy":468,"load_probes":54,"load_saved":468,"load_slower":0,"scan_alignment":1706,"scan_budget":15360,"scan_faster":209,"scan_hidden":0,"scan_naive_error":16762,"scan_penalty":54,"scan_policy":0,"scan_probes":0,"scan_saved":1706,"scan_slower":186,"warm":468},"directed-1-fixed":{"guarded":-156,"jobs":128,"load_alignment":0,"load_budget":384,"load_faster":0,"load_hidden":128,"load_naive_error":384,"load_penalty":0,"load_policy":-118,"load_probes":6,"load_saved":-118,"load_slower":0,"scan_alignment":-774,"scan_budget":3840,"scan_faster":35,"scan_hidden":0,"scan_naive_error":3184,"scan_penalty":36,"scan_policy":0,"scan_probes":0,"scan_saved":-774,"scan_slower":70,"warm":-118},"directed-1-moving":{"guarded":206,"jobs":512,"load_alignment":0,"load_budget":1536,"load_faster":0,"load_hidden":512,"load_naive_error":1536,"load_penalty":0,"load_policy":252,"load_probes":20,"load_saved":252,"load_slower":0,"scan_alignment":1706,"scan_budget":15360,"scan_faster":214,"scan_hidden":0,"scan_naive_error":16978,"scan_penalty":54,"scan_policy":0,"scan_probes":0,"scan_saved":1706,"scan_slower":181,"warm":252},"phase-0-fixed":{"guarded":-70,"jobs":512,"load_alignment":0,"load_budget":1536,"load_faster":0,"load_hidden":512,"load_naive_error":1536,"load_penalty":0,"load_policy":-26,"load_probes":1,"load_saved":-26,"load_slower":0,"scan_alignment":-9282,"scan_budget":15360,"scan_faster":97,"scan_hidden":13,"scan_naive_error":11226,"scan_penalty":88,"scan_policy":-30,"scan_probes":1,"scan_saved":-9312,"scan_slower":378,"warm":-26},"phase-0-moving":{"guarded":38,"jobs":1024,"load_alignment":0,"load_budget":3072,"load_faster":0,"load_hidden":1024,"load_naive_error":3072,"load_penalty":0,"load_policy":32,"load_probes":2,"load_saved":32,"load_slower":0,"scan_alignment":-19098,"scan_budget":30720,"scan_faster":192,"scan_hidden":26,"scan_naive_error":23492,"scan_penalty":90,"scan_policy":-2,"scan_probes":2,"scan_saved":-19100,"scan_slower":755,"warm":32},"phase-1-fixed":{"guarded":-36,"jobs":512,"load_alignment":0,"load_budget":1536,"load_faster":0,"load_hidden":512,"load_naive_error":1536,"load_penalty":0,"load_policy":0,"load_probes":0,"load_saved":0,"load_slower":0,"scan_alignment":-9282,"scan_budget":15360,"scan_faster":96,"scan_hidden":13,"scan_naive_error":11170,"scan_penalty":68,"scan_policy":0,"scan_probes":0,"scan_saved":-9282,"scan_slower":379,"warm":0},"phase-1-moving":{"guarded":36,"jobs":1024,"load_alignment":0,"load_budget":3072,"load_faster":0,"load_hidden":1024,"load_naive_error":3072,"load_penalty":0,"load_policy":0,"load_probes":0,"load_saved":0,"load_slower":0,"scan_alignment":-19098,"scan_budget":30720,"scan_faster":193,"scan_hidden":26,"scan_naive_error":23522,"scan_penalty":90,"scan_policy":0,"scan_probes":0,"scan_saved":-19098,"scan_slower":754,"warm":0}}}</script>
+<script>
+const el=id=>document.getElementById(id), data=JSON.parse(el('data').textContent);
+function trace(){
+  const n=Number(el('cost').value), rows=data.curve[el('state').value], start=rows[0][2];
+  const values=rows.flatMap((r,i)=>[r[2],start+i]);
+  const lo=10*Math.floor(Math.min(...values)/10),hi=10*Math.ceil(Math.max(...values)/10);
+  const x=i=>65+10.8*i, y=t=>195-171*(t-lo)/(hi-lo);
+  let svg='';
+  for(const t of [lo,(lo+hi)/2,hi])
+    svg+='<path d="M65 '+y(t)+'H757" stroke="#48626a"/><text x="3" y="'+(y(t)+6)+'" fill="white" font-size="18">'+t+'</text>';
+  for(const i of [0,8,16,24,32,40,48,56,64])
+    svg+='<text x="'+x(i)+'" y="226" fill="white" text-anchor="middle" font-size="18">'+i+'</text>';
+  svg+='<path d="M65 '+y(start)+'L'+x(64)+' '+y(start+64)+'" stroke="#ffd18c" stroke-dasharray="7 5" stroke-width="3"/>';
+  svg+='<polyline fill="none" stroke="#92f2db" stroke-width="3" points="'+rows.map((r,i)=>x(i)+','+y(r[2])).join(' ')+'"/>';
+  svg+='<path d="M'+x(n)+' 12V199" stroke="white"/><circle cx="'+x(n)+'" cy="'+y(rows[n][2])+'" r="6" fill="white"/>';
+  el('graph').innerHTML=svg;
+  el('length').textContent=n+' clocks';
+  el('rows').innerHTML=(n?[0,n]:[0]).map(i=>{
+    const [g,w,p,t]=rows[i];
+    return '<tr><th>'+i+'</th><td>'+g+'</td><td>'+w+'</td><td>'+p+'</td><td>'+(t<0?'None':t)+'</td></tr>';
+  }).join('');
+  const [,wait,end]=rows[n],change=start-end;
+  const result=change?Math.abs(change)+' clocks '+(change>0?'earlier':'later'):'at the same clock';
+  el('why').textContent='Progress finishes '+result+' compared with zero setup. Adding setup afterward predicts '+(start+n)+'. With the same setup, '+(wait===end?'waiting ties progress.':'waiting finishes '+Math.abs(wait-end)+' clocks '+(wait>end?'later.':'earlier.'));
+}
+function crossover(cold,warm){
+  if(warm>0) return cold>0?'Ahead from job 1.':'Ahead from job '+(2+Math.floor(-cold/warm))+', counting the cold job.';
+  if(warm===0) return cold>0?'Ahead from job 1.':'No strict gain at any reuse count.';
+  return cold>0?'Ahead only through job '+Math.ceil(cold/(-warm))+'.':'No strict gain at any reuse count.';
+}
+function compare(){
+  function group(state){
+    const totals={};
+    const lags=el('lag').value==='both'?['0','1']:[el('lag').value];
+    for(const lag of lags){
+      const r=data.groups[el('panel').value+'-'+lag+'-'+state];
+      for(const k of ['jobs','guarded','warm','load_saved','scan_saved']) totals[k]=(totals[k]||0)+r[k];
+    }
+    return totals;
+  }
+  const f=group('fixed'),m=group('moving');
+  const q=Number(el('share').value), denom=300*f.jobs*m.jobs;
+  el('mix').textContent=(q/3).toFixed(2)+'%';
+  function score(row,k){return row[k]-(el('ref').value==='wait'?0:row.guarded)}
+  const totals=[];
+  el('means').innerHTML=[el('method').value+'_saved','warm'].map((k,i)=>{
+    const a=score(f,k),b=score(m,k),sum=(300-q)*a*m.jobs+q*b*f.jobs;
+    totals.push(sum);
+    return '<tr><th>'+(i?'Warm':'Cold')+'</th>'+[a/f.jobs,b/m.jobs,sum/denom].map(v=>'<td>'+v.toFixed(4)+'</td>').join('')+'</tr>';
+  }).join('');
+  el('pay').textContent=crossover(...totals);
+}
+for(const id of ['state','cost'])el(id).oninput=trace;
+for(const id of ['panel','lag','method','ref','share'])el(id).oninput=compare;
+el('reset').onclick=()=>{el('share').value=el('panel').value==='phase'?'200':'240';compare()};
+trace();compare();
+</script>
+</html>

@@ -972,7 +972,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Job progress](PHASE_PROGRESS.md) now uses precomputed bank thresholds. Preserve `make phase-progress-check`, the [clock 571 reversal](../phase-progress.html) and the 38-clock pilot loss. The targeted gains almost vanish when the initial phase varies.
 
-Next, quantify the cost of computing and loading thresholds. Compare reuse across repeated shapes against one-off jobs. Measure the break-even setup budget under different fixed and moving mixes before changing any default.
+[Setup on a running clock](PHASE_SETUP.md) separates launch alignment from a probe using a matched waiting control. Keep `make phase-setup-check`, the [65-point sweeps](../phase-setup.html) and the 7-to-8 edge transition. The 9,467-job crossover assumes independent starts.
+
+Next, chain launches on a common external clock. Compare independent starts with commit-driven starts, retaining the original timing masks and validating the boundary between jobs. Check whether the setup model still predicts the sign of a gain before changing defaults.
 
 ## Next experiment — hardware comparison and capture quality
 
