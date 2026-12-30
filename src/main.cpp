@@ -199,6 +199,19 @@ Config options(int argc, char** argv) {
         }
         else if (key == "--register-read") c.register_read = number(s,0,1,key);
         else if (key == "--read-bypass") c.read_bypass = number(s,0,1,key);
+        else if (key == "--launch-resets") {
+            std::string_view clocks(s);
+            for (;;) {
+                auto comma = clocks.find(',');
+                int t = number(clocks.substr(0,comma),1,99999,key);
+                if (c.launch_resets.size()>=32 ||
+                    (!c.launch_resets.empty() && t<=c.launch_resets.back()))
+                    throw std::invalid_argument("need at most 32 increasing launch reset clocks");
+                c.launch_resets.push_back(t);
+                if (comma==std::string_view::npos) break;
+                clocks.remove_prefix(comma+1);
+            }
+        }
         else if (key == "--start-mask") c.start_mask = number(s,0,127,key);
         else if (key == "--sample-ready") c.sample_ready = number(s,0,64,key);
         else if (key == "--check-inputs") c.check_inputs = number(s,0,3,key);
@@ -363,6 +376,8 @@ Config options(int argc, char** argv) {
     if (c.read_bypass && (c.start_mask<0 || !c.decision_delay ||
                           (c.read_ready!="10" && c.read_ready!="01")))
         throw std::invalid_argument("--read-bypass needs a start mask, positive decision delay and alternating read READY");
+    if (!c.launch_resets.empty() && c.start_mask<0)
+        throw std::invalid_argument("--launch-resets requires --start-mask");
     if (c.start_mask>=0) {
         if (seen.count("--sample-ready") || !c.launch_tree.empty() || c.valid_only || c.scripted)
             throw std::invalid_argument("--start-mask requires sole control of visible periodic READY");

@@ -20,6 +20,7 @@ struct Config {
     int sample_ready = 0, decision_delay = 0, start_mask = -1;
     int latency_cut = -1, latency_shift = 0;
     int latency_cut2 = -1, latency_shift2 = 0;
+    std::vector<int> launch_resets;
     int lookup_gaps[2] = {0, 0};
     int wait_after(int reads) const {
         // Both launch controllers can wait between up to three observations.

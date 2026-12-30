@@ -715,6 +715,12 @@ build/launch-gate: tests/launch_gate.cpp src/launch_gate.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
+.PHONY: launch-restart-check
+launch-restart-check: build/flight
+	$(PYTHON) -B -m unittest discover -s tests -p test_launch_restart.py
+	$(PYTHON) -B examples/launch_restart.py --extended --check-demo
+	node tests/launch_restart.cjs
+
 .PHONY: launch-gate-check
 launch-gate-check: build/launch-gate build/flight
 	$(PYTHON) -B -m unittest discover -s tests -p test_launch_gate.py
@@ -784,7 +790,7 @@ rom-check: build/flight
 	node tests/selector_rom.cjs
 
 .PHONY: masked-check
-masked-check: launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

@@ -29,6 +29,14 @@ public:
         next=replacement ? *replacement : job;
     }
 
+    // Repeated launches retry the same replacement before any lane advances.
+    // The operand set stays fixed, but source clocks must follow the last reset.
+    void restart_launch(int clock) {
+        if (edges || epoch) throw std::logic_error("late launch restart");
+        reset=clock;
+        cancel();
+    }
+
     void cancel() {
         std::fill(origins.begin(),origins.end(),-1);
     }

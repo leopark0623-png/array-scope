@@ -906,7 +906,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Launch control](LAUNCH_GATE.md) checks every reachable pair of C++ and Python controller states for all supported start masks, delays, lookup waits and read modes. Keep the [four-edge counterexample](../launch-gate.html) and the first valid request checks in `make launch-gate-check`. This result covers software only.
 
-Next, connect the restart contract to the scheduler. Preserve the replacement job across interrupted observation and check the boundary between a held load request and reset. Track accepted requests separately from enable and compare against a fresh run with the same absolute pin phase.
+## Verified milestone — reset at first acceptance
+
+[Launch restart](LAUNCH_RESTART.md) connects the gate to the scheduler through a held read. Keep the [edge 6 example](../launch-restart.html), the phase-rotated suffix checks and the rejection of a reset one clock too late in `make launch-restart-check`.
+
+Next, separate an accepted panel load from an outstanding bank response. Track exactly which bytes a reset discards and compare fresh runs after partial panel fills before allowing cancellation of in-flight responses.
 
 ## Next experiment — hardware comparison and capture quality
 

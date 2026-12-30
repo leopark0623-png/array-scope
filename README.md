@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which read survives a reset?
+
+[Move reset across a held request](launch-restart.html) · [Run the example](docs/LAUNCH_RESTART.md)
+
+Reset wins even when memory is ready. The scheduler retries the same matrix while the memory pins keep advancing. In 28 of 40 synthetic cases, shifting the old timeline predicted the wrong first offer or acceptance. Run `make launch-restart-check` to compare the live C++ traces with a Python timing model and fresh runs at the correct pin phases. This mode stops accepting resets after the first data transfer.
+
 ## Can a reset leave a launch decision alive?
 
 [Toggle the pins](launch-gate.html) · [Reproduce the four-edge failure](docs/LAUNCH_GATE.md)

@@ -1383,7 +1383,8 @@ class Stream {
         // Reset wins over a returning packet, a split write and a prefix move.
         // The stack unwind also drops partial lanes, the mesh and resident slots.
 #ifdef ARRAYSCOPE_FLIGHT
-        if (cfg.check_inputs>=2) input_watch.cancel();
+        if (!cfg.launch_resets.empty()) input_watch.restart_launch(s.cycles);
+        else if (cfg.check_inputs>=2) input_watch.cancel();
 #endif
         cancelled_issue = pending.issued;
         if (cfg.credits==2) cancel_pair();
@@ -1433,6 +1434,10 @@ class Stream {
     bool transfer(Panels& dest, int id) {
         bool fire = handshake();
         if (fire) {
+#ifdef ARRAYSCOPE_FLIGHT
+            if (!cfg.launch_resets.empty() && reset_clock>s.cycles)
+                throw std::invalid_argument("launch reset after first accepted read");
+#endif
             auto& v = port.panel == 'A' ? dest.a : dest.b;
             if (port.tile != id + int(port.early) || port.offset != int(v.size()))
                 throw std::logic_error("read discontinuity");
@@ -1569,10 +1574,37 @@ class Stream {
         tiles = schedule(p,cold).tiles;
     }
 
+#ifdef ARRAYSCOPE_FLIGHT
+    void launch() {
+        using Phase = LaunchGate::Phase;
+        const LaunchGate gate(cfg.start_mask,cfg.decision_delay,cfg.wait_after(1),
+                              cfg.wait_after(2),cfg.read_bypass,cfg.register_read);
+        auto state = gate.initial();
+        while (state.phase!=Phase::load) {
+            edge();  // Reset dominates both observations.
+            const bool read = cfg.read_bypass && cfg.read_ready[s.cycles%2]=='1';
+            const bool response = cfg.response_ready[s.cycles%cfg.response_ready.size()]=='1';
+            const auto out = gate.step(state,false,read,response);
+            const char* name = out.phase==Phase::read ? "read_sample" :
+                               out.phase==Phase::sample ? "sample" :
+                               out.phase==Phase::lookup ? "lookup" : "decide";
+            record(name,-1,-1,false);
+            if (out.read_sample) log.back().sampled_read = int(read);
+            if (out.phase==Phase::sample) log.back().sampled_ready = int(response);
+            state = out.next;
+        }
+    }
+#endif
+
     Matrix attempt() {
         sink.begin(generation,p.m,p.n,tiles);
         if (cfg.watch_address) address_watch.begin(generation,p.m,p.n);
         if (cfg.check_store) store_reference.begin();
+#ifdef ARRAYSCOPE_FLIGHT
+        // Open the output transaction first so a reset during observation
+        // unwinds through the same abort path as a held memory request.
+        if (generation && cfg.start_mask>=0) launch();
+#endif
         // The new layout takes effect at entry. Setup blocks transfers, but
         // masks keep advancing and a reset can still abort this generation.
         if (generation && split(generation)!=split(generation-1)) {
@@ -1689,6 +1721,9 @@ public:
           cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots,extra),
           allocation(mode) {
 #ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.start_mask>=0 && (!cfg.replace || cfg.reset_at!=0 || cfg.tags ||
+                                  cfg.retain || !cfg.check_inputs))
+            throw std::invalid_argument("start mask requires monitored replacement at clock zero");
         if (cfg.register_read && !cfg.read_bypass)
             throw std::invalid_argument("registered observation requires read bypass");
         if (cfg.read_bypass && (cfg.start_mask<0 || cfg.decision_delay<1 || cfg.reset_at!=0 ||
@@ -1972,40 +2007,32 @@ public:
             // VALID stays low until launch. With gated visibility the
             // controller can count elapsed clocks but cannot read READY.
             if (cfg.start_mask>=0) {
-                using Phase = LaunchGate::Phase;
-                const LaunchGate gate(cfg.start_mask,cfg.decision_delay,cfg.wait_after(1),
-                                      cfg.wait_after(2),cfg.read_bypass,cfg.register_read);
-                auto state = gate.initial();
-                while (state.phase!=Phase::load) {
-                    const bool read = cfg.read_bypass && cfg.read_ready[s.cycles%2]=='1';
-                    const bool response = cfg.response_ready[s.cycles%cfg.response_ready.size()]=='1';
-                    const auto out = gate.step(state,false,read,response);
-                    const char* name = out.phase==Phase::read ? "read_sample" :
-                                       out.phase==Phase::sample ? "sample" :
-                                       out.phase==Phase::lookup ? "lookup" : "decide";
-                    edge();
-                    record(name,-1,-1,false);
-                    if (out.read_sample) log.back().sampled_read = int(read);
-                    if (out.phase==Phase::sample) log.back().sampled_ready = int(response);
-                    state = out.next;
+                // Every restart selects the same replacement. No read has
+                // transferred, so no packet can outlive its generation.
+                select_job(*replacement);
+                for (int clock : cfg.launch_resets) {
+                    reset_clock = clock;
+                    try { return attempt(); }
+                    catch (const Restart&) { continue; }
                 }
-            } else {
-                for (int i=0; i<cfg.sample_ready; ++i) {
-                    if (i) {
-                        for (int j=0; j<cfg.wait_after(i); ++j) {
-                            edge();
-                            record("lookup",-1,-1,false);
-                        }
+                reset_clock = cfg.reset_at;
+                return attempt();
+            }
+            for (int i=0; i<cfg.sample_ready; ++i) {
+                if (i) {
+                    for (int j=0; j<cfg.wait_after(i); ++j) {
+                        edge();
+                        record("lookup",-1,-1,false);
                     }
-                    edge();
-                    record(cfg.valid_only ? "blind" : "sample",-1,-1,false);
-                    if (!cfg.valid_only)
-                        log.back().sampled_ready = cfg.response_ready[(s.cycles-1)%cfg.response_ready.size()]=='1';
                 }
-                for (int i=0; i<cfg.decision_delay; ++i) {
-                    edge();
-                    record("decide",-1,-1,false);
-                }
+                edge();
+                record(cfg.valid_only ? "blind" : "sample",-1,-1,false);
+                if (!cfg.valid_only)
+                    log.back().sampled_ready = cfg.response_ready[(s.cycles-1)%cfg.response_ready.size()]=='1';
+            }
+            for (int i=0; i<cfg.decision_delay; ++i) {
+                edge();
+                record("decide",-1,-1,false);
             }
 #endif
             if (replacement) select_job(*replacement);
@@ -2022,6 +2049,12 @@ public:
           << R"(,"bandwidth":)" << cfg.bandwidth;
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.start_mask>=0) o << R"(,"start_mask":)" << cfg.start_mask;
+        if (!cfg.launch_resets.empty()) {
+            o << R"(,"launch_resets":[)";
+            for (std::size_t i=0;i<cfg.launch_resets.size();++i)
+                o << (i ? "," : "") << cfg.launch_resets[i];
+            o << ']';
+        }
         if (cfg.latency_cut>=0)
             o << R"(,"latency_step":{"clock":)" << cfg.latency_cut
               << R"(,"shift":)" << cfg.latency_shift << '}';

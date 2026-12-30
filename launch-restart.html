@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Restart timing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f6;color:#163846;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:clamp(12px,3vw,42px)}
+header{border-bottom:1px solid #b8caca;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;font:bold 13px monospace;letter-spacing:.08em}
+h1{font-size:clamp(28px,4.7vw,47px);letter-spacing:-.04em;line-height:1.1;margin:28px 0 12px}
+p{max-width:78ch;margin:10px 0 20px}
+section{background:white;border:1px solid #cbdada;border-radius:14px;margin:16px 0;padding:clamp(12px,2.5vw,26px)}
+.controls{display:flex;gap:16px;align-items:end;flex-wrap:wrap}
+label{display:grid;gap:5px;font-size:14px;font-weight:600}
+label:last-of-type{flex:1;min-width:165px}
+button,select{font:inherit;color:inherit;border:1px solid #9bb9bf;background:white;border-radius:7px;padding:9px 16px;cursor:pointer}
+button{background:#173e50;color:white;font-size:14px}
+input{width:100%;accent-color:#14736c;margin:0;height:39px;cursor:pointer}
+h2{font-size:19px;line-height:1.35;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}
+.grid div{background:#e6f3ef;padding:10px 14px;border-radius:8px;font-size:14px}
+.grid div:nth-child(2){background:#fff0dc}
+strong{font-size:28px;display:block;font-variant-numeric:tabular-nums}
+.scroll{overflow:auto}
+table{border-spacing:3px;white-space:nowrap;text-align:center;font:600 14px monospace;width:100%}
+td,th{border-radius:4px;min-width:25px;height:32px}
+th:first-child{text-align:left;position:sticky;left:0;background:white;padding-right:8px}
+td{background:#eef2f2}
+.pin{color:#174e7b;background:#dceafa}
+.reset{background:#523f8e;color:white}
+.ok{background:#106d64;color:white}
+.held{background:#ffddad;color:#76390c}
+.diff{border-bottom:3px solid #b2471c}
+small,footer{font-size:14px;color:#415c62}
+footer{margin-top:20px}
+code{font-weight:bold}
+@media(max-width:580px){.grid{grid-template-columns:1fr}.grid div{display:flex;align-items:center;justify-content:space-between}strong{font-size:23px}}
+</style>
+<main>
+<header><span>ARRAYSCOPE / MEMORY PORT</span><span>40 SYNTHETIC C++ REPLAYS</span></header>
+<h1>Reset the job. The clock keeps running.</h1>
+<p>Move reset onto an edge where memory would accept the first read. The request disappears. Which clock accepts the replacement?</p>
+<section class="controls">
+<label>Read READY<select id="read"><option>10</option><option>01</option></select></label>
+<label>Reply READY<select id="reply"><option>00101</option><option>11000</option><option>10001</option><option>01111</option></select></label>
+<label><span>Reset edge <output id="edge"></output></span><input id="slider" type="range" min="1" max="6" value="6"></label>
+<button id="restore">Restore example</button>
+</section>
+<section>
+<h2 id="title"></h2>
+<div class="grid" aria-live="polite">
+<div>Actual offer / accept<strong id="actual"></strong></div>
+<div>Shifted offer / accept<strong id="naive"></strong></div>
+<div>Actual commit edge<strong id="commit"></strong></div>
+</div>
+<div class="scroll" tabindex="0" aria-label="Scrollable trace"><table aria-label="Actions at each rising edge" id="trace"></table></div>
+<p id="explain"></p>
+<small>X reset · R read sample · S reply sample · W lookup · D decide · l held read · L accepted read · – stall · M advance · b/B store · c/C commit. Lowercase means blocked. Underlines mark differences.</small>
+</section>
+<footer>Each row starts at edge 0. The shifted estimate restarts all periodic inputs at phase zero after the extra reset. The actual job keeps their absolute phases. The comparison includes all simulated edges through commit. The Python check also compares the actual trace to a fresh run with rotated inputs. Each replacement computes 4 × 6 + 5 × 7 = 59. These are software traces, without hardware measurements.</footer>
+</main>
+<script type="application/json" id="records">[{"read":"10","reply":"00101","reset":1,"actual":"XXRDLlL--M--MbBbbBcC","baseline":"XRSDDlLlL---M-MbbBbbBC"},{"read":"10","reply":"00101","reset":2,"actual":"XRXRSDDlLlL------M----MBbbBC","baseline":"XRSDDlLlL---M-MbbBbbBC"},{"read":"10","reply":"00101","reset":3,"actual":"XRSXRDLlL---M-MbbBbbBC","baseline":"XRSDDlLlL---M-MbbBbbBC"},{"read":"10","reply":"00101","reset":4,"actual":"XRSDXRSWSDDlLlL--M----MBbbBC","baseline":"XRSDDlLlL---M-MbbBbbBC"},{"read":"10","reply":"00101","reset":5,"actual":"XRSDDXRDLlL------M----MBbbBC","baseline":"XRSDDlLlL---M-MbbBbbBC"},{"read":"10","reply":"00101","reset":6,"actual":"XRSDDlXRSWSDDlLlL-----M-MbBbbBcC","baseline":"XRSDDlLlL---M-MbbBbbBC"},{"read":"10","reply":"11000","reset":1,"actual":"XXRDLlL---MMbbBbbBcC","baseline":"XRSWSDDlLlL-----M---MbbBbbBC"},{"read":"10","reply":"11000","reset":2,"actual":"XRXRSWSDDlLlL--MMBbbBC","baseline":"XRSWSDDlLlL-----M---MbbBbbBC"},{"read":"10","reply":"11000","reset":3,"actual":"XRSXRDLlL-MMbbBbbBcC","baseline":"XRSWSDDlLlL-----M---MbbBbbBC"},{"read":"10","reply":"11000","reset":4,"actual":"XRSWXRSDDlLlL--MMBbbBC","baseline":"XRSWSDDlLlL-----M---MbbBbbBC"},{"read":"10","reply":"11000","reset":5,"actual":"XRSWSXRDLlL-----M---MbbBbbBC","baseline":"XRSWSDDlLlL-----M---MbbBbbBC"},{"read":"10","reply":"11000","reset":6,"actual":"XRSWSDXRSWSDDlLlL--------MMbbBbbBC","baseline":"XRSWSDDlLlL-----M---MbbBbbBC"},{"read":"10","reply":"11000","reset":7,"actual":"XRSWSDDXRDLlL--MMBbbBC","baseline":"XRSWSDDlLlL-----M---MbbBbbBC"},{"read":"10","reply":"11000","reset":8,"actual":"XRSWSDDlXRSDDlLlL--------MMbbBbbBC","baseline":"XRSWSDDlLlL-----M---MbbBbbBC"},{"read":"10","reply":"10001","reset":1,"actual":"XXRDLlL--MMBbbBC","baseline":"XRSWSDDlLlL--------MMbbBbbBC"},{"read":"10","reply":"10001","reset":2,"actual":"XRXRSDDlLlL--------MMbbBbbBC","baseline":"XRSWSDDlLlL--------MMbbBbbBC"},{"read":"10","reply":"10001","reset":3,"actual":"XRSXRDLlL-M---MbbBbbBC","baseline":"XRSWSDDlLlL--------MMbbBbbBC"},{"read":"10","reply":"10001","reset":4,"actual":"XRSWXRSWSDDlLlL----MMbbBbbBC","baseline":"XRSWSDDlLlL--------MMbbBbbBC"},{"read":"10","reply":"10001","reset":5,"actual":"XRSWSXRDLlL--------MMbbBbbBC","baseline":"XRSWSDDlLlL--------MMbbBbbBC"},{"read":"10","reply":"10001","reset":6,"actual":"XRSWSDXRSWSDDlLlL-------MMBbbBcC","baseline":"XRSWSDDlLlL--------MMbbBbbBC"},{"read":"10","reply":"10001","reset":7,"actual":"XRSWSDDXRDLlL-M----MBbbBcC","baseline":"XRSWSDDlLlL--------MMbbBbbBC"},{"read":"10","reply":"10001","reset":8,"actual":"XRSWSDDlXRSDDlLlL-------MMBbbBcC","baseline":"XRSWSDDlLlL--------MMbbBbbBC"},{"read":"10","reply":"01111","reset":1,"actual":"XXRDLlL-M----MBbbBcC","baseline":"XRSDDlLlL--M----MBbbBC"},{"read":"10","reply":"01111","reset":2,"actual":"XRXRSDDlLlL-----MMbbBbbBcC","baseline":"XRSDDlLlL--M----MBbbBC"},{"read":"10","reply":"01111","reset":3,"actual":"XRSXRDLlL--M----MBbbBC","baseline":"XRSDDlLlL--M----MBbbBC"},{"read":"10","reply":"01111","reset":4,"actual":"XRSDXRSDDlLlL-M----MBbbBcC","baseline":"XRSDDlLlL--M----MBbbBC"},{"read":"10","reply":"01111","reset":5,"actual":"XRSDDXRDLlL-----MMbbBbbBcC","baseline":"XRSDDlLlL--M----MBbbBC"},{"read":"10","reply":"01111","reset":6,"actual":"XRSDDlXRSDDlLlL-MMbbBbbBcC","baseline":"XRSDDlLlL--M----MBbbBC"},{"read":"01","reply":"00101","reset":1,"actual":"XXRSWSDDlLlL--M----MBbbBcC","baseline":"XRDLlL-M-MbBbbBC"},{"read":"01","reply":"00101","reset":2,"actual":"XRXRDLlL------M----MBbbBcC","baseline":"XRDLlL-M-MbBbbBC"},{"read":"01","reply":"00101","reset":3,"actual":"XRDXRSWSDDlLlL-----M--MBbbBC","baseline":"XRDLlL-M-MbBbbBC"},{"read":"01","reply":"11000","reset":1,"actual":"XXRSWSDDlLlL---MMBbbBC","baseline":"XRDLlL----MMbbBbbBcC"},{"read":"01","reply":"11000","reset":2,"actual":"XRXRDLlL-------MMBbbBC","baseline":"XRDLlL----MMbbBbbBcC"},{"read":"01","reply":"11000","reset":3,"actual":"XRDXRSDDlLlL---MMBbbBC","baseline":"XRDLlL----MMbbBbbBcC"},{"read":"01","reply":"10001","reset":1,"actual":"XXRSWSDDlLlL--M----MBbbBcC","baseline":"XRDLlL---MMBbbBC"},{"read":"01","reply":"10001","reset":2,"actual":"XRXRDLlL------M----MBbbBcC","baseline":"XRDLlL---MMBbbBC"},{"read":"01","reply":"10001","reset":3,"actual":"XRDXRSDDlLlL--M----MBbbBcC","baseline":"XRDLlL---MMBbbBC"},{"read":"01","reply":"01111","reset":1,"actual":"XXRSDDlLlL-M----MBbbBC","baseline":"XRDLlL-MMbbBbbBC"},{"read":"01","reply":"01111","reset":2,"actual":"XRXRDLlL-----MMbbBbbBC","baseline":"XRDLlL-MMbbBbbBC"},{"read":"01","reply":"01111","reset":3,"actual":"XRDXRSWSDDlLlL-----M-MbBbbBC","baseline":"XRDLlL-MMbbBbbBC"}]</script>
+<script>
+const get=id=>document.getElementById(id)
+const records=JSON.parse(get('records').textContent)
+const slider=get('slider')
+const names={X:'reset',R:'read sample',S:'reply sample',W:'lookup',D:'decision',l:'blocked read',L:'accepted read','-':'stall',M:'advance',b:'blocked store',B:'accepted store',c:'blocked commit',C:'commit'}
+function draw(){
+  const choices=records.filter(r=>r.read===get('read').value && r.reply===get('reply').value)
+  const index=Math.min(Number(slider.value),choices.length)
+  slider.max=choices.length
+  slider.value=index
+  const {read,reply,reset,actual,baseline}=choices[index-1]
+  const shifted=baseline.slice(0,reset)+baseline
+  const pair=seq=>[seq.slice(reset).search(/[lL]/)+reset,seq.indexOf('L',reset)]
+  const a=pair(actual), b=pair(shifted)
+  get('edge').textContent=reset+' of '+choices.length
+  get('actual').textContent=a.join(' / ')
+  get('naive').textContent=b.join(' / ')
+  get('commit').textContent=actual.indexOf('C')
+  get('title').textContent='Reset at edge '+reset+' interrupts '+names[baseline[reset]]
+  const delta=a[1]-b[1]
+  get('explain').textContent=(delta===0?'Both predict the same acceptance edge.':
+    'The shifted estimate predicts acceptance '+Math.abs(delta)+' clock'+(Math.abs(delta)===1?'':'s')+
+    (delta>0?' early.':' late.'))+' At edge '+a[1]+', read READY is high. The replacement commits at edge '+actual.indexOf('C')+'.'
+  const table=get('trace')
+  table.replaceChildren()
+  const count=Math.max(actual.length,shifted.length)
+  for(const [name,seq] of [['Edge',null],['Read READY',read],['Reply READY',reply],['Actual',actual],['Shifted',shifted]]){
+    const row=document.createElement('tr')
+    const label=document.createElement('th')
+    label.textContent=name
+    row.appendChild(label)
+    for(let i=0;i<count;i++){
+      const cell=document.createElement(seq?'td':'th')
+      const pin=name.endsWith('READY')
+      const v=pin?seq[i%seq.length]:seq?seq[i]||'':String(i)
+      cell.textContent=v
+      cell.className=pin?(v==='1'?'pin':''):v==='X'?'reset':/[LBC]/.test(v)?'ok':/[lbc]/.test(v)?'held':''
+      if(seq&&!pin){
+        if(actual[i]!==shifted[i])cell.className+=' diff'
+        cell.title='Edge '+i+' · '+(names[v]||'finished')
+      }
+      row.appendChild(cell)
+    }
+    table.appendChild(row)
+  }
+}
+for(const key of ['read','reply','slider'])get(key).oninput=draw
+get('restore').onclick=()=>{
+  get('read').value='10'
+  get('reply').value='00101'
+  slider.max=6
+  slider.value=6
+  draw()
+}
+draw()
+</script>
+</html>
