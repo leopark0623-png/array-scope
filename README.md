@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can waiting one clock make a retry finish sooner?
+
+![Two READY phases reverse the effect of a one-clock delay](examples/free-slot.svg)
+
+The same signed job commits 62 clocks later with registered slot feedback. Move the three READY pulses by one clock and the delay saves 60 clocks. Grant 75 hits a slow memory phase in both examples. [Follow the two traces and reproduce 409,216 paired comparisons](docs/FREE_SLOT.md) with `make free-slot-check`. These are synthetic model clocks.
+
 ## What happens when reset cancels the retry too?
 
 [Inspect both reply slots](double-reset.html) · [Reproduce the comparison](docs/DOUBLE_RESET.md) · [See the timing sweep](examples/double-reset.svg)

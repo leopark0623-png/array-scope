@@ -21,7 +21,7 @@ def window(job, width, mask, latency, cut, mode):
     return rows,old,first,last
 
 
-def predict(job, width, mask, latency, cut, second, rule, mode):
+def predict(job, width, mask, latency, cut, second, rule, mode, registered=False):
     rows,old,live,last = window(job,width,mask,latency,cut,mode)
     require(live<second<=last, 'outside second window')
     rows = rows[:second]
@@ -48,14 +48,23 @@ def predict(job, width, mask, latency, cut, second, rule, mode):
         old_slot = reservation(link,mask,i,start,origin=origin)
         old_slot['admit'] = start-1-origin
         start = origin+old_slot['release']+1
+    if registered:
+        # The packet calendar gives absolute discard times relative to
+        # origin. Delay only the transition from blocked to eligible.
+        if rule=='all':
+            old_slot['admit'] = old_slot['release']+1
+            old_slot['policy'] = 'tagged'
+        elif len(left)==2:
+            old_slot['admit'] += 1
     c,_,body = calendar(job,origin,3,2,'snake',2,width,0,0,'10','001','01',
                         banks=4,copy_width=2,response=mode,response_ready=mask,link=old_slot)
     rows.extend(body)
     return rows,c,[old,live]
 
 
-def check(run, job, width, mask, latency, cut, second, rule, mode):
-    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode)
+def check(run, job, width, mask, latency, cut, second, rule, mode, registered=False):
+    require(('registered_free' in run)==registered, 'slot timing mode')
+    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode,registered)
     require(run['response_resets']==[cut,second] and run['aborted_issues']==issues and
             run['refill_after']==rule and run['return_path']['latency']==latency and
             run['responses']['mask']==mask and run['responses']['mode']==mode,'configuration')
@@ -85,10 +94,12 @@ def command(width, mask, latency, cut, second, rule, exe=EXE, mode='elastic'):
         '--response-resets',f'{cut},{second}','--refill-after',rule,'--trace-retirement','1']
 
 
-def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode='elastic'):
+def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode='elastic', registered=False):
     cmd = command(width,mask,latency,cut,second,rule,exe,mode)
+    if registered:
+        cmd += ['--register-free','1']
     run = json.loads(subprocess.check_output(cmd,input=encode(*job)*2,text=True,timeout=10))
-    check(run,job,width,mask,latency,cut,second,rule,mode)
+    check(run,job,width,mask,latency,cut,second,rule,mode,registered)
     return run
 
 

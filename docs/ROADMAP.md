@@ -926,7 +926,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Inspect slot occupancy](../double-reset.html) and [compare admission policies](DOUBLE_RESET.md). Keep all 1,426 second-reset windows and the phase-29 counterexample in `make double-reset-check`. Reset wins over READY. A successful discard may fund a new grant on that same edge. Both policies cap occupancy at two packets.
 
-Next, bound the cost of a registered free-slot signal. Compare one extra clock after a discard with direct same-edge reuse under identical timing tables. Check whether either choice dominates across all READY phases before changing the default.
+## Verified milestone — registered slot feedback
+
+[Compare two READY phases](FREE_SLOT.md) with `make free-slot-check`. The C++ model and independent event schedule agree on 409,216 pairs. With first-free admission, registration never helps in the single-pulse sweep. With three pulses per 64 clocks it helps in 76 cases and hurts in 1,413. Direct reuse remains the default.
+
+Next, separate the effects of latency variation and port arbitration. Hold bank latency constant, vary READY phase and test whether a later grant can ever publish earlier. Check with more than one output before extending a scalar observation to larger jobs.
 
 ## Next experiment — hardware comparison and capture quality
 

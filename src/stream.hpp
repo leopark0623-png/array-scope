@@ -375,6 +375,8 @@ class Stream {
 
     bool can_issue_bank() const {
 #ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.register_free && generation==3 && (eligible<0 || s.cycles<eligible))
+            return false;
         if (waiting.valid()) return false;
         if (generation==3 && cfg.refill_after=="all" && stale.valid()) return false;
 #endif
@@ -397,6 +399,11 @@ class Stream {
 #ifdef ARRAYSCOPE_FLIGHT
             if (!cfg.refill_after.empty()) {
                 drops.push_back({stale.issued,now});
+                // Latch only the transition to enough space. A later discard
+                // cannot revoke an earlier permission to use the other slot.
+                if (cfg.register_free && generation==3 && eligible<0 &&
+                    (cfg.refill_after=="first" || !waiting.valid()))
+                    eligible = now+1;
                 stale = std::move(waiting);
                 waiting = Packet{};
                 return;
@@ -410,6 +417,7 @@ class Stream {
     // Two logical slots. The second contains either a live grant (pending)
     // or a second cancellation (waiting). Only the head drives the port.
     Packet waiting;
+    int eligible = -1; // first post-reset clock with visible slot permission
     void cancel_grant() {
         if (!pending.valid() || waiting.valid())
             throw std::logic_error("invalid cancellation occupancy");
@@ -419,6 +427,9 @@ class Stream {
             waiting = std::move(pending);
             if (due(waiting)<due(stale)) std::swap(waiting,stale);
         }
+        // A slot already free at the second reset needs no new discard.
+        if (cfg.register_free && generation==2 && !waiting.valid() && cfg.refill_after=="first")
+            eligible = s.cycles+1;
     }
 
     // The transaction trace and its counters end at publication. Only the
@@ -1836,6 +1847,8 @@ public:
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.trace_retirement && (!cfg.response_reset || !cfg.trace))
             throw std::invalid_argument("retirement needs a traced response reset");
+        if (cfg.register_free && cfg.refill_after.empty())
+            throw std::invalid_argument("registered slot requires two response resets");
         if (!cfg.refill_after.empty() && (!cfg.response_reset || !cfg.trace_retirement ||
             cfg.return_path!="tagged" || (cfg.refill_after!="first" && cfg.refill_after!="all") ||
             cfg.launch_resets.size()!=2 || cfg.launch_resets[1]<=cfg.launch_resets[0]))
@@ -1879,6 +1892,28 @@ public:
             }
         }
     }
+
+#ifdef ARRAYSCOPE_FLIGHT
+    // Compact observations for large sweeps. Read the actual trace instead
+    // of reconstructing a grant or service time from configuration values.
+    struct RetryTiming {
+        int eligible, grant, accepted, commit, quiet, peak;
+        std::vector<std::pair<int,int>> discarded;
+    };
+    RetryTiming retry_timing() const {
+        if (cfg.refill_after.empty() || !cfg.trace_retirement || sink.visible()!=3 ||
+            aborted.size()!=2 || drops.size()!=2)
+            throw std::logic_error("expected a completed double reset");
+        int issue = -1, take = -1;
+        for (const auto& g : grants)
+            if (g.clock>cfg.launch_resets.back()) { issue=g.clock; break; }
+        for (const auto& r : returns)
+            if (!r.obsolete && r.ready) { take=r.clock; break; }
+        if (issue<0 || take<=issue)
+            throw std::logic_error("missing retry transfer");
+        return {eligible,issue,take,s.cycles-1,s.cycles-1+int(retirement.size()),peak_packets,drops};
+    }
+#endif
 
     // Tested capture protocol replays the first accepted packet once.
     bool single_copy() const {
@@ -2179,6 +2214,8 @@ public:
                 o << R"(,"response_resets":[)" << cfg.launch_resets[0] << ',' << cfg.launch_resets[1]
                   << R"(],"aborted_issues":[)" << aborted.at(0) << ',' << aborted.at(1)
                   << R"(],"refill_after":")" << cfg.refill_after << '"';
+                if (cfg.register_free)
+                    o << R"(,"registered_free":{"eligible":)" << eligible << '}';
             } else if (cfg.response_reset)
                 o << R"(,"response_reset":)" << cfg.launch_resets.front()
                   << R"(,"aborted_issue":)" << cancelled_issue;

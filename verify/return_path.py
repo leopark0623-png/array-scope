@@ -35,6 +35,11 @@ def audit(run, channel):
                 0<issues[0]<cuts[0]<issues[1]<cuts[1], 'invalid reset pair')
     else:
         require('aborted_issues' not in run and 'refill_after' not in run,'unexpected pair')
+    registered = 'registered_free' in run
+    if registered:
+        free = run['registered_free']
+        require(paired and type(free) is dict and set(free)=={'eligible'} and
+                type(free['eligible']) is int, 'invalid registered slot record')
     if 'retirement' in run:
         require(paired or restart is not None, 'retirement without response reset')
     if link is None:
@@ -59,7 +64,14 @@ def audit(run, channel):
     drop = -1
     drops = []
     monitored = paired or restart is not None
+    eligible = None
     for t, row in enumerate(run['trace']):
+        # Observe the start of each edge, before any discard. Count only
+        # obsolete owners, so elastic reuse of live lanes remains legal.
+        if registered and epoch==3 and eligible is None:
+            old_count = sum(owner!=epoch for owner,_ in outstanding.values())
+            if old_count <= int(run['refill_after']=='first'):
+                eligible = t
         expected = {}
         if row['phase']=='reset':
             require(not row.get('grants'), 'grant during reset')
@@ -92,6 +104,8 @@ def audit(run, channel):
         require({k:row[k] for k in ('response','stale') if k in row}==expected,
                 f'wrong return at clock {t}')
         if row.get('grants'):
+            if registered and epoch==3:
+                require(eligible is not None,'grant before registered free signal')
             if paired and epoch==3 and run['refill_after']=='all':
                 require(not outstanding, 'early refill before drain')
             require(len(outstanding)<slots and all(job!=epoch for job,_ in outstanding.values()),
@@ -103,6 +117,8 @@ def audit(run, channel):
             peak = max(peak,len(outstanding))
     require(not monitored or epoch==len(cuts)+1, 'missing response reset')
     require(all(job!=epoch for job,_ in outstanding.values()),'active packet at completion')
+    if registered:
+        require(free['eligible']==eligible,'wrong registered eligibility')
     require(len(outstanding)<=1, 'multiple returns at commit')
     extra = dict(drops=drops) if paired else {}
     require(link==dict(**extra,policy=link['policy'],latency=latency,drop=drop,peak=peak,

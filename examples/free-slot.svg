@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="576" viewBox="0 0 1080 576">
+<title>Equal READY duty, opposite changes in commit time</title>
+<desc>Moving three pulses one clock later changes the effect of registering permission from plus 62 to minus 60 clocks.</desc>
+<rect width="1080" height="576" fill="#102138"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f5f9ff">
+<text x="40" y="38" fill="#b6cbe2" font-size="15" font-weight="700" text-anchor="start">ARRAYSCOPE    /    RETURN PORT                                      SYNTHETIC   •   FIRST FREE SLOT</text>
+<text x="40" y="85" fill="#f5f9ff" font-size="36" font-weight="700" text-anchor="start">Same duty cycle, opposite timing effects</text>
+<text x="40" y="119" fill="#b6cbe2" font-size="20" font-weight="400" text-anchor="start">A grant at phase 11 waits 60 clocks for memory. Every other phase takes one clock.</text>
+<rect x="32" y="148" width="1016" height="168" rx="14" fill="#1b324c"/>
+<text x="54" y="182" fill="#f5f9ff" font-size="21" font-weight="700" text-anchor="start">READY at 10, 11, 12   /   64</text>
+<text x="1020" y="182" fill="#ffbc73" font-size="21" font-weight="700" text-anchor="end">62 clocks later</text>
+<text x="250" y="215" fill="#b6cbe2" font-size="14" font-weight="700" text-anchor="end">GRANT</text>
+<text x="365" y="215" fill="#b6cbe2" font-size="14" font-weight="700" text-anchor="end">ACCEPT</text>
+<text x="483" y="215" fill="#b6cbe2" font-size="14" font-weight="700" text-anchor="end">COMMIT</text>
+<text x="540" y="215" fill="#b6cbe2" font-size="14" font-weight="400" text-anchor="middle">70</text>
+<path d="M540 224v76" stroke="#425970"/>
+<text x="660" y="215" fill="#b6cbe2" font-size="14" font-weight="400" text-anchor="middle">90</text>
+<path d="M660 224v76" stroke="#425970"/>
+<text x="780" y="215" fill="#b6cbe2" font-size="14" font-weight="400" text-anchor="middle">110</text>
+<path d="M780 224v76" stroke="#425970"/>
+<text x="900" y="215" fill="#b6cbe2" font-size="14" font-weight="400" text-anchor="middle">130</text>
+<path d="M900 224v76" stroke="#425970"/>
+<text x="990" y="215" fill="#b6cbe2" font-size="14" font-weight="400" text-anchor="middle">145</text>
+<path d="M990 224v76" stroke="#425970"/>
+<text x="54" y="248" fill="#f5f9ff" font-size="18" font-weight="400" text-anchor="start">Direct</text>
+<text x="250" y="248" fill="#66e3bc" font-size="19" font-weight="700" text-anchor="end">74</text>
+<text x="365" y="248" fill="#66e3bc" font-size="19" font-weight="700" text-anchor="end">76</text>
+<text x="483" y="248" fill="#66e3bc" font-size="19" font-weight="700" text-anchor="end">79</text>
+<rect x="564" y="235" width="12" height="14" fill="#66e3bc"/>
+<rect x="576" y="235" width="18" height="14" fill="#edf4ff"/>
+<text x="54" y="288" fill="#f5f9ff" font-size="18" font-weight="400" text-anchor="start">Registered</text>
+<text x="250" y="288" fill="#ffbc73" font-size="19" font-weight="700" text-anchor="end">75</text>
+<text x="365" y="288" fill="#ffbc73" font-size="19" font-weight="700" text-anchor="end">138</text>
+<text x="483" y="288" fill="#ffbc73" font-size="19" font-weight="700" text-anchor="end">141</text>
+<rect x="570" y="275" width="378" height="14" fill="#ffbc73"/>
+<rect x="948" y="275" width="18" height="14" fill="#edf4ff"/>
+<rect x="32" y="332" width="1016" height="168" rx="14" fill="#1b324c"/>
+<text x="54" y="366" fill="#f5f9ff" font-size="21" font-weight="700" text-anchor="start">READY at 11, 12, 13   /   64</text>
+<text x="1020" y="366" fill="#66e3bc" font-size="21" font-weight="700" text-anchor="end">60 clocks earlier</text>
+<text x="250" y="399" fill="#b6cbe2" font-size="14" font-weight="700" text-anchor="end">GRANT</text>
+<text x="365" y="399" fill="#b6cbe2" font-size="14" font-weight="700" text-anchor="end">ACCEPT</text>
+<text x="483" y="399" fill="#b6cbe2" font-size="14" font-weight="700" text-anchor="end">COMMIT</text>
+<text x="540" y="399" fill="#b6cbe2" font-size="14" font-weight="400" text-anchor="middle">70</text>
+<path d="M540 408v76" stroke="#425970"/>
+<text x="660" y="399" fill="#b6cbe2" font-size="14" font-weight="400" text-anchor="middle">90</text>
+<path d="M660 408v76" stroke="#425970"/>
+<text x="780" y="399" fill="#b6cbe2" font-size="14" font-weight="400" text-anchor="middle">110</text>
+<path d="M780 408v76" stroke="#425970"/>
+<text x="900" y="399" fill="#b6cbe2" font-size="14" font-weight="400" text-anchor="middle">130</text>
+<path d="M900 408v76" stroke="#425970"/>
+<text x="990" y="399" fill="#b6cbe2" font-size="14" font-weight="400" text-anchor="middle">145</text>
+<path d="M990 408v76" stroke="#425970"/>
+<text x="54" y="432" fill="#f5f9ff" font-size="18" font-weight="400" text-anchor="start">Direct</text>
+<text x="250" y="432" fill="#ffbc73" font-size="19" font-weight="700" text-anchor="end">75</text>
+<text x="365" y="432" fill="#ffbc73" font-size="19" font-weight="700" text-anchor="end">139</text>
+<text x="483" y="432" fill="#ffbc73" font-size="19" font-weight="700" text-anchor="end">141</text>
+<rect x="570" y="419" width="384" height="14" fill="#ffbc73"/>
+<rect x="954" y="419" width="12" height="14" fill="#edf4ff"/>
+<text x="54" y="472" fill="#f5f9ff" font-size="18" font-weight="400" text-anchor="start">Registered</text>
+<text x="250" y="472" fill="#66e3bc" font-size="19" font-weight="700" text-anchor="end">76</text>
+<text x="365" y="472" fill="#66e3bc" font-size="19" font-weight="700" text-anchor="end">77</text>
+<text x="483" y="472" fill="#66e3bc" font-size="19" font-weight="700" text-anchor="end">81</text>
+<rect x="576" y="459" width="6" height="14" fill="#66e3bc"/>
+<rect x="582" y="459" width="24" height="14" fill="#edf4ff"/>
+<text x="40" y="541" fill="#b6cbe2" font-size="17" font-weight="400" text-anchor="start">Clock 70–145   /   Colour shows grant to acceptance. White shows the wait to commit.</text>
+<text x="40" y="565" fill="#b6cbe2" font-size="16" font-weight="400" text-anchor="start">Both runs reset at 0, 12 and 24. Each publishes the signed result −16,256.</text>
+</g></svg>
