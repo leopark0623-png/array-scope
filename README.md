@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a damaged trace pass the count check?
+
+[Inject a replay offline](latency-order.html#integrity) · [See the proof and results](docs/RETRY_INTEGRITY.md)
+
+Losing a block and copying another can leave 15 records and a convincing wrong answer. A repeating two-bit counter missed every four-record replay. A square-free pattern at the same tag width caught all 3,153,920 modeled block faults and accepted all 2,560 clean pairs. Run `make retry-integrity-check`. The swap example shows how reordering can still fool the decoder.
+
 ## How many timestamps does the debugger need?
 
 [Try a 5-bit collision](latency-order.html#capture) · [Reproduce the minimum](docs/RETRY_CAPTURE.md)

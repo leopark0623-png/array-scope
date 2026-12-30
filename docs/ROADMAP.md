@@ -938,7 +938,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Experiment](RETRY_CAPTURE.md) · [Interactive recorder](../latency-order.html#capture). Preserve the five disjoint witnesses, five-bit collision and reset alignment test in `make retry-capture-check`. For 2,560 paired runs, five six-bit samples per run locate the first earlier acceptance. The result assumes matching grant identities.
 
-Next, inject a lost or repeated observation while keeping the final count at fifteen. Test whether an ordinal or identity check detects false diagnoses before increasing the capture budget. Separate errors in the recorder from actual changes in bank timing.
+## Verified milestone — detecting recorder replays
+
+[Fault model and proof](RETRY_INTEGRITY.md) · [Inject a fault](../latency-order.html#integrity). Keep `make retry-integrity-check` alongside the clean sampler. Two-bit square-free tags rejected all 3,153,920 single disjoint block losses with equal-length immediate replays. The modulo-four control missed 368,640. Clean pairs retain two additional error flags.
+
+Next, use the equal-tag swap of slots 11 and 14 as a failing control. Determine what tag width protects the selected samples against arbitrary pairwise swaps. Separate detection of every edit from prevention of wrong labels. Check whether the result holds when READY stalls shift the timing catalog.
 
 ## Next experiment — hardware comparison and capture quality
 

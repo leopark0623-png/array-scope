@@ -96,7 +96,7 @@ build/reserve-test: tests/reserve.cpp src/wire.hpp
 build/flight-range: tests/flight_range.cpp src/flight_range.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) tests/flight_range.cpp -o $@
-test: all build/tile-origin build/local-write build/advance build/sink-probe build/jitter-search build/long-trace build/phase-admission build/recovery-grid build/buffered-read build/read-state build/spill-source build/origins build/cell-trace build/sink-trigger build/hinted build/coupled build/split-k build/receiver build/capture build/trace-reader build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+test: all build/retry-integrity build/tile-origin build/local-write build/advance build/sink-probe build/jitter-search build/long-trace build/phase-admission build/recovery-grid build/buffered-read build/read-state build/spill-source build/origins build/cell-trace build/sink-trigger build/hinted build/coupled build/split-k build/receiver build/capture build/trace-reader build/probe22 build/arrayscope22 build/residue-test build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 	./build/residue-test
 	./build/flight-range
 	./build/lend-test
@@ -715,7 +715,17 @@ build/launch-gate: tests/launch_gate.cpp src/launch_gate.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-build/retry-sample: tests/retry_sample.cpp tests/retry_fixture.hpp $(wildcard src/*.hpp)
+build/retry-integrity: tests/retry_integrity.cpp tests/retry_pair.hpp tests/retry_fixture.hpp tests/retry_integrity.hpp $(wildcard src/*.hpp)
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_FLIGHT $< -o $@
+
+.PHONY: retry-integrity-check
+retry-integrity-check: build/retry-integrity
+	$(PYTHON) -B -m unittest discover -s tests -p test_retry_integrity.py
+	$(PYTHON) -B examples/retry_integrity_scan.py
+	node tests/latency_order.cjs
+
+build/retry-sample: tests/retry_sample.cpp tests/retry_pair.hpp tests/retry_fixture.hpp $(wildcard src/*.hpp)
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_FLIGHT $< -o $@
 
@@ -841,7 +851,7 @@ rom-check: build/flight
 	node tests/selector_rom.cjs
 
 .PHONY: masked-check
-masked-check: retry-capture-check latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: retry-integrity-check retry-capture-check latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

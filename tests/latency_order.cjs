@@ -8,6 +8,8 @@ function element(){
 const ui=Object.fromEntries([...html.matchAll(/\bid="(\w+)"/g)].map(m=>[m[1],element()]));
 ui.records.textContent=html.split('id="records">')[1].split('</script>')[0];
 ui.observations.textContent=html.split('id="observations">')[1].split('</script>')[0];
+ui.damage.value='4';
+ui.scheme.value='1';
 ui.delay.value='56';
 ui.pos.value='35';
 ui.width.value='6';
@@ -91,3 +93,23 @@ ui.width.value='1';
 ui.width.onchange();
 assert.match(ui.explain.textContent,/every 2 clocks/);
 console.log('Checked 2560 sparse diagnoses, 38400 displayed columns and ambiguous controls');
+
+assert.match(ui.verdict.textContent,/Missed fault · accepted #5/);
+const outcomes=['none','#1','#1','#8','#5','#6','#8','none','#8'];
+const original=['none','none','#2','none','none','#7','none','#8','none'];
+for(let n=0;n<=8;n++){
+  ui.damage.value=String(n);
+  ui.damage.onchange();
+  for(let mode=0;mode<3;mode++){
+    ui.scheme.value=String(mode);
+    ui.scheme.onchange();
+    assert.equal(ui.strip.children.length,15);
+    assert.equal(ui.comparison.textContent,
+        'First earlier response · truth '+original[n]+' · unguarded lookup '+outcomes[n]);
+    const caught=n===8?mode!==2:n>0&&(mode===2||n%(mode===1?4:2)!==0);
+    assert.equal(ui.verdict.textContent.startsWith('Rejected'),caught);
+    assert.equal(ui.strip.children.some(x=>x.class==='miss'),caught);
+    assert.equal(ui.verdict.textContent.startsWith('Missed fault'),n>0&&!caught);
+  }
+}
+console.log('Checked 27 combinations of replay, clean control, swap and tag pattern');
