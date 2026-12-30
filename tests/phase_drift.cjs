@@ -30,11 +30,31 @@ for(const key of Object.keys(presets)){
     assert.equal(ui.chart.innerHTML.match(/focus/g).length,3);
   }
 }
+ui.hidden.onclick();
+assert.match(ui.evidence.textContent,/No policy.*394 .*419 \/ 418.*419 \/ 419/);
+ui.sensor.value='valid';ui.sensor.onchange();
+assert.match(ui.evidence.textContent,/distinguishes the two runs under First[.]/);
+ui.risk.onclick();
+assert.match(ui.prices.innerHTML,/571.*523.*155 \/ 155/);
+assert.match(ui.evidence.textContent,/First \/ Second/);
+for(let q=0;q<=100;q++){
+  ui.chance.value=q;ui.chance.oninput();
+  assert.equal(ui.decision.textContent,'Lowest mean at '+q+'% · '+(q<=83?'Never':'First')+
+    ' · '+Math.min(531,571-0.48*q).toFixed(2)+' clocks');
+  assert.doesNotMatch(ui.plot.innerHTML,/NaN|Infinity/);
+}
+ui.late.onclick();
+assert.match(ui.decision.textContent,/Second .*489.00/);
+ui.chance.value=50;ui.chance.oninput();
+assert.match(ui.decision.textContent,/Never .*495.00/);
+ui.cut.value=500;ui.cut.oninput();
+assert.match(ui.decision.textContent,/Never/);
 if(process.argv.includes('--controls'))process.exit(0);
 const requests=[],cases=[];
 for(const [,args] of Object.values(presets)){
   const [mask,d,p,reg,,delta]=args;
-  for(let cut=29;cut<=500;cut++){
+  // Include the stationary control used in the price table.
+  for(const cut of [...Array.from({length:472},(_,i)=>29+i),9999]){
     requests.push([mask,d,p,p,cut,delta].join(' '));
     cases.push([mask,d,p,reg,cut,delta]);
   }
@@ -62,3 +82,20 @@ for(const sensor of ['accept','valid'])for(const lag of [0,1])for(const policy o
   }
 }
 console.log(count,'learner timelines matched C++ and',cases.length,'immediate timelines matched Python');
+
+if(process.argv.includes('--probe')){
+  let checked=0;
+  for(const sensor of ['accept','valid'])for(const lag of [0,1])for(const k of [0,1,2]){
+    const lines=execFileSync('build/phase-wait',[sensor,String(lag),'restart',String(k)],
+      {input:requests.join('\n')+'\n',encoding:'utf8',maxBuffer:8*1024*1024}).trim().split('\n');
+    assert.equal(lines.length,2*cases.length);
+    for(const [i,c] of cases.entries()){
+      const s=simulate(c,sensor,lag,2,k);
+      const row=[...stamps(s),...s.rows.map(r=>r.set),s.conflicts.length,...s.conflicts,
+        s.probe,...s.rows.map(r=>r.first),...s.waits];
+      assert.equal(row.join(' '),lines[2*i+c[3]],c.join(' '));
+      checked++;
+    }
+  }
+  console.log(checked,'probe timelines including first VALID matched C++');
+}

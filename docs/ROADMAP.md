@@ -962,7 +962,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Move the slow phase](../phase-drift.html) and [compare recovery policies](PHASE_DRIFT.md). Keep `make phase-drift-check`, including the held response at 140, waits at 443 and 444, and two indistinguishable histories with opposite costs.
 
-Next, quantify the cost of probing a skipped phase. Use identical observable prefixes to bound what a decision can know. Count both the slow requests introduced by probing and stale waits avoided, including stationary controls.
+## Verified milestone — probing a predicted wait
+
+[Price a probe](../phase-drift.html#probe) and [reproduce the comparison](PHASE_PROBE.md). Preserve `make phase-probe-check`, including the change in preferred policy at 5/6 and first VALID at 418 versus 419 with identical transfers.
+
+Next, test whether an earlier observation can justify a probe before the decision. Group matching prefixes, restrict decisions to visible features, and evaluate on held-out timing patterns. Include fixed banks and the cost of a decision register.
 
 ## Next experiment — hardware comparison and capture quality
 

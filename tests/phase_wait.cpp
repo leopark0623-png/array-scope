@@ -6,13 +6,22 @@ using namespace arrayscope;
 
 struct Timeline final : RetryObserver {
     std::vector<int> grants, replies, waits, masks, conflicts;
+    int probe = -1;
+    std::vector<int> first;
+    void probed(int t) override {
+        if (probe!=-1) throw std::logic_error("repeated probe");
+        probe = t;
+    }
+    void offered_at(int t) override {
+        if (first.size()==replies.size()) first.push_back(t);
+    }
     void conflict(int t) override { conflicts.push_back(t); }
     void learned(int m) override { masks.push_back(m); }
     void issued(int t) override { grants.push_back(t); }
     void accepted(int t) override { replies.push_back(t); }
     void deferred(int t) override { waits.push_back(t); }
 
-    void write(int commit, bool moving) const {
+    void write(int commit, bool moving, bool inspect) const {
         if (grants.size()!=15 || replies.size()!=15)
             throw std::logic_error("incomplete live timeline");
         std::cout << commit;
@@ -23,6 +32,11 @@ struct Timeline final : RetryObserver {
             std::cout << ' ' << conflicts.size();
             for (int t : conflicts) std::cout << ' ' << t;
         }
+        if (inspect) {
+            if (first.size()!=15) throw std::logic_error("missing VALID edge");
+            std::cout << ' ' << probe;
+            for (int t : first) std::cout << ' ' << t;
+        }
         for (int t : waits) std::cout << ' ' << t;
         std::cout << '\n';
     }
@@ -31,9 +45,15 @@ struct Timeline final : RetryObserver {
 int main(int argc, char** argv) {
     std::string sensor, recovery;
     bool delayed = false;
+    int probe = 0;
     if (argc!=1) {
-        if (argc!=3 && argc!=4) return 2;
-        if (argc==4) {
+        if (argc<3 || argc>5) return 2;
+        if (argc==5) {
+            std::string which = argv[4];
+            if (std::string(argv[3])!="restart" || (which!="0" && which!="1" && which!="2")) return 2;
+            probe = which[0]-'0';
+        }
+        if (argc>=4) {
             recovery = argv[3];
             if ((recovery!="restart" && recovery!="disable") || std::string(argv[1])=="naive") return 2;
         }
@@ -60,8 +80,8 @@ int main(int argc, char** argv) {
         Timeline lanes[2];
         auto commits = retry_pair(delay,phase,[&](bool reg) -> Timeline& {
             return lanes[reg];
-        },ready,gate,sensor,delayed,cut,(64-delta)%64,recovery);
-        for (int i=0;i<2;++i) lanes[i].write(commits[i],!recovery.empty());
+        },ready,gate,sensor,delayed,cut,(64-delta)%64,recovery,probe);
+        for (int i=0;i<2;++i) lanes[i].write(commits[i],!recovery.empty(),argc==5);
     }
     return std::cin.bad() || !std::cout;
 }

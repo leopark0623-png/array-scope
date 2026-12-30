@@ -723,6 +723,12 @@ build/phase-wait: tests/phase_wait.cpp tests/retry_pair.hpp tests/retry_fixture.
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_FLIGHT $< -o $@
 
+.PHONY: phase-probe-check
+phase-probe-check: build/phase-wait build/flight
+	$(PYTHON) -B -m unittest discover -s tests -p test_phase_probe.py
+	$(PYTHON) -B examples/phase_probe.py --traces
+	PYTHON="$(PYTHON)" node tests/phase_drift.cjs --probe
+
 .PHONY: phase-drift-check
 phase-drift-check: build/phase-wait build/flight
 	$(PYTHON) -B -m unittest discover -s tests -p test_phase_drift.py
@@ -893,7 +899,7 @@ rom-check: build/flight
 	node tests/selector_rom.cjs
 
 .PHONY: masked-check
-masked-check: phase-drift-check learn-phase-check phase-wait-check retry-modes-check retry-swaps-check retry-integrity-check retry-capture-check latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: phase-probe-check phase-drift-check learn-phase-check phase-wait-check retry-modes-check retry-swaps-check retry-integrity-check retry-capture-check latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

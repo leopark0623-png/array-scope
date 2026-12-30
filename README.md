@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## When is a probe worth the risk?
+
+[Compare probe costs](phase-drift.html#probe) · [Reproduce the paired experiment](docs/PHASE_PROBE.md)
+
+Sending a real request at the first predicted wait saved eight simulated clocks after a phase change and cost 40 when the bank stayed fixed. In the replay, select **8 saved or 40 lost** and move the probability slider from 83% to 84%. Run `make phase-probe-check` for the full comparison, including a case where backpressure hides the probe result.
+
 ## Can a controller hide its own prediction error?
 
 [Move the slow phase](phase-drift.html) · [Replay two identical traces with opposite performance effects](docs/PHASE_DRIFT.md)

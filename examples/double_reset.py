@@ -73,10 +73,10 @@ def predict(job, width, mask, latency, cut, second, rule, mode, registered=False
 
 
 def check(run, job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None,
-          sensor=None, delayed=0, motion=None, recovery=None):
+          sensor=None, delayed=0, motion=None, recovery=None, probe=0):
     require(('registered_free' in run)==registered, 'slot timing mode')
     waits = []
-    learner = Hypotheses(avoid,sensor,delayed,mask,recovery) if sensor else None
+    learner = Hypotheses(avoid,sensor,delayed,mask,recovery,probe) if sensor else None
     require('latency_step2' not in run,'unexpected second step')
     if motion is not None:
         change,delta = motion
@@ -90,6 +90,15 @@ def check(run, job, width, mask, latency, cut, second, rule, mode, registered=Fa
                 'wrong conflict record')
     else:
         require('phase_recovery' not in run and 'conflicts' not in run,'unexpected recovery')
+    if probe:
+        record = run.get('probe_wait')
+        require(learner and record==dict(ordinal=probe,clock=learner.probe_clock()) and
+                all(type(v) is int for v in record.values()),'wrong probe record')
+        t = record['clock']
+        require(t==-1 or (0<=t<len(rows) and rows[t].get('grants') and t not in waits),
+                'probe must issue a packet')
+    else:
+        require('probe_wait' not in run,'unexpected probe')
     if learner:
         record = run.get('learning')
         require(record==dict(sensor=sensor,delay=delayed,masks=learner.history) and
@@ -137,13 +146,15 @@ def command(width, mask, latency, cut, second, rule, exe=EXE, mode='elastic'):
 
 
 def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode='elastic', registered=False, avoid=None,
-          sensor=None, delayed=0, motion=None, recovery=None):
+          sensor=None, delayed=0, motion=None, recovery=None, probe=0):
     cmd = command(width,mask,latency,cut,second,rule,exe,mode)
     if motion is not None:
         change,delta = motion
         cmd += ['--latency-step',f'{change},{(-delta)%64}']
     if recovery is not None:
         cmd += ['--phase-recovery',recovery]
+    if probe:
+        cmd += ['--probe-wait',str(probe)]
     if registered:
         cmd += ['--register-free','1']
     if avoid is not None:
@@ -151,7 +162,7 @@ def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode=
     if sensor:
         cmd += ['--learn-phase',sensor,'--learn-delay',str(delayed)]
     run = json.loads(subprocess.check_output(cmd,input=encode(*job)*2,text=True,timeout=10))
-    check(run,job,width,mask,latency,cut,second,rule,mode,registered,avoid,sensor,delayed,motion,recovery)
+    check(run,job,width,mask,latency,cut,second,rule,mode,registered,avoid,sensor,delayed,motion,recovery,probe)
     return run
 
 

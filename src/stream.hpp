@@ -223,6 +223,8 @@ struct RetryObserver {
     virtual void deferred(int) {}
     virtual void learned(int) {}
     virtual void conflict(int) {}
+    virtual void probed(int) {}
+    virtual void offered_at(int) {}
 };
 #endif
 
@@ -238,12 +240,20 @@ class Stream {
     RetryObserver* retry_observer = nullptr;
     std::vector<int> deferred_issues, phase_history, phase_conflicts;
     PhaseLearner learner;
+    int probe_clock = -1;
 
     // Called only for a real issue opportunity, after retiring the old reply.
     bool defer_issue() {
         if (generation!=3 || cfg.avoid_phase<0) return false;
         if (cfg.learn_phase.empty() ? cfg.avoid_phase!=s.cycles%64 :
             !learner.block(s.cycles,cfg.avoid_phase,cfg.learn_delay)) return false;
+        // Count actual blocked edges, including adjacent waits. The probe
+        // spends one of them on the original request, without an extra read.
+        if (cfg.probe_wait && probe_clock<0 && int(deferred_issues.size())+1==cfg.probe_wait) {
+            probe_clock = s.cycles;
+            if (retry_observer) retry_observer->probed(probe_clock);
+            return false;
+        }
         deferred_issues.push_back(s.cycles);
         if (retry_observer) retry_observer->deferred(s.cycles);
         return true;
@@ -1197,6 +1207,7 @@ class Stream {
             const bool ready = !registered || mask[s.cycles%mask.size()]=='1';
 #ifdef ARRAYSCOPE_FLIGHT
             if (generation==3 && pending.valid() && !cfg.learn_phase.empty()) {
+                if (offered && retry_observer) retry_observer->offered_at(s.cycles);
                 bool conflict = false;
                 int learned = learner.sample(s.cycles,pending.issued,cfg.avoid_phase,
                                              cfg.learn_phase,ready,offered,
@@ -1904,6 +1915,8 @@ public:
             (cfg.avoid_phase<0 || (cfg.learn_phase!="accept" && cfg.learn_phase!="valid" &&
              cfg.learn_phase!="naive")))
             throw std::invalid_argument("invalid phase learner");
+        if (cfg.probe_wait<0 || cfg.probe_wait>2 || (cfg.probe_wait && cfg.phase_recovery!="restart"))
+            throw std::invalid_argument("probe wait requires phase recovery restart and ordinal 1 or 2");
         const bool moving = !cfg.phase_recovery.empty();
         if (moving && ((cfg.phase_recovery!="disable" && cfg.phase_recovery!="restart") ||
                        (cfg.learn_phase!="accept" && cfg.learn_phase!="valid") ||
@@ -2299,6 +2312,9 @@ public:
                     }
                     o << "]}";
                 }
+                if (cfg.probe_wait)
+                    o << R"(,"probe_wait":{"ordinal":)" << cfg.probe_wait
+                      << R"(,"clock":)" << probe_clock << '}';
                 if (!cfg.phase_recovery.empty()) {
                     o << R"(,"phase_recovery":")" << cfg.phase_recovery << R"(","conflicts":[)";
                     for (std::size_t i=0;i<phase_conflicts.size();++i) {

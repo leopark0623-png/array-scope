@@ -27,14 +27,18 @@ b{width:2px;height:40px;top:-5px;background:#6742be;border:0;z-index:2}
 table{width:100%;text-align:left;border-collapse:collapse;font-size:14px}td,th{padding:10px 6px;border-bottom:1px solid #e3e9e8}
 .scroll{overflow:auto}table{min-width:580px}footer{margin:16px 0}#reason{background:#eef7f4;padding:15px;margin:12px 0 0;border-radius:8px}
 @media(max-width:580px){section{padding:14px}.row{grid-template-columns:75px 1fr 34px;font-size:12px;gap:6px}.axis{margin:0 40px 0 81px}button{font-size:14px}}
+#probe{scroll-margin-top:16px}#probe tr.best{background:#e7f6f1}#probe td{white-space:nowrap}
+#plot svg{display:block;width:100%;max-height:245px}#decision{font-weight:650;color:#11635b}
+#probe label{display:block;margin:15px 0}#probe small{display:block}
 </style>
 <main>
 <header>ARRAYSCOPE / BANK TIMING <a href="docs/PHASE_DRIFT.md">METHOD &amp; TESTS ↗</a></header>
 <h1>When the slow phase moves</h1>
-<p>One bank request in every 64 issue phases takes longer. The controller knows the initial phase. Can it infer a change from the replies alone?</p>
+<p>One of the 64 issue phases has longer service. The controller knows the initial phase. Can it infer a change from the replies alone?</p>
 <nav aria-label="Examples">
 <button id="save">Recover at 204</button><button id="blind">Miss the change</button>
 <button id="twice">Wait twice</button><button id="hold">Hold across the change</button>
+<button id="alias">Held probe</button><button id="second">Late probe</button> <a href="#probe">Price a probe ↓</a>
 </nav>
 <section>
 <h2 id="title"></h2><div id="config"></div>
@@ -57,22 +61,40 @@ table{width:100%;text-align:left;border-collapse:collapse;font-size:14px}td,th{p
 <p id="explain"></p>
 <small>Immediate never defers. Disable stops deferring after a contradiction. Restart discards older evidence and retains the newest observation. A request keeps its service time from issue through acceptance.</small>
 </section>
+<section id="probe">
+<div class="line"><h2>Is a probe worth the risk?</h2><a href="docs/PHASE_PROBE.md">Experiment notes ↗</a></div>
+<p>Override a predicted wait once, using a real request. Compare Restart in a stationary bank and the selected change scenario. Both start with the same hint.</p>
+<nav aria-label="Probe examples"><button id="risk">8 saved or 40 lost</button><button id="late">Try the second wait</button><button id="hidden">Hidden by READY</button></nav>
+<p id="setting"></p>
+<label>Assumed chance of change <output id="weight"></output><input type="range" id="chance" min="0" max="100" value="50"></label>
+<div id="plot"></div>
+<small>Expected commit clock by change probability. Lower is better. The marker follows the slider.</small>
+<p id="decision" aria-live="polite"></p>
+<div class="scroll"><table>
+<thead><tr><th>Probe</th><th>Fixed</th><th>Changed</th><th>Mean</th><th>Worst regret</th><th>Probe edges<br>fixed / changed</th></tr></thead>
+<tbody id="prices"></tbody></table></div>
+<p id="evidence"></p>
+<small>Regret counts extra clocks versus the best of these three policies in that world. The slider weights two simulations, and supplies no information to the controller. A dash means the opportunity did not occur.</small>
+</section>
 <footer>Signed 3 × 3 matrix multiply · synthetic timing · simulated clock indices, no device measurements</footer>
 </main>
 <script>
 const el=id=>document.getElementById(id);
 const policies=['Immediate','Disable','Restart'];
 const presets={
+  alias:['A probe hidden by READY',['11101',25,10,0,300,-1],0,14],
+  second:['A later observation',['11101',63,11,0,100,-1],0,5],
   save:['The conflicting reply',['10',63,13,1,100,-1],0,2],
   blind:['The unobserved phase',['011',64,27,0,100,-1],0,2],
   twice:['Two decisions on adjacent clocks',['1',63,59,0,188,1],1,13],
   hold:['A reply already on the port',['10',63,12,0,140,1],0,2]
 };
-function simulate([mask,delay,p,reg,cut,delta],sensor,lag,policy){
+function simulate([mask,delay,p,reg,cut,delta],sensor,lag,policy,ordinal=0){
   const take=t=>{while(mask[t%mask.length]==='0')t++;return t};
   const due=t=>t+(t%64===(p+64+(t>=cut?delta:0))%64?delay:24);
   const [a,b]=[due(13),due(27)].sort((x,y)=>x-y);
   let t=take(Math.max(take(a)+1,b))+reg;
+  let opportunities=0,probe=-1;
   let set=7,prior=7,edge=-1;
   const slots=[(p+63)%64,p,(p+1)%64],rows=[],conflicts=[],waits=[];
   const bit=g=>[1,2,4][slots.indexOf(g%64)]||0;
@@ -80,6 +102,7 @@ function simulate([mask,delay,p,reg,cut,delta],sensor,lag,policy){
     for(let i=0;i<n;i++){
       const held=[];
       while(policy && bit(t) && (lag && t===edge?prior:set)===bit(t)){
+        if(++opportunities===ordinal){probe=t;break}
         held.push(t);waits.push(t++);
       }
       const g=t,first=due(g);
@@ -102,7 +125,54 @@ function simulate([mask,delay,p,reg,cut,delta],sensor,lag,policy){
     for(let j=0;j<reads;j++){do{t++}while(t%2!==0)}
     t++;
   }
-  return {commit:t%2?t:t+1,rows,conflicts,slots,waits};
+  return {commit:t%2?t:t+1,rows,conflicts,slots,waits,probe};
+}
+const names=['Never','First','Second'];
+function price(fixed,moved,q){
+  const lo=Math.min(...fixed),hi=Math.min(...moved);
+  return fixed.map((a,i)=>({mean:(100-q)*a+q*moved[i],regret:Math.max(a-lo,moved[i]-hi)}));
+}
+function compareProbes(cfg,stable){
+  const sensor=el('sensor').value,lag=+el('lag').value,q=+el('chance').value;
+  const costs=c=>names.map((_,k)=>simulate(c,sensor,lag,2,k));
+  const a=costs(stable),b=costs(cfg);
+  const fixed=a.map(s=>s.commit),moved=b.map(s=>s.commit);
+  const metrics=price(fixed,moved,q),best=Math.min(...metrics.map(s=>s.mean));
+  const colors=['#17635d','#ba4917','#5640ac'];
+  const edge=s=>s.probe<0?'—':s.probe;
+  el('setting').textContent=presets[active][0]+' · change at '+cfg[4]+' · '+(sensor==='valid'?'first VALID':'acceptance + READY')+' · '+(lag?'next edge':'same edge');
+  el('weight').textContent=q+'%';
+  el('prices').innerHTML=metrics.map(({mean,regret},k)=>
+    '<tr class="'+(mean===best?'best':'')+'"><th style="color:'+colors[k]+'">'+names[k]+'</th>'+
+    [fixed[k],moved[k],(mean/100).toFixed(2),regret,edge(a[k])+' / '+edge(b[k])].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+  const winners=names.filter((_,i)=>metrics[i].mean===best);
+  el('decision').textContent='Lowest mean at '+q+'% · '+winners.join(' / ')+' · '+(best/100).toFixed(2)+' clocks';
+  const signals=sensor==='valid'?['g','t','first']:['g','t'];
+  const different=k=>a[k].rows.some((r,i)=>signals.some(key=>r[key]!==b[k].rows[i][key]));
+  const split=names.filter((_,k)=>different(k));
+  el('evidence').textContent=split.length?'The selected sensor distinguishes the two runs under '+split.join(' / ')+'.':'No policy here distinguishes the two runs with this sensor.';
+  const packet=s=>s.rows.find(r=>r.g===s.probe);
+  for(const k of [1,2]){
+    const left=packet(a[k]),right=packet(b[k]);
+    if(!left || !right || left.g!==right.g)continue;
+    el('evidence').textContent+=' '+names[k]+' at '+left.g+' · first VALID '+left.first+' / '+right.first+
+      ', accepted '+left.t+' / '+right.t+' (fixed / changed).';
+  }
+  const top=Math.max(...fixed,...moved)+2,bottom=Math.min(...fixed,...moved)-2;
+  const y=v=>18+148*(top-v)/(top-bottom);
+  const line=(x,u,z,v,c,w,d='')=>'<line x1="'+x+'" y1="'+u+'" x2="'+z+'" y2="'+v+'" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+d+'"/>';
+  const label=(x,v,s,c='#475b62')=>'<text x="'+x+'" y="'+v+'" fill="'+c+'">'+s+'</text>';
+  let plot=line(52,18,52,166,'#a8b9bf',1)+line(52,166,548,166,'#a8b9bf',1)+
+    label(3,24,top)+label(3,166,bottom)+label(46,189,'0%')+label(282,189,'50%')+label(507,189,'100%');
+  const x=52+4.96*q;
+  plot+=line(x,18,x,166,'#445963',1,'3 4');
+  names.forEach((name,k)=>{
+    plot+=line(52,y(fixed[k]),548,y(moved[k]),colors[k],3,['none','9 4','3 4'][k])+
+      '<circle cx="'+x+'" cy="'+y(metrics[k].mean/100)+'" r="4" fill="'+colors[k]+'"/>'+
+      line(556,27+k*40,606,27+k*40,colors[k],3,['none','9 4','3 4'][k])+
+      label(556,47+k*40,name,colors[k]);
+  });
+  el('plot').innerHTML='<svg viewBox="0 0 628 200" aria-hidden="true" font-size="17">'+plot+'</svg>';
 }
 let active;
 function render(){
@@ -126,6 +196,7 @@ function render(){
     (!on.conflicts.length && on.commit>base.commit?' Skipping a phase also removes a chance to observe it.':'');
   // Compare only observable packet timing, never the injected phase label.
   const stable=cfg.slice();stable[4]=9999;
+  compareProbes(cfg,stable);
   const unchanged=simulate(stable,el('sensor').value,+el('lag').value,2);
   const direct=simulate(stable,el('sensor').value,+el('lag').value,0);
   const diff=on.rows.findIndex((r,k)=>['g','first','t'].some(key=>r[key]!==unchanged.rows[k][key]));
@@ -144,11 +215,17 @@ function render(){
 function preset(key){
   active=key;
   const [,args,lag,j]=presets[key];
+  for(const [id,val] of [['risk','blind'],['late','second'],['hidden','alias']])el(id).setAttribute('aria-pressed',String(key===val));
   for(const name of Object.keys(presets))el(name).setAttribute('aria-pressed',String(key===name));
   el('cut').value=args[4];el('lag').value=lag;el('sensor').value='accept';el('pick').value=j;render();
 }
 for(const id of Object.keys(presets))el(id).onclick=()=>preset(id);
 el('lag').onchange=el('sensor').onchange=el('cut').oninput=el('pick').oninput=render;
+el('hidden').onclick=()=>preset('alias');
+el('risk').onclick=()=>preset('blind');
+el('late').onclick=()=>preset('second');
+el('chance').value=50;
+el('chance').oninput=render;
 preset('save');
 </script>
 </html>
