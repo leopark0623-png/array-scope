@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Panel resets</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f7;color:#152e3c;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1030px;margin:auto;padding:26px 4%}
+header,.controls,.key{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+header{justify-content:space-between;color:#365465;font-size:.86rem}
+a{color:#00675b}
+h1{font-size:clamp(2rem,5vw,3.25rem);letter-spacing:-.045em;line-height:1.1;margin:34px 0 16px}
+h2{font-size:1.12rem;margin:0 0 .5rem}
+p{max-width:76ch;margin:.55rem 0 1rem}
+.controls{background:#143246;color:white;border-radius:14px;padding:16px 20px;margin:24px 0}
+input{width:100%;accent-color:#65e4c6}
+label:nth-child(2){flex:1;min-width:160px}
+select,button{font:inherit;padding:7px 10px;border:1px solid #71909c;border-radius:7px;background:white;color:#143246;cursor:pointer}
+button{background:#c7f6ea;font-weight:600}
+.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+article{min-width:0;background:white;padding:20px;border-radius:14px;border:1px solid #d8e2e6}
+#finding{font-size:1.35rem;font-weight:650;line-height:1.3;color:#005e54;margin:0 0 18px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:.94rem}
+th,td{text-align:right;padding:7px 4px;border-bottom:1px solid #e2eaed}
+th:first-child{text-align:left;font-weight:500}
+td:last-child,th:last-child{color:#006557;font-weight:700;background:#edfaf7}
+.key,small{font-size:.84rem;color:#496272}
+.key span{border-bottom:3px solid var(--ink)}
+svg{display:block;width:100%;margin:12px 0}
+footer{padding:16px 0;color:#496272;font-size:.9rem}
+@media(max-width:760px){.grid{grid-template-columns:1fr}article{padding:14px}}
+</style>
+<main>
+<header><strong>ARRAYSCOPE &nbsp; / &nbsp; INPUT MEMORY</strong><a href="docs/PANEL_RESTART.md">Reproduce this experiment</a></header>
+<h1>What does a reset cost?</h1>
+<p>Move reset one clock later. Compare the bytes thrown away with the time the replacement matrix becomes visible. The memory pins keep cycling while the array starts over.</p>
+<div class="controls">
+<label>Read width <select id="width"><option value="1">1 B</option><option value="2" selected>2 B</option><option value="4">4 B</option></select></label>
+<label>Reset clock &nbsp; <output id="clock" for="edge"></output>
+<input type="range" min="1" max="17" value="17" id="edge"></label>
+<button id="restore">Show 16 → 17</button>
+</div>
+<div id="finding" aria-live="polite"></div>
+<div class="grid">
+<article>
+<h2>Commit clock by reset time</h2>
+<div class="key"><span style="--ink:#007566">Registered read</span><span style="--ink:#ac4a18">Shared</span><span style="--ink:#536192">Immediate</span></div>
+<svg viewBox="0 0 480 275" id="plot" role="img" aria-label="Commit clock for each reset time. The selected reset is highlighted."></svg>
+<small id="limit"></small>
+<p>Each point replays the same signed 3 × 3 product with four banks. The controls change only the retry policy. Shared samples response READY alone. Immediate skips the sampling delay.</p>
+</article>
+<article>
+<h2>Two adjacent runs</h2>
+<table><thead><tr><th>Reset clock</th><th id="left"></th><th id="right"></th></tr></thead>
+<tbody id="rows"></tbody></table>
+<p id="explain"></p>
+</article>
+</div>
+<footer>Synthetic C++ traces · 2 × 2 mesh · 24 useful input bytes · Absolute clocks start at zero. Reset wins ties. No hardware measurements.</footer>
+</main>
+<script type="application/json" id="records">[{"width":1,"reset":1,"lost":0,"a":0,"b":0,"reads":24,"commit":205,"grant":27,"accepted":4,"advance":29,"prefix":"XX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":205,"immediate":205},{"width":1,"reset":2,"lost":0,"a":0,"b":0,"reads":24,"commit":205,"grant":31,"accepted":8,"advance":32,"prefix":"XRX","retry":"RSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":205,"immediate":205},{"width":1,"reset":3,"lost":0,"a":0,"b":0,"reads":24,"commit":205,"grant":29,"accepted":6,"advance":34,"prefix":"XRSX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":205,"immediate":205},{"width":1,"reset":4,"lost":0,"a":0,"b":0,"reads":24,"commit":217,"grant":35,"accepted":12,"advance":42,"prefix":"XRSDX","retry":"RSWSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":205,"immediate":205},{"width":1,"reset":5,"lost":0,"a":0,"b":0,"reads":24,"commit":205,"grant":31,"accepted":8,"advance":32,"prefix":"XRSDDX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":205},{"width":1,"reset":6,"lost":0,"a":0,"b":0,"reads":24,"commit":217,"grant":37,"accepted":14,"advance":39,"prefix":"XRSDDlX","retry":"RSWSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":205,"immediate":205},{"width":1,"reset":7,"lost":1,"a":1,"b":0,"reads":25,"commit":205,"grant":33,"accepted":10,"advance":34,"prefix":"XRSDDlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":205},{"width":1,"reset":8,"lost":1,"a":1,"b":0,"reads":25,"commit":217,"grant":39,"accepted":16,"advance":42,"prefix":"XRSDDlLlX","retry":"RSWSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":205},{"width":1,"reset":9,"lost":2,"a":2,"b":0,"reads":26,"commit":217,"grant":35,"accepted":12,"advance":42,"prefix":"XRSDDlLlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":205},{"width":1,"reset":10,"lost":2,"a":2,"b":0,"reads":26,"commit":217,"grant":39,"accepted":16,"advance":42,"prefix":"XRSDDlLlLlX","retry":"RSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":217},{"width":1,"reset":11,"lost":3,"a":3,"b":0,"reads":27,"commit":217,"grant":37,"accepted":14,"advance":39,"prefix":"XRSDDlLlLlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":217},{"width":1,"reset":12,"lost":3,"a":3,"b":0,"reads":27,"commit":217,"grant":41,"accepted":18,"advance":47,"prefix":"XRSDDlLlLlLlX","retry":"RSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":217},{"width":1,"reset":13,"lost":4,"a":4,"b":0,"reads":28,"commit":217,"grant":39,"accepted":16,"advance":42,"prefix":"XRSDDlLlLlLlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":217},{"width":1,"reset":14,"lost":4,"a":4,"b":0,"reads":28,"commit":217,"grant":45,"accepted":22,"advance":47,"prefix":"XRSDDlLlLlLlLlX","retry":"RSWSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":217},{"width":1,"reset":15,"lost":5,"a":5,"b":0,"reads":29,"commit":217,"grant":41,"accepted":18,"advance":47,"prefix":"XRSDDlLlLlLlLlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":217},{"width":1,"reset":16,"lost":5,"a":5,"b":0,"reads":29,"commit":231,"grant":47,"accepted":24,"advance":52,"prefix":"XRSDDlLlLlLlLlLlX","retry":"RSWSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":217},{"width":1,"reset":17,"lost":6,"a":6,"b":0,"reads":30,"commit":217,"grant":43,"accepted":20,"advance":44,"prefix":"XRSDDlLlLlLlLlLlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":231,"immediate":217},{"width":1,"reset":18,"lost":6,"a":6,"b":0,"reads":30,"commit":231,"grant":49,"accepted":26,"advance":52,"prefix":"XRSDDlLlLlLlLlLlLlX","retry":"RSWSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":217,"immediate":217},{"width":1,"reset":19,"lost":7,"a":6,"b":1,"reads":31,"commit":217,"grant":45,"accepted":22,"advance":47,"prefix":"XRSDDlLlLlLlLlLlLlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":231,"immediate":217},{"width":1,"reset":20,"lost":7,"a":6,"b":1,"reads":31,"commit":231,"grant":49,"accepted":26,"advance":52,"prefix":"XRSDDlLlLlLlLlLlLlLlX","retry":"RSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":231,"immediate":217},{"width":1,"reset":21,"lost":8,"a":6,"b":2,"reads":32,"commit":231,"grant":47,"accepted":24,"advance":52,"prefix":"XRSDDlLlLlLlLlLlLlLlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":231,"immediate":217},{"width":1,"reset":22,"lost":8,"a":6,"b":2,"reads":32,"commit":231,"grant":51,"accepted":28,"advance":52,"prefix":"XRSDDlLlLlLlLlLlLlLlLlX","retry":"RSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":231,"immediate":231},{"width":1,"reset":23,"lost":9,"a":6,"b":3,"reads":33,"commit":231,"grant":49,"accepted":26,"advance":52,"prefix":"XRSDDlLlLlLlLlLlLlLlLlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":231,"immediate":231},{"width":1,"reset":24,"lost":9,"a":6,"b":3,"reads":33,"commit":235,"grant":55,"accepted":32,"advance":57,"prefix":"XRSDDlLlLlLlLlLlLlLlLlLlX","retry":"RSWSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":235,"immediate":231},{"width":1,"reset":25,"lost":10,"a":6,"b":4,"reads":34,"commit":231,"grant":51,"accepted":28,"advance":52,"prefix":"XRSDDlLlLlLlLlLlLlLlLlLlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":235,"immediate":231},{"width":1,"reset":26,"lost":10,"a":6,"b":4,"reads":34,"commit":235,"grant":57,"accepted":34,"advance":59,"prefix":"XRSDDlLlLlLlLlLlLlLlLlLlLlX","retry":"RSWSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":235,"immediate":231},{"width":1,"reset":27,"lost":11,"a":6,"b":5,"reads":35,"commit":235,"grant":53,"accepted":30,"advance":59,"prefix":"XRSDDlLlLlLlLlLlLlLlLlLlLlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":235,"immediate":231},{"width":1,"reset":28,"lost":11,"a":6,"b":5,"reads":35,"commit":235,"grant":59,"accepted":36,"advance":64,"prefix":"XRSDDlLlLlLlLlLlLlLlLlLlLlLlX","retry":"RSWSDDlLlLlLlLlLlLlLlLlLlLlLlL","shared":235,"immediate":235},{"width":1,"reset":29,"lost":12,"a":6,"b":6,"reads":36,"commit":235,"grant":55,"accepted":32,"advance":57,"prefix":"XRSDDlLlLlLlLlLlLlLlLlLlLlLlLX","retry":"RDLlLlLlLlLlLlLlLlLlLlLlL","shared":235,"immediate":235},{"width":2,"reset":1,"lost":0,"a":0,"b":0,"reads":24,"commit":123,"grant":15,"accepted":4,"advance":17,"prefix":"XX","retry":"RDLlLlLlLlLlL","shared":129,"immediate":123},{"width":2,"reset":2,"lost":0,"a":0,"b":0,"reads":24,"commit":129,"grant":19,"accepted":8,"advance":22,"prefix":"XRX","retry":"RSDDlLlLlLlLlLlL","shared":129,"immediate":123},{"width":2,"reset":3,"lost":0,"a":0,"b":0,"reads":24,"commit":129,"grant":17,"accepted":6,"advance":22,"prefix":"XRSX","retry":"RDLlLlLlLlLlL","shared":129,"immediate":123},{"width":2,"reset":4,"lost":0,"a":0,"b":0,"reads":24,"commit":133,"grant":23,"accepted":12,"advance":29,"prefix":"XRSDX","retry":"RSWSDDlLlLlLlLlLlL","shared":129,"immediate":129},{"width":2,"reset":5,"lost":0,"a":0,"b":0,"reads":24,"commit":129,"grant":19,"accepted":8,"advance":22,"prefix":"XRSDDX","retry":"RDLlLlLlLlLlL","shared":133,"immediate":129},{"width":2,"reset":6,"lost":0,"a":0,"b":0,"reads":24,"commit":133,"grant":25,"accepted":14,"advance":27,"prefix":"XRSDDlX","retry":"RSWSDDlLlLlLlLlLlL","shared":129,"immediate":129},{"width":2,"reset":7,"lost":2,"a":2,"b":0,"reads":26,"commit":129,"grant":21,"accepted":10,"advance":22,"prefix":"XRSDDlLX","retry":"RDLlLlLlLlLlL","shared":133,"immediate":129},{"width":2,"reset":8,"lost":2,"a":2,"b":0,"reads":26,"commit":133,"grant":27,"accepted":16,"advance":29,"prefix":"XRSDDlLlX","retry":"RSWSDDlLlLlLlLlLlL","shared":133,"immediate":129},{"width":2,"reset":9,"lost":4,"a":4,"b":0,"reads":28,"commit":133,"grant":23,"accepted":12,"advance":29,"prefix":"XRSDDlLlLX","retry":"RDLlLlLlLlLlL","shared":133,"immediate":129},{"width":2,"reset":10,"lost":4,"a":4,"b":0,"reads":28,"commit":133,"grant":27,"accepted":16,"advance":29,"prefix":"XRSDDlLlLlX","retry":"RSDDlLlLlLlLlLlL","shared":133,"immediate":133},{"width":2,"reset":11,"lost":6,"a":6,"b":0,"reads":30,"commit":133,"grant":25,"accepted":14,"advance":27,"prefix":"XRSDDlLlLlLX","retry":"RDLlLlLlLlLlL","shared":133,"immediate":133},{"width":2,"reset":12,"lost":6,"a":6,"b":0,"reads":30,"commit":141,"grant":29,"accepted":18,"advance":34,"prefix":"XRSDDlLlLlLlX","retry":"RSDDlLlLlLlLlLlL","shared":141,"immediate":133},{"width":2,"reset":13,"lost":8,"a":6,"b":2,"reads":32,"commit":133,"grant":27,"accepted":16,"advance":29,"prefix":"XRSDDlLlLlLlLX","retry":"RDLlLlLlLlLlL","shared":141,"immediate":133},{"width":2,"reset":14,"lost":8,"a":6,"b":2,"reads":32,"commit":141,"grant":33,"accepted":22,"advance":34,"prefix":"XRSDDlLlLlLlLlX","retry":"RSWSDDlLlLlLlLlLlL","shared":141,"immediate":133},{"width":2,"reset":15,"lost":10,"a":6,"b":4,"reads":34,"commit":141,"grant":29,"accepted":18,"advance":34,"prefix":"XRSDDlLlLlLlLlLX","retry":"RDLlLlLlLlLlL","shared":141,"immediate":133},{"width":2,"reset":16,"lost":10,"a":6,"b":4,"reads":34,"commit":153,"grant":35,"accepted":24,"advance":42,"prefix":"XRSDDlLlLlLlLlLlX","retry":"RSWSDDlLlLlLlLlLlL","shared":141,"immediate":141},{"width":2,"reset":17,"lost":12,"a":6,"b":6,"reads":36,"commit":141,"grant":31,"accepted":20,"advance":32,"prefix":"XRSDDlLlLlLlLlLlLX","retry":"RDLlLlLlLlLlL","shared":153,"immediate":141},{"width":4,"reset":1,"lost":0,"a":0,"b":0,"reads":24,"commit":103,"grant":11,"accepted":4,"advance":17,"prefix":"XX","retry":"RDLlLlLlL","shared":87,"immediate":87},{"width":4,"reset":2,"lost":0,"a":0,"b":0,"reads":24,"commit":103,"grant":15,"accepted":8,"advance":17,"prefix":"XRX","retry":"RSDDlLlLlLlL","shared":103,"immediate":103},{"width":4,"reset":3,"lost":0,"a":0,"b":0,"reads":24,"commit":87,"grant":13,"accepted":6,"advance":14,"prefix":"XRSX","retry":"RDLlLlLlL","shared":103,"immediate":103},{"width":4,"reset":4,"lost":0,"a":0,"b":0,"reads":24,"commit":93,"grant":19,"accepted":12,"advance":22,"prefix":"XRSDX","retry":"RSWSDDlLlLlLlL","shared":93,"immediate":87},{"width":4,"reset":5,"lost":0,"a":0,"b":0,"reads":24,"commit":103,"grant":15,"accepted":8,"advance":17,"prefix":"XRSDDX","retry":"RDLlLlLlL","shared":93,"immediate":87},{"width":4,"reset":6,"lost":0,"a":0,"b":0,"reads":24,"commit":93,"grant":21,"accepted":14,"advance":22,"prefix":"XRSDDlX","retry":"RSWSDDlLlLlLlL","shared":93,"immediate":103},{"width":4,"reset":7,"lost":4,"a":4,"b":0,"reads":28,"commit":93,"grant":17,"accepted":10,"advance":22,"prefix":"XRSDDlLX","retry":"RDLlLlLlL","shared":93,"immediate":103},{"width":4,"reset":8,"lost":4,"a":4,"b":0,"reads":28,"commit":109,"grant":23,"accepted":16,"advance":29,"prefix":"XRSDDlLlX","retry":"RSWSDDlLlLlLlL","shared":93,"immediate":93},{"width":4,"reset":9,"lost":6,"a":6,"b":0,"reads":30,"commit":93,"grant":19,"accepted":12,"advance":22,"prefix":"XRSDDlLlLX","retry":"RDLlLlLlL","shared":109,"immediate":93},{"width":4,"reset":10,"lost":6,"a":6,"b":0,"reads":30,"commit":109,"grant":23,"accepted":16,"advance":29,"prefix":"XRSDDlLlLlX","retry":"RSDDlLlLlLlL","shared":109,"immediate":93},{"width":4,"reset":11,"lost":10,"a":6,"b":4,"reads":34,"commit":93,"grant":21,"accepted":14,"advance":22,"prefix":"XRSDDlLlLlLX","retry":"RDLlLlLlL","shared":109,"immediate":93},{"width":4,"reset":12,"lost":10,"a":6,"b":4,"reads":34,"commit":109,"grant":25,"accepted":18,"advance":27,"prefix":"XRSDDlLlLlLlX","retry":"RSDDlLlLlLlL","shared":109,"immediate":93},{"width":4,"reset":13,"lost":12,"a":6,"b":6,"reads":36,"commit":109,"grant":23,"accepted":16,"advance":29,"prefix":"XRSDDlLlLlLlLX","retry":"RDLlLlLlL","shared":109,"immediate":93}]</script>
+<script>
+const byId = id => document.getElementById(id);
+const records = JSON.parse(byId('records').textContent);
+const width = byId('width'), edge = byId('edge');
+const series = [['immediate','#536192','2 4'],['shared','#ac4a18','7 4'],['commit','#007566','none']];
+const metrics = [
+  ['A discarded (B)','a'], ['B discarded (B)','b'], ['Total lost (B)','lost'],
+  ['Total read (B)','reads'], ['First retry transfer','accepted'], ['First grant','grant'],
+  ['First MAC','advance'], ['Commit','commit'], ['Shared commit','shared'], ['Immediate commit','immediate']
+];
+function plot(data, selected) {
+  const times = data.flatMap(d => series.map(([k]) => d[k]));
+  const low = Math.min(...times)-2, high = Math.max(...times)+2;
+  const x = t => 48 + 405*(t-1)/(data.length-1);
+  const y = t => 222 - 198*(t-low)/(high-low);
+  let svg = '';
+  for(let i=0;i<=4;i++){
+    const t = Math.round(low+(high-low)*i/4);
+    svg += `<path stroke="#d5e1e5" d="M48 ${y(t)}h405"/><text x="38" y="${y(t)+5}" text-anchor="end">${t}</text>`;
+  }
+  for(let t=1;t<=data.length;t+=Math.ceil((data.length-1)/7)){
+    svg += `<text x="${x(t)}" y="244" text-anchor="middle">${t}</text>`;
+  }
+  svg += `<text x="250" y="271" text-anchor="middle">Reset clock</text><path d="M${x(selected.reset)} 14v208" stroke="#143246" stroke-width="2"/>`;
+  for(const [k,color,dash] of series){
+    const points = data.map(d => x(d.reset)+','+y(d[k])).join(' ');
+    svg += `<polyline points="${points}" stroke="${color}" stroke-dasharray="${dash}" fill="none" stroke-width="2.5"/>`;
+  }
+  for(const d of data){
+    svg += `<circle cx="${x(d.reset)}" cy="${y(d.commit)}" r="${d===selected?6:3}" fill="#007566"><title>Reset ${d.reset}, commit ${d.commit}</title></circle>`;
+  }
+  byId('plot').innerHTML = svg;
+}
+function render(){
+  const data = records.filter(d => d.width===Number(width.value));
+  edge.max = data.length;
+  const t = Math.min(Number(edge.value),data.length);
+  edge.value = t;
+  const i = Math.max(2,t), a = data[i-2], b = data[i-1];
+  byId('clock').textContent = t+' / '+data.length;
+  byId('left').textContent = a.reset;
+  byId('right').textContent = b.reset;
+  byId('rows').innerHTML = metrics.map(([name,k]) =>
+    `<tr><th scope="row">${name}</th><td>${a[k]}</td><td>${b[k]}</td></tr>`).join('');
+  const delta = b.commit-a.commit;
+  const timing = delta===0?'same commit clock':Math.abs(delta)+' clocks '+(delta<0?'earlier':'later');
+  byId('finding').textContent = `Reset ${a.reset} → ${b.reset} · ${b.lost-a.lost} extra bytes discarded · ${timing}`;
+  byId('limit').textContent = `Clock ${data.length} is the first possible grant. Later resets are outside this model.`;
+  byId('explain').textContent = [a,b].map(d =>
+    `At clock ${d.reset+1}, read READY is ${d.reset%2?'high, so the retry takes the bypass':'low, so the retry samples response READY'}.`).join(' ');
+  plot(data,data[t-1]);
+}
+width.onchange = edge.oninput = render;
+byId('restore').onclick = () => {width.value='2'; edge.max=17; edge.value=17; render()};
+render();
+</script>
+</html>

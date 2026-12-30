@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Why can losing two more bytes save twelve clocks?
+
+[Compare reset times and port widths](panel-restart.html) · [Reproduce the traces](docs/PANEL_RESTART.md)
+
+Move reset from clock 16 to 17 in the signed 3 × 3 example. Discarded input rises from 10 to 12 bytes, yet commit moves from 153 to 141. The retry now samples read READY high and takes a shorter path. With immediate launch both runs commit at 141. Run `make panel-restart-check` to check the input ledger and replay. This software model accepts resets through the first would-be bank grant.
+
 ## Which read survives a reset?
 
 [Move reset across a held request](launch-restart.html) · [Run the example](docs/LAUNCH_RESTART.md)

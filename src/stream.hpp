@@ -220,6 +220,11 @@ class Stream {
     StoreWatch store_watch;
     StoreReference store_reference;
     int discarded = 0, generation = 0;
+#ifdef ARRAYSCOPE_FLIGHT
+    struct PanelLoss { int clock, generation, a, b; };
+    std::vector<PanelLoss> panel_losses;
+    int accepted_a = 0, accepted_b = 0, lost_input = 0;
+#endif
     Matrix previous;
     struct Usage { int cache, visible, reserved, live; };
     std::vector<Usage> usage;
@@ -1043,6 +1048,10 @@ class Stream {
             int value = (side ? inputs.b : inputs.a).at(off);
             packet.data.push_back({lane,{q,value}});
 #ifdef ARRAYSCOPE_FLIGHT
+            // edge() has already given a simultaneous reset priority.
+            // After the first grant, a response could survive a restart.
+            if (cfg.panel_resets && reset_clock>s.cycles)
+                throw std::invalid_argument("panel reset after first bank grant");
             if (cfg.check_inputs) packet.data.back().second.issued=s.cycles;
             if (cfg.check_inputs==3) packet.data.back().second.original_lane=lane;
             if (cfg.check_inputs>=2) input_watch.grant(s.cycles,lane);
@@ -1383,6 +1392,13 @@ class Stream {
         // Reset wins over a returning packet, a split write and a prefix move.
         // The stack unwind also drops partial lanes, the mesh and resident slots.
 #ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.panel_resets && generation>0) {
+            panel_losses.push_back({s.cycles,generation,accepted_a,accepted_b});
+            lost_input += accepted_a + accepted_b;
+            if (lost_input!=s.read_bytes)
+                throw std::logic_error("inconsistent panel byte count");
+            accepted_a = accepted_b = 0;
+        }
         if (!cfg.launch_resets.empty()) input_watch.restart_launch(s.cycles);
         else if (cfg.check_inputs>=2) input_watch.cancel();
 #endif
@@ -1435,7 +1451,7 @@ class Stream {
         bool fire = handshake();
         if (fire) {
 #ifdef ARRAYSCOPE_FLIGHT
-            if (!cfg.launch_resets.empty() && reset_clock>s.cycles)
+            if (!cfg.panel_resets && !cfg.launch_resets.empty() && reset_clock>s.cycles)
                 throw std::invalid_argument("launch reset after first accepted read");
 #endif
             auto& v = port.panel == 'A' ? dest.a : dest.b;
@@ -1463,6 +1479,14 @@ class Stream {
             }
             if (cfg.retain && !port.early) cache_bytes += int(port.bytes.size());
             s.read_bytes += int(port.bytes.size());
+#ifdef ARRAYSCOPE_FLIGHT
+            // Snapshot valid panel lengths only after the handshake. A
+            // blocked offer contributes nothing, even if held for many edges.
+            if (cfg.panel_resets && reset_clock>s.cycles) {
+                accepted_a = int(dest.a.size());
+                accepted_b = int(dest.b.size());
+            }
+#endif
             if (port.early) {
                 s.prefetched += int(port.bytes.size());
                 s.peak = std::max(s.peak,dest.size());
@@ -2007,8 +2031,8 @@ public:
             // VALID stays low until launch. With gated visibility the
             // controller can count elapsed clocks but cannot read READY.
             if (cfg.start_mask>=0) {
-                // Every restart selects the same replacement. No read has
-                // transferred, so no packet can outlive its generation.
+                // Every restart selects the same replacement. A partial
+                // panel may be discarded, but no bank grant can survive.
                 select_job(*replacement);
                 for (int clock : cfg.launch_resets) {
                     reset_clock = clock;
@@ -2049,7 +2073,15 @@ public:
           << R"(,"bandwidth":)" << cfg.bandwidth;
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.start_mask>=0) o << R"(,"start_mask":)" << cfg.start_mask;
-        if (!cfg.launch_resets.empty()) {
+        if (cfg.panel_resets) {
+            o << R"(,"discarded_input_bytes":)" << lost_input << R"(,"panel_resets":[)";
+            for (const auto& loss : panel_losses) {
+                if (&loss!=&panel_losses.front()) o << ',';
+                o << R"({"cycle":)" << loss.clock << R"(,"generation":)" << loss.generation
+                  << R"(,"a_bytes":)" << loss.a << R"(,"b_bytes":)" << loss.b << '}';
+            }
+            o << ']';
+        } else if (!cfg.launch_resets.empty()) {
             o << R"(,"launch_resets":[)";
             for (std::size_t i=0;i<cfg.launch_resets.size();++i)
                 o << (i ? "," : "") << cfg.launch_resets[i];

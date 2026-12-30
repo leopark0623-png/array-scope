@@ -910,7 +910,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Launch restart](LAUNCH_RESTART.md) connects the gate to the scheduler through a held read. Keep the [edge 6 example](../launch-restart.html), the phase-rotated suffix checks and the rejection of a reset one clock too late in `make launch-restart-check`.
 
-Next, separate an accepted panel load from an outstanding bank response. Track exactly which bytes a reset discards and compare fresh runs after partial panel fills before allowing cancellation of in-flight responses.
+## Verified milestone — interrupted panel loads
+
+[Compare the three retry policies](../panel-restart.html) and [reproduce the byte counts](PANEL_RESTART.md). The simulator records accepted bytes per panel and gives reset priority through the first grant edge. Keep the 16 → 17 timing reversal, tail beats and repeated resets in `make panel-restart-check`.
+
+Next, isolate a single outstanding bank response before the first mesh advance. Test reset on arrival, during backpressure and at acceptance. Require a stale packet to leave the new generation untouched. Compare tagged rejection and draining before widening the reset window.
 
 ## Next experiment — hardware comparison and capture quality
 

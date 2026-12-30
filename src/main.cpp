@@ -199,7 +199,10 @@ Config options(int argc, char** argv) {
         }
         else if (key == "--register-read") c.register_read = number(s,0,1,key);
         else if (key == "--read-bypass") c.read_bypass = number(s,0,1,key);
-        else if (key == "--launch-resets") {
+        else if (key == "--launch-resets" || key == "--panel-resets") {
+            if (!c.launch_resets.empty())
+                throw std::invalid_argument("choose either --launch-resets or --panel-resets");
+            c.panel_resets = key == "--panel-resets";
             std::string_view clocks(s);
             for (;;) {
                 auto comma = clocks.find(',');
@@ -377,7 +380,8 @@ Config options(int argc, char** argv) {
                           (c.read_ready!="10" && c.read_ready!="01")))
         throw std::invalid_argument("--read-bypass needs a start mask, positive decision delay and alternating read READY");
     if (!c.launch_resets.empty() && c.start_mask<0)
-        throw std::invalid_argument("--launch-resets requires --start-mask");
+        throw std::invalid_argument(c.panel_resets ? "--panel-resets requires --start-mask" :
+                                                     "--launch-resets requires --start-mask");
     if (c.start_mask>=0) {
         if (seen.count("--sample-ready") || !c.launch_tree.empty() || c.valid_only || c.scripted)
             throw std::invalid_argument("--start-mask requires sole control of visible periodic READY");

@@ -85,7 +85,7 @@ def audit_prefix(result, read, reply, resets, config):
     raise AssertionError('no accepted load')
 
 
-def audit_suffix(result, fresh, resets, job):
+def audit_suffix(result, fresh, resets, job, *, discarded=0):
     """Normalize only timestamps and generation IDs. Compare every remaining field."""
     offset, delta = resets[-1], len(resets)
     rows, base = result['trace'][offset+1:], fresh['trace'][1:]
@@ -102,6 +102,7 @@ def audit_suffix(result, fresh, resets, job):
     extra = sum(e['valid'] and not e['ready'] for e in before)
     stats = fresh['stats']
     require(result['stats'] == dict(stats, cycles=stats['cycles']+offset,
+                                    read_bytes=stats['read_bytes']+discarded,
                                     resets=1+delta, blocked=stats['blocked']+extra), 'accounting')
     tx = fresh['transaction']
     require(result['transaction'] == dict(tx, generation=1+delta, commit_ready=rotate(tx['commit_ready'], -offset),
