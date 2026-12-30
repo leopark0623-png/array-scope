@@ -3,6 +3,34 @@
 
 namespace arrayscope {
 
+// Frozen first-wait rule for the 15-grant fixture. Only completed
+// transfers reach this register. At a real issue opportunity there is
+// no outstanding packet, so count also equals the prior grant count.
+class ProbePolicy {
+    struct Reply { int take = -1; bool late = false; };
+    Reply last, prior;
+    int count = 0;
+public:
+    void accepted(int issue, int take) {
+        prior = last;
+        last = {take, take-issue>25};
+        ++count;
+    }
+
+    bool select(int t, int hint, bool registered_free, bool delayed) const {
+        if (t%64!=hint || count>=16) return false;
+        const int horizon = t-int(delayed);
+        const Reply& r = last.take>horizon ? prior : last;
+        if (r.take<0) return false;
+        const bool fresh = r.take==horizon;
+        const int bucket = count/4;
+        if (delayed) return bucket==3 && !r.late && !fresh;
+        if (bucket==3) return fresh && (registered_free || !r.late);
+        if (registered_free || r.late) return false;
+        return (bucket==2 && fresh) || (bucket==1 && !fresh);
+    }
+};
+
 // One outstanding live packet. Observe the port after both discards.
 // Bit 0/1/2 identifies hint - 1, hint, hint + 1 (mod 64).
 class PhaseLearner {

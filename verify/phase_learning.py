@@ -56,3 +56,45 @@ class Hypotheses:
             if self.recovery=='restart':
                 self.remaining = consistent
         self.history.append(sum(1<<i for i,p in enumerate(self.phases) if p in self.remaining))
+
+
+# Positive aggregate savings on the calibration grid. Key = evidence lag,
+# prior issues // 4, registered slot, hint offset, age > 25, fresh transfer.
+PROBE_KEYS = frozenset({
+    (0,3,0,0,False,True), (0,3,1,0,False,True), (0,3,1,0,True,True),
+    (0,2,0,0,False,True), (0,1,0,0,False,False),
+    (1,3,0,0,False,False), (1,3,1,0,False,False),
+})
+
+
+def probe_key(t,hint,registered,lag,pairs):
+    horizon = t-lag
+    visible = [(g,u) for g,u in pairs if u<=horizon]
+    if not visible:
+        return None
+    g,u = visible[-1]
+    return lag,len(pairs)//4,int(registered),(hint-t)%64,u-g>25,u==horizon
+
+
+class Adaptive(Hypotheses):
+    """Clock-level reference using a full list of completed transfers."""
+    def __init__(self,hint,sensor,lag,mask,recovery,registered):
+        if sensor!='accept' or recovery!='restart':
+            raise ValueError('adaptive probe requires accept and restart')
+        super().__init__(hint,sensor,lag,mask,recovery)
+        self.hint = hint
+        self.registered = registered
+        self.pairs = []
+
+    def observe(self,issue,first,take):
+        super().observe(issue,first,take)
+        self.pairs.append((issue,take))
+
+    def block(self,t):
+        if not super().block(t):
+            return False
+        if len(self.chances)==1 and probe_key(t,self.hint,self.registered,
+                                             self.delayed,self.pairs) in PROBE_KEYS:
+            self.probe = 1
+            return False
+        return True

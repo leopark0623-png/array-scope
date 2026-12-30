@@ -5,8 +5,8 @@ const html=require('node:fs').readFileSync('phase-drift.html','utf8');
 const ui=Object.fromEntries([...html.matchAll(/\bid="(\w+)"/g)].map(m=>[m[1],{
   setAttribute(key,value){this[key]=value}
 }]));
-const {simulate,presets}=vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+
-  '\n;({simulate,presets})',{document:{getElementById:id=>ui[id]}});
+const {simulate,presets,trials}=vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+
+  '\n;({simulate,presets,trials})',{document:{getElementById:id=>ui[id]}});
 assert.match(ui.summary.textContent,/162 clocks earlier/);
 assert.match(ui.reason.textContent,/Conflict at 204/);
 ui.lag.value=1;ui.lag.onchange();
@@ -49,6 +49,25 @@ ui.chance.value=50;ui.chance.oninput();
 assert.match(ui.decision.textContent,/Never .*495.00/);
 ui.cut.value=500;ui.cut.oninput();
 assert.match(ui.decision.textContent,/Never/);
+assert.match(ui.verdict.textContent,/80 clocks earlier/);
+assert.match(ui.known.textContent,/394 .*13 prior grants .*345 → 369/);
+const same=ui.known.textContent;
+ui.afterWait.onclick();
+assert.equal(ui.known.textContent,same);
+assert.match(ui.verdict.textContent,/80 clocks later/);
+ui.atWait.onclick();
+assert.match(ui.comparePolicy.innerHTML,/531.*451/);
+ui.trial.value=1;ui.trial.onchange();
+assert.match(ui.verdict.textContent,/42 clocks earlier/);
+ui.fixedBank.onclick();
+assert.match(ui.verdict.textContent,/38 clocks later/);
+ui.trial.value=2;ui.trial.onchange();
+assert.match(ui.known.textContent,/chooses to wait/);
+ui.delayPolicy.value=0;ui.delayPolicy.onchange();
+assert.match(ui.verdict.textContent,/44 clocks later/);
+ui.trial.value=3;ui.trial.onchange();
+ui.delayPolicy.value=1;ui.delayPolicy.onchange();
+assert.match(ui.known.textContent,/No predicted wait/);
 if(process.argv.includes('--controls'))process.exit(0);
 const requests=[],cases=[];
 for(const [,args] of Object.values(presets)){
@@ -98,4 +117,28 @@ if(process.argv.includes('--probe')){
     }
   }
   console.log(checked,'probe timelines including first VALID matched C++');
+}
+
+if(process.argv.includes('--policy')){
+  const experiments=trials.flatMap(([m,d,p,r,,dx])=>
+    [...Array.from({length:472},(_,i)=>29+i),9999].map(t=>[m,d,p,r,t,dx]));
+  const input=experiments.map(([m,d,p,,t,dx])=>[m,d,p,p,t,dx].join(' ')).join('\n')+'\n';
+  let checked=0;
+  for(const lag of [0,1])for(const k of [0,1,'adaptive']){
+    const lines=execFileSync('build/phase-wait',['accept',String(lag),'restart',String(k)],
+      {input,encoding:'utf8',maxBuffer:8*1024*1024}).trim().split('\n');
+    assert.equal(lines.length,2*experiments.length);
+    for(const [i,c] of experiments.entries()){
+      const s=simulate(c,'accept',lag,2,k);
+      const row=[...stamps(s),...s.rows.map(r=>r.set),s.conflicts.length,...s.conflicts,
+        s.probe,...s.rows.map(r=>r.first),...s.waits];
+      assert.equal(row.join(' '),lines[2*i+c[3]],c.join(' '));
+      if(k==='adaptive'){
+        const wait=simulate(c,'accept',lag,2).waits[0];
+        assert.equal(s.choice?.t,wait);
+      }
+      checked++;
+    }
+  }
+  console.log(checked,'policy timelines matched C++');
 }

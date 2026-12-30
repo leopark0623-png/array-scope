@@ -30,6 +30,11 @@ table{width:100%;text-align:left;border-collapse:collapse;font-size:14px}td,th{p
 #probe{scroll-margin-top:16px}#probe tr.best{background:#e7f6f1}#probe td{white-space:nowrap}
 #plot svg{display:block;width:100%;max-height:245px}#decision{font-weight:650;color:#11635b}
 #probe label{display:block;margin:15px 0}#probe small{display:block}
+#policy{scroll-margin-top:16px}#policy .options label{min-width:145px}
+#policy .row{grid-template-columns:76px 1fr 44px;margin:10px 0}
+#policy .track{height:22px}#policy i{top:0}
+#verdict{padding:12px;background:#e7f6f1;font-weight:650}
+#verdict.loss{background:#fff1e7;color:#943813}
 </style>
 <main>
 <header>ARRAYSCOPE / BANK TIMING <a href="docs/PHASE_DRIFT.md">METHOD &amp; TESTS ↗</a></header>
@@ -38,7 +43,7 @@ table{width:100%;text-align:left;border-collapse:collapse;font-size:14px}td,th{p
 <nav aria-label="Examples">
 <button id="save">Recover at 204</button><button id="blind">Miss the change</button>
 <button id="twice">Wait twice</button><button id="hold">Hold across the change</button>
-<button id="alias">Held probe</button><button id="second">Late probe</button> <a href="#probe">Price a probe ↓</a>
+<button id="alias">Held probe</button><button id="second">Late probe</button> <a href="#probe">Price a probe ↓</a> <a href="#policy">Test the rule ↓</a>
 </nav>
 <section>
 <h2 id="title"></h2><div id="config"></div>
@@ -76,6 +81,23 @@ table{width:100%;text-align:left;border-collapse:collapse;font-size:14px}td,th{p
 <p id="evidence"></p>
 <small>Regret counts extra clocks versus the best of these three policies in that world. The slider weights two simulations, and supplies no information to the controller. A dash means the opportunity did not occur.</small>
 </section>
+<section id="policy">
+<div class="line"><h2>What could the controller know?</h2><a href="docs/PHASE_POLICY.md">Held-out results ↗</a></div>
+<p>Move the phase change across the first predicted wait. The rule sees past transfers and the hint. It cannot see the change clock. This panel uses its own settings and acceptance sensor.</p>
+<div class="options">
+<label>Scenario<select id="trial"><option value="0">Two slow requests · calibration</option><option value="1">Registered slot · held out</option><option value="2">Early decision · held out</option><option value="3">Declined probe · calibration</option></select></label>
+<label>Evidence<select id="delayPolicy"><option value="1">One edge late</option><option value="0">Same edge</option></select></label>
+</div>
+<p id="caseInfo" class="mono"></p>
+<label>Move the slow phase at clock <output id="when"></output><input type="range" id="move" min="29" max="500" value="394"></label>
+<nav aria-label="Change clock"><button id="atWait">Change at 394</button><button id="afterWait">Change at 398</button><button id="fixedBank">Keep phase fixed</button></nav>
+<p id="known"></p>
+<div id="paths"></div>
+<small>Each bar starts at clock zero and ends at commit. Teal shows normal service, stripes show slow service and grey includes stalls and other work.</small>
+<p id="verdict" aria-live="polite"></p>
+<div class="scroll"><table><thead><tr><th>Policy</th><th>Issue at decision<br>or first later issue</th><th>First VALID</th><th>Accepted</th><th>Slow grants<br>in job</th><th>Commit</th></tr></thead><tbody id="comparePolicy"></tbody></table></div>
+<small>The table shows outcomes after the decision. First VALID and actual service times are hidden from the rule.</small>
+</section>
 <footer>Signed 3 × 3 matrix multiply · synthetic timing · simulated clock indices, no device measurements</footer>
 </main>
 <script>
@@ -89,12 +111,23 @@ const presets={
   twice:['Two decisions on adjacent clocks',['1',63,59,0,188,1],1,13],
   hold:['A reply already on the port',['10',63,12,0,140,1],0,2]
 };
+function decide(t,hint,reg,lag,rows){
+  const last=rows.filter(r=>r.t<=t-lag).pop();
+  const n=rows.length, fresh=last && last.t===t-lag, normal=last && last.t-last.g<=25;
+  let issue=false;
+  if(last && t%64===hint){
+    if(lag)issue=n>=12 && !fresh && normal;
+    else if(n>=12)issue=fresh && (reg || normal);
+    else if(!reg && normal)issue=n>=8?fresh:n>=4 && !fresh;
+  }
+  return {t,n,last,issue};
+}
 function simulate([mask,delay,p,reg,cut,delta],sensor,lag,policy,ordinal=0){
   const take=t=>{while(mask[t%mask.length]==='0')t++;return t};
   const due=t=>t+(t%64===(p+64+(t>=cut?delta:0))%64?delay:24);
   const [a,b]=[due(13),due(27)].sort((x,y)=>x-y);
   let t=take(Math.max(take(a)+1,b))+reg;
-  let opportunities=0,probe=-1;
+  let opportunities=0,probe=-1,choice=null;
   let set=7,prior=7,edge=-1;
   const slots=[(p+63)%64,p,(p+1)%64],rows=[],conflicts=[],waits=[];
   const bit=g=>[1,2,4][slots.indexOf(g%64)]||0;
@@ -102,7 +135,9 @@ function simulate([mask,delay,p,reg,cut,delta],sensor,lag,policy,ordinal=0){
     for(let i=0;i<n;i++){
       const held=[];
       while(policy && bit(t) && (lag && t===edge?prior:set)===bit(t)){
-        if(++opportunities===ordinal){probe=t;break}
+        opportunities++;
+        if(ordinal==='adaptive' && opportunities===1)choice=decide(t,p,reg,lag,rows);
+        if(opportunities===ordinal || (choice && choice.t===t && choice.issue)){probe=t;break}
         held.push(t);waits.push(t++);
       }
       const g=t,first=due(g);
@@ -125,7 +160,7 @@ function simulate([mask,delay,p,reg,cut,delta],sensor,lag,policy,ordinal=0){
     for(let j=0;j<reads;j++){do{t++}while(t%2!==0)}
     t++;
   }
-  return {commit:t%2?t:t+1,rows,conflicts,slots,waits,probe};
+  return {commit:t%2?t:t+1,rows,conflicts,slots,waits,probe,choice};
 }
 const names=['Never','First','Second'];
 function price(fixed,moved,q){
@@ -227,5 +262,52 @@ el('late').onclick=()=>preset('second');
 el('chance').value=50;
 el('chance').oninput=render;
 preset('save');
+const trials=[['11101',64,10,0,394,1],['11100111011',62,52,1,119,1],
+              ['001101111',47,61,0,321,1],['011',64,27,0,100,-1]];
+let stationary=false;
+function showRule(){
+  const cfg=trials[+el('trial').value].slice(),lag=+el('delayPolicy').value;
+  const [mask,slow,p,reg,,step]=cfg;
+  const anchor=[394,436,317,155][+el('trial').value];
+  el('atWait').textContent='Change at '+anchor;
+  el('afterWait').textContent='Change at '+(anchor+4);
+  cfg[4]=stationary?9999:+el('move').value;
+  el('when').textContent=stationary?'fixed':String(cfg[4]);
+  el('fixedBank').setAttribute('aria-pressed',String(stationary));
+  el('caseInfo').textContent='READY '+mask+' · '+slow+' slow clocks · phase '+p+
+    (stationary?'':' → '+(p+step))+' · '+(reg?'registered':'direct')+' reuse';
+  const runs=[0,1,'adaptive'].map(k=>simulate(cfg,'accept',lag,2,k));
+  const [base,,test]=runs,choice=test.choice,delta=base.commit-test.commit;
+  const notes=['Wait','Force','Rule'],limit=Math.max(...runs.map(s=>s.commit));
+  el('known').textContent=choice?'Clock '+choice.t+' · '+choice.n+' prior grants · '+
+    (choice.last?'last visible transfer '+choice.last.g+' → '+choice.last.t:'no visible transfer')+
+    ' · rule chooses to '+(choice.issue?'issue now.':'wait.'):'No predicted wait in this job.';
+  el('paths').innerHTML=runs.map((s,i)=>'<div class="row">'+notes[i]+'<div class="track">'+
+    s.rows.map(r=>'<i class="'+(r.first-r.g>24?'slow':'')+'" style="left:'+100*r.g/limit+
+      '%;width:'+100*(r.first-r.g)/limit+'%"></i>').join('')+'</div>'+s.commit+'</div>').join('');
+  el('verdict').className=delta<0?'loss':'';
+  el('verdict').textContent=delta?'Rule commits '+Math.abs(delta)+' clocks '+(delta>0?'earlier':'later')+
+    ' than waiting.':'The rule and waiting finish together.';
+  el('comparePolicy').innerHTML=runs.map((s,i)=>{
+    const r=choice && s.rows[choice.n];
+    return '<tr><th>'+notes[i]+'</th>'+[r?r.g:'—',r?r.first:'—',r?r.t:'—',
+      s.rows.filter(v=>v.first-v.g>24).length,s.commit].map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+  }).join('');
+}
+function resetRule(){
+  stationary=false;
+  el('move').value=trials[+el('trial').value][4];
+  showRule();
+}
+el('trial').value='0';el('delayPolicy').value='1';
+el('trial').onchange=resetRule;
+el('delayPolicy').onchange=showRule;
+el('move').oninput=()=>{stationary=false;showRule()};
+el('fixedBank').onclick=()=>{stationary=!stationary;showRule()};
+for(const [name,offset] of [['atWait',0],['afterWait',4]])el(name).onclick=()=>{
+  el('move').value=[394,436,317,155][+el('trial').value]+offset;
+  el('move').oninput();
+};
+resetRule();
 </script>
 </html>

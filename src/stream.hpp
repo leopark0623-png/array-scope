@@ -240,7 +240,8 @@ class Stream {
     RetryObserver* retry_observer = nullptr;
     std::vector<int> deferred_issues, phase_history, phase_conflicts;
     PhaseLearner learner;
-    int probe_clock = -1;
+    ProbePolicy probe_policy;
+    int decision_clock = -1, probe_clock = -1;
 
     // Called only for a real issue opportunity, after retiring the old reply.
     bool defer_issue() {
@@ -249,7 +250,13 @@ class Stream {
             !learner.block(s.cycles,cfg.avoid_phase,cfg.learn_delay)) return false;
         // Count actual blocked edges, including adjacent waits. The probe
         // spends one of them on the original request, without an extra read.
-        if (cfg.probe_wait && probe_clock<0 && int(deferred_issues.size())+1==cfg.probe_wait) {
+        bool override_wait = cfg.probe_wait && probe_clock<0 &&
+                             int(deferred_issues.size())+1==cfg.probe_wait;
+        if (cfg.adaptive_probe && decision_clock<0) {
+            decision_clock = s.cycles; // A refusal also spends the decision.
+            override_wait = probe_policy.select(s.cycles,cfg.avoid_phase,cfg.register_free,cfg.learn_delay);
+        }
+        if (override_wait) {
             probe_clock = s.cycles;
             if (retry_observer) retry_observer->probed(probe_clock);
             return false;
@@ -1217,6 +1224,7 @@ class Stream {
                     if (retry_observer) retry_observer->conflict(s.cycles);
                 }
                 if (learned>=0) {
+                    if (cfg.adaptive_probe) probe_policy.accepted(pending.issued,s.cycles);
                     phase_history.push_back(learned);
                     if (retry_observer) retry_observer->learned(learned);
                 }
@@ -1915,6 +1923,9 @@ public:
             (cfg.avoid_phase<0 || (cfg.learn_phase!="accept" && cfg.learn_phase!="valid" &&
              cfg.learn_phase!="naive")))
             throw std::invalid_argument("invalid phase learner");
+        if (cfg.adaptive_probe && (cfg.probe_wait || cfg.learn_phase!="accept" ||
+                                   cfg.phase_recovery!="restart"))
+            throw std::invalid_argument("adaptive probe requires accept and restart");
         if (cfg.probe_wait<0 || cfg.probe_wait>2 || (cfg.probe_wait && cfg.phase_recovery!="restart"))
             throw std::invalid_argument("probe wait requires phase recovery restart and ordinal 1 or 2");
         const bool moving = !cfg.phase_recovery.empty();
@@ -2312,6 +2323,9 @@ public:
                     }
                     o << "]}";
                 }
+                if (cfg.adaptive_probe)
+                    o << R"(,"probe_wait":{"policy":"adaptive","decision":)" << decision_clock
+                      << R"(,"clock":)" << probe_clock << '}';
                 if (cfg.probe_wait)
                     o << R"(,"probe_wait":{"ordinal":)" << cfg.probe_wait
                       << R"(,"clock":)" << probe_clock << '}';

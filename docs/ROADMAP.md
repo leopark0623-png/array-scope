@@ -966,7 +966,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Price a probe](../phase-drift.html#probe) and [reproduce the comparison](PHASE_PROBE.md). Preserve `make phase-probe-check`, including the change in preferred policy at 5/6 and first VALID at 418 versus 419 with identical transfers.
 
-Next, test whether an earlier observation can justify a probe before the decision. Group matching prefixes, restrict decisions to visible features, and evaluate on held-out timing patterns. Include fixed banks and the cost of a decision register.
+[Test the frozen rule](../phase-drift.html#policy) and [audit the held-out split](PHASE_POLICY.md). Preserve `make phase-policy-check`, including the opposite 80-clock outcomes under the same prefix and the 3,716-clock aggregate cost of one-edge delay with the rule enabled.
+
+Next, stress the frozen rule on off-center hints and different workload shapes. Report fixed-bank regret and the largest loss, compare against waiting at equal lag and keep a separate distribution for evaluation. Do not assume the 15-grant fit transfers to a longer job.
 
 ## Next experiment — hardware comparison and capture quality
 

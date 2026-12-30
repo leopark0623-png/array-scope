@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can past replies tell us when to probe?
+
+[Replay an 80-clock reversal](phase-drift.html#policy) · [Held-out timing study](docs/PHASE_POLICY.md)
+
+A C++ controller uses completed transfers to decide whether to issue at the first predicted wait. On 45,056 held-out jobs, the same-edge rule saved 762 simulated clocks in total versus waiting. Probing every first wait cost 10,864. The rule still lost 884 clocks in the fixed-bank subset. Run `make phase-policy-check` or switch the change clock from 394 to 398 in **Test the rule** to see why identical observations can lead to opposite outcomes.
+
 ## When is a probe worth the risk?
 
 [Compare probe costs](phase-drift.html#probe) · [Reproduce the paired experiment](docs/PHASE_PROBE.md)

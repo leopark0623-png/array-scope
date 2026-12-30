@@ -45,13 +45,16 @@ struct Timeline final : RetryObserver {
 int main(int argc, char** argv) {
     std::string sensor, recovery;
     bool delayed = false;
+    bool adaptive = false;
     int probe = 0;
     if (argc!=1) {
         if (argc<3 || argc>5) return 2;
         if (argc==5) {
             std::string which = argv[4];
-            if (std::string(argv[3])!="restart" || (which!="0" && which!="1" && which!="2")) return 2;
-            probe = which[0]-'0';
+            if (std::string(argv[3])!="restart") return 2;
+            if (which=="adaptive" && std::string(argv[1])=="accept") adaptive = true;
+            else if (which=="0" || which=="1" || which=="2") probe = which[0]-'0';
+            else return 2;
         }
         if (argc>=4) {
             recovery = argv[3];
@@ -80,7 +83,7 @@ int main(int argc, char** argv) {
         Timeline lanes[2];
         auto commits = retry_pair(delay,phase,[&](bool reg) -> Timeline& {
             return lanes[reg];
-        },ready,gate,sensor,delayed,cut,(64-delta)%64,recovery,probe);
+        },ready,gate,sensor,delayed,cut,(64-delta)%64,recovery,probe,adaptive);
         for (int i=0;i<2;++i) lanes[i].write(commits[i],!recovery.empty(),argc==5);
     }
     return std::cin.bad() || !std::cout;
