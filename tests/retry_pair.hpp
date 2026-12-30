@@ -1,10 +1,11 @@
 #pragma once
 #include "retry_fixture.hpp"
+#include <array>
 
 namespace arrayscope {
 // Shared workload for the clean and fault-injected probes.
 template<class Observe>
-void retry_pair(int delay, int phase, Observe observe, const std::string& ready = "1") {
+std::array<int,2> retry_pair(int delay, int phase, Observe observe, const std::string& ready = "1") {
     Problem job{3,3,3,{{12,-8,34},{-128,3,2},{127,0,1}},{{1,0,3},{4,1,2},{0,1,-8}}};
     const Matrix expected{{-20,26,-252},{-116,5,-394},{127,1,373}};
     auto cfg = retry_fixture();
@@ -16,11 +17,14 @@ void retry_pair(int delay, int phase, Observe observe, const std::string& ready 
     const auto plan = schedule(job,base);
     cfg.latency.assign(64,24);
     cfg.latency.at(phase) = delay;
+    std::array<int,2> commits{};
     for (bool registered : {false,true}) {
         cfg.register_free = registered;
         Stream engine(job,cfg,plan);
         engine.observe_retry(observe(registered));
         if (engine.run(&job) != expected) throw std::logic_error("wrong output");
+        commits[registered] = engine.stats().cycles - 1;
     }
+    return commits;
 }
 } // namespace arrayscope

@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## How can a 39-clock lead turn into an 84-clock penalty?
+
+[Explore eight READY patterns](retry-modes.html) · [Replay the bank timing and see the minimum proof](docs/RETRY_MODES.md)
+
+A shifted issue can hit the same slow bank phase on four successive requests. In 100 of 20,480 modeled pairs, a response arrived earlier but the result committed later. The new seven-position recorder locates the first earlier grant in all eight tested patterns using 84 bits per pair. A ninth pattern exposes the limit. Run `make retry-modes-check` for the full clock comparison.
+
 ## Which trace swaps can change an answer?
 
 [Try the swap inspector offline](retry-swaps.html) · [Reproduce the comparison](docs/RETRY_SWAPS.md)

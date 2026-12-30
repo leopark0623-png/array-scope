@@ -946,7 +946,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Inspector](../retry-swaps.html) · [Experiment](RETRY_SWAPS.md). Keep `make retry-swaps-check` and the prior block replay tests. On READY 1 and 10, four symbols suffice to exclude wrong labels after one swap, eight guard every sampled value and fifteen detect every swap. The 11/14 and 3/5 controls reproduce different failures.
 
-Next, address the clean collision at READY 1110, delay 26, phases 34 and 36. Compare a common sampling schedule against per-mask schedules. Require a lower bound and independent clock checks for new masks, then regenerate swap constraints for any changed sample positions.
+## Verified milestone — shared capture across eight READY patterns
+
+[Replay the phase alignment](../retry-modes.html) · [Proof and limits](RETRY_MODES.md). Keep `make retry-modes-check` and the READY 1011 failure. Seven symmetric six-bit readings per run suffice for the eight-pattern set. The offline swap constraints change when taps move. Guard integration with the new sampler remains open.
+
+Next, test whether deliberately waiting before a predicted slow phase reduces end-to-end commit time. Charge each wait, preserve held requests and compare with both immediate issue and an offline bound. Start with delay 64 at phase 35, include regressions where waiting hurts, and expand beyond the 3 × 3 workload.
 
 ## Next experiment — hardware comparison and capture quality
 

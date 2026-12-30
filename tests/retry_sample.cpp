@@ -1,5 +1,6 @@
 // Two independent runs. The sampler only sees a pulse and the model clock.
 #include "retry_pair.hpp"
+#include <algorithm>
 #include <iostream>
 #include <sstream>
 
@@ -27,8 +28,17 @@ public:
     }
 };
 
-int main() {
+int main(int argc, char** argv) {
     try {
+        // Only these masks have been checked with the fixed reset pair.
+        const std::array<std::string,8> modes{
+            "1","10","1110","011","11101","11110","01111","11111110"};
+        const bool audit = argc==3 && std::string(argv[1])=="--audit";
+        if (argc!=1 && !audit && !(argc==3 && std::string(argv[1])=="--ready"))
+            throw std::invalid_argument("expected --ready MASK or --audit MASK");
+        const std::string ready = argc==1 ? "1" : argv[2];
+        if (std::find(modes.begin(),modes.end(),ready)==modes.end())
+            throw std::invalid_argument("unsupported READY mask");
         std::string line;
         while (std::getline(std::cin,line)) {
             std::istringstream input(line);
@@ -39,10 +49,12 @@ int main() {
                 width < 1 || width > 10 || mask < 1 || mask >= (1<<15))
                 throw std::invalid_argument("expected delay, phase, width, selection mask");
             RetrySampler direct(mask,width), registered(mask,width);
-            retry_pair(delay,phase,[&](bool reg) -> RetrySampler& {
+            const auto commits = retry_pair(delay,phase,[&](bool reg) -> RetrySampler& {
                 return reg ? registered : direct;
-            });
-            std::cout << direct.finish() << registered.finish() << '\n';
+            },ready);
+            std::cout << direct.finish() << registered.finish();
+            if (audit) std::cout << ' ' << commits[0] << ' ' << commits[1];
+            std::cout << '\n';
         }
         if (!std::cin.eof()) throw std::runtime_error("input failure");
     } catch (const std::exception& e) {
