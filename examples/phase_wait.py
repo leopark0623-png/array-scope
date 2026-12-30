@@ -18,10 +18,11 @@ def gates(phase):
     return (-1,phase,(phase-1)%64,(phase+1)%64)
 
 
-def timeline(mask, delay, phase, gate, registered, learner=None):
+def timeline(mask, delay, phase, gate, registered, learner=None, motion=None):
     """Calendar in absolute clocks. Gate 'best' searches issue times offline."""
     def due(t):
-        return t + (delay if t%64==phase else 24)
+        slot = (phase+motion[1])%64 if motion and t>=motion[0] else phase
+        return t + (delay if t%64==slot else 24)
 
     def ready(t):
         while mask[t%len(mask)]=='0':
@@ -38,7 +39,8 @@ def timeline(mask, delay, phase, gate, registered, learner=None):
             if gate=='best':
                 # Beyond this interval even the minimum latency cannot improve.
                 t = min(range(t,due(t)-24+1),key=due)
-            elif (learner.block(t) if learner else t%64==gate):
+            # Re-evaluate a delayed update on the next eligible edge.
+            while (learner.block(t) if learner else t%64==gate):
                 waits.append(t)
                 t += 1
             grants.append(t)

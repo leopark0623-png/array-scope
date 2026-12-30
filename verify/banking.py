@@ -70,14 +70,21 @@ def calendar(plan, begin, holds, mode, mask, link=None, *, skip_refill=None):
                 # Rotate the forbidden slot into the replacement calendar.
                 tick = begin+len(rows)-1
                 learner = link.get('learner')
-                if (learner.block(link['origin']+tick) if learner else tick%64==link.get('forbidden')):
+                while (learner.block(link['origin']+tick) if learner else tick%64==link.get('forbidden')):
                     if link['waits'] is not None:
                         link['waits'].append(link['origin']+begin+len(rows)-1)
                     rows.append(['stall',step,[],None])
+                    tick += 1
             rows[-1][2] = group
             issued = begin+len(rows)-1
             times = link['times'] if link else [1]
-            due = issued+times[issued%len(times)]
+            if link and link.get('motion'):
+                cut,delta = link['motion']
+                # The table is already relative to the calendar origin.
+                offset = delta if link['origin']+issued>=cut else 0
+                due = issued+times[(issued-offset)%len(times)]
+            else:
+                due = issued+times[issued%len(times)]
             # Reserve the first available slot. An earlier current packet
             # can move the old reservation once, even across a tile boundary.
             if link and due <= link['release']:

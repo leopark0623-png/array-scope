@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · When memory timing changes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f4;color:#152f35;font:16px/1.48 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:30px 4%}header,nav,.line,.options{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.line{justify-content:space-between}header{font:700 13px monospace;letter-spacing:.08em}
+a{color:#19605c}h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.045em;line-height:1.1;margin:32px 0 10px}
+h2{font-size:19px;margin:0}p{max-width:78ch;margin:8px 0 20px}
+button,select{font:inherit;border:1px solid #b5c7c8;border-radius:8px;padding:9px 12px;background:#fff;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#13373c;color:white;border-color:#13373c}
+:focus-visible{outline:3px solid #bc5100;outline-offset:3px}
+section{padding:22px;margin-top:18px;border-radius:14px;background:white;border:1px solid #dce4e1}
+.options{gap:14px;margin:15px 0}.options label{flex:auto;font-size:14px;font-weight:600}
+select,input{display:block;width:100%;margin:6px 0;accent-color:#10665e}input{cursor:pointer}
+output,.mono,td{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}output{color:#10665e}
+#summary{font-size:21px;font-weight:700;color:#10665e}#config,small,footer{font-size:14px;color:#50646a}
+.row{display:grid;grid-template-columns:97px 1fr 46px;gap:10px;align-items:center;margin:20px 0;font-weight:600;font-size:14px}
+.track{position:relative;background:#f1f4f4;height:30px;border-radius:4px}
+i,b{position:absolute;top:4px;height:22px;border-right:1px solid white;background:#217b76}
+i.slow{background:repeating-linear-gradient(125deg,#a13f18 0 4px,#cd6436 4px 7px)}
+i.focus{outline:2px solid #101e38;outline-offset:1px;z-index:1}
+b{width:2px;height:40px;top:-5px;background:#6742be;border:0;z-index:2}
+.axis{margin:0 56px 0 107px;border-top:1px solid #acbbbc;color:#536568;font:12px monospace}
+table{width:100%;text-align:left;border-collapse:collapse;font-size:14px}td,th{padding:10px 6px;border-bottom:1px solid #e3e9e8}
+.scroll{overflow:auto}table{min-width:580px}footer{margin:16px 0}#reason{background:#eef7f4;padding:15px;margin:12px 0 0;border-radius:8px}
+@media(max-width:580px){section{padding:14px}.row{grid-template-columns:75px 1fr 34px;font-size:12px;gap:6px}.axis{margin:0 40px 0 81px}button{font-size:14px}}
+</style>
+<main>
+<header>ARRAYSCOPE / BANK TIMING <a href="docs/PHASE_DRIFT.md">METHOD &amp; TESTS ↗</a></header>
+<h1>When the slow phase moves</h1>
+<p>One bank request in every 64 issue phases takes longer. The controller knows the initial phase. Can it infer a change from the replies alone?</p>
+<nav aria-label="Examples">
+<button id="save">Recover at 204</button><button id="blind">Miss the change</button>
+<button id="twice">Wait twice</button><button id="hold">Hold across the change</button>
+</nav>
+<section>
+<h2 id="title"></h2><div id="config"></div>
+<div class="options">
+<label>Phase moves at clock <output id="clock"></output><input id="cut" type="range" min="29" max="500"></label>
+<label>Observe<select id="sensor"><option value="accept">Acceptance + READY</option><option value="valid">First VALID</option></select></label>
+<label>Apply evidence<select id="lag"><option value="0">Same edge</option><option value="1">Next edge</option></select></label>
+</div>
+<div id="summary" aria-live="polite"></div>
+<small>Commit clock · shared scale · striped blocks mark slow requests · purple line marks the change</small>
+<div id="chart"></div>
+<p id="reason"></p>
+<p id="twin"></p>
+</section>
+<section>
+<div class="line"><h2>Inspect a live request</h2><label>Grant <output id="number"></output> / 15<input type="range" id="pick" min="1" max="15"></label></div>
+<div class="scroll"><table>
+<thead><tr><th>Policy</th><th>Issue</th><th>First VALID</th><th>Accepted</th><th>Wait edges</th><th>Candidates after</th></tr></thead>
+<tbody id="detail"></tbody></table></div>
+<p id="explain"></p>
+<small>Immediate never defers. Disable stops deferring after a contradiction. Restart discards older evidence and retains the newest observation. A request keeps its service time from issue through acceptance.</small>
+</section>
+<footer>Signed 3 × 3 matrix multiply · synthetic timing · simulated clock indices, no device measurements</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const policies=['Immediate','Disable','Restart'];
+const presets={
+  save:['The conflicting reply',['10',63,13,1,100,-1],0,2],
+  blind:['The unobserved phase',['011',64,27,0,100,-1],0,2],
+  twice:['Two decisions on adjacent clocks',['1',63,59,0,188,1],1,13],
+  hold:['A reply already on the port',['10',63,12,0,140,1],0,2]
+};
+function simulate([mask,delay,p,reg,cut,delta],sensor,lag,policy){
+  const take=t=>{while(mask[t%mask.length]==='0')t++;return t};
+  const due=t=>t+(t%64===(p+64+(t>=cut?delta:0))%64?delay:24);
+  const [a,b]=[due(13),due(27)].sort((x,y)=>x-y);
+  let t=take(Math.max(take(a)+1,b))+reg;
+  let set=7,prior=7,edge=-1;
+  const slots=[(p+63)%64,p,(p+1)%64],rows=[],conflicts=[],waits=[];
+  const bit=g=>[1,2,4][slots.indexOf(g%64)]||0;
+  for(const [n,drain,writes,reads] of [[4,1,4,1],[4,0,2,1],[3,0,1,2],[4,0,2,0]]){
+    for(let i=0;i<n;i++){
+      const held=[];
+      while(policy && bit(t) && (lag && t===edge?prior:set)===bit(t)){
+        held.push(t);waits.push(t++);
+      }
+      const g=t,first=due(g);
+      t=take(first);
+      const fast=sensor==='valid'?first===g+24:t===take(g+24);
+      const slow=sensor==='valid'?first>g+24:t>=take(g+25);
+      const compatible=(fast?7^bit(g):0)|(slow?bit(g):0);
+      prior=set;edge=t;
+      if(policy){
+        set&=compatible;
+        if(prior && !set){
+          conflicts.push(t);
+          if(policy===2)set=compatible;
+        }
+      }
+      rows.push({g,first,t,held,set,fast,slow});
+    }
+    t+=drain;
+    for(let j=0;j<writes;j++){do{t++}while(t%3!==2)}
+    for(let j=0;j<reads;j++){do{t++}while(t%2!==0)}
+    t++;
+  }
+  return {commit:t%2?t:t+1,rows,conflicts,slots,waits};
+}
+let active;
+function render(){
+  const [title,args]=presets[active],cfg=args.slice(),j=+el('pick').value-1;
+  cfg[4]=+el('cut').value;
+  const [mask,delay,p,reg,cut,delta]=cfg;
+  const sims=policies.map((_,i)=>simulate(cfg,el('sensor').value,+el('lag').value,i));
+  const [base,off,on]=sims,change=off.commit-on.commit;
+  const end=Math.ceil(Math.max(cut,...sims.map(r=>r.commit))/50)*50;
+  el('title').textContent=title;
+  el('config').textContent='Phase '+p+' → '+(p+64+delta)%64+' · normal 24 / slow '+delay+' clocks · READY '+mask+' · '+(reg?'registered':'direct')+' reuse';
+  el('number').textContent=j+1;el('clock').textContent=cut;
+  el('summary').textContent=change?'Restart finishes '+Math.abs(change)+' clocks '+(change>0?'earlier':'later')+' than Disable':'Restart and Disable finish together';
+  el('chart').innerHTML=sims.map((s,i)=>'<div class="row"><span>'+policies[i]+'</span><div class="track" aria-hidden="true">'+
+    s.rows.map(({g,t,first},k)=>'<i class="'+(first-g>24?'slow ':'')+(j===k?'focus':'')+'" style="left:'+100*g/end+'%;width:'+100*(t-g)/end+'%"></i>').join('')+
+    '<b style="left:'+100*cut/end+'%"></b></div><span class="mono">'+s.commit+'</span></div>').join('')+
+    '<div class="line axis"><span>0</span><span>'+end/2+'</span><span>'+end+'</span></div>';
+  el('reason').textContent=(on.conflicts.length?'Conflict at '+on.conflicts.join(', ')+'. ':'No conflicting transfer. ')+
+    (on.waits.length?'Restart waits at '+on.waits.join(', ')+'. ':'Restart never waits. ')+
+    (on.commit>base.commit?'Immediate still wins by '+(on.commit-base.commit)+' clocks.':'')+
+    (!on.conflicts.length && on.commit>base.commit?' Skipping a phase also removes a chance to observe it.':'');
+  // Compare only observable packet timing, never the injected phase label.
+  const stable=cfg.slice();stable[4]=9999;
+  const unchanged=simulate(stable,el('sensor').value,+el('lag').value,2);
+  const direct=simulate(stable,el('sensor').value,+el('lag').value,0);
+  const diff=on.rows.findIndex((r,k)=>['g','first','t'].some(key=>r[key]!==unchanged.rows[k][key]));
+  el('twin').textContent=(diff<0?'Restart has identical issue, VALID and transfer times with and without the change.':
+    'The first timing difference from a stationary bank under Restart is at grant '+(diff+1)+'.')+
+    ' Without a change, Immediate finishes at '+direct.commit+' and Restart at '+unchanged.commit+'.';
+  el('detail').innerHTML=sims.map((s,i)=>{
+    const r=s.rows[j],left=s.slots.filter((_,k)=>r.set&(1<<k));
+    return '<tr><th>'+policies[i]+'</th>'+[r.g,r.first,r.t,r.held.join(', ')||'—',i?left.join(', ')||'none':'—'].map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+  }).join('');
+  const r=on.rows[j];
+  el('explain').textContent='Restart · '+(r.first-r.g)+' clocks of service + '+(r.t-r.first)+' held. '+
+    (r.fast && r.slow?'The transfer alone admits either speed.':r.slow?'The observation proves slow service.':'The observation proves normal service.')+
+    (r.g<cut && cut<=r.t?' The phase moved after issue, so the old service time applies.':'');
+}
+function preset(key){
+  active=key;
+  const [,args,lag,j]=presets[key];
+  for(const name of Object.keys(presets))el(name).setAttribute('aria-pressed',String(key===name));
+  el('cut').value=args[4];el('lag').value=lag;el('sensor').value='accept';el('pick').value=j;render();
+}
+for(const id of Object.keys(presets))el(id).onclick=()=>preset(id);
+el('lag').onchange=el('sensor').onchange=el('cut').oninput=el('pick').oninput=render;
+preset('save');
+</script>
+</html>

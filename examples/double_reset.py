@@ -22,7 +22,7 @@ def window(job, width, mask, latency, cut, mode):
     return rows,old,first,last
 
 
-def predict(job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None, waits=None, learner=None):
+def predict(job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None, waits=None, learner=None, motion=None):
     rows,old,live,last = window(job,width,mask,latency,cut,mode)
     require(live<second<=last, 'outside second window')
     rows = rows[:second]
@@ -57,6 +57,11 @@ def predict(job, width, mask, latency, cut, second, rule, mode, registered=False
             old_slot['policy'] = 'tagged'
         elif len(left)==2:
             old_slot['admit'] += 1
+    if motion is not None:
+        change,delta = motion
+        require(change>second and delta in (-1,1) and len(latency)==64 and rule=='all',
+                'invalid motion')
+        old_slot.update(motion=motion,origin=origin)
     if avoid is not None:
         require(type(avoid) is int and 0<=avoid<64 and len(latency)==64 and
                 rule=='all' and mode=='elastic', 'invalid avoidance policy')
@@ -68,11 +73,23 @@ def predict(job, width, mask, latency, cut, second, rule, mode, registered=False
 
 
 def check(run, job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None,
-          sensor=None, delayed=0):
+          sensor=None, delayed=0, motion=None, recovery=None):
     require(('registered_free' in run)==registered, 'slot timing mode')
     waits = []
-    learner = Hypotheses(avoid,sensor,delayed,mask) if sensor else None
-    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode,registered,avoid,waits,learner)
+    learner = Hypotheses(avoid,sensor,delayed,mask,recovery) if sensor else None
+    require('latency_step2' not in run,'unexpected second step')
+    if motion is not None:
+        change,delta = motion
+        require(run.get('latency_step')==dict(clock=change,shift=(-delta)%64),'wrong motion')
+    else:
+        require('latency_step' not in run,'unexpected motion')
+    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode,registered,avoid,waits,learner,motion)
+    if recovery is not None:
+        require(learner and motion and run.get('phase_recovery')==recovery and
+                run.get('conflicts')==learner.conflicts and all(type(t) is int for t in run['conflicts']),
+                'wrong conflict record')
+    else:
+        require('phase_recovery' not in run and 'conflicts' not in run,'unexpected recovery')
     if learner:
         record = run.get('learning')
         require(record==dict(sensor=sensor,delay=delayed,masks=learner.history) and
@@ -83,7 +100,7 @@ def check(run, job, width, mask, latency, cut, second, rule, mode, registered=Fa
     if avoid is None:
         require('avoid_phase' not in run and 'deferred_issues' not in run,'unexpected avoidance')
     else:
-        # A legal wait ends in an issue on the next clock. Derive real
+        # A delayed update can block consecutive edges. Derive real
         # opportunities from the ungated admission tests in the calendar.
         require(type(run.get('avoid_phase')) is int and run['avoid_phase']==avoid,
                 'wrong avoidance phase')
@@ -120,8 +137,13 @@ def command(width, mask, latency, cut, second, rule, exe=EXE, mode='elastic'):
 
 
 def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode='elastic', registered=False, avoid=None,
-          sensor=None, delayed=0):
+          sensor=None, delayed=0, motion=None, recovery=None):
     cmd = command(width,mask,latency,cut,second,rule,exe,mode)
+    if motion is not None:
+        change,delta = motion
+        cmd += ['--latency-step',f'{change},{(-delta)%64}']
+    if recovery is not None:
+        cmd += ['--phase-recovery',recovery]
     if registered:
         cmd += ['--register-free','1']
     if avoid is not None:
@@ -129,7 +151,7 @@ def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode=
     if sensor:
         cmd += ['--learn-phase',sensor,'--learn-delay',str(delayed)]
     run = json.loads(subprocess.check_output(cmd,input=encode(*job)*2,text=True,timeout=10))
-    check(run,job,width,mask,latency,cut,second,rule,mode,registered,avoid,sensor,delayed)
+    check(run,job,width,mask,latency,cut,second,rule,mode,registered,avoid,sensor,delayed,motion,recovery)
     return run
 
 

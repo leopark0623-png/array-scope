@@ -222,6 +222,7 @@ struct RetryObserver {
     virtual void issued(int) {}
     virtual void deferred(int) {}
     virtual void learned(int) {}
+    virtual void conflict(int) {}
 };
 #endif
 
@@ -235,7 +236,7 @@ class Stream {
     int discarded = 0, generation = 0;
 #ifdef ARRAYSCOPE_FLIGHT
     RetryObserver* retry_observer = nullptr;
-    std::vector<int> deferred_issues, phase_history;
+    std::vector<int> deferred_issues, phase_history, phase_conflicts;
     PhaseLearner learner;
 
     // Called only for a real issue opportunity, after retiring the old reply.
@@ -1196,8 +1197,14 @@ class Stream {
             const bool ready = !registered || mask[s.cycles%mask.size()]=='1';
 #ifdef ARRAYSCOPE_FLIGHT
             if (generation==3 && pending.valid() && !cfg.learn_phase.empty()) {
+                bool conflict = false;
                 int learned = learner.sample(s.cycles,pending.issued,cfg.avoid_phase,
-                                             cfg.learn_phase,ready,offered);
+                                             cfg.learn_phase,ready,offered,
+                                             cfg.phase_recovery=="restart",conflict);
+                if (conflict && !cfg.phase_recovery.empty()) {
+                    phase_conflicts.push_back(s.cycles);
+                    if (retry_observer) retry_observer->conflict(s.cycles);
+                }
                 if (learned>=0) {
                     phase_history.push_back(learned);
                     if (retry_observer) retry_observer->learned(learned);
@@ -1897,9 +1904,17 @@ public:
             (cfg.avoid_phase<0 || (cfg.learn_phase!="accept" && cfg.learn_phase!="valid" &&
              cfg.learn_phase!="naive")))
             throw std::invalid_argument("invalid phase learner");
+        const bool moving = !cfg.phase_recovery.empty();
+        if (moving && ((cfg.phase_recovery!="disable" && cfg.phase_recovery!="restart") ||
+                       (cfg.learn_phase!="accept" && cfg.learn_phase!="valid") ||
+                       cfg.launch_resets.size()!=2 || cfg.latency_cut<=cfg.launch_resets.back() ||
+                       cfg.latency_cut2>=0 || (cfg.latency_shift!=1 && cfg.latency_shift!=63) ||
+                       cfg.latency.size()!=64 || std::count(cfg.latency.begin(),cfg.latency.end(),24)!=63 ||
+                       *std::max_element(cfg.latency.begin(),cfg.latency.end())<=24))
+            throw std::invalid_argument("phase recovery needs a learner and one adjacent step after both resets with one slow phase");
         if (cfg.avoid_phase < -1 || cfg.avoid_phase>63 ||
             (cfg.avoid_phase>=0 && (cfg.refill_after!="all" || cfg.response!="elastic" ||
-             cfg.latency.size()!=64 || cfg.latency_cut>=0 || cfg.stalls)))
+             cfg.latency.size()!=64 || (!moving && cfg.latency_cut>=0) || cfg.stalls)))
             throw std::invalid_argument("phase avoidance needs all discards, elastic service, fixed period 64 and no scripted stalls");
         if (cfg.register_free && cfg.refill_after.empty())
             throw std::invalid_argument("registered slot requires two response resets");
@@ -2283,6 +2298,14 @@ public:
                         o << phase_history[i];
                     }
                     o << "]}";
+                }
+                if (!cfg.phase_recovery.empty()) {
+                    o << R"(,"phase_recovery":")" << cfg.phase_recovery << R"(","conflicts":[)";
+                    for (std::size_t i=0;i<phase_conflicts.size();++i) {
+                        if (i) o << ',';
+                        o << phase_conflicts[i];
+                    }
+                    o << ']';
                 }
                 if (cfg.avoid_phase>=0) {
                     o << R"(,"avoid_phase":)" << cfg.avoid_phase << R"(,"deferred_issues":[)";

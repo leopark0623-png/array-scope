@@ -21,7 +21,7 @@ public:
 
     // No latency table, future READY bits or actual slow phase are inputs.
     // Publish evidence only on acceptance, even in first-VALID mode.
-    int sample(int t, int issue, int hint, const std::string& mode, bool ready, bool valid) {
+    int sample(int t, int issue, int hint, const std::string& mode, bool ready, bool valid, bool restart, bool& conflict) {
         const int age = t-issue;
         if (age==24) offered_at_24 = valid;
         if (!ready || !valid) {
@@ -31,11 +31,17 @@ public:
         const int here = bit(issue,hint);
         before = candidates;
         changed = t;
-        if (age<24) candidates = 0;
-        else if (mode=="valid") candidates &= offered_at_24 ? ~here : here;
-        else if (age==24) candidates &= ~here;
-        else if (mode=="naive" || ready_seen) candidates &= here;
-        // Otherwise both a 24-clock reply and a slower one explain this edge.
+        // Evidence from this packet alone. Both speeds may explain a held reply.
+        int compatible = 7;
+        if (age<24) compatible = 0;
+        else if (mode=="valid") compatible = offered_at_24 ? (7 ^ here) : here;
+        else if (age==24) compatible = 7 ^ here;
+        else if (mode=="naive" || ready_seen) compatible = here;
+        candidates &= compatible;
+        conflict = before && !candidates;
+        // Retain the contradicting observation, never the time of the shift.
+        // A packet outside the hint window can still leave an empty set.
+        if (restart && conflict) candidates = compatible;
         ready_seen = offered_at_24 = false;
         return candidates;
     }

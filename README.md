@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can a controller hide its own prediction error?
+
+[Move the slow phase](phase-drift.html) · [Replay two identical traces with opposite performance effects](docs/PHASE_DRIFT.md)
+
+When a slow bank phase moves, restarting on a contradictory reply can cut the simulated commit from 717 to 555. But a controller that skips a phase can also lose the evidence it needs. Run `make phase-drift-check` to reproduce both cases, including a pair with identical observations where the same policy saves 118 clocks in one run and costs eight in the other.
+
 ## Did memory slow down or was the receiver busy?
 
 [Learn from replies](retry-modes.html#learning) · [Reproduce the failure and compare sensors](docs/PHASE_LEARNING.md)

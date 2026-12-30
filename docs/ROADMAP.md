@@ -958,7 +958,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Phase learning](PHASE_LEARNING.md) distinguishes backpressure from slow service with either READY history or first VALID. Keep `make learn-phase-check`, including the 535 → 651 failure, the 495 recovery and the 453 → 457 out-of-range hint. Delaying updates costs 20,406 aggregate clocks for the READY sensor across the synthetic grid.
 
-Next, move the slow phase during a job. Define the service time at grant, retain held replies across the change and compare recovery after contradictory evidence with disabling the gate. Include changes that the observed traffic cannot reveal.
+## Verified milestone — recovery after a phase change
+
+[Move the slow phase](../phase-drift.html) and [compare recovery policies](PHASE_DRIFT.md). Keep `make phase-drift-check`, including the held response at 140, waits at 443 and 444, and two indistinguishable histories with opposite costs.
+
+Next, quantify the cost of probing a skipped phase. Use identical observable prefixes to bound what a decision can know. Count both the slow requests introduced by probing and stale waits avoided, including stationary controls.
 
 ## Next experiment — hardware comparison and capture quality
 

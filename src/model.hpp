@@ -23,7 +23,7 @@ struct Config {
     std::vector<int> launch_resets;
     bool panel_resets = false, response_reset = false;
     bool trace_retirement = false, register_free = false;
-    std::string learn_phase;
+    std::string learn_phase, phase_recovery;
     bool learn_delay = false;
     int avoid_phase = -1; // absolute clock modulo 64, final launch only
     std::string refill_after; // after the second response reset only

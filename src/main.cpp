@@ -207,6 +207,8 @@ Config options(int argc, char** argv) {
             c.launch_resets.push_back(number(s,1,99999,key));
         }
         else if (key=="--learn-phase" && (s=="accept" || s=="valid" || s=="naive")) c.learn_phase=s;
+        else if (key=="--phase-recovery" && (s=="disable" || s=="restart"))
+            c.phase_recovery=s;
         else if (key=="--learn-delay") c.learn_delay=number(s,0,1,key);
         else if (key=="--avoid-phase") c.avoid_phase = number(s,0,63,key);
         else if (key=="--register-free") c.register_free = number(s,0,1,key);
