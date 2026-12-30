@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## What happens when reset cancels the retry too?
+
+[Inspect both reply slots](double-reset.html) · [Reproduce the comparison](docs/DOUBLE_RESET.md) · [See the timing sweep](examples/double-reset.svg)
+
+Reset takes priority over a simultaneous discard. Two cancelled replies can then occupy both slots. In one synthetic case a retry at clock 29 hits a slow memory phase and publishes at 97. Waiting until 30 publishes at 33. Run `make double-reset-check` to check both admission rules against the independent calendar.
+
 ## Can the result be ready while a cancelled reply is still pending?
 
 [Step through both timings](retirement.html) · [Reproduce the comparison](docs/RETIREMENT.md) · [View the graph](examples/retirement.svg)

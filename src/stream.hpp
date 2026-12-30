@@ -373,7 +373,15 @@ class Stream {
     std::vector<Return> returns;
     int packets = 0, blocked_returns = 0, overlaps = 0;
 
-    // At most one reset per stream. Keep the old payload independent of
+    bool can_issue_bank() const {
+#ifdef ARRAYSCOPE_FLIGHT
+        if (waiting.valid()) return false;
+        if (generation==3 && cfg.refill_after=="all" && stale.valid()) return false;
+#endif
+        return !stale.valid() || cfg.return_path=="tagged";
+    }
+
+    // Keep each cancelled payload independent of
     // the slots which can already have been overwritten by the new tile.
     // The earlier due packet keeps the port through a hold. Ties go to
     // the older issue. edge() may be called repeatedly before record().
@@ -386,21 +394,44 @@ class Stream {
         if (cfg.trace) returns.push_back({now,ready,stale,true});
         if (ready) {
             dropped_at = now;
+#ifdef ARRAYSCOPE_FLIGHT
+            if (!cfg.refill_after.empty()) {
+                drops.push_back({stale.issued,now});
+                stale = std::move(waiting);
+                waiting = Packet{};
+                return;
+            }
+#endif
             stale = Packet{};
         }
     }
 
 #ifdef ARRAYSCOPE_FLIGHT
+    // Two logical slots. The second contains either a live grant (pending)
+    // or a second cancellation (waiting). Only the head drives the port.
+    Packet waiting;
+    void cancel_grant() {
+        if (!pending.valid() || waiting.valid())
+            throw std::logic_error("invalid cancellation occupancy");
+        aborted.push_back(pending.issued);
+        if (!stale.valid()) stale = std::move(pending);
+        else {
+            waiting = std::move(pending);
+            if (due(waiting)<due(stale)) std::swap(waiting,stale);
+        }
+    }
+
     // The transaction trace and its counters end at publication. Only the
     // cancelled packet can still be active, with no new work admitted.
     struct TailEdge { int clock, visible, offer; bool ready; };
     std::vector<TailEdge> retirement;
-    int issue_at_commit = -1;
+    int issue_at_commit = -1, drop_at_commit = -1;
 
     void retire_reply(const Matrix& published) {
-        if (pending.valid() || sink.visible()!=generation)
+        if (pending.valid() || waiting.valid() || sink.visible()!=generation)
             throw std::logic_error("invalid commit boundary");
         issue_at_commit = stale.issued;
+        drop_at_commit = dropped_at;
         if (!stale.valid()) return;
         const auto& mask = cfg.response_ready;
         const int limit = std::max(s.cycles,due(stale)) + int(mask.size());
@@ -1150,7 +1181,7 @@ class Stream {
 #endif
             // An explicit hold before that diagonal disables speculative issue.
             if (registered && !pending.valid() && step<=last_input &&
-                (!stale.valid() || cfg.return_path=="tagged") &&
+                can_issue_bank() &&
                 (!valid || cfg.response=="elastic")) {
                 if (!advance) pending = issue(t,inputs,step,lanes);
                 else if (step<last_input && !(cfg.stalls && (step+1)%5==2)) {
@@ -1455,6 +1486,10 @@ class Stream {
 #endif
         cancelled_issue = pending.issued;
         if (cfg.credits==2) cancel_pair();
+#ifdef ARRAYSCOPE_FLIGHT
+        if (!cfg.refill_after.empty() && generation>0) cancel_grant();
+        else
+#endif
         if (!cfg.return_path.empty()) stale = std::move(pending);
         cancelled_suffix = int(tail.bytes.size());
         cancelled_prefix = int(prefix.size()) - cursor;
@@ -1801,10 +1836,15 @@ public:
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.trace_retirement && (!cfg.response_reset || !cfg.trace))
             throw std::invalid_argument("retirement needs a traced response reset");
-        if (cfg.response_reset && (!cfg.panel_resets || cfg.launch_resets.size()!=1 ||
+        if (!cfg.refill_after.empty() && (!cfg.response_reset || !cfg.trace_retirement ||
+            cfg.return_path!="tagged" || (cfg.refill_after!="first" && cfg.refill_after!="all") ||
+            cfg.launch_resets.size()!=2 || cfg.launch_resets[1]<=cfg.launch_resets[0]))
+            throw std::invalid_argument("invalid double cancellation");
+        if (cfg.response_reset && (!cfg.panel_resets ||
+            cfg.launch_resets.size()!=(cfg.refill_after.empty()?1u:2u) ||
             cfg.launch_resets.front()<1 || cfg.start_mask<0 || cfg.check_inputs!=3 ||
             cfg.credits!=1 || cfg.return_path.empty() || cfg.response.empty()))
-            throw std::invalid_argument("expected one monitored response reset");
+            throw std::invalid_argument("expected monitored response reset");
         if (cfg.start_mask>=0 && (!cfg.replace || cfg.reset_at!=0 || cfg.tags ||
                                   cfg.retain || !cfg.check_inputs))
             throw std::invalid_argument("start mask requires monitored replacement at clock zero");
@@ -2091,8 +2131,8 @@ public:
             // VALID stays low until launch. With gated visibility the
             // controller can count elapsed clocks but cannot read READY.
             if (cfg.start_mask>=0) {
-                // Only the single response reset can leave a stale packet.
-                // Further cuts would need storage for another cancelled grant.
+                // Each retry keeps the replacement operands. Outstanding
+                // replies retain their original grant clocks across cuts.
                 select_job(*replacement);
                 for (int clock : cfg.launch_resets) {
                     reset_clock = clock;
@@ -2135,7 +2175,11 @@ public:
         if (cfg.trace_retirement) report_retirement(o);
         if (cfg.start_mask>=0) o << R"(,"start_mask":)" << cfg.start_mask;
         if (cfg.panel_resets) {
-            if (cfg.response_reset)
+            if (!cfg.refill_after.empty()) {
+                o << R"(,"response_resets":[)" << cfg.launch_resets[0] << ',' << cfg.launch_resets[1]
+                  << R"(],"aborted_issues":[)" << aborted.at(0) << ',' << aborted.at(1)
+                  << R"(],"refill_after":")" << cfg.refill_after << '"';
+            } else if (cfg.response_reset)
                 o << R"(,"response_reset":)" << cfg.launch_resets.front()
                   << R"(,"aborted_issue":)" << cancelled_issue;
             o << R"(,"discarded_input_bytes":)" << lost_input << R"(,"panel_resets":[)";
@@ -2192,12 +2236,28 @@ public:
                 }
                 o << R"(,"overtakes":)" << overtakes;
             } else {
-                int outstanding = stale.issued;
+                int outstanding = stale.issued, drop = dropped_at;
 #ifdef ARRAYSCOPE_FLIGHT
-                if (cfg.trace_retirement) outstanding = issue_at_commit;
+                if (cfg.trace_retirement) {
+                    outstanding = issue_at_commit;
+                    drop = drop_at_commit;
+                }
 #endif
-                o << R"(],"drop":)" << (dropped_at<s.cycles ? dropped_at : -1)
+                o << R"(],"drop":)" << drop
                   << R"(,"outstanding":)" << outstanding;
+#ifdef ARRAYSCOPE_FLIGHT
+                if (!cfg.refill_after.empty()) {
+                    o << R"(,"drops":[)";
+                    bool comma = false;
+                    for (const auto& item : drops) {
+                        if (item.second>=s.cycles) break;
+                        if (comma) o << ',';
+                        o << '[' << item.first << ',' << item.second << ']';
+                        comma = true;
+                    }
+                    o << ']';
+                }
+#endif
             }
             o << R"(,"peak":)" << peak_packets << R"(,"payload_bytes":)"
               << cfg.credits*(cfg.tags ? 2*cfg.tags : (cfg.return_path=="tagged" ? 4 : 2))*std::min(cfg.size,cfg.banks) << '}';

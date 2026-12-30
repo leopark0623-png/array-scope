@@ -22,8 +22,21 @@ def audit(run, channel):
     if 'response_reset' in run:
         require(type(restart) is int and restart>0 and run.get('reset_at')==0 and
                 isinstance(link,dict) and 'credits' not in link, 'invalid response reset')
+    paired = 'response_resets' in run
+    cuts = run.get('response_resets',[restart])
+    issues = run.get('aborted_issues',[run.get('aborted_issue')])
+    if paired:
+        require('response_reset' not in run and 'aborted_issue' not in run and
+                run.get('reset_at')==0 and isinstance(link,dict) and 'credits' not in link and
+                link.get('policy')=='tagged' and 'retirement' in run and
+                run.get('refill_after') in ('first','all') and
+                type(cuts) is list and type(issues) is list and len(cuts)==len(issues)==2 and
+                all(type(x) is int for x in cuts+issues) and
+                0<issues[0]<cuts[0]<issues[1]<cuts[1], 'invalid reset pair')
+    else:
+        require('aborted_issues' not in run and 'refill_after' not in run,'unexpected pair')
     if 'retirement' in run:
-        require(restart is not None, 'retirement without response reset')
+        require(paired or restart is not None, 'retirement without response reset')
     if link is None:
         require(all('stale' not in e for e in run['trace']), 'stale reply on local link')
         return
@@ -44,19 +57,23 @@ def audit(run, channel):
     outstanding, arrivals = {}, {}
     peak = epoch = 0
     drop = -1
+    drops = []
+    monitored = paired or restart is not None
     for t, row in enumerate(run['trace']):
         expected = {}
         if row['phase']=='reset':
             require(not row.get('grants'), 'grant during reset')
             issued = next(iter(outstanding),-1)
-            if restart is None:
+            if not monitored:
                 require(not epoch and t==run['reset_at'],'invalid reset')
             elif epoch==0:
                 require(t==0 and not outstanding, 'missing cold reset')
             else:
-                require(epoch==1 and t==restart and issued>=0 and
-                        issued==run.get('aborted_issue'), 'wrong interrupted issue')
-            if restart is None or epoch:
+                active = [key for key,(owner,_) in outstanding.items() if owner==epoch]
+                require(epoch<=len(cuts) and t==cuts[epoch-1] and active==[issues[epoch-1]],
+                        'wrong interrupted issue')
+                issued = active[0]
+            if not monitored or epoch==len(cuts):
                 require(run.get('cancelled',{}).get('issued')==issued, 'wrong cancellation')
             epoch += 1
         elif outstanding:
@@ -67,13 +84,16 @@ def audit(run, channel):
                 key = 'response' if owner==epoch else 'stale'
                 expected[key] = dict(ready=ready,issued=issued,lanes=values)
                 if ready:
-                    require(restart is None or epoch==2, 'reset after response acceptance')
+                    require(not monitored or owner!=epoch or epoch>len(cuts), 'reset after response acceptance')
                     del outstanding[issued], arrivals[issued]
                     if owner!=epoch:
                         drop = t
+                        drops.append([issued,t])
         require({k:row[k] for k in ('response','stale') if k in row}==expected,
                 f'wrong return at clock {t}')
         if row.get('grants'):
+            if paired and epoch==3 and run['refill_after']=='all':
+                require(not outstanding, 'early refill before drain')
             require(len(outstanding)<slots and all(job!=epoch for job,_ in outstanding.values()),
                     'occupied response slot')
             # Latch the due clock at the grant, including a same-edge refill.
@@ -81,40 +101,43 @@ def audit(run, channel):
             arrivals[t] = t + latency[(t+offset)%len(latency)]
             outstanding[t] = epoch, [[g[0],g[3]] for g in row['grants']]
             peak = max(peak,len(outstanding))
-    require(restart is None or epoch==2, 'missing response reset')
+    require(not monitored or epoch==len(cuts)+1, 'missing response reset')
     require(all(job!=epoch for job,_ in outstanding.values()),'active packet at completion')
-    require(link==dict(policy=link['policy'],latency=latency,drop=drop,peak=peak,
+    require(len(outstanding)<=1, 'multiple returns at commit')
+    extra = dict(drops=drops) if paired else {}
+    require(link==dict(**extra,policy=link['policy'],latency=latency,drop=drop,peak=peak,
                        outstanding=next(iter(outstanding),-1),
                        payload_bytes=slots*2*min(run['size'],run['banking']['count'])),
             'incorrect link totals')
 
     if 'retirement' in run:
-        check_retirement(run, outstanding, arrivals, mask)
+        check_retirement(run, outstanding, arrivals, mask, issues)
 
 
-def check_retirement(run, outstanding, arrivals, mask):
+def check_retirement(run, outstanding, arrivals, mask, issues):
     """After commit no new packets enter. Reserve the first eligible READY slot."""
     tail = run['retirement']
     require(type(tail) is dict and set(tail)=={'quiet_cycle','edges'} and
             type(tail['quiet_cycle']) is int and type(tail['edges']) is list,
             'invalid retirement record')
     end = len(run['trace'])
+    generation = len(issues)+1
     last = run['trace'][-1]
     require(last['phase']=='commit' and last.get('ready') is True and
-            last.get('visible')==2 and run['transaction']['commit_cycle']==end-1 and
+            last.get('visible')==generation and run['transaction']['commit_cycle']==end-1 and
             run['stats']['cycles']==end, 'invalid publication boundary')
     if not outstanding:
         require(tail==dict(quiet_cycle=end-1,edges=[]), 'unexpected retirement')
         return
     issue, (owner, lanes) = next(iter(outstanding.items()))
-    require(owner==1 and issue==run['aborted_issue'], 'wrong tail owner')
+    require(1<=owner<generation and issue==issues[owner-1], 'wrong tail owner')
     first = max(end,arrivals[issue])
     phase = first%len(mask)
     quiet = first+(mask[phase:]+mask[:phase]).index('1')
     require(tail['quiet_cycle']==quiet and len(tail['edges'])==quiet+1-end,
             'wrong retirement length')
     for t,row in enumerate(tail['edges'],end):
-        expected = dict(cycle=t,visible=2,ready=mask[t%len(mask)]=='1')
+        expected = dict(cycle=t,visible=generation,ready=mask[t%len(mask)]=='1')
         if t>=first:
             expected.update(issued=issue,lanes=lanes)
         require(row==expected and type(row['ready']) is bool and

@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 430" role="img">
+<title>When should the next grant issue?</title>
+<desc>Positive savings favor the first free slot. A slow phase at 29 can reverse the choice.</desc>
+<rect width="940" height="430" rx="14" fill="#112b38"/>
+<g font-family="sans-serif" fill="#effaf6" font-size="16">
+<text x="44" y="45" font-size="26" font-weight="bold">Commit clocks saved by reusing the first free slot</text>
+<text x="44" y="77" fill="#72dfc4">Phase 29 takes 1 clock</text>
+<text x="320" y="77" fill="#ffb779">Phase 29 takes 64 clocks</text>
+<text x="892" y="77" text-anchor="end">Resets at 10 and 20</text>
+<path d="M88 320.0H863" stroke="#31515e"/>
+<text x="74" y="325.0" text-anchor="end">-64</text>
+<path d="M88 280.0H863" stroke="#31515e"/>
+<text x="74" y="285.0" text-anchor="end">-32</text>
+<path d="M88 240.0H863" stroke="#afc2ca"/>
+<text x="74" y="245.0" text-anchor="end">0</text>
+<path d="M88 200.0H863" stroke="#31515e"/>
+<text x="74" y="205.0" text-anchor="end">32</text>
+<path d="M88 160.0H863" stroke="#31515e"/>
+<text x="74" y="165.0" text-anchor="end">64</text>
+<path d="M88 120.0H863" stroke="#31515e"/>
+<text x="74" y="125.0" text-anchor="end">96</text>
+<text x="92" y="354" text-anchor="middle">1</text>
+<text x="200" y="354" text-anchor="middle">10</text>
+<text x="320" y="354" text-anchor="middle">20</text>
+<text x="440" y="354" text-anchor="middle">30</text>
+<text x="560" y="354" text-anchor="middle">40</text>
+<text x="680" y="354" text-anchor="middle">50</text>
+<text x="800" y="354" text-anchor="middle">60</text>
+<text x="848" y="354" text-anchor="middle">64</text>
+<path d="M341 240v-5.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M353 240v-5.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M365 240v-5.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M377 240v-7.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M389 240v-7.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M401 240v-7.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M413 240v-12.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M425 240v-12.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M437 240v-12.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M449 240v-15.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M461 240v-15.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M473 240v-15.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M485 240v-20.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M497 240v-20.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M509 240v-20.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M521 240v-22.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M533 240v-22.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M545 240v-22.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M557 240v-27.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M569 240v-27.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M581 240v-27.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M593 240v-30.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M605 240v-30.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M617 240v-30.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M629 240v-35.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M641 240v-35.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M653 240v-35.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M665 240v-37.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M677 240v-37.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M689 240v-37.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M701 240v-42.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M713 240v-42.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M725 240v-42.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M737 240v-45.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M749 240v-45.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M761 240v-45.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M773 240v-50.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M785 240v-50.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M797 240v-50.0" stroke="#72dfc4" stroke-width="5"/>
+<path d="M809 240v-52.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M821 240v-52.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M833 240v-52.5" stroke="#72dfc4" stroke-width="5"/>
+<path d="M845 240v-135.0" stroke="#72dfc4" stroke-width="5"/>
+<text x="853" y="110.0" fill="#72dfc4">+108</text>
+<path d="M335 240v80.0" stroke="#ffb779" stroke-width="5"/>
+<text x="292" y="325.0" fill="#ffb779">-64</text>
+<path d="M347 240v75.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M359 240v75.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M371 240v75.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M383 240v72.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M395 240v72.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M407 240v72.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M419 240v67.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M431 240v67.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M443 240v67.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M455 240v65.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M467 240v65.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M479 240v65.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M491 240v60.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M503 240v60.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M515 240v60.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M527 240v57.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M539 240v57.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M551 240v57.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M563 240v52.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M575 240v52.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M587 240v52.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M599 240v50.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M611 240v50.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M623 240v50.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M635 240v45.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M647 240v45.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M659 240v45.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M671 240v42.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M683 240v42.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M695 240v42.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M707 240v37.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M719 240v37.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M731 240v37.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M743 240v35.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M755 240v35.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M767 240v35.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M779 240v30.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M791 240v30.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M803 240v30.0" stroke="#ffb779" stroke-width="5"/>
+<path d="M815 240v27.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M827 240v27.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M839 240v27.5" stroke="#ffb779" stroke-width="5"/>
+<path d="M851 240v-55.0" stroke="#ffb779" stroke-width="5"/>
+<text x="859" y="190.0" fill="#ffb779">+44</text>
+<text x="472" y="386" text-anchor="middle">Latency at phase 9 (clocks)</text>
+<text x="472" y="414" text-anchor="middle" fill="#b2d2da">Synthetic signed INT8 product · READY always high · Two reply slots in both policies</text>
+</g></svg>

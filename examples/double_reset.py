@@ -1,0 +1,225 @@
+"""Replay two cancelled bank grants and compare two admission rules."""
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from examples.retirement import SIGNED, MASKS, SPARSE
+from examples.response_restart import (DEMO, EXE, arguments, audit, calendar, encode,
+                                       idle, offers, pattern, plan, require, reservation)
+
+
+def window(job, width, mask, latency, cut, mode):
+    """Predict the second reset window without using a DUT event."""
+    rows, _, old = plan(job,width,mask,latency,'tagged',cut,mode)
+    first = next(e['cycle'] for e in rows[cut+1:] if e.get('grants'))
+    last = next(e['cycle'] for e in rows[cut+1:] if e.get('response',{}).get('ready'))
+    return rows,old,first,last
+
+
+def predict(job, width, mask, latency, cut, second, rule, mode):
+    rows,old,live,last = window(job,width,mask,latency,cut,mode)
+    require(live<second<=last, 'outside second window')
+    rows = rows[:second]
+    left = [live]
+    if not any(e.get('stale',{}).get('ready') for e in rows):
+        left.append(old)
+    left.sort(key=lambda i:(i+latency[i%len(latency)],i))
+    rows.append(idle(second,'reset',2))
+    for t,phase,_,_,_,valid,_,read,ready in offers(width,('10',mask),DEMO,job,second):
+        if valid:
+            break
+        row = idle(t,phase,3)
+        if read is not None:
+            row['sample_read'] = bool(read)
+        if ready is not None:
+            row['sample_ready'] = bool(ready)
+        rows.append(row)
+    origin = len(rows)
+    # Reserve in due order. While both slots are occupied no third
+    # generation grant can compete with the first reservation.
+    link = dict(policy='drain' if rule=='all' else 'tagged',latency=latency)
+    start = second+1
+    for i in left:
+        old_slot = reservation(link,mask,i,start,origin=origin)
+        old_slot['admit'] = start-1-origin
+        start = origin+old_slot['release']+1
+    c,_,body = calendar(job,origin,3,2,'snake',2,width,0,0,'10','001','01',
+                        banks=4,copy_width=2,response=mode,response_ready=mask,link=old_slot)
+    rows.extend(body)
+    return rows,c,[old,live]
+
+
+def check(run, job, width, mask, latency, cut, second, rule, mode):
+    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode)
+    require(run['response_resets']==[cut,second] and run['aborted_issues']==issues and
+            run['refill_after']==rule and run['return_path']['latency']==latency and
+            run['responses']['mask']==mask and run['responses']['mode']==mode,'configuration')
+    # The port audit reconstructs every obsolete offer from the grant ledger.
+    audit(run,run['responses'])
+    require(len(run['trace'])==len(rows),('length',len(run['trace']),len(rows)))
+    for t,(got,want) in enumerate(zip(run['trace'],rows)):
+        if t>second:
+            got = {k:v for k,v in got.items() if k!='stale'}
+        require(got==want,('clock',t,got,want))
+    a,b = job
+    left,right = min(2,len(a))*len(b),min(2,len(b[0]))*len(b)
+    require(run['panel_resets']==[dict(cycle=t,generation=i,a_bytes=left,b_bytes=right)
+            for i,t in enumerate([cut,second],1)] and
+            run['discarded_input_bytes']==2*(left+right),'panel accounting')
+    reads = sum(len(e['data'])//2 for e in rows if e['ready'] and e['panel'] in ('A','B'))
+    require(run['stats']['resets']==3 and run['stats']['read_bytes']==reads,'read accounting')
+    require(run['transaction']==dict(generation=3,commit_ready='01',commit_cycle=len(rows)-1,
+            discarded_bytes=0,committed_bytes=4*len(a)*len(b[0])) and run['c']==c,'publication')
+    watch = run['input_watch']
+    require(not any(watch[k] for k in ('bad_lanes','source_errors','data_errors','lane_errors'))
+            and watch['advances']==sum(e['phase']=='mac' for e in rows),'lane identity')
+
+
+def command(width, mask, latency, cut, second, rule, exe=EXE, mode='elastic'):
+    return arguments(width,mask,latency,'tagged',cut,exe,mode)[:-2]+[
+        '--response-resets',f'{cut},{second}','--refill-after',rule,'--trace-retirement','1']
+
+
+def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode='elastic'):
+    cmd = command(width,mask,latency,cut,second,rule,exe,mode)
+    run = json.loads(subprocess.check_output(cmd,input=encode(*job)*2,text=True,timeout=10))
+    check(run,job,width,mask,latency,cut,second,rule,mode)
+    return run
+
+
+def record(run):
+    link = run['return_path']
+    trace = run['trace']
+    drops = link['drops'][:]
+    quiet = run['retirement']['quiet_cycle']
+    if link['outstanding']>=0:
+        drops.append([link['outstanding'],quiet])
+    return dict(drops=drops,grant=next(e['cycle'] for e in trace if e.get('grants')
+                and e['generation']==3),commit=run['transaction']['commit_cycle'],
+                quiet=quiet,peak=link['peak'],value=run['c'][0][0])
+
+
+def pair(mask, lag, second, exe=EXE):
+    issue,latency = pattern(4,mask,lag,SIGNED)
+    return {rule:record(replay(mask,latency,issue+1,second,rule,exe=exe))
+            for rule in ('first','all')}
+
+
+def sweep(exe=EXE):
+    windows,changes = Counter(),Counter()
+    best,worst = (0,None),(0,None)
+    for mask in MASKS:
+        for lag in range(1,65):
+            issue,latency = pattern(4,mask,lag,SIGNED)
+            rows,_,live,last = window(SIGNED,4,mask,latency,issue+1,'elastic')
+            drop = next((e['cycle'] for e in rows if e.get('stale',{}).get('ready')),len(rows))
+            for t in range(live+1,last+1):
+                windows['same' if t==drop else 'before' if t<drop else 'after']+=1
+                data = pair(mask,lag,t,exe)
+                delta = data['all']['commit']-data['first']['commit']
+                changes['earlier' if delta>0 else 'later' if delta<0 else 'same']+=1
+                if delta>best[0]:
+                    best = delta,(mask,lag,t,data)
+                if delta<worst[0]:
+                    worst = delta,(mask,lag,t,data)
+    print(sum(windows.values()),'paired reset windows',dict(windows))
+    print('First-slot commit compared with full drain',dict(changes))
+    print('Maximum saving',best,'minimum saving',worst)
+    require(windows==dict(before=423,same=26,after=977),'window coverage')
+    return changes
+
+
+
+def capture(mask, lag, second, slow, exe):
+    issue,latency = pattern(4,mask,lag,SIGNED)
+    if slow:
+        latency[29] = 64
+    result = {}
+    for rule in ('first','all'):
+        run = replay(mask,latency,issue+1,second,rule,exe=exe)
+        take = next(e['cycle'] for e in run['trace'] if e.get('response',{}).get('ready'))
+        result[rule] = dict(**record(run),take=take)
+    return dict(issues=run['aborted_issues'],cuts=run['response_resets'],**result)
+
+
+def examples(exe=EXE):
+    data = {key:[capture('1',lag,20,slow,exe) for lag in range(1,65)]
+            for key,slow in (('normal',False),('slow',True))}
+    data['collision'] = [capture(SPARSE,lag,second,False,exe)
+                         for lag,second in [(13,24),(13,25),(14,24)]]
+    return data
+
+
+def chart(data):
+    """Signed savings in commit clocks under two periodic latency tables."""
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 430" role="img">',
+           '<title>When should the next grant issue?</title>',
+           '<desc>Positive savings favor the first free slot. A slow phase at 29 can reverse the choice.</desc>',
+           '<rect width="940" height="430" rx="14" fill="#112b38"/>',
+           '<g font-family="sans-serif" fill="#effaf6" font-size="16">',
+           '<text x="44" y="45" font-size="26" font-weight="bold">Commit clocks saved by reusing the first free slot</text>',
+           '<text x="44" y="77" fill="#72dfc4">Phase 29 takes 1 clock</text>',
+           '<text x="320" y="77" fill="#ffb779">Phase 29 takes 64 clocks</text>',
+           '<text x="892" y="77" text-anchor="end">Resets at 10 and 20</text>']
+    for delta in [-64,-32,0,32,64,96]:
+        y = 240-1.25*delta
+        color = '#afc2ca' if delta==0 else '#31515e'
+        out.append(f'<path d="M88 {y}H863" stroke="{color}"/>')
+        out.append(f'<text x="74" y="{y+5}" text-anchor="end">{delta}</text>')
+    for lag in [1,10,20,30,40,50,60,64]:
+        out.append(f'<text x="{92+12*(lag-1)}" y="354" text-anchor="middle">{lag}</text>')
+    for key,color,dx in [('normal','#72dfc4',-3),('slow','#ffb779',3)]:
+        for i,pair_data in enumerate(data[key]):
+            delta = pair_data['all']['commit']-pair_data['first']['commit']
+            if delta:
+                x = 92+12*i+dx
+                out.append(f'<path d="M{x} 240v{-1.25*delta}" stroke="{color}" stroke-width="5"/>')
+                if i in (20,63) and (i==63 or key=='slow'):
+                    y = 240-1.25*delta
+                    out.append(f'<text x="{x+8 if delta>0 else x-43}" y="{y+5}" fill="{color}">{delta:+d}</text>')
+    out.extend(['<text x="472" y="386" text-anchor="middle">Latency at phase 9 (clocks)</text>',
+                '<text x="472" y="414" text-anchor="middle" fill="#b2d2da">Synthetic signed INT8 product · READY always high · Two reply slots in both policies</text>',
+                '</g></svg>'])
+    return '\n'.join(out)+'\n'
+
+
+def check_demo(exe):
+    data = examples(exe)
+    for key in ('normal','slow'):
+        deltas = [p['all']['commit']-p['first']['commit'] for p in data[key]]
+        print(key,'earlier / equal / later',sum(v>0 for v in deltas),deltas.count(0),
+              sum(v<0 for v in deltas),'range',min(deltas),max(deltas))
+    page = (ROOT/'double-reset.html').read_text()
+    require(json.loads(page.split('id="records">',1)[1].split('</script>',1)[0])==data,
+            'stale replay')
+    require((ROOT/'examples/double-reset.svg').read_text()==chart(data),'stale chart')
+    print('131 paired records and chart matched')
+
+
+if __name__=='__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--exe',default=EXE)
+    parser.add_argument('--mask',choices=(*MASKS[:-1],'sparse'),default='sparse')
+    parser.add_argument('--lag',type=int,choices=range(1,65),metavar='1..64',default=13)
+    parser.add_argument('--second',type=int,default=24)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--sweep',action='store_true')
+    group.add_argument('--check-demo',action='store_true')
+    group.add_argument('--slow',action='store_true',help='set phase 29 latency to 64 clocks')
+    args = parser.parse_args()
+    mask = SPARSE if args.mask=='sparse' else args.mask
+    if args.check_demo:
+        check_demo(args.exe)
+    elif args.sweep:
+        sweep(args.exe)
+    else:
+        issue,latency = pattern(4,mask,args.lag,SIGNED)
+        _,_,grant,take = window(SIGNED,4,mask,latency,issue+1,'elastic')
+        if not grant<args.second<=take:
+            parser.error(f'choose --second in {grant+1}..{take}')
+        print(json.dumps(capture(mask,args.lag,args.second,args.slow,args.exe),indent=2))

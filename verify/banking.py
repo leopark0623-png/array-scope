@@ -61,8 +61,11 @@ def calendar(plan, begin, holds, mode, mask, link=None, *, skip_refill=None):
             if (mode!='elastic' or not rows or rows[-1][3] is None
                     or begin+len(rows)-1==skip_refill):
                 rows.append(['stall',step,[],None])
-            if link and link['policy']=='drain':
-                while begin+len(rows)-1 < link['release']:
+            if link:
+                # A second cancelled packet can occupy the live slot until
+                # the first discard. The remaining one competes for returns.
+                admission = link['release'] if link['policy']=='drain' else link.get('admit',-1)
+                while begin+len(rows)-1 < admission:
                     rows.append(['stall',step,[],None])
             rows[-1][2] = group
             issued = begin+len(rows)-1

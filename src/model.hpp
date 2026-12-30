@@ -23,6 +23,7 @@ struct Config {
     std::vector<int> launch_resets;
     bool panel_resets = false, response_reset = false;
     bool trace_retirement = false;
+    std::string refill_after; // after the second response reset only
     int lookup_gaps[2] = {0, 0};
     int wait_after(int reads) const {
         // Both launch controllers can wait between up to three observations.

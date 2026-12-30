@@ -922,7 +922,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Compare commit with quiet](../retirement.html) and [reproduce the return trace](RETIREMENT.md). Keep the 91 → 27 commit and 91 → 88 quiet comparison in `make retirement-check`. The C++ sink checks the published matrix on each extra edge. Python independently checks the cancelled payload and its release clock.
 
-Next, test whether a second cancellation can safely reuse a slot before, on or after a pending discard. Compare a conservative wait with same-edge reuse under reset priority. Track peak payload occupancy and require a distinct owner for every outstanding reply before enabling this in the model.
+## Verified milestone — two cancellations before acceptance
+
+[Inspect slot occupancy](../double-reset.html) and [compare admission policies](DOUBLE_RESET.md). Keep all 1,426 second-reset windows and the phase-29 counterexample in `make double-reset-check`. Reset wins over READY. A successful discard may fund a new grant on that same edge. Both policies cap occupancy at two packets.
+
+Next, bound the cost of a registered free-slot signal. Compare one extra clock after a discard with direct same-edge reuse under identical timing tables. Check whether either choice dominates across all READY phases before changing the default.
 
 ## Next experiment — hardware comparison and capture quality
 

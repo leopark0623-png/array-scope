@@ -206,12 +206,14 @@ Config options(int argc, char** argv) {
             c.response_reset = c.panel_resets = true;
             c.launch_resets.push_back(number(s,1,99999,key));
         }
-        else if (key == "--launch-resets" || key == "--panel-resets") {
+        else if (key=="--refill-after" && (s=="first" || s=="all")) c.refill_after=s;
+        else if (key == "--launch-resets" || key == "--panel-resets" || key=="--response-resets") {
             if (c.response_reset)
                 throw std::invalid_argument("choose only one restart option");
             if (!c.launch_resets.empty())
                 throw std::invalid_argument("choose either --launch-resets or --panel-resets");
-            c.panel_resets = key == "--panel-resets";
+            c.response_reset = key=="--response-resets";
+            c.panel_resets = c.response_reset || key=="--panel-resets";
             std::string_view clocks(s);
             for (;;) {
                 auto comma = clocks.find(',');
@@ -388,6 +390,12 @@ Config options(int argc, char** argv) {
     if (c.read_bypass && (c.start_mask<0 || !c.decision_delay ||
                           (c.read_ready!="10" && c.read_ready!="01")))
         throw std::invalid_argument("--read-bypass needs a start mask, positive decision delay and alternating read READY");
+    if (seen.count("--response-resets")) {
+        if (c.launch_resets.size()!=2 || c.refill_after.empty() || !c.trace_retirement ||
+            c.return_path!="tagged")
+            throw std::invalid_argument("--response-resets needs two clocks, --refill-after first|all, tagged returns and --trace-retirement 1");
+    } else if (!c.refill_after.empty())
+        throw std::invalid_argument("--refill-after requires --response-resets");
     if (c.trace_retirement && !c.response_reset)
         throw std::invalid_argument("--trace-retirement requires --response-reset");
     if (c.response_reset && (c.start_mask<0 || c.check_inputs!=3))
