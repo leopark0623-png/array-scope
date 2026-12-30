@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can one schedule handle an unknown launch phase?
+
+[Plan three pauses](phase-gaps.html#finite) · [Reproduce the search](docs/FINITE_SCHEDULE.md) · [Synthetic trace](examples/split-pauses.json)
+
+A 64-job experiment searches 39,711 ways to place three two-clock pauses. Against the fastest placement for each phase and setup policy, the worst excess drops from 1,854 clocks with even spacing to 1,248 with pauses after jobs 17, 32 and 51. Some runs still get slower. Run `make finite-check` to compare a Python planner with a backward C++ solver and replay the worst cases.
+
 ## Where should six idle clocks go?
 
 [Compare scheduler gaps](phase-gaps.html) · [Reproduce the false winner](docs/PHASE_GAPS.md)

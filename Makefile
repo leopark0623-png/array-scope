@@ -723,6 +723,16 @@ build/phase-wait: tests/phase_wait.cpp tests/retry_pair.hpp tests/retry_fixture.
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_FLIGHT $< -o $@
 
+build/finite-oracle: tests/finite_oracle.cpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+.PHONY: finite-check
+finite-check: build/flight build/finite-oracle
+	$(PYTHON) -B -m unittest discover -s tests -p test_finite_schedule.py
+	$(PYTHON) -B examples/finite_schedule.py examples/split-pauses.json --direct
+	PYTHON="$(PYTHON)" node tests/finite_schedule.cjs
+
 .PHONY: phase-gaps-check
 phase-gaps-check: build/flight
 	$(PYTHON) -B -m unittest discover -s tests -p test_phase_gaps.py
@@ -936,7 +946,7 @@ rom-check: build/flight
 	node tests/selector_rom.cjs
 
 .PHONY: masked-check
-masked-check: phase-gaps-check phase-chain-check phase-setup-check phase-progress-check phase-hint-check phase-policy-check phase-probe-check phase-drift-check learn-phase-check phase-wait-check retry-modes-check retry-swaps-check retry-integrity-check retry-capture-check latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: finite-check phase-gaps-check phase-chain-check phase-setup-check phase-progress-check phase-hint-check phase-policy-check phase-probe-check phase-drift-check learn-phase-check phase-wait-check retry-modes-check retry-swaps-check retry-integrity-check retry-capture-check latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

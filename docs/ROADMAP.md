@@ -978,7 +978,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Periodic gaps](PHASE_GAPS.md) extend the moving case to odd launches. Keep `make phase-gaps-check` and the [false winner at phase 10](../phase-gaps.html). The schedule cursor matters even when two boundaries have four matching successors.
 
-Next, support finite, nonrepeating scheduler traces. Check replay against direct flights and distinguish the effect of placement from the total idle budget. Reject missing or extra gaps and avoid projecting a period from a short capture.
+[Finite traces and offline scheduling](FINITE_SCHEDULE.md) cover exact gap counts, direct C++ replay and a minimax search over 4,224 scenarios. Keep `make finite-check` and the phase-zero delayed counterexample in the [planner](../phase-gaps.html#finite).
+
+Next, compare the fixed schedule with a causal controller that only observes completed jobs. Specify observable signals, bound controller memory and prove that indistinguishable prefixes receive the same action. Retain the offline optimum as a lower bound and replay any regression.
 
 ## Next experiment — hardware comparison and capture quality
 
