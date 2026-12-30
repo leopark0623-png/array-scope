@@ -86,7 +86,7 @@ The [resumable search](PHASE.md) matches 43,920 exhaustive C++ replays across si
 
 ## Verified milestone — event-driven retry decisions
 
-[Four observed bits](FEEDBACK.md) reduce the worst time from 482 to 479 clocks. Preserve the reset-only comparison, the 16-entry controller, all 4,096 editor assignments and the lost gain when a separate decision clock is charged.
+[Four observed bits](PAUSE_FEEDBACK.md) reduce the worst time from 482 to 479 clocks. Preserve the reset-only comparison, the 16-entry controller, all 4,096 editor assignments and the lost gain when a separate decision clock is charged.
 
 ## Verified milestone — one suppressed input handshake
 
@@ -980,7 +980,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Finite traces and offline scheduling](FINITE_SCHEDULE.md) cover exact gap counts, direct C++ replay and a minimax search over 4,224 scenarios. Keep `make finite-check` and the phase-zero delayed counterexample in the [planner](../phase-gaps.html#finite).
 
-Next, compare the fixed schedule with a causal controller that only observes completed jobs. Specify observable signals, bound controller memory and prove that indistinguishable prefixes receive the same action. Retain the offline optimum as a lower bound and replay any regression.
+[First-job feedback](FEEDBACK.md) uses one quantized duration and a commit counter. Keep the 894-to-896 [bin crossing](../phase-gaps.html#feedback), the fixed-plan win and the bin 110 lower bound in `make pause-feedback-check`.
+
+Next, test whether an additional completed job can resolve ambiguous first observations. Charge a decision window, audit the controller storage and compare against the one-observation bound under the same sensor error. Replay cases that become slower.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -4,6 +4,25 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Start here
+
+After extracting the ZIP, open the HTML files locally. Each demo works offline.
+
+| Goal | Start with | Try this |
+|---|---|---|
+| Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
+| See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
+| Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Debug a sensor error | [Feedback panel](phase-gaps.html#feedback) | Move the offset from +1 to +2 at the bin boundary. |
+
+[Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
+
+## How much is one timing observation worth?
+
+[Replay the sensor boundary](phase-gaps.html#feedback) · [Controller design and lower bound](docs/PAUSE_FEEDBACK.md)
+
+An eight-clock bin from the first job selects three pauses. Under ±2 clocks of reading error, the worst excess over a schedule with full information is 1,512 clocks for a lookup built for perfect readings and 1,234 for a 39-byte tolerant table. The fixed schedule reaches 1,248 and wins on some individual runs. Run `make pause-feedback-check` for the synthetic sweep and counterexamples.
+
 ## Can one schedule handle an unknown launch phase?
 
 [Plan three pauses](phase-gaps.html#finite) · [Reproduce the search](docs/FINITE_SCHEDULE.md) · [Synthetic trace](examples/split-pauses.json)

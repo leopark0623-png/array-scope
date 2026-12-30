@@ -6,7 +6,7 @@ const ui=Object.fromEntries([...page.matchAll(/\bid="(\w+)"/g)].map(m=>[m[1],{}]
 ui.data.textContent=page.split('<script id="data" type="application/json">')[1].split('</script>')[0];
 for(const [tag] of page.matchAll(/<input [^>]+>/g)){
   const id=tag.match(/id="(\w+)"/)[1];
-  for(const k of ['min','max','value'])ui[id][k]=Number(tag.match(new RegExp(k+'="(\\d+)"'))[1]);
+  for(const k of ['min','max','value'])ui[id][k]=Number(tag.match(new RegExp(k+'="(-?\\d+)"'))[1]);
 }
 ui.pattern.value='spread';
 const context=vm.createContext({document:{getElementById:id=>ui[id]}});
