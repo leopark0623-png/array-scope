@@ -21,7 +21,7 @@ def window(job, width, mask, latency, cut, mode):
     return rows,old,first,last
 
 
-def predict(job, width, mask, latency, cut, second, rule, mode, registered=False):
+def predict(job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None, waits=None):
     rows,old,live,last = window(job,width,mask,latency,cut,mode)
     require(live<second<=last, 'outside second window')
     rows = rows[:second]
@@ -56,15 +56,30 @@ def predict(job, width, mask, latency, cut, second, rule, mode, registered=False
             old_slot['policy'] = 'tagged'
         elif len(left)==2:
             old_slot['admit'] += 1
+    if avoid is not None:
+        require(type(avoid) is int and 0<=avoid<64 and len(latency)==64 and
+                rule=='all' and mode=='elastic', 'invalid avoidance policy')
+        old_slot.update(forbidden=(avoid-origin)%64, origin=origin, waits=waits)
     c,_,body = calendar(job,origin,3,2,'snake',2,width,0,0,'10','001','01',
                         banks=4,copy_width=2,response=mode,response_ready=mask,link=old_slot)
     rows.extend(body)
     return rows,c,[old,live]
 
 
-def check(run, job, width, mask, latency, cut, second, rule, mode, registered=False):
+def check(run, job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None):
     require(('registered_free' in run)==registered, 'slot timing mode')
-    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode,registered)
+    waits = []
+    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode,registered,avoid,waits)
+    if avoid is None:
+        require('avoid_phase' not in run and 'deferred_issues' not in run,'unexpected avoidance')
+    else:
+        # A legal wait ends in an issue on the next clock. Derive real
+        # opportunities from the ungated admission tests in the calendar.
+        require(type(run.get('avoid_phase')) is int and run['avoid_phase']==avoid,
+                'wrong avoidance phase')
+        require(isinstance(run.get('deferred_issues'),list) and
+                all(type(t) is int for t in run['deferred_issues']) and
+                run['deferred_issues']==waits, 'wrong deferred issues')
     require(run['response_resets']==[cut,second] and run['aborted_issues']==issues and
             run['refill_after']==rule and run['return_path']['latency']==latency and
             run['responses']['mask']==mask and run['responses']['mode']==mode,'configuration')
@@ -94,12 +109,14 @@ def command(width, mask, latency, cut, second, rule, exe=EXE, mode='elastic'):
         '--response-resets',f'{cut},{second}','--refill-after',rule,'--trace-retirement','1']
 
 
-def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode='elastic', registered=False):
+def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode='elastic', registered=False, avoid=None):
     cmd = command(width,mask,latency,cut,second,rule,exe,mode)
     if registered:
         cmd += ['--register-free','1']
+    if avoid is not None:
+        cmd += ['--avoid-phase',str(avoid)]
     run = json.loads(subprocess.check_output(cmd,input=encode(*job)*2,text=True,timeout=10))
-    check(run,job,width,mask,latency,cut,second,rule,mode,registered)
+    check(run,job,width,mask,latency,cut,second,rule,mode,registered,avoid)
     return run
 
 

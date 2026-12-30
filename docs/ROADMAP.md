@@ -950,7 +950,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Replay the phase alignment](../retry-modes.html) · [Proof and limits](RETRY_MODES.md). Keep `make retry-modes-check` and the READY 1011 failure. Seven symmetric six-bit readings per run suffice for the eight-pattern set. The offline swap constraints change when taps move. Guard integration with the new sampler remains open.
 
-Next, test whether deliberately waiting before a predicted slow phase reduces end-to-end commit time. Charge each wait, preserve held requests and compare with both immediate issue and an offline bound. Start with delay 64 at phase 35, include regressions where waiting hurts, and expand beyond the 3 × 3 workload.
+## Verified milestone — issue timing under prediction error
+
+[One-clock deferral](PHASE_WAIT.md) reaches the offline bound on the single-slow-phase sweep. Keep `make phase-wait-check`, including the 481 → 759 regression and additional shape checks. The simulator still needs an externally supplied phase.
+
+Next, test whether returned packets can narrow a three-phase uncertainty interval. Distinguish the first valid edge from the accepted edge under backpressure. Count opportunities lost while learning and test what happens when the latency table changes.
 
 ## Next experiment — hardware comparison and capture quality
 

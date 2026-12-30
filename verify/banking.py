@@ -67,6 +67,11 @@ def calendar(plan, begin, holds, mode, mask, link=None, *, skip_refill=None):
                 admission = link['release'] if link['policy']=='drain' else link.get('admit',-1)
                 while begin+len(rows)-1 < admission:
                     rows.append(['stall',step,[],None])
+                # Rotate the forbidden slot into the replacement calendar.
+                if (begin+len(rows)-1)%64 == link.get('forbidden'):
+                    if link['waits'] is not None:
+                        link['waits'].append(link['origin']+begin+len(rows)-1)
+                    rows.append(['stall',step,[],None])
             rows[-1][2] = group
             issued = begin+len(rows)-1
             times = link['times'] if link else [1]

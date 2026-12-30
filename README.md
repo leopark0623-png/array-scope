@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can waiting one clock finish a job sooner?
+
+[Compare issue policies](retry-modes.html#experiment) · [Replay the counterexample and timing bound](docs/PHASE_WAIT.md)
+
+An optional C++ gate delays a bank request at a predicted slow phase. Exact timing reduced a registered run from 607 to 451 clocks on the commit timeline. A one-clock prediction error in another run pushed its commit from 481 to 759. Run `make phase-wait-check` to compare 163,840 simulations with an independent calendar and the offline explorer. The timing bound assumes one slow phase and a single outstanding live request. The controller receives the prediction as an input.
+
 ## How can a 39-clock lead turn into an 84-clock penalty?
 
 [Explore eight READY patterns](retry-modes.html) · [Replay the bank timing and see the minimum proof](docs/RETRY_MODES.md)

@@ -46,13 +46,23 @@ small,footer{color:#4b636d;font-size:14px}
 .legend span:first-child{color:#a23b18}
 .legend span:last-child{color:#0e685e}
 @media(max-width:620px){main{padding:14px 3%}section{padding:12px}#slots{grid-template-columns:repeat(8,1fr)}.score{grid-template-columns:1fr 1fr}.score div:last-child{grid-column:1/-1}.controls label{min-width:125px}#bars{gap:1px}#bars span{font-size:11px}}
+#experiment{border-top:4px solid #186c67}
+#experiment h2{font-size:23px}
+#experiment .controls{margin:12px 0}
+#outcome{font-size:18px;display:block;margin:14px 0 8px}
+.track{position:relative;background:#eaf0f3;height:32px;margin:5px 0 12px;border-radius:4px}
+.track i{position:absolute;height:100%;background:#12776d;border-right:1px solid white}
+.track i.slow{background:#b44821}
+.track i.pick{outline:2px solid #142746;z-index:1}
+.track b{position:absolute;height:100%;border-left:2px solid #122e40}
+#inspect{background:#edf4f5;padding:10px;border-radius:8px}
 </style>
 <main>
 <header>ARRAYSCOPE / BACKPRESSURE <a href="docs/RETRY_MODES.md">EXPERIMENT NOTES</a></header>
 <h1>Does an early response mean an early finish?</h1>
 <p>Follow the same 15 grants in two runs of a signed 3 × 3 matrix product. The second run delays slot reuse by one clock. READY repeats from clock zero. A zero stalls acceptance.</p>
 <nav aria-label="Replay presets">
-<button id="lead">Lead lost</button><button id="alias">Five-sample collision</button>
+<button id="lead">Lead lost</button><a href="#experiment">Try a one-clock wait ↓</a><button id="alias">Five-sample collision</button>
 <button id="common">Seven shared samples</button><button id="local">Fit this READY pattern</button>
 </nav>
 <section class="controls">
@@ -74,6 +84,21 @@ small,footer{color:#4b636d;font-size:14px}
 <div id="bars" role="group" aria-label="Grant timing"></div>
 <div id="detail" aria-live="polite"></div>
 <p id="explain"></p>
+</section>
+<section id="experiment">
+<div class="line"><h2>Should this request wait?</h2><a href="docs/PHASE_WAIT.md">Timing bound</a></div>
+<p>Use the READY, delay and phase above. For this comparison only, block new requests at the predicted slow phase. Each block costs one clock.</p>
+<nav aria-label="Issue presets"><button id="win">Save 156 clocks</button><button id="loss">Lose 278 clocks</button></nav>
+<div class="controls">
+<label>Slot reuse<select id="side"><option value="1">Registered</option><option value="0">Direct</option></select></label>
+<label>Predicted phase<select id="error"><option value="0">Exact</option><option value="-1">One early</option><option value="1">One late</option></select></label>
+<label><span>Inspect grant · <output id="which" for="pick"></output></span><input id="pick" type="range" min="1" max="15" value="5"></label>
+</div>
+<strong id="outcome" aria-live="polite"></strong>
+<small id="scale"></small>
+<div id="timing"></div>
+<div id="inspect" aria-live="polite"></div>
+<small>Each strip runs from issue to acceptance. Green marks standard service, orange marks slow service. Gaps include waits and tile transitions. The vertical line marks commit. The recorder below always uses the original immediate runs.</small>
 </section>
 <section>
 <div class="line"><h2>What can the recorder infer?</h2><button id="other">Show conflicting case</button></div>
@@ -150,9 +175,50 @@ function plan(useLocal){
   selected=new Set(local?modes[el('ready').value].slots:common);
   rebuild();
 }
+// Absolute clocks for this fixed job. Preserve both cancelled grants.
+function simulate(mask,delay,phase,side,gate){
+  const slow=t=>t%64===phase;
+  const due=t=>t+(slow(t)?delay:24);
+  const accept=t=>{while(mask[t%mask.length]==='0')t++;return t};
+  const [x,y]=[due(13),due(27)].sort((a,b)=>a-b);
+  let t=accept(Math.max(y,accept(x)+1))+side;
+  const issues=[],returns=[],waits=[];
+  for(const [n,drain,stores,loads] of [[4,1,4,1],[4,0,2,1],[3,0,1,2],[4,0,2,0]]){
+    for(let i=0;i<n;i++){
+      if(t%64===gate){waits.push(t);t++}
+      issues.push(t);
+      t=accept(due(t));
+      returns.push(t);
+    }
+    t+=drain;
+    for(let i=0;i<stores;i++){t++;while(t%3!==2)t++}
+    for(let i=0;i<loads;i++){t++;while(t%2)t++}
+    t++;
+  }
+  return {issues,returns,waits,commit:t%2?t:t+1};
+}
+function compareWait(name,d,p){
+  const side=+el('side').value,gate=(p+64+Number(el('error').value))%64;
+  const j=+el('pick').value-1;
+  const base=simulate(name,d,p,side,-1),test=simulate(name,d,p,side,gate);
+  const end=Math.ceil(Math.max(base.commit,test.commit)/50)*50;
+  el('which').textContent=j+1;
+  el('outcome').textContent=base.commit+' → '+test.commit+' · '+delta(test.commit-base.commit);
+  el('scale').textContent='0 – '+end+' clocks · predicted phase '+gate+' · waits at '+(test.waits.join(', ')||'no clocks');
+  function strip(label,run){
+    return '<div>'+label+' · '+run.commit+'</div><div class="track" aria-hidden="true">'+
+      run.issues.map((t,i)=>'<i class="'+(t%64===p?'slow ':'')+(i===j?'pick':'')+
+        '" style="left:'+100*t/end+'%;width:'+100*(run.returns[i]-t)/end+'%"></i>').join('')+
+      '<b style="left:'+100*run.commit/end+'%"></b></div>';
+  }
+  el('timing').innerHTML=strip('Immediate',base)+strip('With prediction',test);
+  const detail=r=>r.issues[j]+' (phase '+r.issues[j]%64+') → '+r.returns[j];
+  el('inspect').textContent='Grant '+(j+1)+' · issue → accept · immediate '+detail(base)+' · predicted '+detail(test);
+}
 function render(){
   const name=el('ready').value,d=+el('delay').value,p=+el('phase').value;
   const row=modes[name].cases[(d-25)*64+p],{a,b,first}=row;
+  compareWait(name,d,p);
   el('lag').textContent=d;el('pos').textContent=p;
   el('first').textContent=label(first);
   const diff=b[15]-a[15];
@@ -200,6 +266,15 @@ el('alias').onclick=()=>{
   active=2;local=false;selected=new Set(old);
   el('ready').value='1110';el('delay').value=26;el('phase').value=34;rebuild();
 };
+function preset(side,error,grant,delay,phase){
+  el('side').value=side;el('error').value=error;el('pick').value=grant;
+  el('ready').value='1';el('delay').value=delay;el('phase').value=phase;
+  active=grant-1;plan(false);
+}
+el('side').onchange=el('error').onchange=el('pick').oninput=render;
+el('win').onclick=()=>preset(1,0,5,64,35);
+el('loss').onclick=()=>preset(0,-1,2,63,51);
+el('win').onclick();
 el('lead').onclick();
 </script>
 </html>

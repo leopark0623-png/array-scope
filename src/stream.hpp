@@ -218,6 +218,8 @@ enum class Allocation { cyclic, whole, pool };
 struct RetryObserver {
     virtual ~RetryObserver() = default;
     virtual void accepted(int clock) = 0;
+    virtual void issued(int) {}
+    virtual void deferred(int) {}
 };
 #endif
 
@@ -231,6 +233,15 @@ class Stream {
     int discarded = 0, generation = 0;
 #ifdef ARRAYSCOPE_FLIGHT
     RetryObserver* retry_observer = nullptr;
+    std::vector<int> deferred_issues;
+
+    // Called only for a real issue opportunity, after retiring the old reply.
+    bool defer_issue() {
+        if (generation!=3 || cfg.avoid_phase!=s.cycles%64) return false;
+        deferred_issues.push_back(s.cycles);
+        if (retry_observer) retry_observer->deferred(s.cycles);
+        return true;
+    }
     struct PanelLoss { int clock, generation, a, b; };
     std::vector<PanelLoss> panel_losses;
     int accepted_a = 0, accepted_b = 0, lost_input = 0;
@@ -1204,13 +1215,21 @@ class Stream {
             // An explicit hold before that diagonal disables speculative issue.
             if (registered && !pending.valid() && step<=last_input &&
                 can_issue_bank() &&
-                (!valid || cfg.response=="elastic")) {
+                (!valid || cfg.response=="elastic") &&
+                (!advance || (step<last_input && !(cfg.stalls && (step+1)%5==2)))
+#ifdef ARRAYSCOPE_FLIGHT
+                && !defer_issue()
+#endif
+                ) {
                 if (!advance) pending = issue(t,inputs,step,lanes);
-                else if (step<last_input && !(cfg.stalls && (step+1)%5==2)) {
+                else {
                     std::fill(lanes.begin(),lanes.end(),Token{});
                     pending = issue(t,inputs,step+1,lanes);
                 }
                 if (pending.valid()) {
+#ifdef ARRAYSCOPE_FLIGHT
+                    if (retry_observer && generation==3) retry_observer->issued(s.cycles);
+#endif
                     ++packets;
                     peak_packets = std::max(peak_packets,1+int(stale.valid()));
                     overlaps += int(valid);
@@ -1858,6 +1877,10 @@ public:
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.trace_retirement && (!cfg.response_reset || !cfg.trace))
             throw std::invalid_argument("retirement needs a traced response reset");
+        if (cfg.avoid_phase < -1 || cfg.avoid_phase>63 ||
+            (cfg.avoid_phase>=0 && (cfg.refill_after!="all" || cfg.response!="elastic" ||
+             cfg.latency.size()!=64 || cfg.latency_cut>=0 || cfg.stalls)))
+            throw std::invalid_argument("phase avoidance needs all discards, elastic service, fixed period 64 and no scripted stalls");
         if (cfg.register_free && cfg.refill_after.empty())
             throw std::invalid_argument("registered slot requires two response resets");
         if (!cfg.refill_after.empty() && (!cfg.response_reset || !cfg.trace_retirement ||
@@ -2232,6 +2255,14 @@ public:
                 o << R"(,"response_resets":[)" << cfg.launch_resets[0] << ',' << cfg.launch_resets[1]
                   << R"(],"aborted_issues":[)" << aborted.at(0) << ',' << aborted.at(1)
                   << R"(],"refill_after":")" << cfg.refill_after << '"';
+                if (cfg.avoid_phase>=0) {
+                    o << R"(,"avoid_phase":)" << cfg.avoid_phase << R"(,"deferred_issues":[)";
+                    for (std::size_t i=0;i<deferred_issues.size();++i) {
+                        if (i) o << ',';
+                        o << deferred_issues[i];
+                    }
+                    o << ']';
+                }
                 if (cfg.register_free)
                     o << R"(,"registered_free":{"eligible":)" << eligible << '}';
             } else if (cfg.response_reset)

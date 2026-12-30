@@ -7,11 +7,23 @@ function element(){
 const ui=Object.fromEntries([...html.matchAll(/\bid="(\w+)"/g)].map(x=>[x[1],element()]));
 ui.records.textContent=html.split('id="records">')[1].split('</script>')[0];
 const model=vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+
-  '\n;({modes,common,key,expand})',{document:{getElementById:id=>ui[id],createElement:element}});
+  '\n;({modes,common,key,expand,simulate})',{document:{getElementById:id=>ui[id],createElement:element}});
 assert.match(ui.detail.textContent,/163 .*124 .*39 earlier/);
 assert.equal(ui.finish.textContent,'84 later');
 assert.equal(ui.clocks.textContent,'523 / 607');
 assert.equal(ui.cost.textContent,'84 bits per pair · 0 of 20480 cases ambiguous');
+assert.equal(ui.outcome.textContent,'607 → 451 · 156 earlier');
+ui.loss.onclick();
+assert.equal(ui.outcome.textContent,'481 → 759 · 278 later');
+assert.match(ui.inspect.textContent,/115 \(phase 51\) → 178/);
+ui.error.value='0';ui.error.onchange();
+assert.equal(ui.outcome.textContent,'481 → 445 · 36 earlier');
+ui.pick.value=1;ui.pick.oninput();
+assert.match(ui.inspect.textContent,/52 \(phase 52\) → 76/);
+ui.win.onclick();
+ui.side.value='0';ui.side.onchange();
+assert.equal(ui.outcome.textContent,'523 → 451 · 72 earlier');
+ui.lead.onclick();
 ui.bars.children[6].onclick();
 assert.match(ui.detail.textContent,/Grant 7 .*42 later/);
 ui.alias.onclick();
@@ -63,3 +75,27 @@ assert.deepEqual([count,words.size,early,won,late],[20480,2938,1431,1013,100]);
 assert.throws(()=>model.expand('_'));
 assert.throws(()=>model.expand('1'.repeat(33)));
 console.log('Viewer checked',count,'pairs,',words.size,'words,',late,'early responses with later commits');
+
+if(process.argv.includes('--wait')){
+  const {execFileSync}=require('node:child_process');
+  let checked=0;
+  for(const mask of Object.keys(model.modes)){
+    const requests=[],expected=[];
+    for(let d=25;d<=64;d++)for(let p=0;p<64;p++){
+      for(const gate of [-1,p,(p+63)%64,(p+1)%64]){
+        requests.push([mask,d,p,gate].join(' '));
+        for(const side of [0,1]){
+          const r=model.simulate(mask,d,p,side,gate);
+          expected.push([r.commit,...r.issues,...r.returns,...r.waits].join(' '));
+        }
+      }
+    }
+    const rows=execFileSync('build/phase-wait',[],{input:requests.join('\n')+'\n',
+      encoding:'utf8',maxBuffer:8*1024*1024}).trimEnd().split('\n');
+    assert.equal(rows.length,expected.length);
+    rows.forEach((line,i)=>assert.equal(line,expected[i],requests[i>>1]+' side '+(i%2)));
+    checked+=rows.length;
+  }
+  assert.equal(checked,163840);
+  console.log('Issue, acceptance, wait and commit times match C++ for',checked,'runs');
+}
