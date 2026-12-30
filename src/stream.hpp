@@ -377,18 +377,64 @@ class Stream {
     // the slots which can already have been overwritten by the new tile.
     // The earlier due packet keeps the port through a hold. Ties go to
     // the older issue. edge() may be called repeatedly before record().
-    void serve_stale() {
-        if (!stale.valid() || stale_offer==s.cycles || due(stale)>s.cycles) return;
+    void serve_stale(int now) {
+        if (!stale.valid() || stale_offer==now || due(stale)>now) return;
         if (pending.valid() && due(pending)<due(stale)) return;
-        stale_offer = s.cycles;
+        stale_offer = now;
         const auto& mask = cfg.response_ready;
-        bool ready = mask[s.cycles%mask.size()]=='1';
-        if (cfg.trace) returns.push_back({s.cycles,ready,stale,true});
+        bool ready = mask[now%mask.size()]=='1';
+        if (cfg.trace) returns.push_back({now,ready,stale,true});
         if (ready) {
-            dropped_at = s.cycles;
+            dropped_at = now;
             stale = Packet{};
         }
     }
+
+#ifdef ARRAYSCOPE_FLIGHT
+    // The transaction trace and its counters end at publication. Only the
+    // cancelled packet can still be active, with no new work admitted.
+    struct TailEdge { int clock, visible, offer; bool ready; };
+    std::vector<TailEdge> retirement;
+    int issue_at_commit = -1;
+
+    void retire_reply(const Matrix& published) {
+        if (pending.valid() || sink.visible()!=generation)
+            throw std::logic_error("invalid commit boundary");
+        issue_at_commit = stale.issued;
+        if (!stale.valid()) return;
+        const auto& mask = cfg.response_ready;
+        const int limit = std::max(s.cycles,due(stale)) + int(mask.size());
+        for (int now=s.cycles; stale.valid(); ++now) {
+            if (now>=limit) throw std::logic_error("missed return service window");
+            serve_stale(now);
+            if (sink.visible()!=generation || sink.snapshot()!=published)
+                throw std::logic_error("retirement changed published result");
+            int offer = stale_offer==now ? int(returns.size())-1 : -1;
+            retirement.push_back({now,sink.visible(),offer,mask[now%mask.size()]=='1'});
+        }
+    }
+
+    void report_retirement(std::ostream& o) const {
+        o << R"(,"retirement":{"quiet_cycle":)" << s.cycles-1+int(retirement.size())
+          << R"(,"edges":[)";
+        for (const auto& e : retirement) {
+            if (&e!=&retirement.front()) o << ',';
+            o << R"({"cycle":)" << e.clock << R"(,"visible":)" << e.visible
+              << R"(,"ready":)" << e.ready;
+            if (e.offer>=0) {
+                const auto& packet = returns.at(e.offer).packet;
+                o << R"(,"issued":)" << packet.issued << R"(,"lanes":[)";
+                for (const auto& item : packet.data) {
+                    if (&item!=&packet.data.front()) o << ',';
+                    o << '[' << item.first << ',' << item.second.value << ']';
+                }
+                o << ']';
+            }
+            o << '}';
+        }
+        o << "]}";
+    }
+#endif
 
     // A credit stays allocated until collection, including while a younger
     // response sits behind an older request. A reset invalidates filled slots
@@ -1372,7 +1418,7 @@ class Stream {
         if (cfg.banks) busy[0] = busy[1] = 0;
         if (s.cycles != reset_clock) {
             if (cfg.credits==2) service_pair(s.cycles);
-            else serve_stale();
+            else serve_stale(s.cycles);
             return;
         }
         if (!cfg.retry_table.empty()) {
@@ -1738,6 +1784,9 @@ class Stream {
         }
         publish();
         Matrix visible = sink.snapshot();
+#ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.trace_retirement) retire_reply(visible);
+#endif
         if (cfg.snapshot_extra >= 0)
             store_reference.inspect_snapshot(p,cfg,s.cycles-1,sink.visible(),visible);
         return visible;
@@ -1750,6 +1799,8 @@ public:
           cfg(config), tiles(plan.tiles), receiver(config.tags,config.lifetime,config.sequence_bits,config.rotate_slots,extra),
           allocation(mode) {
 #ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.trace_retirement && (!cfg.response_reset || !cfg.trace))
+            throw std::invalid_argument("retirement needs a traced response reset");
         if (cfg.response_reset && (!cfg.panel_resets || cfg.launch_resets.size()!=1 ||
             cfg.launch_resets.front()<1 || cfg.start_mask<0 || cfg.check_inputs!=3 ||
             cfg.credits!=1 || cfg.return_path.empty() || cfg.response.empty()))
@@ -2081,6 +2132,7 @@ public:
           << R"({"policy":"resume","stage":)" << cfg.stage
           << R"(,"bandwidth":)" << cfg.bandwidth;
 #ifdef ARRAYSCOPE_FLIGHT
+        if (cfg.trace_retirement) report_retirement(o);
         if (cfg.start_mask>=0) o << R"(,"start_mask":)" << cfg.start_mask;
         if (cfg.panel_resets) {
             if (cfg.response_reset)
@@ -2139,7 +2191,14 @@ public:
                     ids(cfg.resets);
                 }
                 o << R"(,"overtakes":)" << overtakes;
-            } else o << R"(],"drop":)" << dropped_at << R"(,"outstanding":)" << stale.issued;
+            } else {
+                int outstanding = stale.issued;
+#ifdef ARRAYSCOPE_FLIGHT
+                if (cfg.trace_retirement) outstanding = issue_at_commit;
+#endif
+                o << R"(],"drop":)" << (dropped_at<s.cycles ? dropped_at : -1)
+                  << R"(,"outstanding":)" << outstanding;
+            }
             o << R"(,"peak":)" << peak_packets << R"(,"payload_bytes":)"
               << cfg.credits*(cfg.tags ? 2*cfg.tags : (cfg.return_path=="tagged" ? 4 : 2))*std::min(cfg.size,cfg.banks) << '}';
         }

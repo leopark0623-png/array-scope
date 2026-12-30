@@ -22,6 +22,7 @@ struct Config {
     int latency_cut2 = -1, latency_shift2 = 0;
     std::vector<int> launch_resets;
     bool panel_resets = false, response_reset = false;
+    bool trace_retirement = false;
     int lookup_gaps[2] = {0, 0};
     int wait_after(int reads) const {
         // Both launch controllers can wait between up to three observations.

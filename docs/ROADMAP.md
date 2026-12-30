@@ -918,7 +918,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Inspect return timing](../response-restart.html) and [reproduce the comparison](RESPONSE_RESTART.md). Keep the deadline tie, held response, outstanding packet at commit and latency reversal in `make response-restart-check`. The single cancellation window ends on the first would-be response acceptance.
 
-Next, follow outstanding replies beyond result commit until the port is idle. Check that retirement cannot change published data. Establish the required packet storage and a safe admission rule before permitting another cancellation.
+## Verified milestone — cancelled replies after publication
+
+[Compare commit with quiet](../retirement.html) and [reproduce the return trace](RETIREMENT.md). Keep the 91 → 27 commit and 91 → 88 quiet comparison in `make retirement-check`. The C++ sink checks the published matrix on each extra edge. Python independently checks the cancelled payload and its release clock.
+
+Next, test whether a second cancellation can safely reuse a slot before, on or after a pending discard. Compare a conservative wait with same-edge reuse under reset priority. Track peak payload occupancy and require a distinct owner for every outstanding reply before enabling this in the model.
 
 ## Next experiment — hardware comparison and capture quality
 

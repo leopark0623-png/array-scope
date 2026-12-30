@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Can the result be ready while a cancelled reply is still pending?
+
+[Step through both timings](retirement.html) · [Reproduce the comparison](docs/RETIREMENT.md) · [View the graph](examples/retirement.svg)
+
+Delaying the cancelled reply by one clock lets the retry take the only available return slot for the next 64 clocks. The result appears at clock 27 instead of 91, yet the port reaches quiet only three clocks earlier. Run `make retirement-check` to verify every clock after publication and the stability of the signed result.
+
 ## Should a reset wait for a cancelled reply?
 
 [Inspect the two return policies](response-restart.html) · [Read the experiment](docs/RESPONSE_RESTART.md) · [View the graph](examples/response-restart.svg)

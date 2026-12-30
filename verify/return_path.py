@@ -22,6 +22,8 @@ def audit(run, channel):
     if 'response_reset' in run:
         require(type(restart) is int and restart>0 and run.get('reset_at')==0 and
                 isinstance(link,dict) and 'credits' not in link, 'invalid response reset')
+    if 'retirement' in run:
+        require(restart is not None, 'retirement without response reset')
     if link is None:
         require(all('stale' not in e for e in run['trace']), 'stale reply on local link')
         return
@@ -32,6 +34,8 @@ def audit(run, channel):
             all(type(v) is int and 1 <= v <= 64 for v in latency),'invalid latency')
     require(all(0<=s['shift']<len(latency) for s in steps),'invalid latency rotation')
     mask = channel['mask']
+    require(type(mask) is str and 1<=len(mask)<=64 and set(mask)<={'0','1'} and
+            '1' in mask, 'invalid response mask')
     if 'credits' in link:
         from .dual import audit as dual_audit
         require(link['credits']==2 and channel['mode']=='elastic', 'invalid credit count')
@@ -83,6 +87,39 @@ def audit(run, channel):
                        outstanding=next(iter(outstanding),-1),
                        payload_bytes=slots*2*min(run['size'],run['banking']['count'])),
             'incorrect link totals')
+
+    if 'retirement' in run:
+        check_retirement(run, outstanding, arrivals, mask)
+
+
+def check_retirement(run, outstanding, arrivals, mask):
+    """After commit no new packets enter. Reserve the first eligible READY slot."""
+    tail = run['retirement']
+    require(type(tail) is dict and set(tail)=={'quiet_cycle','edges'} and
+            type(tail['quiet_cycle']) is int and type(tail['edges']) is list,
+            'invalid retirement record')
+    end = len(run['trace'])
+    last = run['trace'][-1]
+    require(last['phase']=='commit' and last.get('ready') is True and
+            last.get('visible')==2 and run['transaction']['commit_cycle']==end-1 and
+            run['stats']['cycles']==end, 'invalid publication boundary')
+    if not outstanding:
+        require(tail==dict(quiet_cycle=end-1,edges=[]), 'unexpected retirement')
+        return
+    issue, (owner, lanes) = next(iter(outstanding.items()))
+    require(owner==1 and issue==run['aborted_issue'], 'wrong tail owner')
+    first = max(end,arrivals[issue])
+    phase = first%len(mask)
+    quiet = first+(mask[phase:]+mask[:phase]).index('1')
+    require(tail['quiet_cycle']==quiet and len(tail['edges'])==quiet+1-end,
+            'wrong retirement length')
+    for t,row in enumerate(tail['edges'],end):
+        expected = dict(cycle=t,visible=2,ready=mask[t%len(mask)]=='1')
+        if t>=first:
+            expected.update(issued=issue,lanes=lanes)
+        require(row==expected and type(row['ready']) is bool and
+                type(row['cycle']) is int and type(row['visible']) is int,
+                f'wrong retirement at clock {t}')
 
 
 def reservation(link, mask, issued, start, *, origin=0):
