@@ -24,6 +24,20 @@ ui.win.onclick();
 ui.side.value='0';ui.side.onchange();
 assert.equal(ui.outcome.textContent,'523 → 451 · 72 earlier');
 ui.lead.onclick();
+ui.held.onclick();
+assert.match(ui.evidence.textContent,/first VALID 188 · accepted 189 .*11 → none/);
+assert.equal(ui.outcome.textContent,'535 → 651 · 116 later');
+ui.correct.onclick();
+assert.match(ui.evidence.textContent,/11 → 11/);
+assert.equal(ui.outcome.textContent,'535 → 495 · 40 earlier');
+ui.lagged.value=1;ui.lagged.onchange();
+assert.equal(ui.outcome.textContent,'535 → 535 · Same clock');
+ui.blind.onclick();
+assert.match(ui.evidence.textContent,/13, 14 → 13, 14/);
+ui.sensor.value='valid';ui.sensor.onchange();
+assert.match(ui.evidence.textContent,/13, 14 → 14/);
+assert.equal(ui.outcome.textContent,'457 → 453 · 4 earlier');
+ui.win.onclick();
 ui.bars.children[6].onclick();
 assert.match(ui.detail.textContent,/Grant 7 .*42 later/);
 ui.alias.onclick();
@@ -98,4 +112,28 @@ if(process.argv.includes('--wait')){
   }
   assert.equal(checked,163840);
   console.log('Issue, acceptance, wait and commit times match C++ for',checked,'runs');
+}
+
+if(process.argv.includes('--learn')){
+  const {execFileSync}=require('node:child_process');
+  const [sensor,lag]=process.argv.slice(-2);
+  let n=0;
+  for(const mask of Object.keys(model.modes)){
+    const requests=[],expected=[];
+    for(let d=25;d<=64;d++)for(let p=0;p<64;p++)for(let offset=-1;offset<=1;offset++){
+      const hint=(p+offset+64)%64;
+      requests.push([mask,d,p,hint].join(' '));
+      for(const side of [0,1]){
+        const r=model.simulate(mask,d,p,side,hint,sensor,+lag);
+        expected.push([r.commit,...r.issues,...r.returns,...r.history,...r.waits].join(' '));
+      }
+    }
+    const lines=execFileSync('build/phase-wait',[sensor,lag],{input:requests.join('\n')+'\n',
+      encoding:'utf8',maxBuffer:8*1024*1024}).trimEnd().split('\n');
+    assert.equal(lines.length,expected.length);
+    lines.forEach((line,i)=>assert.equal(line,expected[i],requests[i>>1]+' side '+(i%2)));
+    n+=lines.length;
+  }
+  assert.equal(n,122880);
+  console.log(sensor,lag,n,'learner timelines and masks matched C++');
 }

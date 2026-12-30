@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Did memory slow down or was the receiver busy?
+
+[Learn from replies](retry-modes.html#learning) · [Reproduce the failure and compare sensors](docs/PHASE_LEARNING.md)
+
+A reply was ready at clock 188 and accepted at 189. Treating that one clock as memory delay moved the simulated commit from 535 to 651. Using observed READY history preserved the slow phase and finished at 495. Run `make learn-phase-check` to test both policies and the cost of delaying a decision. A hint outside the assumed range can still hurt.
+
 ## Can waiting one clock finish a job sooner?
 
 [Compare issue policies](retry-modes.html#experiment) · [Replay the counterexample and timing bound](docs/PHASE_WAIT.md)

@@ -6,6 +6,7 @@
 #include "launch_gate.hpp"
 #include "input_watch.hpp"
 #include "advance_watch.hpp"
+#include "phase_learner.hpp"
 #endif
 #include "store_reference.hpp"
 #include "flight_range.hpp"
@@ -220,6 +221,7 @@ struct RetryObserver {
     virtual void accepted(int clock) = 0;
     virtual void issued(int) {}
     virtual void deferred(int) {}
+    virtual void learned(int) {}
 };
 #endif
 
@@ -233,11 +235,14 @@ class Stream {
     int discarded = 0, generation = 0;
 #ifdef ARRAYSCOPE_FLIGHT
     RetryObserver* retry_observer = nullptr;
-    std::vector<int> deferred_issues;
+    std::vector<int> deferred_issues, phase_history;
+    PhaseLearner learner;
 
     // Called only for a real issue opportunity, after retiring the old reply.
     bool defer_issue() {
-        if (generation!=3 || cfg.avoid_phase!=s.cycles%64) return false;
+        if (generation!=3 || cfg.avoid_phase<0) return false;
+        if (cfg.learn_phase.empty() ? cfg.avoid_phase!=s.cycles%64 :
+            !learner.block(s.cycles,cfg.avoid_phase,cfg.learn_delay)) return false;
         deferred_issues.push_back(s.cycles);
         if (retry_observer) retry_observer->deferred(s.cycles);
         return true;
@@ -1185,10 +1190,21 @@ class Stream {
             if (valid && (pending.step!=step || pending.issued>=s.cycles))
                 throw std::logic_error("misaligned bank response");
             if (!registered && !advance) pending = issue(t,inputs,step,lanes);
-            if (pending.valid() && (!registered ||
-                (due(pending)<=s.cycles && stale_offer!=s.cycles))) {
-                const auto& mask = cfg.response_ready;
-                bool ready = !registered || mask[s.cycles%mask.size()]=='1';
+            const bool offered = pending.valid() && (!registered ||
+                (due(pending)<=s.cycles && stale_offer!=s.cycles));
+            const auto& mask = cfg.response_ready;
+            const bool ready = !registered || mask[s.cycles%mask.size()]=='1';
+#ifdef ARRAYSCOPE_FLIGHT
+            if (generation==3 && pending.valid() && !cfg.learn_phase.empty()) {
+                int learned = learner.sample(s.cycles,pending.issued,cfg.avoid_phase,
+                                             cfg.learn_phase,ready,offered);
+                if (learned>=0) {
+                    phase_history.push_back(learned);
+                    if (retry_observer) retry_observer->learned(learned);
+                }
+            }
+#endif
+            if (offered) {
                 if (registered && cfg.trace) returns.push_back({s.cycles,ready,pending});
                 if (ready) {
 #ifdef ARRAYSCOPE_FLIGHT
@@ -1877,6 +1893,10 @@ public:
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.trace_retirement && (!cfg.response_reset || !cfg.trace))
             throw std::invalid_argument("retirement needs a traced response reset");
+        if (cfg.learn_phase.empty() ? cfg.learn_delay :
+            (cfg.avoid_phase<0 || (cfg.learn_phase!="accept" && cfg.learn_phase!="valid" &&
+             cfg.learn_phase!="naive")))
+            throw std::invalid_argument("invalid phase learner");
         if (cfg.avoid_phase < -1 || cfg.avoid_phase>63 ||
             (cfg.avoid_phase>=0 && (cfg.refill_after!="all" || cfg.response!="elastic" ||
              cfg.latency.size()!=64 || cfg.latency_cut>=0 || cfg.stalls)))
@@ -2255,6 +2275,15 @@ public:
                 o << R"(,"response_resets":[)" << cfg.launch_resets[0] << ',' << cfg.launch_resets[1]
                   << R"(],"aborted_issues":[)" << aborted.at(0) << ',' << aborted.at(1)
                   << R"(],"refill_after":")" << cfg.refill_after << '"';
+                if (!cfg.learn_phase.empty()) {
+                    o << R"(,"learning":{"sensor":")" << cfg.learn_phase
+                      << R"(","delay":)" << int(cfg.learn_delay) << R"(,"masks":[)";
+                    for (std::size_t i=0;i<phase_history.size();++i) {
+                        if (i) o << ',';
+                        o << phase_history[i];
+                    }
+                    o << "]}";
+                }
                 if (cfg.avoid_phase>=0) {
                     o << R"(,"avoid_phase":)" << cfg.avoid_phase << R"(,"deferred_issues":[)";
                     for (std::size_t i=0;i<deferred_issues.size();++i) {

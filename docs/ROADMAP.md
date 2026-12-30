@@ -954,7 +954,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [One-clock deferral](PHASE_WAIT.md) reaches the offline bound on the single-slow-phase sweep. Keep `make phase-wait-check`, including the 481 → 759 regression and additional shape checks. The simulator still needs an externally supplied phase.
 
-Next, test whether returned packets can narrow a three-phase uncertainty interval. Distinguish the first valid edge from the accepted edge under backpressure. Count opportunities lost while learning and test what happens when the latency table changes.
+## Verified milestone — learning from held replies
+
+[Phase learning](PHASE_LEARNING.md) distinguishes backpressure from slow service with either READY history or first VALID. Keep `make learn-phase-check`, including the 535 → 651 failure, the 495 recovery and the 453 → 457 out-of-range hint. Delaying updates costs 20,406 aggregate clocks for the READY sensor across the synthetic grid.
+
+Next, move the slow phase during a job. Define the service time at grant, retain held replies across the change and compare recovery after contradictory evidence with disabling the gate. Include changes that the observed traffic cannot reveal.
 
 ## Next experiment — hardware comparison and capture quality
 

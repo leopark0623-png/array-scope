@@ -18,7 +18,7 @@ def gates(phase):
     return (-1,phase,(phase-1)%64,(phase+1)%64)
 
 
-def timeline(mask, delay, phase, gate, registered):
+def timeline(mask, delay, phase, gate, registered, learner=None):
     """Calendar in absolute clocks. Gate 'best' searches issue times offline."""
     def due(t):
         return t + (delay if t%64==phase else 24)
@@ -38,11 +38,14 @@ def timeline(mask, delay, phase, gate, registered):
             if gate=='best':
                 # Beyond this interval even the minimum latency cannot improve.
                 t = min(range(t,due(t)-24+1),key=due)
-            elif t%64==gate:
+            elif (learner.block(t) if learner else t%64==gate):
                 waits.append(t)
                 t += 1
             grants.append(t)
-            t = ready(due(t))
+            first = due(t)
+            t = ready(first)
+            if learner:
+                learner.observe(grants[-1],first,t)
             replies.append(t)
         t += min(h,w)-1  # trailing MAC diagonals
         for _ in range(h*w):

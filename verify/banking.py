@@ -68,7 +68,9 @@ def calendar(plan, begin, holds, mode, mask, link=None, *, skip_refill=None):
                 while begin+len(rows)-1 < admission:
                     rows.append(['stall',step,[],None])
                 # Rotate the forbidden slot into the replacement calendar.
-                if (begin+len(rows)-1)%64 == link.get('forbidden'):
+                tick = begin+len(rows)-1
+                learner = link.get('learner')
+                if (learner.block(link['origin']+tick) if learner else tick%64==link.get('forbidden')):
                     if link['waits'] is not None:
                         link['waits'].append(link['origin']+begin+len(rows)-1)
                     rows.append(['stall',step,[],None])
@@ -89,6 +91,9 @@ def calendar(plan, begin, holds, mode, mask, link=None, *, skip_refill=None):
             rows.extend(['stall',step,[],None] for _ in range(due-issued-1))
             offset = due%len(mask)
             wait = (mask+mask).index('1',offset)-offset
+            if link and link.get('learner'):
+                start = link['origin']
+                link['learner'].observe(start+issued,start+due,start+due+wait)
             payload = [[lane,value] for lane,_,_,value in group]
             for elapsed in range(wait+1):
                 response = dict(issued=issued,ready=elapsed==wait,lanes=payload)

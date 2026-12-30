@@ -206,6 +206,8 @@ Config options(int argc, char** argv) {
             c.response_reset = c.panel_resets = true;
             c.launch_resets.push_back(number(s,1,99999,key));
         }
+        else if (key=="--learn-phase" && (s=="accept" || s=="valid" || s=="naive")) c.learn_phase=s;
+        else if (key=="--learn-delay") c.learn_delay=number(s,0,1,key);
         else if (key=="--avoid-phase") c.avoid_phase = number(s,0,63,key);
         else if (key=="--register-free") c.register_free = number(s,0,1,key);
         else if (key=="--refill-after" && (s=="first" || s=="all")) c.refill_after=s;
@@ -392,6 +394,10 @@ Config options(int argc, char** argv) {
     if (c.read_bypass && (c.start_mask<0 || !c.decision_delay ||
                           (c.read_ready!="10" && c.read_ready!="01")))
         throw std::invalid_argument("--read-bypass needs a start mask, positive decision delay and alternating read READY");
+    if (seen.count("--learn-delay") && c.learn_phase.empty())
+        throw std::invalid_argument("--learn-delay requires --learn-phase");
+    if (!c.learn_phase.empty() && c.avoid_phase<0)
+        throw std::invalid_argument("--learn-phase requires --avoid-phase");
     if (c.avoid_phase>=0 && !seen.count("--response-resets"))
         throw std::invalid_argument("--avoid-phase requires --response-resets");
     if (seen.count("--register-free") && !seen.count("--response-resets"))

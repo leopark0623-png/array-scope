@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
+from verify.phase_learning import Hypotheses
 from examples.retirement import SIGNED, MASKS, SPARSE
 from examples.response_restart import (DEMO, EXE, arguments, audit, calendar, encode,
                                        idle, offers, pattern, plan, require, reservation)
@@ -21,7 +22,7 @@ def window(job, width, mask, latency, cut, mode):
     return rows,old,first,last
 
 
-def predict(job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None, waits=None):
+def predict(job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None, waits=None, learner=None):
     rows,old,live,last = window(job,width,mask,latency,cut,mode)
     require(live<second<=last, 'outside second window')
     rows = rows[:second]
@@ -59,17 +60,26 @@ def predict(job, width, mask, latency, cut, second, rule, mode, registered=False
     if avoid is not None:
         require(type(avoid) is int and 0<=avoid<64 and len(latency)==64 and
                 rule=='all' and mode=='elastic', 'invalid avoidance policy')
-        old_slot.update(forbidden=(avoid-origin)%64, origin=origin, waits=waits)
+        old_slot.update(forbidden=(avoid-origin)%64, origin=origin, waits=waits, learner=learner)
     c,_,body = calendar(job,origin,3,2,'snake',2,width,0,0,'10','001','01',
                         banks=4,copy_width=2,response=mode,response_ready=mask,link=old_slot)
     rows.extend(body)
     return rows,c,[old,live]
 
 
-def check(run, job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None):
+def check(run, job, width, mask, latency, cut, second, rule, mode, registered=False, avoid=None,
+          sensor=None, delayed=0):
     require(('registered_free' in run)==registered, 'slot timing mode')
     waits = []
-    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode,registered,avoid,waits)
+    learner = Hypotheses(avoid,sensor,delayed,mask) if sensor else None
+    rows,c,issues = predict(job,width,mask,latency,cut,second,rule,mode,registered,avoid,waits,learner)
+    if learner:
+        record = run.get('learning')
+        require(record==dict(sensor=sensor,delay=delayed,masks=learner.history) and
+                type(record['delay']) is int and all(type(v) is int for v in record['masks']),
+                'wrong learning history')
+    else:
+        require('learning' not in run and not delayed,'unexpected learner')
     if avoid is None:
         require('avoid_phase' not in run and 'deferred_issues' not in run,'unexpected avoidance')
     else:
@@ -109,14 +119,17 @@ def command(width, mask, latency, cut, second, rule, exe=EXE, mode='elastic'):
         '--response-resets',f'{cut},{second}','--refill-after',rule,'--trace-retirement','1']
 
 
-def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode='elastic', registered=False, avoid=None):
+def replay(mask, latency, cut, second, rule, job=SIGNED, width=4, exe=EXE, mode='elastic', registered=False, avoid=None,
+          sensor=None, delayed=0):
     cmd = command(width,mask,latency,cut,second,rule,exe,mode)
     if registered:
         cmd += ['--register-free','1']
     if avoid is not None:
         cmd += ['--avoid-phase',str(avoid)]
+    if sensor:
+        cmd += ['--learn-phase',sensor,'--learn-delay',str(delayed)]
     run = json.loads(subprocess.check_output(cmd,input=encode(*job)*2,text=True,timeout=10))
-    check(run,job,width,mask,latency,cut,second,rule,mode,registered,avoid)
+    check(run,job,width,mask,latency,cut,second,rule,mode,registered,avoid,sensor,delayed)
     return run
 
 

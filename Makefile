@@ -36,7 +36,7 @@ build/probe: src/probe.cpp src/model.hpp
 build/arrayscope: src/main.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) src/main.cpp -o $@
-build/flight: src/launch_gate.hpp src/launch_dag.hpp src/launch_rom.hpp src/launch.hpp src/input_watch.hpp src/advance_watch.hpp src/flight.hpp src/compact.hpp src/main.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp
+build/flight: src/phase_learner.hpp src/launch_gate.hpp src/launch_dag.hpp src/launch_rom.hpp src/launch.hpp src/input_watch.hpp src/advance_watch.hpp src/flight.hpp src/compact.hpp src/main.cpp src/model.hpp src/stream.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_FLIGHT src/main.cpp -o $@
 build/probe22: src/probe.cpp src/model.hpp src/residue22.hpp
@@ -723,6 +723,16 @@ build/phase-wait: tests/phase_wait.cpp tests/retry_pair.hpp tests/retry_fixture.
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_FLIGHT $< -o $@
 
+.PHONY: learn-phase-check
+learn-phase-check: build/phase-wait build/flight
+	$(PYTHON) -B -m unittest discover -s tests -p test_phase_learning.py
+	$(PYTHON) -B examples/learn_phase.py --traces
+	node tests/retry_modes.cjs --learn accept 0
+	node tests/retry_modes.cjs --learn valid 0
+	node tests/retry_modes.cjs --learn accept 1
+	node tests/retry_modes.cjs --learn valid 1
+	node tests/retry_modes.cjs --learn naive 0
+
 .PHONY: phase-wait-check
 phase-wait-check: build/phase-wait build/flight
 	$(PYTHON) -B -m unittest discover -s tests -p test_phase_wait.py
@@ -877,7 +887,7 @@ rom-check: build/flight
 	node tests/selector_rom.cjs
 
 .PHONY: masked-check
-masked-check: phase-wait-check retry-modes-check retry-swaps-check retry-integrity-check retry-capture-check latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: learn-phase-check phase-wait-check retry-modes-check retry-swaps-check retry-integrity-check retry-capture-check latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py
