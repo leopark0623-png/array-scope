@@ -942,7 +942,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Fault model and proof](RETRY_INTEGRITY.md) · [Inject a fault](../latency-order.html#integrity). Keep `make retry-integrity-check` alongside the clean sampler. Two-bit square-free tags rejected all 3,153,920 single disjoint block losses with equal-length immediate replays. The modulo-four control missed 368,640. Clean pairs retain two additional error flags.
 
-Next, use the equal-tag swap of slots 11 and 14 as a failing control. Determine what tag width protects the selected samples against arbitrary pairwise swaps. Separate detection of every edit from prevention of wrong labels. Check whether the result holds when READY stalls shift the timing catalog.
+## Verified milestone — swaps under backpressure
+
+[Inspector](../retry-swaps.html) · [Experiment](RETRY_SWAPS.md). Keep `make retry-swaps-check` and the prior block replay tests. On READY 1 and 10, four symbols suffice to exclude wrong labels after one swap, eight guard every sampled value and fifteen detect every swap. The 11/14 and 3/5 controls reproduce different failures.
+
+Next, address the clean collision at READY 1110, delay 26, phases 34 and 36. Compare a common sampling schedule against per-mask schedules. Require a lower bound and independent clock checks for new masks, then regenerate swap constraints for any changed sample positions.
 
 ## Next experiment — hardware comparison and capture quality
 

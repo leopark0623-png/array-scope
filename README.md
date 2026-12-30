@@ -4,6 +4,12 @@
 
 [Download project ZIP](https://github.com/leopark0623-png/array-scope/archive/refs/heads/main.zip) · [Engineering portfolio](https://github.com/leopark0623-png/engineering-portfolio) · [Model and trace format](docs/MODEL.md) · [Roadmap](docs/ROADMAP.md)
 
+## Which trace swaps can change an answer?
+
+[Try the swap inspector offline](retry-swaps.html) · [Reproduce the comparison](docs/RETRY_SWAPS.md)
+
+Swap direct responses 3 and 5 under alternating READY. A debugger trained with READY always high can report no earlier response when grant 4 was earlier. Across 1,075,200 modeled swaps, fitting two-bit tags to both timing catalogs reduced wrong answers from 22 to zero. It still missed 99,906 payload changes. Three-bit tags caught every change to the five samples. Run `make retry-swaps-check` to compare all five policies against the independent clock calendar.
+
 ## Can a damaged trace pass the count check?
 
 [Inject a replay offline](latency-order.html#integrity) · [See the proof and results](docs/RETRY_INTEGRITY.md)

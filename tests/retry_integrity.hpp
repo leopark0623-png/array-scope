@@ -2,13 +2,17 @@
 #include <cstdint>
 
 namespace arrayscope {
-// Separate tag generators for three alternative links. Each end indexes
+// Separate tag generators for alternative links. Each end indexes
 // its local schedule from zero, independent of the other end's counter.
-enum class Code { Toggle, Mod4, SquareFree };
+enum class Code { Toggle, Mod4, SquareFree, AlwaysReady, Joint, Samples, Identity };
 
 constexpr unsigned marker(Code code, unsigned index) {
     if (code == Code::Toggle) return index % 2;
     if (code == Code::Mod4) return index % 4;
+    if (code == Code::AlwaysReady) return "010201202103132"[index] - '0';
+    if (code == Code::Joint) return "010210120230212"[index] - '0';
+    if (code == Code::Samples) return "012342523262372"[index] - '0';
+    if (code == Code::Identity) return index;
     return "010201202101201"[index] - '0';
 }
 
