@@ -982,7 +982,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [First-job feedback](FEEDBACK.md) uses one quantized duration and a commit counter. Keep the 894-to-896 [bin crossing](../phase-gaps.html#feedback), the fixed-plan win and the bin 110 lower bound in `make pause-feedback-check`.
 
-Next, test whether an additional completed job can resolve ambiguous first observations. Charge a decision window, audit the controller storage and compare against the one-observation bound under the same sensor error. Replay cases that become slower.
+[Paired observations](PAIRED_PAUSE.md) reserve job three for lookup. Keep the 98 reachable pairs, 35,990-code round trip and bin (110, 115) lower bound in `make paired-pause-check`. The second reading reduces mean excess but leaves the worst case unchanged.
+
+Next, vary the lookup deadline and constrain table storage. Check whether smaller tables can retain the mean improvement under the same peak guarantee. Separate schedule opportunity cost from hardware timing and test the frozen choices on a different synthetic memory calendar.
 
 ## Next experiment — hardware comparison and capture quality
 

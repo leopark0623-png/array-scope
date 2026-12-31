@@ -13,9 +13,14 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Compare one and two readings | [Paired timing panel](phase-gaps.html#paired) | Switch between the largest gain and loss. |
 | Debug a sensor error | [Feedback panel](phase-gaps.html#feedback) | Move the offset from +1 to +2 at the bin boundary. |
 
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
+
+## Is a second reading worth the storage?
+
+With accurate readings, two job durations cut mean excess over the offline optimum from 817.16 to 735.36 clocks across 4,224 synthetic batches. The table grows from 39 to 235 bytes. Both policies peak at 1,234 extra clocks with ±2 clocks of error. [Replay a 1,008-clock gain and a 924-clock loss](phase-gaps.html#paired) or [check the bound and compressed lookup](docs/PAIRED_PAUSE.md) with `make paired-pause-check`.
 
 ## How much is one timing observation worth?
 

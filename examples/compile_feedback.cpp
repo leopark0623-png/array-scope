@@ -5,6 +5,7 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <string>
 
 namespace {
 constexpr int period = 2112;
@@ -19,26 +20,40 @@ struct Record {
     Plan plan{};
 };
 
+enum class Observation { original, first, second, pair };
+
 struct Compiler {
+    Observation mode = Observation::original;
     std::array<Times, 64> run{};   // clocks for N consecutive warm jobs
     Times lower{};
     std::map<int, Group> buckets;
     Group reachable;
 
     bool read(int error) {
+        Times cold{};
         for (int p = 0; p < period; ++p) {
-            int delayed;
-            if (!(std::cin >> run[1][p] >> delayed)) return false;
-            for (int t : {run[1][p], delayed}) {
+            if (!(std::cin >> run[1][p] >> cold[p])) return false;
+            for (int t : {run[1][p], cold[p]})
                 if (t < 3 || t > 65533 || (p+t)%2) return false;
-                int q = (p+t)%period;
-                ++reachable[q];
-                for (int bin = (t-error)/8; bin <= (t+error)/8; ++bin)
-                    buckets[bin][q] += (bin == t/8);
-            }
         }
         std::cin >> std::ws;
         if (!std::cin.eof()) return false;
+        for (int p = 0; p < period; ++p) {
+            for (int t : {run[1][p], cold[p]}) {
+                int q = (p+t)%period;
+                ++reachable[q];
+                // Job two is always warm and has no leading gap.
+                int second = run[1][q];
+                for (int x = (t-error)/8; x <= (t+error)/8; ++x)
+                    for (int y = (second-error)/8; y <= (second+error)/8; ++y) {
+                        int key = x;
+                        if (mode == Observation::second) key = y;
+                        if (mode == Observation::pair) key = x*8192+y;
+                        // Zero-weight members still constrain the worst case.
+                        buckets[key][q] += (x == t/8 && y == second/8);
+                    }
+            }
+        }
         for (int n = 2; n <= 63; ++n)
             for (int p = 0; p < period; ++p) {
                 int t = run[n-1][p];
@@ -63,7 +78,7 @@ struct Compiler {
 
     Record solve(const Group &group, int cap) const {
         Record best;
-        enumerate(2, [&](Plan s) {
+        enumerate(mode == Observation::original ? 2 : 3, [&](Plan s) {
             int peak = 0;
             long long total = 0;
             for (auto [q, weight] : group) {
@@ -101,9 +116,17 @@ struct Compiler {
 };
 }
 
-int main() {
+int main(int argc, char **argv) {
     int error;
     Compiler compiler;
+    if (argc > 2) return 2;
+    if (argc == 2) {
+        const std::string arg(argv[1]);
+        if (arg == "first") compiler.mode = Observation::first;
+        else if (arg == "second") compiler.mode = Observation::second;
+        else if (arg == "pair") compiler.mode = Observation::pair;
+        else return 2;
+    }
     if (!(std::cin >> error) || (error != 0 && error != 2) ||
         !compiler.read(error)) return 2;
     compiler.print();
