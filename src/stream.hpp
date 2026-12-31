@@ -2,6 +2,9 @@
 #include <algorithm>
 #include <limits>
 #include "sink.hpp"
+#ifdef ARRAYSCOPE_STREAM_PINS
+#include "stream_pins.hpp"
+#endif
 #ifdef ARRAYSCOPE_FLIGHT
 #include "flight.hpp"
 #include "launch_gate.hpp"
@@ -325,6 +328,9 @@ class Stream {
     }
 
     const Config& cfg;
+#ifdef ARRAYSCOPE_STREAM_PINS
+    StreamPins pin_trace{cfg};
+#endif
     std::vector<Tile> tiles;
     StreamStats s;
     std::vector<Sample> log;
@@ -1395,6 +1401,9 @@ class Stream {
 #endif
 
     void observe(const Mesh& mesh, const Tile& t, int id, int resident, bool advance) {
+#ifdef ARRAYSCOPE_STREAM_PINS
+        pin_trace.observe(advance);
+#endif
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.check_advance) advance_watch.observe(advance,id);
         flight.sample(mesh,p,t,cfg.size,s.cycles,generation,id,advance);
@@ -1559,6 +1568,9 @@ class Stream {
         }
         report_balance();
         if (observer) observer->tick(s.cycles,s.cycles==reset_clock,false);
+#ifdef ARRAYSCOPE_STREAM_PINS
+        pin_trace.sample(s.cycles,generation);
+#endif
         ++s.cycles;
         if (port.valid() && !accepted) ++s.blocked;
         if (concurrent && concurrent->valid() && !read_ready) ++s.blocked;
@@ -1624,6 +1636,9 @@ class Stream {
         cache_bytes = 0;
         discarded += sink.abort(generation);
         retain_previous();
+#ifdef ARRAYSCOPE_STREAM_PINS
+        pin_trace.mesh.clear();
+#endif
         record("reset",-1,-1,false);
         ++generation;
         ++s.resets;
@@ -1860,11 +1875,15 @@ class Stream {
             }
         }
         Matrix sums(p.m, std::vector<int>(p.n));
+#ifdef ARRAYSCOPE_STREAM_PINS
+        Mesh& mesh = pin_trace.mesh;
+#else
         bool capture=cfg.tap;
 #ifdef ARRAYSCOPE_FLIGHT
         capture=capture || cfg.check_inputs;
 #endif
         Mesh mesh(cfg.size,capture);
+#endif
         ResidentCache cache(split(generation).first); // Unwinding on reset destroys every line.
         for (int id=0;id<int(tiles.size());++id) {
             edge();  // Reset precedes promotion and resume accounting.
@@ -1893,7 +1912,11 @@ class Stream {
             inputs.ready(p,t);
             if (cfg.recycle) account(inputs.size(),0);
             int resident = cfg.inspect ? cache.occupied(inputs) : 0;
+#ifdef ARRAYSCOPE_STREAM_PINS
+            mesh.begin_tile(cfg.tile_pins==TilePins::Carry);
+#else
             mesh.clear();
+#endif
             for (int step=0;step<p.k+t.h+t.w-2;++step) {
                 if (cfg.recycle) {
                     edge(); // Do not count a slot release on a cancelled edge.
@@ -2714,6 +2737,9 @@ public:
         if (cfg.check_inputs) input_watch.report(o,s.cycles);
 #endif
         if (cfg.inspect) inspection(o);
+#ifdef ARRAYSCOPE_STREAM_PINS
+        pin_trace.report(o);
+#endif
         o << R"(,"trace":[)";
         const char* digits = "0123456789abcdef";
         std::size_t move=0, grant=0, fragment=0, response=0, collect=0;

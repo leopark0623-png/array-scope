@@ -307,7 +307,7 @@ public:
 private:
     Isolation mode = Isolation::Direct;
 public:
-    Mesh(int d, Isolation policy) : Mesh(d) { mode = policy; }
+    Mesh(int d, Isolation policy, bool tap=false) : Mesh(d,tap) { mode = policy; }
 
     // Only the multiplier data survives a soft boundary, even in inactive cells.
     void begin_tile(bool carry) {

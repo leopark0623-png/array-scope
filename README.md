@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Debug a reset during backpressure | [Correct output, stale inputs](stream-pins.html) | Compare clocks 41 and 42, then jump to the first mismatch and recovery. |
 | Compare tile boundaries | [Fewer flips, larger bursts?](tile-carry.html) | Step back from clock 5, then force a reset before tile 2. |
 | Inspect multiplier inputs | [Does zero switch less?](operand-isolation.html) | Step from clock 0 to 1 and compare the constant right operand. |
 | Compare registered responses | [The last slot](registered-timer.html) | Choose Reuse a slot, then Match capacity. |
@@ -34,6 +35,10 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Debug a sensor error | [Feedback panel](phase-gaps.html#feedback) | Move the offset from +1 to +2 at the bin boundary. |
 
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
+
+## Can a correct matrix hide a reset fault?
+
+[Follow a stalled memory request](stream-pins.html) and watch the mesh keep moving. A 16-byte stage cuts a synthetic run from 155 to 137 clocks despite three more blocked bus clocks. A deliberately faulty reset in a temporary build passes all 91 final-output comparisons. The pin checker exposes stale operands in 59 runs. [Reproduce the experiment](docs/STREAM_PINS.md) with `make stream-pins-check`.
 
 ## What survives a tile boundary?
 

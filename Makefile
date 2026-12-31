@@ -1439,7 +1439,7 @@ check: test masked-check port-capture-check tile-origin-check write-capture-chec
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/tile-carry build/operand-isolation build/lane-watch build/advance-watch build/guard-sweep build/flight build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/stream-pins build/tile-carry build/operand-isolation build/lane-watch build/advance-watch build/guard-sweep build/flight build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 
 .PHONY: isolation-check
 build/operand-isolation: examples/operand_isolation.cpp src/operand_isolation.hpp src/model.hpp
@@ -1462,3 +1462,15 @@ tile-carry-check: build/tile-carry build/arrayscope
 	node tests/tile_carry.cjs
 
 check: tile-carry-check
+
+.PHONY: stream-pins-check
+build/stream-pins: src/main.cpp src/model.hpp src/stream.hpp src/stream_pins.hpp src/operand_isolation.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_ISOLATION -DARRAYSCOPE_STREAM_PINS src/main.cpp -o $@
+
+stream-pins-check: build/stream-pins build/arrayscope
+	$(PYTHON) -B -m unittest discover -s tests -p test_stream_pins.py
+	CXX="$(CXX)" $(PYTHON) -B tests/stream_reset_fault.py --check
+	node tests/stream_pins.cjs
+
+check: stream-pins-check

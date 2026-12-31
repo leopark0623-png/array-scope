@@ -1024,7 +1024,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Tile boundaries](TILE_CARRY.md) couples the Hold datapath to the multi-tile memory schedule. Preserve the two-tile 20 → 18 total and 5 → 8 maximum sample, the boundary reset and the 48 settings in `make tile-carry-check`. The [comparison](../tile-carry.html) separates control edges from data transitions.
 
-Next, test retention with the ready/valid stream controller. Drive backpressure during a clipped tile, reset during a held request and compare accepted memory events and partial sums. Locate any first divergence. Keep external HDL simulation a priority.
+## Verified milestone — ready/valid restart and pin visibility
+
+[Stream pin checks](STREAM_PINS.md) sample the shared port and the working mesh through every load, drain, store and reset. Preserve the 91 blocked-clock fault injections and the [43-clock divergence](../stream-pins.html) in `make stream-pins-check`.
+
+Next, stress a split write and a held input on independent channels. Compare the accepted byte prefixes and the time of publication with the pin trace during cancellation. Keep the single-port contract and boundary tap regressions. Prioritize the external HDL comparison when a simulator is available.
 
 ## Next experiment — hardware comparison and capture quality
 

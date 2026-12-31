@@ -30,6 +30,14 @@ Config options(int argc, char** argv) {
         if (!seen.insert(key).second) throw std::invalid_argument("duplicate "+key);
         if (i+1 == argc) throw std::invalid_argument("missing option value");
         std::string s(argv[i+1]);
+#ifdef ARRAYSCOPE_STREAM_PINS
+        if (key == "--stream-pins") {
+            if (s == "carry") c.tile_pins = TilePins::Carry;
+            else if (s == "clear") c.tile_pins = TilePins::Clear;
+            else throw std::invalid_argument("expected clear or carry");
+            continue;
+        }
+#endif
         if (key == "--size") c.size = number(s,1,16,key);
         else if (key == "--cache") c.cache = number(s,2,128,key);
         else if (key == "--bandwidth") c.bandwidth = number(s,1,65536,key);
@@ -443,6 +451,17 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--sample-ready requires a monitored replacement at clock zero with responses and no advance checker");
     if (c.skip_final_prefetch && (c.check_advance!=3 || !c.stage))
         throw std::invalid_argument("--skip-final-prefetch needs --check-advance 3 and positive stage");
+#endif
+#ifdef ARRAYSCOPE_STREAM_PINS
+    const std::set<std::string> supported{
+        "--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
+        "--read-ready","--write-ready","--size","--order","--stalls","--cache",
+        "--bandwidth","--stage"
+    };
+    for (const auto& key : seen)
+        if (!supported.count(key)) throw std::invalid_argument("unsupported pin option "+key);
+    if (c.tile_pins==TilePins::Direct || !c.resume || !c.trace)
+        throw std::invalid_argument("use --stream-pins clear or carry with --resume 1 --trace 1");
 #endif
     if (c.tap && !c.inspect)
         throw std::invalid_argument("input tap requires --inspect 1");
