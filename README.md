@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Catch a stale response | [Timer FIFO](timer-fifo.html) | Select Two resets and follow the two words with tag 0. |
 | Trace a delayed timer read | [Read channel](read-channel.html) | Choose One-clock stall and compare jobs 52, 53 and 64. |
 | Stress a wrapping counter | [Timestamp experiment](timestamp-margin.html) | Set opposite read errors and compare the two pause decisions. |
 | Separate identical reports | [Timing lab](window-pair.html) | Compare jobs 6, 35 and 39, then turn off the bit. |
@@ -32,6 +33,8 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
 
 ## Can the first two jobs predict a later change?
+
+[Can a cancelled reading pass as new?](docs/TIMER_FIFO.md) Two resets reuse a one-bit tag. In a synthetic 64-job replay, a deliberately faulty tag-only receiver takes 59,114 clocks. Tracking the current queue slot keeps the correct pause and takes 58,778. [Inspect the response edges](timer-fifo.html) or run `make timer-fifo-check`.
 
 [How long can a timer read take?](docs/READ_CHANNEL.md) In 12,197 synthetic batches that request the read, overlapping it with computation preserves all savings through 3,556 clocks. Blocking the next launch for just one clock slows 1,538 batches by up to 288 clocks. [Replay the reversal](read-channel.html) or run `make read-channel-check`. These are modeled timings.
 

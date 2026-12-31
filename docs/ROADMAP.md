@@ -1012,7 +1012,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Read channel](READ_CHANNEL.md) shares the job 39 timestamp and models response latency and backpressure. All 12,197 requests meet a 3,548-clock bound. The earliest missed benefit occurs at age 3,557. A one-clock launch stall can add 288 clocks despite unchanged arithmetic. Keep the independent sweep and both full flight replays in `make read-channel-check`.
 
-Next, exercise a bounded response buffer at the cycle interface. Hold payload and tag under backpressure, reset with a pending response and reject stale transfers after restart. Compare with an independent queue trace and run the RTL comparison when an HDL simulator is available.
+[Timer FIFO](TIMER_FIFO.md) preserves offered words across client resets. Slot ownership rejects old replies even when the tag wraps. Keep the 336-clock failure, simultaneous removal and reuse, and the deadline tie in `make timer-fifo-check`. The current queue connects by trace replay.
+
+Next, test a registered return between the FIFO and the controller. A freed slot may be reused before the registered response reaches the client. Check cancellation at each boundary and compare reserving a slot through delivery with moving ownership into the register. Run a clock-by-clock RTL comparison when an external simulator is available.
 
 ## Next experiment — hardware comparison and capture quality
 
