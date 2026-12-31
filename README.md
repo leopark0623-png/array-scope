@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Test unseen reports | [Seven futures](fallback-map.html) | Toggle the budget between 1,569 and 1,570 clocks. |
 | Find the causal limit | [Five-case proof](late-feedback.html#proof) | Compare 709 and 710 clocks. |
 | Change the last two pauses | [Late feedback](late-feedback.html) | Compare Same reports A and B. |
 | Choose a sampling time | [Report timing lab](sample-time.html) | Compare Original local failure with Two switches. |
@@ -29,7 +30,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 
 ## Can the first two jobs predict a later change?
 
-[Revise the final pause](late-feedback.html) with one optional duration report. At phase 2,017 this reaches the [causal lower bound](docs/CAUSAL_FEEDBACK.md) of 710 clocks of worst excess across 990 late switch pairs. The other 2,111 phases reach 1,658 with either feedback policy. Run `make late-feedback-check`.
+[Revise the final pause](late-feedback.html) with one optional duration report. At phase 2,017 this reaches the [causal lower bound](docs/CAUSAL_FEEDBACK.md) of 710 clocks of worst excess across 990 late switch pairs. Across the other 2,111 phases the [guard for unseen reports](docs/FALLBACK.md) lowers peak excess from 1,658 to 1,570 clocks. It increases excess on 13,266 batches. Run `make late-feedback-check`.
 
 [Decide the last two pauses later](late-feedback.html). Across 990 late switch pairs at phase 2,017, waiting for job 39 lowers worst excess from 858 to 732 clocks. [Reproduce both bounds](docs/LATE_FEEDBACK.md) with `make late-feedback-check`. The new plan loses on 259 pairs.
 

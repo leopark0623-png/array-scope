@@ -1002,7 +1002,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Conditional feedback](CAUSAL_FEEDBACK.md) reaches 710 with four revised keys. Preserve the five-future certificate, conditional reading deadlines, missing reports and full phase sweep in `make late-feedback-check`.
 
-Next, separate unseen keys from recognized keys that perform poorly at other phases. Compare a single replacement fallback with additional rows under the same pause budget. Keep the 710 guarantee and track the early-switch failures.
+[Unseen reports](FALLBACK.md) reach a tight 1,570-clock peak with 17 changed keys and two rules. Keep the seven-future map, the phase-996 penalty and the unchanged 710 and 1,188 peaks in `make late-feedback-check`.
+
+Next, sweep early switches across all phases. Separate collisions with known entries from unseen keys and measure the cost of changing either class. Preserve both late-switch guarantees.
 
 ## Next experiment — hardware comparison and capture quality
 

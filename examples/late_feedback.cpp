@@ -5,6 +5,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -69,11 +70,12 @@ int bin(int report) {
 // after the indicated completion. The next job absorbs the lookup latency.
 class Feedback {
     const Table &table;
-    bool enabled;
+    bool enabled, guard;
     int done=0, first=-1, sample=0;
     Plan plan{20,0,0};
 public:
-    explicit Feedback(const Table &t,bool adapt=false):table(t),enabled(adapt) {}
+    explicit Feedback(const Table &t,bool adapt=false,bool protect=false)
+        :table(t),enabled(adapt),guard(protect) {}
     int request() const { return sample; }
     int commit(int report=-1) {
         int job=done+1;
@@ -88,8 +90,12 @@ public:
                 if(first==57 && second==2199) sample=48;
                 if(first==55 && second==2207) sample=55;
             }
-            if(it==table.end()) it=table.find({-1,-1});
-            plan=it->second.second;
+            plan=(it==table.end() ? table.at({-1,-1}) : it->second).second;
+            // A valid but unfamiliar measurement is different from a lost one.
+            if(guard && it==table.end() && first>=0 && second>=0) {
+                if(first==57 && (second==2252 || (2254<=second && second<=2257))) plan={20,47,55};
+                if(first==60 && 2237<=second && second<=2248) plan={20,41,43};
+            }
         }
         // Only the last boundary may change. Missing data retains the old plan.
         if(job==sample && report!=-1) {
@@ -123,11 +129,130 @@ Row reference(int a,int b) {
     return cost[3];
 }
 
+// Offline only. Compare all 24 choose 2 continuations on every unseen key.
+// A batch may contribute to multiple keys. The separate audit counts it once.
+struct Score {
+    int peak=0, penalty=0;
+    long long total=0;
+};
+using Scores=std::array<Score,276>;
+
+void search_fallback(const Table &table) {
+    std::vector<Plan> plans;
+    for(int y=40;y<=62;++y)
+        for(int z=y+1;z<=63;++z) plans.push_back({20,y,z});
+    auto baseline=table.at({-1,-1}).second;
+    auto index=std::find(plans.begin(),plans.end(),baseline)-plans.begin();
+    if(index==int(plans.size())) throw std::logic_error("invalid default");
+    std::map<Key,Scores> scores;
+    std::vector<Row> suffix(66);
+    for(int a=19;a<=62;++a) for(int b=a+1;b<=63;++b) {
+        auto ideal=reference(a,b);
+        auto time=[&](int j,int now) {
+            return (a<j && j<=b ? stationary : moving)[now%period];
+        };
+        for(int j=64;j>=41;--j) for(int p=0;p<period;++p) {
+            int t=time(j,p);
+            suffix[j][p]=t+suffix[j+1][(p+t)%period];
+        }
+        for(int p=0;p<period;++p) {
+            int clock=p+cold[p],d=0;
+            for(int j=2;j<=39;++j) {
+                int t=time(j,clock);
+                if(j==33) d=t;
+                clock+=t+(j==20 ? 2 : 0);
+            }
+            int e=clock-p;
+            // Each five-clock uncertainty interval intersects at most two bins.
+            std::array<Scores*,4> rows{};
+            int n=0;
+            for(int u=bin(d-2);u<=bin(d+2);++u)
+                for(int v=bin(e-2);v<=bin(e+2);++v)
+                    if(!table.count({u,v})) rows[n++]=&scores[{u,v}];
+            if(!n) continue;
+            std::array<int,276> loss;
+            int i=0,second=clock;
+            for(int y=40;y<=62;++y) {
+                second+=time(y,second);
+                int third=second+2;
+                for(int z=y+1;z<=63;++z) {
+                    third+=time(z,third);
+                    loss[i++]=third+2+suffix[z+1][(third+2)%period]-p-ideal[p];
+                }
+            }
+            for(int k=0;k<n;++k) for(int j=0;j<i;++j) {
+                Score &s=(*rows[k])[j];
+                s.peak=std::max(s.peak,loss[j]);
+                s.penalty=std::max(s.penalty,loss[j]-loss[index]);
+                s.total+=loss[j];
+            }
+        }
+    }
+    int cap=0;
+    std::array<int,276> common{};
+    for(const auto &entry:scores) {
+        int best=inf;
+        for(unsigned i=0;i<plans.size();++i) {
+            int peak=entry.second[i].peak;
+            best=std::min(best,peak);
+            common[i]=std::max(common[i],peak);
+        }
+        cap=std::max(cap,best);
+    }
+    auto it=std::min_element(common.begin(),common.end());
+    auto only=plans[it-common.begin()];
+    std::cout<<"unseen "<<scores.size()<<" cap "<<cap<<" common "<<*it
+             <<' '<<only[1]<<' '<<only[2]<<'\n';
+    // Keep the default wherever feasible. Share one replacement per duration
+    // bin and minimize the largest increase, then the sum over key exposures.
+    std::map<int,Scores> groups;
+    for(const auto &[key,row]:scores) {
+        if(row[index].peak<=cap) continue;
+        std::cout<<"required "<<key.first<<' '<<key.second<<' '<<row[index].peak<<'\n';
+        auto &group=groups[key.first];
+        for(unsigned i=0;i<plans.size();++i) {
+            group[i].peak=std::max(group[i].peak,row[i].peak);
+            group[i].penalty=std::max(group[i].penalty,row[i].penalty);
+            group[i].total+=row[i].total;
+        }
+    }
+    for(const auto &[d,group]:groups) {
+        std::tuple<int,long long,Plan> best{inf,0,{}};
+        for(unsigned i=0;i<plans.size();++i)
+            if(group[i].peak<=cap)
+                best=std::min(best,std::make_tuple(group[i].penalty,group[i].total,plans[i]));
+        auto [penalty,total,plan]=best;
+        if(penalty==inf) throw std::logic_error("split this duration group");
+        std::cout<<"replace "<<d<<' '<<plan[1]<<' '<<plan[2]<<' '
+                 <<penalty<<' '<<total-group[index].total<<'\n';
+    }
+}
+
+struct Distribution {
+    long long sum=0;
+    std::vector<int> values;
+    void add(int n) {
+        sum+=n;
+        values.push_back(n);
+    }
+    void print() {
+        auto rank=(99*values.size()+99)/100;
+        auto it=values.begin()+(rank-1);
+        std::nth_element(values.begin(),it,values.end());
+        std::cout<<' '<<sum<<' '<<*it;
+    }
+};
+
 struct Audit {
     int count=0,wins=0,ties=0,losses=0,unseen=0;
     std::array<int,4> baseline{},adaptive{};
+    Distribution old_cost,new_cost;
+    std::array<int,4> penalty{};
     void record(int p,int a,int b,int before,int after,bool unknown) {
         ++count;
+        old_cost.add(before);
+        new_cost.add(after);
+        if(after-before>penalty[0]) penalty={after-before,p,a,b};
         if(before>after) ++wins;
         else if(before==after) ++ties;
         else ++losses;
@@ -135,14 +260,19 @@ struct Audit {
         if(before>baseline[0]) baseline={before,p,a,b};
         if(after>adaptive[0]) adaptive={after,p,a,b};
     }
-    void print_row(const char *label) const {
+    void print_row(const char *label,bool detail) {
         std::cout<<label<<' '<<count<<' '<<wins<<' '<<ties<<' '<<losses<<' '<<unseen;
         for(auto v:{baseline,adaptive}) for(int n:v) std::cout<<' '<<n;
+        if(detail) {
+            old_cost.print();
+            new_cost.print();
+            for(int v:penalty) std::cout<<' '<<v;
+        }
         std::cout<<'\n';
     }
 };
 
-void audit(const Table &table) {
+void audit(const Table &table,bool compare_guard) {
     Audit design,other,early;
     for(int a=2;a<=62;++a) for(int b=a+1;b<=63;++b) {
         auto oracle=reference(a,b);
@@ -161,36 +291,42 @@ void audit(const Table &table) {
             bool unknown=false;
             for(int u=bin(d-2);u<=bin(d+2);++u)
                 for(int v=bin(e-2);v<=bin(e+2);++v) {
-                    unknown|=!table.count({u,v});
-                    Feedback base(table), revised(table,true);
-                    for(int j=1;j<=39;++j) {
-                        int report=j==33 ? u*16 : j==39 ? v*16 : -1;
-                        base.commit(report);
-                        revised.commit(report);
-                    }
-                    // Until the optional observation both plans are identical.
-                    int now=clock, sample=revised.request();
-                    for(int j=40;j<=64;++j) {
-                        int t=time(j,now);
-                        if(j==sample) {
-                            for(int error=-2;error<=2;++error) {
-                                Feedback branch=revised;
-                                int end=now+t+branch.commit(t+error);
-                                for(int k=j+1;k<=64;++k) end+=time(k,end)+branch.commit();
-                                after=std::max(after,end-p-oracle[p]);
+                    bool miss=!table.count({u,v});
+                    unknown|=miss;
+                    // Walk the controller itself, branching only at a requested read.
+                    auto run=[&](bool adapt,bool guard) {
+                        Feedback controller(table,adapt,guard);
+                        for(int j=1;j<=39;++j)
+                            controller.commit(j==33 ? u*16 : j==39 ? v*16 : -1);
+                        int now=clock;
+                        for(int j=40;j<=64;++j) {
+                            int t=time(j,now);
+                            if(j==controller.request()) {
+                                int worst=0;
+                                for(int error=-2;error<=2;++error) {
+                                    Feedback branch=controller;
+                                    int end=now+t+branch.commit(t+error);
+                                    for(int k=j+1;k<=64;++k) end+=time(k,end)+branch.commit();
+                                    worst=std::max(worst,end);
+                                }
+                                return worst-p-oracle[p];
                             }
-                        } else if(j<sample) revised.commit();
-                        now+=t+base.commit();
-                    }
-                    before=std::max(before,now-p-oracle[p]);
-                    if(!sample) after=std::max(after,now-p-oracle[p]);
+                            now+=t+controller.commit();
+                        }
+                        return now-p-oracle[p];
+                    };
+                    int current=run(true,false);
+                    int left=compare_guard ? current : run(false,false);
+                    int right=compare_guard && miss ? run(true,true) : current;
+                    before=std::max(before,left);
+                    after=std::max(after,right);
                 }
             (a<19 ? early : p==phase ? design : other).record(p,a,b,before,after,unknown);
         }
     }
-    design.print_row("design");
-    other.print_row("other");
-    early.print_row("early");
+    design.print_row("design",compare_guard);
+    other.print_row("other",compare_guard);
+    early.print_row("early",compare_guard);
 }
 
 void print(Choice v) {
@@ -201,8 +337,9 @@ void print(Choice v) {
 
 int main(int argc,char **argv) {
     std::string mode=argc==2 ? argv[1] : "";
-    bool adapt=mode=="--adaptive", replay=adapt || mode=="--replay";
-    if(argc>1 && !replay && mode!="--audit") return 2;
+    bool guard=mode=="--guarded", adapt=guard || mode=="--adaptive";
+    bool replay=adapt || mode=="--replay", compare=mode=="--fallback-audit";
+    if(argc>1 && !replay && !compare && mode!="--audit" && mode!="--fallback-search") return 2;
     for(int p=0;p<period;++p)
         for(int *v:{&moving[p],&cold[p],&stationary[p]})
             if(!(std::cin>>*v) || *v<880 || *v>975) return 2;
@@ -241,7 +378,8 @@ int main(int argc,char **argv) {
                     entry=std::min(entry,Choice{peak,{x,y,z}});
                 }
             }
-    if(mode=="--audit") audit(table);
+    if(mode=="--fallback-search") search_fallback(table);
+    else if(mode=="--audit" || compare) audit(table,compare);
     else if(replay) {
         int d,e;
         while(!(std::cin>>std::ws).eof()) {
@@ -249,7 +387,7 @@ int main(int argc,char **argv) {
             int sample=0,report=-1;
             if(adapt && (!(std::cin>>sample>>report) || sample<0 || sample>64 ||
                          (!sample && report!=-1))) return 2;
-            Feedback controller(table,adapt);
+            Feedback controller(table,adapt,guard);
             try {
                 Plan result{};
                 int n=0;
