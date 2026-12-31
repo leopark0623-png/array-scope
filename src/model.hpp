@@ -1,4 +1,7 @@
 #pragma once
+#ifdef ARRAYSCOPE_ISOLATION
+#include "operand_isolation.hpp"
+#endif
 #ifdef ARRAYSCOPE_RESIDUE22
 #include "residue22.hpp"
 #endif
@@ -272,6 +275,9 @@ struct Token {
 #endif
 };
 struct PE {
+#ifdef ARRAYSCOPE_ISOLATION
+    MultiplierInputs pins;
+#endif
     Token east, south;
 #ifdef ARRAYSCOPE_RESIDUE22
     Residue22 sum{};
@@ -290,6 +296,12 @@ class Mesh {
     std::vector<Token> ingress;
 public:
     explicit Mesh(int d, bool tap=false) : size(d), grid(d*d), ingress(tap ? 2*d : 0) {}
+#ifdef ARRAYSCOPE_ISOLATION
+private:
+    Isolation mode = Isolation::Direct;
+public:
+    Mesh(int d, Isolation policy) : Mesh(d) { mode = policy; }
+#endif
     const std::vector<Token>& boundary() const { return ingress; }
     void clear() { std::fill(grid.begin(), grid.end(), PE{}); }
     const std::vector<PE>& cells() const { return grid; }
@@ -338,12 +350,19 @@ private:
                 pe.east = west;
                 pe.south = north;
                 if (pe.east.q != pe.south.q) throw std::logic_error("unpaired operands");
+#ifdef ARRAYSCOPE_ISOLATION
+                pe.pins.drive(mode, west.q >= 0, west.value, north.value);
+#endif
                 if (pe.east.q < 0) continue;
                 if (pe.count != pe.east.q) throw std::logic_error("skipped or replayed product");
 #ifdef ARRAYSCOPE_RESIDUE22
                 if (pe.count >= 128) throw std::logic_error("22-bit accumulator depth exceeded");
 #endif
+#ifdef ARRAYSCOPE_ISOLATION
+                if (pe.pins.add) pe.sum += pe.pins.left * pe.pins.right;
+#else
                 pe.sum += pe.east.value * pe.south.value;
+#endif
                 ++pe.count;
                 ++active;
             }

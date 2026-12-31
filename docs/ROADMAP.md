@@ -1016,7 +1016,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Registered timer](REGISTERED_TIMER.md) connects a clock-stepped output register directly to the pause controller. Preserve the one-slot cancellation witness and 906 matched-capacity comparisons in `make registered-timer-check`.
 
-Next, return to the mesh datapath. Compare multiplier input transitions with and without zero-operand isolation while preserving forwarded operands, signed sums and progress. Cross-check the transition counts independently and separate signal activity from power estimates. Keep the external RTL comparison as a priority.
+## Verified milestone — multiplier input activity
+
+[Operand isolation](OPERAND_ISOLATION.md) runs three policies in the signed C++ mesh. Preserve the 576 → 1,024 clamp counterexample and the Hold enable cost in `make isolation-check`. The [pin inspector](../operand-isolation.html) follows links and accumulation across bubbles, stalls and reset.
+
+Next, use the memory scheduler to drive multiple tiles. Check whether tile boundaries and blocked clocks alter input and control transitions. Separate the cost of clearing history from the cost of retaining it. Keep pin activity distinct from physical power.
 
 ## Next experiment — hardware comparison and capture quality
 

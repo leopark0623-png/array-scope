@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Inspect multiplier inputs | [Does zero switch less?](operand-isolation.html) | Step from clock 0 to 1 and compare the constant right operand. |
 | Compare registered responses | [The last slot](registered-timer.html) | Choose Reuse a slot, then Match capacity. |
 | Catch a stale response | [Timer FIFO](timer-fifo.html) | Select Two resets and follow the two words with tag 0. |
 | Trace a delayed timer read | [Read channel](read-channel.html) | Choose One-clock stall and compare jobs 52, 53 and 64. |
@@ -32,6 +33,10 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Debug a sensor error | [Feedback panel](phase-gaps.html#feedback) | Move the offset from +1 to +2 at the bin boundary. |
 
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
+
+## Does a zero product reduce switching?
+
+[Compare three multiplier input policies](operand-isolation.html) in the same C++ mesh. With alternating −1 and 0 against fixed −1, forcing both inputs to zero raises data transitions from 576 to 1,024. Retaining the previous nonzero pair gives 128 transitions but raises add-enable transitions from 8 to 64. All four outputs stay at 8. Run `make isolation-check` to reproduce the synthetic comparison. [Design and limits](docs/OPERAND_ISOLATION.md) explain why these counts alone cannot predict power.
 
 ## Can the first two jobs predict a later change?
 
