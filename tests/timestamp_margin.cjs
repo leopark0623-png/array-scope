@@ -27,3 +27,16 @@ for(const [i,[,,,t3,t6,end,,,base,hit]] of data.entries()){
 nodes.reset.onclick();
 assert.equal(nodes.x.value,'0');assert.equal(nodes.y.value,'0');
 console.log(count,'timestamp combinations and reset passed');
+
+assert.deepEqual([...ctx.readback()],[718,984]);
+let pairs=0;
+for(let limit=10800;limit<=11000;limit++)for(let bias=-4;bias<=4;bias++)for(const absent of [true,false]){
+  nodes.threshold.value=limit;nodes.bias.value=bias;nodes.absent.checked=absent;
+  const costs=[...nodes.threshold.oninput()];
+  assert.deepEqual(costs,[!absent&&10832+bias<=limit?718:906,!absent&&10986+bias<=limit?1320:984]);
+  assert.equal(nodes.bPin.style.display,absent?'none':'block');
+  pairs++;
+}
+nodes.restore.onclick();
+assert.deepEqual([...ctx.readback()],[718,984]);
+console.log(pairs,'threshold, bias and missing-report combinations passed');

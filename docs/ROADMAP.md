@@ -1008,7 +1008,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Timestamp margin](TIMESTAMP_MARGIN.md) covers a wrapping 16-bit counter. A shared interval measured from completion 3 to 35 tolerates ±5 clocks of difference error with a 1,570 peak and no losses against the guard. Twelve batches exclude ±6 under the stated restrictions. Keep the endpoint, rollover and missing-read checks in `make late-feedback-check`.
 
-Next, test the other reports when they also come from differences of noisy counter reads. Preserve the original ±2 duration contract as a separate baseline. Check whether bin crossings change which late sample gets requested.
+[Late read](LATE_READ.md) widens all differences to ±4 clocks in a separate mode. The 51st completion can revise the last pause without changing past decisions. The sweep preserves the 1,570 peak and finds 4,914 losses against the guard at fixed keys. Keep the eleven-batch certificate and the missing-read comparison in `make late-feedback-check`.
+
+Next, measure the cost of the read itself. Test a shared job 39 timestamp and distinguish an observational delay from an actual stall. Preserve the free, independent-read baseline and check the first divergent job against the flight traces.
 
 ## Next experiment — hardware comparison and capture quality
 

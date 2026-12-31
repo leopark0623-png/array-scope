@@ -28,6 +28,15 @@ article small{display:block;color:#475f69}
 aside{padding:1rem 1.3rem;background:#e2ebe6;border-radius:10px}
 footer{border:0}
 @media(max-width:660px){.grid{grid-template-columns:1fr}body{padding:1rem}article,fieldset{padding:1rem}}
+#readback{border-top:1px solid #b8c4c3;padding-top:1.4rem;margin-top:2rem}
+#readback h2{font-size:clamp(1.6rem,4vw,2.2rem);letter-spacing:-.04em}
+#readback h3{margin:0}
+#readback .meter{margin:1rem 0}
+#readback .pin{background:#b35130}
+#readback .band{left:0}
+#readback .row{gap:.4rem}
+#readback label{font-size:.94rem}
+#readback input[type=range]{margin:1rem 0}
 </style>
 <header><strong>ARRAYSCOPE / TIMING</strong><a href="docs/TIMESTAMP_MARGIN.md">Reproduction guide ↗</a></header>
 <main>
@@ -70,6 +79,38 @@ footer{border:0}
 </div>
 <aside id="note"></aside>
 <p>Excess compares each plan with a scheduler that knows all 64 jobs in advance. Changes below each total use the guarded plan as the baseline. Each strip has its own scale. ±3 per read is a stress test.</p>
+<section id="readback">
+<div class="row"><h2>Should the last pause move?</h2><a href="docs/LATE_READ.md">Check both schedules ↗</a></div>
+<p>These two batches start at phase 1,854. At job 39 both report 924, 36,074 and 29,568 clocks. Their memory schedules differ. Pause after jobs 20 and 47, then time jobs 40–51 including that second pause.</p>
+<fieldset aria-label="Job 51 experiment">
+<div class="grid">
+<div>
+<label for="threshold" class="row">Move to job 59 at or below <output id="limit"></output></label>
+<input id="threshold" type="range" min="10800" max="11000" value="10861">
+</div>
+<div>
+<label for="bias" class="row">Interval error <output id="offset"></output></label>
+<input id="bias" type="range" min="-4" max="4" value="0">
+</div>
+</div>
+<div class="row"><label><input id="absent" type="checkbox"> Drop the job 51 report</label>
+<button id="restore">Restore tested policy</button></div>
+</fieldset>
+<div class="grid" aria-live="polite">
+<article>
+<h3>A · switches 35 and 56</h3>
+<div class="meter"><div class="band" id="aBand"></div><div class="pin" id="aPin"></div></div>
+<small id="aRead"></small><strong id="aCost"></strong> excess clocks<div class="status" id="aDiff"></div>
+</article>
+<article>
+<h3>B · switches 49 and 50</h3>
+<div class="meter"><div class="band" id="bBand"></div><div class="pin" id="bPin"></div></div>
+<small id="bRead"></small><strong id="bCost"></strong> excess clocks<div class="status" id="bDiff"></div>
+</article>
+</div>
+<aside id="trade"></aside>
+<p>Green marks accepted readings from 10,800 up to the threshold. Both strips end at 11,000. Only 10,861 was used in the published sweep. Other settings explore these two cases only.</p>
+</section>
 </main>
 <footer>Finite C++ model and Python replay · no hardware measurements</footer>
 <script type="application/json" id="data">[[1663,38,61,2809,5541,32377,964,36031,770,1146],[1962,6,7,2702,5474,32342,924,35966,1714,1288],[2061,8,9,2663,5399,32243,924,35867,1590,1164],[2066,42,51,2670,5402,32238,924,35862,948,1228]]</script>
@@ -109,5 +150,34 @@ function draw(){
 for(const id of ['batch','x','y','wrap']) el(id).oninput=draw;
 el('reset').onclick=()=>{el('x').value=el('y').value='0';draw()};
 draw();
+const later=[[10832,906,718],[10986,984,1320]];
+function readback(){
+  const limit=Number(el('threshold').value),bias=Number(el('bias').value);
+  const absent=el('absent').checked;
+  el('limit').textContent=fmt(limit);
+  el('offset').textContent=signed(bias);
+  const result=later.map(([duration,keep,move],i)=>{
+    const prefix=i?'b':'a',reading=duration+bias;
+    const chosen=!absent&&reading<=limit;
+    const cost=chosen?move:keep;
+    el(prefix+'Band').style.width=(limit-10800)/2+'%';
+    el(prefix+'Pin').style.left=(reading-10800)/2+'%';
+    el(prefix+'Pin').style.display=absent?'none':'block';
+    el(prefix+'Read').textContent=(absent?'Missing':fmt(reading)+' clocks')+' · last pause after '+(chosen?59:55);
+    el(prefix+'Cost').textContent=fmt(cost);
+    const delta=el(prefix+'Diff');
+    delta.textContent=chosen?signed(cost-keep)+' clocks vs. job 55':'Kept job 55';
+    delta.dataset.tone=chosen?(cost<keep?'good':'bad'):'flat';
+    return cost;
+  });
+  el('trade').textContent=absent?'Both batches retain the fallback. The first two pauses are already committed.':
+    result[1]>984?'Moving both pauses costs B 336 clocks. Lower the threshold to separate the batches.':
+    result[0]===906?'A misses a saving of 188 clocks. Raise the threshold to include its reading.':
+    'A saves 188 clocks and B keeps its original result. Raise the threshold to 11,000 to see the cost of moving both.';
+  return result;
+}
+for(const id of ['threshold','bias','absent']) el(id).oninput=readback;
+el('restore').onclick=()=>{el('threshold').value='10861';el('bias').value='0';el('absent').checked=false;readback()};
+el('restore').onclick();
 </script>
 </html>

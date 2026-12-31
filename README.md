@@ -32,6 +32,8 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 
 ## Can the first two jobs predict a later change?
 
+[A late interval read](docs/LATE_READ.md) lets the controller revise its final pause when all count differences have ±4 clocks of uncertainty. Compared with the earlier timestamp policy under the same errors, 8,070 of 3,993,792 batch maxima improve and none increase. Particular readings can still cost more than the guard. [Try the two batches](timestamp-margin.html#readback) or run `python3 -B examples/late_read.py` after building the flight and feedback binaries.
+
 [Timestamp margin](docs/TIMESTAMP_MARGIN.md) tests what happens when two counter reads each have ±2 clocks of error. Moving the start read eliminates 1,496 regressions against the guard on the synthetic grid. Twelve counterexamples rule out a six-clock margin for a single shared interval and replacement plan under the same constraints.
 
 [One timing bit](docs/WINDOW_PAIR.md) separates two batches with identical reports. Across 3,993,792 synthetic batches, the early-switch peak drops from 1,714 to 1,524 clocks and the late peak stays at 1,570. Only 272 batches improve. [Try the collision](window-pair.html) or run `make late-feedback-check`.
