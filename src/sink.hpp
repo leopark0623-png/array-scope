@@ -21,7 +21,15 @@ class OutputSink {
     }
 public:
     // Passive simulation observation, never a consumer-visible snapshot.
+#ifdef ARRAYSCOPE_STREAM_PINS
+    // Shadow the data selection at the sink. The clock denotes acceptance,
+    // even if the offered beat was held for several cycles.
+    struct Source { int generation, clock, tile, offset; };
+    struct TaggedByte { Source source; int value; };
+    struct Store { int clock, address, value; Source source; };
+#else
     struct Store { int clock, address, value; };
+#endif
     int visible() const { return published.generation; }
     int visible_bytes() const { return int(published.data.size()); }
     int reserved_bytes() const { return int(pending.data.size()); }
@@ -68,11 +76,20 @@ public:
             const int addr = (t.i+word/t.w)*pending.cols + t.j+word%t.w;
             const int index = 4*addr+offset%4;
             auto& destination = pending.data.at(index);
+#ifdef ARRAYSCOPE_STREAM_PINS
+            const TaggedByte selected{{generation,clock,id,offset},x};
+            destination = std::uint8_t(selected.value);
+#else
             destination = std::uint8_t(x);
+#endif
             if (watch || audit) {
                 const int actual = int(&destination - pending.data.data());
                 if (watch) watch->observe(clock,offset==start,actual,int(bytes.size()));
+#ifdef ARRAYSCOPE_STREAM_PINS
+                if (audit) audit->push_back({clock,actual,destination,selected.source});
+#else
                 if (audit) audit->push_back({clock,actual,destination});
+#endif
             }
             ++offset;
             ++count;

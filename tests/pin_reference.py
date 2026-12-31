@@ -26,7 +26,7 @@ def calendar(job, start):
             return cfg,c,origins,events
 
 
-def check(job, got):
+def check(job, got, *, sources=True):
     cut = job['reset']
     first = calendar(job,0)
     segments = [first]
@@ -35,6 +35,7 @@ def check(job, got):
         segments.append(calendar(job,cut+1))
 
     stores = []
+    tags = []
     discarded = 0
     time = 0
     for gen,(cfg,c,origins,rows) in enumerate(segments):
@@ -57,6 +58,7 @@ def check(job, got):
                     r,s = divmod(word,width)
                     address = 4*((i+r)*cols+j+s)+lane
                     stores.append([time,address,pack('<i',c[i+r][j+s])[lane]])
+                    tags.append([gen,time,e['tile'],offset])
                     pending += 1
             elif e['panel']=='K' and e['ready']:
                 if pending!=size:
@@ -74,6 +76,12 @@ def check(job, got):
               discarded_bytes=discarded,committed_bytes=size)
     if got['transaction']!=tx or got['stats']['write_bytes']!=len(stores) or got['origins']!=origins:
         raise AssertionError('transaction')
+    if sources:
+        if len(got.get('store_sources',[]))!=len(tags):
+            raise AssertionError('source count')
+        for (t,addr,_),want,actual in zip(stores,tags,got['store_sources']):
+            if want!=actual:
+                raise AssertionError(f'clock {t} address {addr} source expected {want} got {actual}')
     for want,actual in zip(stores,got['stores']):
         if want!=actual:
             raise AssertionError(f'clock {want[0]} address {want[1]} expected {want[2]} got {actual}')

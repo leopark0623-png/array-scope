@@ -45,6 +45,33 @@ class ReplaceTests(unittest.TestCase):
             j = dict(job(reset=0),replacement=([[-128]*128],[[x]]*128),commit='0'*63+'1')
             self.assertEqual(self.run_job(j)['c'],[[-128*x*128]])
 
+    def test_equal_value_sources(self):
+        j = job(reset=51,first=0)
+        got = self.run_job(j)
+        self.assertEqual(got['stores'][:3],[[49,0,4],[49,1,0],[100,0,4]])
+        tags = got['store_sources']
+        self.assertEqual(tags[2],[1,100,0,0])
+        for field in range(4):
+            tags[2][field] ^= 1
+            check(j,got,sources=False)
+            with self.assertRaisesRegex(AssertionError,'clock 100 address 0 source'):
+                check(j,got)
+            tags[2][field] ^= 1
+        tags[2] = tags[0]
+        with self.assertRaisesRegex(AssertionError,'clock 100 address 0 source'):
+            check(j,got)
+
+    def test_source_length(self):
+        j = job(reset=127)
+        got = self.run_job(j)
+        for tags in (None,got['store_sources'][:-1],got['store_sources']+[[0]*4]):
+            if tags is None:
+                del got['store_sources']
+            else:
+                got['store_sources'] = tags
+            with self.assertRaisesRegex(AssertionError,'source count'):
+                check(j,got)
+
     def test_invalid(self):
         for j in (dict(job(),bus=None),dict(job(),commit='000'),dict(job(),reset=-1)):
             with self.assertRaises(subprocess.CalledProcessError):

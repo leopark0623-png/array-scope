@@ -1487,6 +1487,7 @@ byte-replay-check: build/stream-pins
 	$(PYTHON) -B -m unittest discover -s tests -p test_replace_pins.py
 	CXX="$(CXX)" $(PYTHON) -B tests/replace_fault.py
 	node tests/byte_replay.cjs
+	$(PYTHON) -B examples/source_window.py --check
 	$(PYTHON) -B examples/replace_pins.py
 
 check: byte-replay-check

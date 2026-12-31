@@ -2659,6 +2659,15 @@ public:
                 o << '[' << entry.clock << ',' << entry.address << ',' << entry.value << ']';
             }
             o << ']';
+#ifdef ARRAYSCOPE_STREAM_PINS
+            o << R"(,"store_sources":[)";
+            for (const auto& entry : stores) {
+                if (&entry != &stores.front()) o << ',';
+                const auto& s = entry.source;
+                o << '[' << s.generation << ',' << s.clock << ',' << s.tile << ',' << s.offset << ']';
+            }
+            o << ']';
+#endif
         }
         if (cfg.predict_from>=0)
             o << R"(,"predict_from":)" << cfg.predict_from << R"(,"probe_every":)" << cfg.probe_every;

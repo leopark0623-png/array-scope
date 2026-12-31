@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" role="img" aria-labelledby="title">
+<title id="title">Stale source at clock 106, first wrong value at clock 112</title>
+<rect width="960" height="420" rx="18" fill="#0a1723"/>
+<g font-family="system-ui,sans-serif" fill="#eaf2fb">
+<text x="34" y="40" text-anchor="start" font-size="15" font-weight="700" fill="#77e0cc">ARRAYSCOPE   /   SYNTHETIC C++ REPLAY</text>
+<text x="34" y="85" text-anchor="start" font-size="32" font-weight="700" fill="#eaf2fb">Source tracking flags reuse 6 clocks earlier</text>
+<text x="34" y="122" text-anchor="start" font-size="18" font-weight="400" fill="#b4c6dc">Reset at clock 56   ·   Two bytes per transfer   ·   Tile 0</text>
+<text x="34" y="178" text-anchor="start" font-size="17" font-weight="400" fill="#b4c6dc">Write clock</text>
+<text x="34" y="217" text-anchor="start" font-size="17" font-weight="400" fill="#b4c6dc">Source clock</text>
+<text x="34" y="254" text-anchor="start" font-size="17" font-weight="400" fill="#b4c6dc">Byte addresses</text>
+<text x="34" y="301" text-anchor="start" font-size="17" font-weight="400" fill="#b4c6dc">Expected</text>
+<text x="34" y="340" text-anchor="start" font-size="17" font-weight="400" fill="#b4c6dc">Stored</text>
+<text x="34" y="386" text-anchor="start" font-size="17" font-weight="400" fill="#b4c6dc">Value comparison</text>
+<rect x="231" y="145" width="208" height="258" rx="10" fill="#152b3f"/>
+<text x="335" y="178" text-anchor="middle" font-size="22" font-weight="700" fill="#eaf2fb">106</text>
+<text x="335" y="217" text-anchor="middle" font-size="19" font-weight="700" fill="#ffbd73">G0 · 49</text>
+<text x="335" y="254" text-anchor="middle" font-size="18" font-weight="400" fill="#b4c6dc">0 / 1</text>
+<text x="335" y="301" text-anchor="middle" font-size="23" font-weight="700" fill="#eaf2fb">04 00</text>
+<text x="335" y="340" text-anchor="middle" font-size="23" font-weight="700" fill="#77e0cc">04 00</text>
+<text x="335" y="386" text-anchor="middle" font-size="17" font-weight="700" fill="#77e0cc">Match</text>
+<rect x="460" y="145" width="208" height="258" rx="10" fill="#152b3f"/>
+<text x="564" y="178" text-anchor="middle" font-size="22" font-weight="700" fill="#eaf2fb">109</text>
+<text x="564" y="217" text-anchor="middle" font-size="19" font-weight="700" fill="#ffbd73">G0 · 52</text>
+<text x="564" y="254" text-anchor="middle" font-size="18" font-weight="400" fill="#b4c6dc">2 / 3</text>
+<text x="564" y="301" text-anchor="middle" font-size="23" font-weight="700" fill="#eaf2fb">00 00</text>
+<text x="564" y="340" text-anchor="middle" font-size="23" font-weight="700" fill="#77e0cc">00 00</text>
+<text x="564" y="386" text-anchor="middle" font-size="17" font-weight="700" fill="#77e0cc">Match</text>
+<rect x="689" y="145" width="208" height="258" rx="10" fill="#152b3f"/>
+<text x="793" y="178" text-anchor="middle" font-size="22" font-weight="700" fill="#eaf2fb">112</text>
+<text x="793" y="217" text-anchor="middle" font-size="19" font-weight="700" fill="#ffbd73">G0 · 55</text>
+<text x="793" y="254" text-anchor="middle" font-size="18" font-weight="400" fill="#b4c6dc">4 / 5</text>
+<text x="793" y="301" text-anchor="middle" font-size="23" font-weight="700" fill="#eaf2fb">FF FF</text>
+<text x="793" y="340" text-anchor="middle" font-size="23" font-weight="700" fill="#ffbd73">FE FF</text>
+<text x="793" y="386" text-anchor="middle" font-size="17" font-weight="700" fill="#ffbd73">Mismatch</text>
+</g></svg>

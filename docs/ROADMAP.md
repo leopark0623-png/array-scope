@@ -1032,7 +1032,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Replacement replay](BYTE_REPLAY.md) now checks both jobs through explicit commit, including a reset on the commit edge. Keep the five offline cases and `make byte-replay-check`. The temporary fault changed stored values in 300 comparisons and reused equal bytes in 12.
 
-Next, trace the originating generation through the data selector to expose equal-value reuse. Test legitimate repeated values without an alarm. Prioritize external HDL comparison when available.
+[Sink source tracking](BYTE_REPLAY.md#source-tracking) pairs each selected byte with its generation, acceptance clock, tile and offset. The 774 paired runs cover equal prefixes and exact retries. Preserve the original store triples and the 106/112 detection window.
+
+Next, test the upstream boundary. An incorrect byte selected before sink acceptance can acquire a fresh sink tag. Follow source identity from the producer through held offers and compare the two observation points. Prioritize external HDL comparison when available.
 
 ## Next experiment — hardware comparison and capture quality
 
