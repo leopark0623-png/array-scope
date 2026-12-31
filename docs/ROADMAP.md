@@ -994,7 +994,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Pause tradeoffs](PAUSE_FRONTIER.md) resolve the job 18 question with no early pauses. Keep the identical-report lower bounds and all seven width-16 points in `make pause-frontier-check`. A local limit of 587 forces a full-period peak of at least 1,704 clocks. At 588 the optimum drops to 1,350.
 
-Next, test whether a noisy earlier reading can separate both groups of counterexamples. Account for lookup entries and missing reports. Freeze any candidate before testing on a different memory calendar.
+[One bit of history](PAUSE_HISTORY.md) separates some job 18 collisions. Retain the 1,280-clock lower bound, the 82-clock compression penalty at a tighter limit, both missing-report paths and the 750-clock reverse-order failure in `make pause-history-check`.
+
+Next, isolate the reverse-order failure. Compare the best possible plan after job 18 with the same oracle before changing the encoder. If waiting itself costs too much, test a bounded early commitment with the same total pause budget.
 
 ## Next experiment — hardware comparison and capture quality
 

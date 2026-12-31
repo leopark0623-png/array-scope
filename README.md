@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Compress a timing report | [One bit of history](pause-history.html) | Try Bit benefit, Bit penalty and Local failure. |
 | Limit the worst loss | [Pause tradeoffs](pause-frontier.html) | Compare 587 and 588 clocks for the same report of 962. |
 | Test a launch offset | [Launch phase atlas](launch-window.html) | Compare One clock early and Worst transfer. |
 | Revise a committed schedule | [Decision window](pause-revision.html) | Select Delay to job 21 or toggle the 943 → 944 boundary. |
@@ -24,6 +25,8 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
 
 ## Can the first two jobs predict a later change?
+
+[Compare one bit with six timing bins](pause-history.html) and [verify the lower bound](docs/PAUSE_HISTORY.md) with `make pause-history-check`. With a local limit of 588 excess clocks, the one-bit controller matches the full-bin peak of 1,280 using 12 instead of 33 valid pairs. Tightening the limit to 572 exposes an 82-clock penalty.
 
 [Explore the pause tradeoff](pause-frontier.html) and [reproduce the lower bounds](docs/PAUSE_FRONTIER.md) with `make pause-frontier-check`. In a synthetic 64-job batch, allowing the local peak excess to rise from 572 to 588 clocks lowers the full-period peak from 1,704 to 1,350. Two identical-report cases explain why finer bins alone cannot improve either bound.
 
