@@ -3,6 +3,7 @@
 #include "../src/pause_revision.hpp"
 #include <iostream>
 #include <limits>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,12 +16,12 @@ using Times = std::array<std::array<std::array<int,2>,period>,2>;
 
 struct Model {
     Times times{};
-    int phase, initial, delayed;
+    int initial, delayed;
 
     int duration(int job, int cut, int now) const {
         return times[initial ^ (job > cut)][now%period][job == 1 && delayed];
     }
-    int read(const Plan &plan, int cut, int sample) const {
+    int read(const Plan &plan, int phase, int cut, int sample) const {
         int now = phase;
         for (int j = 1; j < sample; ++j) {
             now += duration(j,cut,now);
@@ -28,7 +29,7 @@ struct Model {
         }
         return duration(sample,cut,now);
     }
-    int simulate(Policy const &policy, int cut, int error) const {
+    int simulate(Policy const &policy, int phase, int cut, int error) const {
         Control control(policy);
         int now = phase;
         for (int j = 1; j <= 64; ++j) {
@@ -55,29 +56,36 @@ Plan prefix(Plan plan, int locked) {
 
 struct Study {
     const Model &model;
-    std::vector<int> cuts;
+    struct Scenario { int phase, cut; };
+    std::vector<Scenario> worlds;
     std::vector<Plan> plans;
     std::vector<int> scores, ideal;
 
-    Study(const Model &m, bool pair) : model(m) {
-        for (int c = 2; c <= 64; ++c)
-            if (!pair || c == 2 || c == 64) cuts.push_back(c);
-        ideal.assign(cuts.size(),infinity);
+    Study(const Model &m, int phase, bool pair, bool adjacent) : model(m) {
+        // One policy shared by every launch. Each world keeps its own oracle.
+        int radius = adjacent ? 1 : 0;
+        for (int delta = -radius; delta <= radius; ++delta)
+            for (int c = 2; c <= 64; ++c)
+                if (!pair || c == 2 || c == 64)
+                    worlds.push_back({(phase+delta+period)%period,c});
+        scores.reserve(35990*worlds.size());
+        ideal.assign(worlds.size(),infinity);
         for (int a = 3; a <= 61; ++a)
             for (int b = a+1; b <= 62; ++b)
                 for (int c = b+1; c <= 63; ++c) {
                     plans.push_back({a,b,c});
-                    for (size_t k = 0; k < cuts.size(); ++k) {
-                        int now = m.phase;
+                    for (size_t k = 0; k < worlds.size(); ++k) {
+                        auto [start,cut] = worlds[k];
+                        int now = start;
                         for (int j = 1; j <= 64; ++j) {
-                            now += m.duration(j,cuts[k],now);
+                            now += m.duration(j,cut,now);
                             if (j == a || j == b || j == c) now += 2;
                         }
-                        scores.push_back(now-m.phase);
+                        scores.push_back(now-start);
                         ideal[k] = std::min(ideal[k],scores.back());
                     }
                 }
-        for (size_t i = 0; i < scores.size(); ++i) scores[i] -= ideal[i%cuts.size()];
+        for (size_t i = 0; i < scores.size(); ++i) scores[i] -= ideal[i%worlds.size()];
     }
 
     void solve(int sample, int locked, int width, bool wait) const {
@@ -92,21 +100,21 @@ struct Study {
             if (wait && key[0]) continue;
             if (end == begin+1) {
                 // No suffix choice remains. Skip dominated deterministic plans.
-                auto row = scores.begin()+begin*cuts.size();
-                int loss = *std::max_element(row,row+cuts.size());
+                auto row = scores.begin()+begin*worlds.size();
+                int loss = *std::max_element(row,row+worlds.size());
                 frozen.offer(loss,plans[begin]);
                 if (loss >= best) continue;
             }
             std::map<int,std::vector<size_t>> possible;
-            for (size_t k = 0; k < cuts.size(); ++k) {
-                int t = model.read(plans[begin],cuts[k],sample);
+            for (size_t k = 0; k < worlds.size(); ++k) {
+                int t = model.read(plans[begin],worlds[k].phase,worlds[k].cut,sample);
                 for (int bin = (t-2)/width; bin <= (t+2)/width; ++bin)
                     possible[bin].push_back(k);
             }
             Answer common;
             for (size_t i = begin; i < end; ++i) {
-                auto row = scores.begin()+i*cuts.size();
-                common.offer(*std::max_element(row,row+cuts.size()),plans[i]);
+                auto row = scores.begin()+i*worlds.size();
+                common.offer(*std::max_element(row,row+worlds.size()),plans[i]);
             }
             frozen.offer(common.loss,common.plan);
             Policy candidate{sample,locked,width,common.plan,{}};
@@ -115,7 +123,7 @@ struct Study {
                 Answer branch;
                 for (size_t i = begin; i < end; ++i) {
                     int loss = 0;
-                    for (size_t k : indices) loss = std::max(loss,scores[i*cuts.size()+k]);
+                    for (size_t k : indices) loss = std::max(loss,scores[i*worlds.size()+k]);
                     branch.offer(loss,plans[i]);
                 }
                 candidate.branches[bin] = branch.plan;
@@ -127,9 +135,9 @@ struct Study {
             }
         }
         int measured = 0;
-        for (size_t k = 0; k < cuts.size(); ++k)
+        for (size_t k = 0; k < worlds.size(); ++k)
             for (int e = -2; e <= 2; ++e)
-                measured = std::max(measured,model.simulate(winner,cuts[k],e)-ideal[k]);
+                measured = std::max(measured,model.simulate(winner,worlds[k].phase,worlds[k].cut,e)-ideal[k]);
         if (best != measured || best > frozen.loss) throw std::logic_error("replay mismatch");
         auto emit = [](Plan p) { for (int j : p) std::cout << ' ' << j; };
         std::cout << frozen.loss << ' ' << best;
@@ -144,17 +152,19 @@ struct Study {
 };
 }
 
-int main() {
+int main(int argc, char **argv) {
+    if (argc > 2 || (argc == 2 && std::string(argv[1]) != "--adjacent")) return 2;
+    int phase;
     Model m;
     int pair;
-    if (!(std::cin >> m.phase >> m.initial >> m.delayed >> pair) ||
-        m.phase < 0 || m.phase >= period || (m.initial & ~1) ||
+    if (!(std::cin >> phase >> m.initial >> m.delayed >> pair) ||
+        phase < 0 || phase >= period || (m.initial & ~1) ||
         (m.delayed & ~1) || (pair & ~1)) return 2;
     for (auto &calendar : m.times)
         for (auto &row : calendar)
             for (auto &t : row)
                 if (!(std::cin >> t) || t < 3 || t > 65533) return 2;
-    Study study(m,pair);
+    Study study(m,phase,pair,argc == 2);
     for (int t : study.ideal) std::cout << t << ' ';
     std::cout << '\n';
     int sample, locked, width, wait;

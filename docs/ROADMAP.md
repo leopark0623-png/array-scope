@@ -990,7 +990,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Revising a schedule](PAUSE_REVISION.md) covers one noisy reading with a locked prefix. Preserve the job 15 result at phase 2,016, the job 21 lookup penalty and the phase 2,015 failure in `make pause-revision-check`.
 
-Next, compile a shared policy over adjacent launch phases. Compare it against a single plan trained on the same uncertainty set. Keep the cut and phase hidden, report missing-bin behavior and test on held-out phases before widening the claim.
+[Launch uncertainty](LAUNCH_WINDOW.md) pools three launches and checks all 228 distinct job 3 states. Keep the original counterexample, the 572-clock window peak and the 1,704-clock transfer failure in `make launch-window-check`.
+
+Next, test whether alternate suffixes under the same job 18 reading can retain the window bound and limit losses on other phases. Include familiar bins that select an unsafe schedule for the new state. Separate calibration from evaluation when reporting transfer.
 
 ## Next experiment — hardware comparison and capture quality
 

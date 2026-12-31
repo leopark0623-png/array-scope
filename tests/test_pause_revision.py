@@ -8,7 +8,7 @@ from examples.pause_revision import (ROOT, PHASE, PERIOD, batch, compile_plans,
                                      replay, stationary, table, timeline)
 
 
-def oracle(calendars):
+def oracle(calendars,phase=PHASE):
     plans = list(combinations(range(3,64),3))
     columns = []
     for cut in range(2,65):
@@ -22,10 +22,10 @@ def oracle(calendars):
             return elapsed
 
         def cost(a,b,c):
-            t = run(0,a,PHASE)+2
-            t += run(a,b,(PHASE+t)%PERIOD)+2
-            t += run(b,c,(PHASE+t)%PERIOD)+2
-            return t+run(c,64,(PHASE+t)%PERIOD)
+            t = run(0,a,phase)+2
+            t += run(a,b,(phase+t)%PERIOD)+2
+            t += run(b,c,(phase+t)%PERIOD)+2
+            return t+run(c,64,(phase+t)%PERIOD)
 
         columns.append([cost(*p) for p in plans])
         run.cache_clear()

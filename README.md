@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Test a launch offset | [Launch phase atlas](launch-window.html) | Compare One clock early and Worst transfer. |
 | Revise a committed schedule | [Decision window](pause-revision.html) | Select Delay to job 21 or toggle the 943 → 944 boundary. |
 | Trace a mid-batch change | [Switch timing lab](calendar-switch.html) | Select Same readings, then move the boundary from 2 to 64. |
 | Change memory timing | [Compare calendars](phase-gaps.html#transfer) | Try Stationary peak, then Guard costs 708. |
@@ -22,6 +23,8 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
 
 ## Can the first two jobs predict a later change?
+
+[Replay a one-clock launch error](launch-window.html) and [check the phase sweep](docs/LAUNCH_WINDOW.md) with `make launch-window-check`. A shared controller reduces worst excess across phases 2,015–2,017 from 1,452 to 572 clocks. Its full-period peak rises from 1,590 to 1,704.
 
 [Choose when to sample](pause-revision.html) and [reproduce the decision frontier](docs/PAUSE_REVISION.md) with `make pause-revision-check`. At delayed phase 2,016, one early pause and one reading lower worst excess from 744 to 546 clocks across 63 possible cuts. Starting one clock early gives a counterexample with 1,452 extra clocks.
 

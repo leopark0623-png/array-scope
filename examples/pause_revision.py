@@ -14,13 +14,16 @@ BIN = 16
 PHASE = 2016
 
 
-def compile_plans(calendars, queries, pair=False, phase=PHASE, initial=1, delayed=1):
+def compile_plans(calendars, queries, pair=False, phase=PHASE, initial=1, delayed=1, *, adjacent=False):
     raw = f'{phase} {initial} {delayed} {int(pair)}\n'
     raw += ''.join(f'{r[1]} {r[3]}\n' for rows in calendars for r in rows)
     raw += ''.join('%d %d %d %d\n'%q for q in queries)
-    lines = subprocess.check_output([ROOT/'build/pause-revision'],input=raw,text=True).splitlines()
+    cmd = [ROOT/'build/pause-revision']
+    if adjacent:
+        cmd.append('--adjacent')
+    lines = subprocess.check_output(cmd,input=raw,text=True).splitlines()
     ideal = list(map(int,lines[0].split()))
-    if len(ideal) != (2 if pair else 63):
+    if len(ideal) != (2 if pair else 63)*(3 if adjacent else 1):
         raise ValueError('incorrect number of cuts')
     policies = []
     for (m,k,width,wait),line in zip(queries,lines[1:],strict=True):
@@ -33,17 +36,17 @@ def compile_plans(calendars, queries, pair=False, phase=PHASE, initial=1, delaye
     return ideal,policies
 
 
-def replay(calendars,policy,cut,error,direct=False):
+def replay(calendars,policy,cut,error,direct=False,*,phase=PHASE):
     rows = batch(calendars,1,cut)
     sample = policy['sample']
-    base = timeline(rows,PHASE,True,policy['fallback'])
+    base = timeline(rows,phase,True,policy['fallback'])
     report = base[sample-1][1]+error
     key = str(report//policy['width'])
     plan = policy['branches'].get(key,policy['fallback'])
-    trace = timeline(rows,PHASE,True,plan,calendars if direct else None)
+    trace = timeline(rows,phase,True,plan,calendars if direct else None)
     if trace[:policy['locked']+1] != base[:policy['locked']+1]:
         raise AssertionError('committed jobs changed')
-    return trace[-1][2]+1-PHASE, plan, report
+    return trace[-1][2]+1-phase, plan, report
 
 
 def frontier(calendars):
