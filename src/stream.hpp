@@ -331,6 +331,13 @@ class Stream {
 #ifdef ARRAYSCOPE_STREAM_PINS
     StreamPins pin_trace{cfg};
     int publication_boundary = -1;
+    // A C offer exists before the sink has accepted any of its bytes.
+    struct OutputOffer {
+        int generation, first, tile, offset;
+        std::vector<int> bytes;
+    };
+    struct OfferSample { int now, generation, first, tile, offset; };
+    std::vector<OfferSample> offers;
 #endif
     std::vector<Tile> tiles;
     StreamStats s;
@@ -1740,6 +1747,9 @@ class Stream {
         // Preserve a read held across the final multiply. C now has its
         // own channel and cannot withdraw or displace this input offer.
         if (dual) std::swap(input,port);
+#ifdef ARRAYSCOPE_STREAM_PINS
+        OutputOffer selected{};  // unwound on reset, retained across stalls
+#endif
         int sent = 0;
         while (sent < length) {
             edge();
@@ -1750,8 +1760,19 @@ class Stream {
                     std::uint32_t word = sums[t.i+(x/4)/t.w][t.j+(x/4)%t.w];
                     port.bytes.push_back((word >> (8*(x%4))) & 255u);
                 }
+#ifdef ARRAYSCOPE_STREAM_PINS
+                if (cfg.replace)
+                    selected = {generation,s.cycles,id,start,std::move(port.bytes)};
+#endif
             }
             bool fire = handshake();
+#ifdef ARRAYSCOPE_STREAM_PINS
+            if (cfg.replace) {
+                port.bytes = selected.bytes;
+                offers.push_back({s.cycles,selected.generation,selected.first,
+                                  selected.tile,selected.offset});
+            }
+#endif
             if (!fire) ++s.store_waits;
             if (fire) {
                 sink.accept(port.generation,port.tile,port.offset,port.bytes,
@@ -2762,6 +2783,15 @@ public:
         if (cfg.inspect) inspection(o);
 #ifdef ARRAYSCOPE_STREAM_PINS
         pin_trace.report(o);
+        if (cfg.replace) {
+            o << R"(,"offers":[)";
+            for (const auto& a : offers) {
+                if (&a!=&offers.front()) o << ',';
+                o << '[' << a.now << ',' << a.generation << ',' << a.first
+                  << ',' << a.tile << ',' << a.offset << ']';
+            }
+            o << ']';
+        }
         // Samples precede publish(), which adds no clock in this mode.
         if (cfg.pin_bus) {
             o << R"(,"sink":{"discarded":)" << discarded

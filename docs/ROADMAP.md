@@ -1034,7 +1034,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Sink source tracking](BYTE_REPLAY.md#source-tracking) pairs each selected byte with its generation, acceptance clock, tile and offset. The 774 paired runs cover equal prefixes and exact retries. Preserve the original store triples and the 106/112 detection window.
 
-Next, test the upstream boundary. An incorrect byte selected before sink acceptance can acquire a fresh sink tag. Follow source identity from the producer through held offers and compare the two observation points. Prioritize external HDL comparison when available.
+[Producer offer tracking](OFFER_SOURCES.md) follows a stalled beat from packing to cancellation or acceptance. All 542 activated selections in 1,710 injection trials failed at the predicted clock. Only 16 changed the final matrix. Keep both producer and sink checks.
+
+Next, test selection before packing. A wrong accumulator can still receive the correct beat tag. Compare the producing cell and tile with independently predicted destinations, including equal sums and partial tiles. Prioritize external HDL comparison when available.
 
 ## Next experiment — hardware comparison and capture quality
 

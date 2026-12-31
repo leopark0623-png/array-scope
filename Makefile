@@ -1491,3 +1491,11 @@ byte-replay-check: build/stream-pins
 	$(PYTHON) -B examples/replace_pins.py
 
 check: byte-replay-check
+
+.PHONY: offer-check
+offer-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_offer_sources.py
+	CXX="$(CXX)" $(PYTHON) -B tests/offer_fault.py
+	node tests/offer_sources.cjs
+
+check: offer-check

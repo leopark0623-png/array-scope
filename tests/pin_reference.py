@@ -26,7 +26,7 @@ def calendar(job, start):
             return cfg,c,origins,events
 
 
-def check(job, got, *, sources=True):
+def check(job, got, *, sources=True, offers=True):
     cut = job['reset']
     first = calendar(job,0)
     segments = [first]
@@ -36,6 +36,8 @@ def check(job, got, *, sources=True):
 
     stores = []
     tags = []
+    samples = iter(got.get('offers') or [])
+    missing = object()
     discarded = 0
     time = 0
     for gen,(cfg,c,origins,rows) in enumerate(segments):
@@ -44,10 +46,22 @@ def check(job, got, *, sources=True):
             raise AssertionError('pin generation')
         check_pins(cfg,job.get('mode','carry'),[[0]+f[1:] for f in pins],origins,rows)
         pending = 0
+        held = None
         cols = len(c[0])
         size = 4*len(c)*cols
         for e in rows:
             visible = -1
+            if offers and e['panel']=='C':
+                # Track the independent calendar across every blocked edge.
+                # Consecutive fires start separate offers even with no idle gap.
+                if held is None:
+                    held = [gen,time,e['tile'],e['offset']]
+                want = [time,*held]
+                actual = next(samples,None)
+                if want!=actual:
+                    raise AssertionError(f'clock {time} offer expected {want} got {actual}')
+                if e['ready']:
+                    held = None
             if e['phase']=='reset':
                 discarded,pending = pending,0
             elif e['panel']=='C' and e['ready']:
@@ -68,6 +82,8 @@ def check(job, got, *, sources=True):
             if time>=len(got['trace']) or got['trace'][time]!=expected:
                 raise AssertionError(f'clock {time} expected {expected} got {got["trace"][time:time+1]}')
             time += 1
+    if offers and next(samples,missing) is not missing:
+        raise AssertionError('extra offer')
     if time!=len(got['trace']) or time!=len(got['pins']):
         raise AssertionError('extra clock')
     if got['sink']!=dict(discarded=discarded,boundary=time,visible=gen,bytes=size,pending=0):

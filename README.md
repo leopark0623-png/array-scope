@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Follow an offer cancelled before acceptance | [Producer replay](byte-replay.html#producer) · [Experiment](docs/OFFER_SOURCES.md) | Compare clocks 96 and 97 after reset 49. Run `make offer-check` to see why 542 stale selections changed only 16 final matrices. |
 | Detect stale writes even when bytes match | [Byte replay](byte-replay.html) · [Source tracking](docs/BYTE_REPLAY.md) | Select reset 56. Compare the first stale source at 106 with the first wrong value at 112. Run `make byte-replay-check`. |
 | Trace a cancelled half-word | [Two memory channels](docs/PIN_BUS.md) | Run `make pin-bus-check` to see why 38 accepted bytes produce a 36-byte matrix. |
 | Debug a reset during backpressure | [Correct output, stale inputs](stream-pins.html) | Compare clocks 41 and 42, then jump to the first mismatch and recovery. |
