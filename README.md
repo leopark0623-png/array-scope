@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Change the last two pauses | [Late feedback](late-feedback.html) | Compare Same reports A and B. |
 | Choose a sampling time | [Report timing lab](sample-time.html) | Compare Original local failure with Two switches. |
 | Compress a timing report | [One bit of history](pause-history.html) | Try Bit benefit, Bit penalty and Local failure. |
 | Limit the worst loss | [Pause tradeoffs](pause-frontier.html) | Compare 587 and 588 clocks for the same report of 962. |
@@ -26,6 +27,8 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
 
 ## Can the first two jobs predict a later change?
+
+[Decide the last two pauses later](late-feedback.html). Across 990 late switch pairs at phase 2,017, waiting for job 39 lowers worst excess from 858 to 732 clocks. [Reproduce both bounds](docs/LATE_FEEDBACK.md) with `make late-feedback-check`. The new plan loses on 259 pairs.
 
 [Move the first reading](sample-time.html) and [audit both switch directions](docs/SAMPLE_TIME.md) with `make sample-time-check`. Moving a one-bit check to job 11 and fitting both directions cuts the worst local excess from 750 to 588 clocks at the same 1,288-clock full peak. Two switches can still raise local excess to 1,116.
 

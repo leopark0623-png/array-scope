@@ -998,7 +998,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Observation timing](SAMPLE_TIME.md) separates the deadline penalty from indistinguishable observations. Preserve the job 6 lower bound, the job 11 one-bit peaks of 588 and 1,288 and the two-switch failure at 1,116 in `make sample-time-check`.
 
-Next, determine whether the two-switch failure needs new information or a different pause triple. Distinguish the three stress patterns already examined from unseen switch pairs. Keep missing-report policies separate.
+[Late feedback](LATE_FEEDBACK.md) gives tight fixed and two-stage peaks of 858 and 732 for the 990 late switches at phase 2,017. Preserve the pair certificate, the missing-report rows and the 1,072 early-switch failure in `make late-feedback-check`.
+
+Next, check whether another decision after the second pause breaks the 732 bound. Keep the first pause and deadline rules explicit. Separately audit other launch phases and earlier switches before extending the claim.
 
 ## Next experiment — hardware comparison and capture quality
 
