@@ -13,11 +13,16 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Trace a mid-batch change | [Switch timing lab](calendar-switch.html) | Select Same readings, then move the boundary from 2 to 64. |
 | Change memory timing | [Compare calendars](phase-gaps.html#transfer) | Try Stationary peak, then Guard costs 708. |
 | Compare one and two readings | [Paired timing panel](phase-gaps.html#paired) | Switch between the largest gain and loss. |
 | Debug a sensor error | [Feedback panel](phase-gaps.html#feedback) | Move the offset from +1 to +2 at the bin boundary. |
 
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
+
+## Can the first two jobs predict a later change?
+
+[Replay a mid-batch switch](calendar-switch.html) or [check the two-future lower bound](docs/CALENDAR_SWITCH.md) with `make calendar-switch-check`. Across 13,305,600 switched cases per policy, the guarded controller reaches 1,686 clocks above the optimum. For that input it loses 504 clocks to a fixed plan. Compare both baselines and inspect the first changed job on the absolute clock.
 
 ## What if memory timing changes?
 

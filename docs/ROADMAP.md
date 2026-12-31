@@ -986,7 +986,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Calendar transfer](PAUSE_TRANSFER.md) tests two 36-byte policies. Preserve the stationary peak, the bin (13, 57) impossibility check and the job 19 to 20 deadline boundary in `make pause-transfer-check`.
 
-Next, freeze both tables and switch calendars inside a batch. Establish a full-information comparator for the transition. Check whether early readings can distinguish a late change and capture the first divergent job before extending the controller.
+[Mid-batch changes](CALENDAR_SWITCH.md) cover all 63 internal cuts in both directions. Preserve the same-reading pair at phase 2,016, the 150-clock same-deadline bound and the job 49 divergence in `make calendar-switch-check`.
+
+Next, test whether an additional decision after a later commit can separate indistinguishable futures. Preserve elapsed clocks and already spent pauses. Charge a lookup window and compare against both a fixed plan and an oracle with matching decision constraints.
 
 ## Next experiment — hardware comparison and capture quality
 
