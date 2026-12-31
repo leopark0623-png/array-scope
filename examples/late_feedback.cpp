@@ -97,9 +97,20 @@ class Feedback {
     Band band=Band::other;
     int done=0, first=-1, sample=0, start=-1;
     Plan plan{20,0,0};
+    bool resolved=false;
+    void resolve(int value) {
+        bin(value);
+        if(value<=10861) plan[2]=59;
+        resolved=true;
+    }
 public:
     explicit Feedback(const Table &t,bool adapt=false,bool protect=false,bool watch=false,bool stamps=false,bool noisy=false)
         :table(t),enabled(adapt),guard(protect),windowed(watch),timestamps(stamps),wide(noisy) {}
+    void accept51(int value) {
+        if(sample!=51 || done<51 || done>=55 || resolved || value==-1)
+            throw std::invalid_argument("unexpected response");
+        resolve(value);
+    }
     int request() const { return sample; }
     int commit(int report=-1) {
         int job=done+1;
@@ -147,7 +158,7 @@ public:
             if(job==47) plan[2]=(928<=report && report<960) ? 50 : 62;
             if(job==48) plan[2]=report<887 ? 54 : 59;
             // The 51 report covers jobs 40..51 including the pause after 47.
-            if(job==51 && report<=10861) plan[2]=59;
+            if(job==51) resolve(report);
             if(job==55) plan[2]=report<887 ? 62 : 60;
         }
         done=job;
@@ -537,6 +548,201 @@ void audit(const Table &table,bool compare_guard,bool windowed,bool stamps,bool 
     }
 }
 
+// Completion 51 samples the interval. Only the final pause is still mutable.
+// A response accepted on completion 55 wins the tie with the default pause.
+struct ReadPort {
+    int valid_at, ready_at, payload;
+    bool consumed=false;
+
+    ReadPort(int latency,int backpressure,int value)
+        :valid_at(latency),ready_at(latency+backpressure),payload(value) {}
+
+    // Jump over cycles with no decision. The producer holds the same sample
+    // from valid_at until the handshake, even if the array continues running.
+    void advance(int age,Feedback &controller) {
+        if(!consumed && age>=ready_at) {
+            controller.accept51(payload);
+            consumed=true;
+        }
+    }
+};
+
+struct Prefix {
+    int d=0, start=0, stop=0, through39=0;
+};
+
+struct Batch {
+    int phase,a,b;
+    int duration(int job,int now) const {
+        const auto &row=job==1 ? cold : (a<job && job<=b ? stationary : moving);
+        return row[now%period];
+    }
+    Prefix measure() const {
+        Prefix m;
+        int now=phase;
+        for(int j=1;j<=39;++j) {
+            int t=duration(j,now);
+            now+=t+(j==20 ? 2 : 0);
+            if(j==3) m.start=now-phase;
+            if(j==33) m.d=t;
+            if(j==35) m.stop=now-phase;
+        }
+        m.through39=now-phase;
+        return m;
+    }
+};
+
+int counter(int ticks) { return (ticks+65536)%65536; }
+
+struct ReadTrial {
+    int block=0, latency=0, busy=0, origin=0;
+    int d_error=0, span_error=0, zero_error=0, mid_error=0, end_error=0;
+};
+
+struct ReadResult {
+    int sample=0, slack=0, last=0, elapsed=0;
+    bool accepted=false;
+};
+
+ReadResult simulate_read(const Table &table,Batch batch,ReadTrial trial,bool trace=false) {
+    Feedback controller(table,true,true,false,true,true);
+    int now=batch.phase, start39=0, start51=0;
+    ReadResult result;
+    ReadPort port(trial.latency,trial.busy,0);
+    for(int j=1;j<=64;++j) {
+        int start=now, t=batch.duration(j,now);
+        now+=t;
+        int ticks=now-batch.phase;
+        int report=-1;
+        if(j==3) report=counter(trial.origin+ticks);
+        if(j==33) report=t+trial.d_error;
+        if(j==35) report=counter(trial.origin+ticks+trial.span_error);
+        if(j==39) {
+            start39=counter(trial.origin+ticks+trial.mid_error);
+            report=counter(start39-counter(trial.origin+trial.zero_error));
+        }
+        if(j==51) {
+            if(controller.request()!=51) throw std::invalid_argument("no job 51 read");
+            start51=now;
+            result.sample=counter(counter(trial.origin+ticks+trial.end_error)-start39);
+            port.payload=result.sample;
+        }
+        if(j>=52 && j<=55) {
+            port.advance(now-start51,controller);
+            if(j==55) result.slack=now-start51;
+        }
+        int gap=controller.commit(report);
+        if(gap) result.last=j;
+        int stall=j==51 && trial.block ? port.ready_at : 0;
+        now+=gap+stall;
+        if(j==51) port.advance(stall,controller);
+        if(trace) std::cout<<"job "<<j<<' '<<start<<' '<<t<<' '<<gap<<' '<<stall<<'\n';
+    }
+    result.accepted=port.consumed;
+    result.elapsed=now-batch.phase;
+    return result;
+}
+
+int read_trace(const Table &table) {
+    while(!(std::cin>>std::ws).eof()) {
+        Batch x;
+        ReadTrial q;
+        if(!(std::cin>>x.phase>>x.a>>x.b>>q.block>>q.latency>>q.busy>>q.origin
+             >>q.d_error>>q.span_error>>q.zero_error>>q.mid_error>>q.end_error)) return 2;
+        if(x.phase<0 || x.phase>=period || x.a<2 || x.b>63 || x.a>=x.b ||
+           q.block<0 || q.block>1) return 2;
+        for(int v:{q.latency,q.busy,q.origin}) if(v<0 || v>65535) return 2;
+        for(int v:{q.d_error,q.span_error}) if(v< -4 || v>4) return 2;
+        for(int v:{q.zero_error,q.mid_error,q.end_error}) if(v< -2 || v>2) return 2;
+        try {
+            // Validate the request before emitting any part of this trace.
+            auto r=simulate_read(table,x,q);
+            std::cout<<"read "<<r.sample<<' '<<q.latency<<' '<<q.latency+q.busy<<' '
+                     <<r.slack<<' '<<r.accepted<<' '<<r.last<<' '<<r.elapsed<<'\n';
+            simulate_read(table,x,q,true);
+        } catch(const std::invalid_argument &) { return 2; }
+    }
+    return 0;
+}
+
+// The request depends only on two bins and the short band. Check that all
+// permissible readings agree on membership before using a common cohort.
+bool requested(const Table &table,Prefix m) {
+    bool any=false,all=true;
+    for(int u=bin(m.d-4);u<=bin(m.d+4);++u)
+        for(int v=bin(m.through39-4);v<=bin(m.through39+4);++v) {
+            if((u!=57 && u!=58) || v<2251 || v>2257) {
+                all=false;
+                continue;
+            }
+            for(int h=-4;h<=4;++h) {
+                bool hit=classify(u,m.stop-m.start+h)==Band::short_span && !table.count({u,v});
+                any|=hit;
+                all&=hit;
+            }
+        }
+    if(any!=all) throw std::invalid_argument("ambiguous read cohort");
+    return any;
+}
+
+void read_cost(const Table &table) {
+    std::array<Audit,9> stalls;
+    std::map<int,std::pair<int,int>> steps;
+    int minimum=inf,maximum=0;
+    for(int a=2;a<=62;++a) for(int b=a+1;b<=63;++b) {
+        auto ideal=reference(a,b);
+        for(int p=0;p<period;++p) {
+            Batch x{p,a,b};
+            if(!requested(table,x.measure())) continue;
+            ReadTrial absent;
+            absent.latency=65535; // always expires before it can affect job 55
+            auto fallback=simulate_read(table,x,absent);
+            int base=fallback.elapsed-ideal[p];
+            minimum=std::min(minimum,fallback.slack);
+            maximum=std::max(maximum,fallback.slack);
+            for(int delay=0;delay<=8;++delay) {
+                int worst=0;
+                // Every late difference error is reachable. The shared middle
+                // timestamp shifts the earlier report too, within the same cohort.
+                for(int error=-4;error<=4;++error) {
+                    ReadTrial q;
+                    q.block=1;
+                    q.busy=delay;
+                    q.mid_error=-(error/2);
+                    q.end_error=error+q.mid_error;
+                    auto r=simulate_read(table,x,q);
+                    worst=std::max(worst,r.elapsed-ideal[p]);
+                    if(delay==0) {
+                        q.block=0;
+                        q.latency=fallback.slack;
+                        auto tie=simulate_read(table,x,q);
+                        ++q.busy;
+                        auto expired=simulate_read(table,x,q);
+                        if(!tie.accepted || tie.elapsed!=r.elapsed || expired.accepted ||
+                           expired.elapsed!=fallback.elapsed)
+                            throw std::logic_error("deadline mismatch");
+                    }
+                }
+                stalls[delay].record(p,a,b,base,worst,false);
+                if(delay==0 && worst!=base) {
+                    auto &step=steps[fallback.slack];
+                    ++step.first;
+                    step.second+=base-worst;
+                }
+            }
+        }
+    }
+    std::cout<<"deadlines "<<stalls[0].count<<' '<<minimum<<' '<<maximum<<'\n';
+    for(auto [age,s]:steps) std::cout<<"step "<<age<<' '<<s.first<<' '<<s.second<<'\n';
+    for(unsigned i=0;i<stalls.size();++i) {
+        auto &v=stalls[i];
+        std::cout<<"stall "<<i<<' '<<v.wins<<' '<<v.ties<<' '<<v.losses<<' '
+                 <<v.adaptive[0]<<' '<<v.new_cost.sum-v.old_cost.sum;
+        for(int n:v.penalty) std::cout<<' '<<n;
+        std::cout<<'\n';
+    }
+}
+
 void print(Choice v) {
     std::cout<<' '<<v.first;
     for(int j:v.second) std::cout<<' '<<j;
@@ -551,11 +757,12 @@ int main(int argc,char **argv) {
     bool watch=mode=="--windowed", sweep=stamps || mode=="--window-audit";
     bool guard=pairs || watch || mode=="--guarded", adapt=guard || mode=="--adaptive";
     bool replay=adapt || mode=="--replay", compare=sweep || mode=="--fallback-audit";
-    if(argc>1 && !replay && !compare && mode!="--audit" && mode!="--fallback-search") return 2;
+    bool trace=mode=="--read-trace", cost=mode=="--read-cost";
+    if(argc>1 && !trace && !cost && !replay && !compare && mode!="--audit" && mode!="--fallback-search") return 2;
     for(int p=0;p<period;++p)
         for(int *v:{&moving[p],&cold[p],&stationary[p]})
             if(!(std::cin>>*v) || *v<880 || *v>975) return 2;
-    if(!replay && !(std::cin>>std::ws).eof()) return 2;
+    if(!trace && !replay && !(std::cin>>std::ws).eof()) return 2;
     std::vector<Future> worlds;
     std::map<Key,std::vector<int>> groups;
     auto bins=[](int d) {
@@ -590,6 +797,12 @@ int main(int argc,char **argv) {
                     entry=std::min(entry,Choice{peak,{x,y,z}});
                 }
             }
+    if(trace) return read_trace(table);
+    if(cost) {
+        try { read_cost(table); }
+        catch(const std::invalid_argument &) { return 2; }
+        return 0;
+    }
     if(mode=="--fallback-search") search_fallback(table);
     else if(mode=="--audit" || compare) audit(table,compare,sweep,stamps,wide);
     else if(replay) {

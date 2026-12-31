@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Trace a delayed timer read | [Read channel](read-channel.html) | Choose One-clock stall and compare jobs 52, 53 and 64. |
 | Stress a wrapping counter | [Timestamp experiment](timestamp-margin.html) | Set opposite read errors and compare the two pause decisions. |
 | Separate identical reports | [Timing lab](window-pair.html) | Compare jobs 6, 35 and 39, then turn off the bit. |
 | Test unseen reports | [Seven futures](fallback-map.html) | Toggle the budget between 1,569 and 1,570 clocks. |
@@ -31,6 +32,8 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
 
 ## Can the first two jobs predict a later change?
+
+[How long can a timer read take?](docs/READ_CHANNEL.md) In 12,197 synthetic batches that request the read, overlapping it with computation preserves all savings through 3,556 clocks. Blocking the next launch for just one clock slows 1,538 batches by up to 288 clocks. [Replay the reversal](read-channel.html) or run `make read-channel-check`. These are modeled timings.
 
 [A late interval read](docs/LATE_READ.md) lets the controller revise its final pause when all count differences have ±4 clocks of uncertainty. Compared with the earlier timestamp policy under the same errors, 8,070 of 3,993,792 batch maxima improve and none increase. Particular readings can still cost more than the guard. [Try the two batches](timestamp-margin.html#readback) or run `python3 -B examples/late_read.py` after building the flight and feedback binaries.
 

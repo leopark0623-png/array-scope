@@ -1010,7 +1010,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Late read](LATE_READ.md) widens all differences to ±4 clocks in a separate mode. The 51st completion can revise the last pause without changing past decisions. The sweep preserves the 1,570 peak and finds 4,914 losses against the guard at fixed keys. Keep the eleven-batch certificate and the missing-read comparison in `make late-feedback-check`.
 
-Next, measure the cost of the read itself. Test a shared job 39 timestamp and distinguish an observational delay from an actual stall. Preserve the free, independent-read baseline and check the first divergent job against the flight traces.
+[Read channel](READ_CHANNEL.md) shares the job 39 timestamp and models response latency and backpressure. All 12,197 requests meet a 3,548-clock bound. The earliest missed benefit occurs at age 3,557. A one-clock launch stall can add 288 clocks despite unchanged arithmetic. Keep the independent sweep and both full flight replays in `make read-channel-check`.
+
+Next, exercise a bounded response buffer at the cycle interface. Hold payload and tag under backpressure, reset with a pending response and reject stale transfers after restart. Compare with an independent queue trace and run the RTL comparison when an HDL simulator is available.
 
 ## Next experiment — hardware comparison and capture quality
 

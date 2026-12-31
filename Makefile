@@ -765,8 +765,13 @@ build/late-feedback: examples/late_feedback.cpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
+.PHONY: read-channel-check
+read-channel-check: build/flight build/late-feedback
+	$(PYTHON) -B -m unittest discover -s tests -p test_read_cost.py
+	node tests/read_channel.cjs
+
 .PHONY: late-feedback-check
-late-feedback-check: build/flight build/late-feedback
+late-feedback-check: build/flight build/late-feedback read-channel-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_late_feedback.py
 	$(PYTHON) -B -m unittest discover -s tests -p test_causal_feedback.py
 	$(PYTHON) -B -m unittest discover -s tests -p test_fallback.py

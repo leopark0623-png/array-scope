@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · The cost of a read</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f4ef;color:#142d37;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1040px;margin:auto;padding:24px 4%}
+header,.labels,.buttons{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+header{border-bottom:1px solid #aebcbb;padding-bottom:13px;font-size:14px}
+strong,small{font-weight:700;letter-spacing:.07em}
+a{color:#075964}
+h1{font-size:clamp(30px,4.8vw,49px);line-height:1.1;letter-spacing:-.04em;margin:30px 0 12px}
+h2{font-size:20px;margin:0 0 10px}
+p{margin:8px 0 14px;max-width:78ch}
+.buttons{justify-content:flex-start;margin:22px 0 14px}
+button,select{background:white;border:1px solid #7d9499;padding:9px 12px;font:inherit;color:inherit;border-radius:6px;cursor:pointer;max-width:100%}
+button:hover{background:#e4f0ee}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #a1461a}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+section{padding:20px;background:white;border-radius:10px;border:1px solid #d3dddb;margin-bottom:14px;min-width:0}
+.left{border-top:5px solid #007568}.right{border-top:5px solid #a44815}
+.left h2,.left b,.ad{color:#00695f}.right h2,.right b,.bd{color:#963d0e}
+input{width:100%;margin:14px 0;accent-color:#007568}.right input{accent-color:#a44815}
+output{font-weight:bold}
+.stats{font-size:1.1rem;margin:0 0 6px}
+.note{font-size:14px;color:#455d65}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:14px}
+td,th{padding:5px;border-top:1px solid #dfe6e3}
+td:first-child,th:first-child{text-align:left}
+tr:first-child th{border:0}
+tbody tr:last-child{font-weight:bold;background:#f1f5f5}
+.plot{display:grid;grid-template-columns:1fr 48px;align-items:center;gap:5px}
+.axis{height:12px;position:relative;background:linear-gradient(to right,transparent 49.8%,#93a6ac 49.8% 50.2%,transparent 50.2%)}
+.axis i{height:100%;display:block;position:absolute;background:currentColor}
+.labels{margin-bottom:12px}
+@media(max-width:650px){.pair{grid-template-columns:1fr;gap:0}section{padding:13px}td,th{padding:5px 2px}table{font-size:13px}.axis{display:none}.plot{display:block}}
+</style>
+<main>
+<header><strong>ARRAYSCOPE / 51</strong><a href="docs/READ_CHANNEL.md">Model &amp; reproduction</a></header>
+<h1>What does a counter read cost?</h1>
+<p>After job 51, a timer can change the last pause in a batch of 64 matrix jobs. Try two ways of waiting for the same information. Each experiment has its own response time, in clocks.</p>
+<div class="buttons">
+<button id="edge">Full savings</button><button id="miss">One clock late</button><button id="tail">Last benefit</button><button id="loss">One-clock stall</button>
+</div>
+<div class="pair">
+<section class="left">
+<h2>Keep computing</h2>
+<label for="age">Response age · <output id="ageVal"></output></label>
+<input type="range" id="age" min="0" max="3800" value="3556">
+<p class="stats"><b id="gain"></b> clocks saved</p>
+<div id="wins"></div>
+<p class="note" id="limit"></p>
+</section>
+<section class="right">
+<h2>Wait before job 52</h2>
+<label for="stall">Launch stall · <output id="stallVal"></output></label>
+<input type="range" id="stall" min="0" max="8" value="1">
+<p class="stats"><b id="penalty"></b> largest slowdown in clocks</p>
+<div id="counts"></div>
+<p class="note" id="sum"></p>
+</section>
+</div>
+<p class="note">Both panels compare the same 12,197 synthetic batches against skipping the read and pausing after job 55. Each batch counts once at its worst allowed timestamp error. Totals describe this sweep, not a workload forecast.</p>
+<section>
+<div class="labels"><h2>Follow one batch</h2><label>Phase / switches
+<select id="pick"><option value="0">36 / 34 / 37</option><option value="1">1854 / 35 / 56</option><option value="2">36 / 52 / 61</option></select></label></div>
+<p id="decision" aria-live="polite"></p>
+<p class="note">Exact timestamps. The controller moves the pause to job 59 only for an on-time sample ≤ 10,861. Compare each completion with the same job without a read. Negative means earlier. Bars share a scale.</p>
+<table><thead><tr><th>Job</th><th>No read</th><th class="ad">Compute Δ</th><th class="bd">Wait Δ</th></tr></thead>
+<tbody id="jobs"></tbody></table>
+<p id="explain"></p>
+</section>
+<p class="note">Offline C++ model traces · Signed INT8 · One outstanding timer read · No board measurements or RTL timing claims.</p>
+</main>
+<script type="application/json" id="data">{"steps":[[3556,418,38456],[3604,86,10664],[3656,64,3840],[3670,64,4224],[3702,512,88576]],"stalls":[[0,1144,11053,0,1570,-145760,0,0,0,0],[1,5029,5630,1538,1570,-416678,288,36,52,61],[2,3762,4313,4122,1600,-94144,288,36,54,61],[3,4167,7256,774,1570,-390674,216,36,46,61],[4,4451,2072,5674,1578,52626,306,1854,45,53],[5,3278,7705,1214,1600,-250648,176,734,21,32],[6,4877,1288,6032,1578,166520,370,1854,47,55],[7,4293,2190,5714,1578,41042,288,36,54,61],[8,3731,2454,6012,1578,255624,370,1854,47,55]],"deadlines":[12197,3548,3772],"examples":[[36,34,37,[[10838,3556,59,58556,46882,47774,48658,49550,50438,51380,52304,53188,54076,55000,55892,56776,57668,58556],[10838,3556,55,58648,46882,47774,48658,49550,50438,51332,52220,53144,54028,54920,55844,56768,57692,58648],[10838,3556,59,58556,46882,47774,48658,49550,50438,51380,52304,53188,54076,55000,55892,56776,57668,58556],[10838,3696,59,58724,46882,47806,48730,49690,50578,51470,52354,53246,54170,55132,56024,56908,57832,58724],[10838,3556,59,58556,46882,47774,48658,49550,50438,51380,52304,53188,54076,55000,55892,56776,57668,58556],[10838,3696,59,58724,46882,47806,48730,49690,50578,51470,52354,53246,54170,55132,56024,56908,57832,58724],[10838,3556,59,58556,46882,47774,48658,49550,50438,51380,52304,53188,54076,55000,55892,56776,57668,58556],[10838,3624,59,58796,46882,47776,48698,49582,50506,51430,52322,53252,54208,55168,56056,56948,57904,58796],[10838,3696,59,58724,46882,47806,48730,49690,50578,51470,52354,53246,54170,55132,56024,56908,57832,58724],[10838,3624,59,58796,46882,47776,48698,49582,50506,51430,52322,53252,54208,55168,56056,56948,57904,58796]]],[1854,35,56,[[10832,3702,59,58754,46906,47830,48760,49684,50608,51532,52424,53308,54232,55130,56086,56978,57862,58754],[10832,3702,55,58942,46906,47830,48760,49684,50608,51500,52442,53366,54250,55214,56138,57062,57986,58942],[10832,3622,59,58628,46906,47788,48680,49604,50528,51448,52334,53258,54182,55072,55964,56848,57736,58628],[10832,3702,59,58754,46906,47836,48760,49684,50608,51532,52424,53308,54232,55130,56086,56978,57862,58754],[10832,3694,59,58628,46906,47828,48752,49676,50600,51524,52408,53300,54184,55072,55964,56848,57736,58628],[10832,3702,59,58754,46906,47836,48760,49684,50608,51532,52424,53308,54232,55130,56086,56978,57862,58754],[10832,3702,59,58754,46906,47830,48760,49684,50608,51532,52424,53308,54232,55130,56086,56978,57862,58754],[10832,3736,59,58778,46906,47870,48794,49750,50642,51526,52418,53306,54190,55082,56038,57002,57886,58778],[10832,3702,59,58754,46906,47836,48760,49684,50608,51532,52424,53308,54232,55130,56086,56978,57862,58754],[10832,3670,59,58688,46906,47804,48728,49652,50576,51460,52352,53314,54206,55096,55988,56872,57764,58688]]],[36,52,61,[[10892,3588,55,58624,47008,47900,48788,49672,50596,51488,52412,53296,54184,55076,55960,56848,57740,58624],[10892,3588,55,58624,47008,47900,48788,49672,50596,51488,52412,53296,54184,55076,55960,56848,57740,58624],[10892,3694,55,58912,47008,47890,48818,49778,50702,51628,52520,53408,54292,55216,56180,57140,58028,58912],[10892,3628,55,58780,47008,47906,48826,49748,50636,51530,52454,53378,54308,55192,56116,57008,57896,58780],[10892,3652,55,58796,47008,47930,48850,49736,50660,51554,52474,53396,54284,55168,56090,56974,57866,58796],[10892,3628,55,58780,47008,47906,48826,49748,50636,51530,52454,53378,54308,55192,56116,57008,57896,58780],[10892,3588,55,58624,47008,47900,48788,49672,50596,51488,52412,53296,54184,55076,55960,56848,57740,58624],[10892,3628,55,58780,47008,47906,48826,49748,50636,51530,52454,53378,54308,55192,56116,57008,57896,58780],[10892,3628,55,58780,47008,47906,48826,49748,50636,51530,52454,53378,54308,55192,56116,57008,57896,58780],[10892,3628,55,58780,47008,47906,48826,49748,50636,51530,52454,53378,54308,55192,56116,57008,57896,58780]]]]}</script>
+<script>
+const el = id => document.getElementById(id);
+const data = JSON.parse(el('data').textContent);
+const fmt = n => n.toLocaleString('en-US');
+const signed = n => (n>0 ? '+' : '') + fmt(n);
+const show = (id,value) => { el(id).textContent = String(value); };
+function render() {
+    const age = +el('age').value, stall = +el('stall').value, pick = +el('pick').value;
+    const [n,low,high] = data.deadlines;
+    const useful = data.steps.filter(([end]) => age<=end);
+    const wins = useful.reduce((s,row) => s+row[1],0);
+    const gain = useful.reduce((s,row) => s+row[2],0);
+    const [,faster,same,slower,,sum,penalty] = data.stalls[stall];
+    show('ageVal',fmt(age));
+    show('stallVal',stall);
+    show('gain',fmt(gain));
+    show('wins',fmt(wins)+' faster · '+fmt(n-wins)+' unchanged · 0 slower');
+    show('limit',age<=low ? 'All samples arrive in time.' : age>high ? 'All samples expire.' :
+        age<=data.steps[0][0] ? 'Some samples expire, but every useful response still arrives in time.' :
+        wins ? 'Some useful responses miss the decision.' : 'No remaining response can improve the batch total.');
+    show('penalty',signed(penalty));
+    show('counts',fmt(faster)+' faster · '+fmt(same)+' unchanged · '+fmt(slower)+' slower');
+    show('sum','Net change across all batches: '+signed(sum)+' clocks. A stall shifts the memory access schedule.');
+    const runs = data.examples[pick][3];
+    const [onTime,base] = runs, accepted = age<=base[1];
+    const overlap = accepted ? onTime : base, wait = stall ? runs[stall+1] : onTime;
+    show('decision','Sample '+fmt(base[0])+' · Deadline '+fmt(base[1])+' clocks. Computing: '+
+        (accepted?'accepted':'expired')+', pause after '+overlap[2]+'. Waiting: accepted, pause after '+wait[2]+'.');
+    const rows = base.slice(4).map((t,i) => [i+51,t,overlap[i+4]-t,wait[i+4]-t]);
+    const max = Math.max(1,...rows.flatMap(row => row.slice(2).map(Math.abs)));
+    function delta(v,cls) {
+        const width = Math.abs(v)*50/max;
+        return '<td class="'+cls+'"><div class="plot"><div class="axis"><i style="width:'+width+
+            '%;left:'+(v<0?50-width:50)+'%"></i></div>'+signed(v)+'</div></td>';
+    }
+    el('jobs').innerHTML = rows.map(([j,t,x,y]) => '<tr><td>'+j+'</td><td>'+fmt(t)+'</td>'+
+        delta(x,'ad')+delta(y,'bd')+'</tr>').join('');
+    show('explain',pick===2 && stall===1 ?
+        'Job 52 starts one clock later but finishes 10 earlier. By job 53 the batch is 30 clocks behind. Both paths pause after job 55.' :
+        'Batch totals in clocks · No read '+fmt(base[3])+' · Compute '+fmt(overlap[3])+' · Wait '+fmt(wait[3]));
+}
+for (const [id,pick,age,stall] of [['edge',0,3556,1],['miss',0,3557,1],['tail',1,3702,1],['loss',2,1,1]]) {
+    el(id).onclick = () => {
+        el('pick').value = String(pick);
+        el('age').value = String(age);
+        el('stall').value = String(stall);
+        render();
+    };
+}
+for (const id of ['pick','age','stall']) el(id).oninput = render;
+render();
+</script>
+</html>
