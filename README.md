@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Choose a sampling time | [Report timing lab](sample-time.html) | Compare Original local failure with Two switches. |
 | Compress a timing report | [One bit of history](pause-history.html) | Try Bit benefit, Bit penalty and Local failure. |
 | Limit the worst loss | [Pause tradeoffs](pause-frontier.html) | Compare 587 and 588 clocks for the same report of 962. |
 | Test a launch offset | [Launch phase atlas](launch-window.html) | Compare One clock early and Worst transfer. |
@@ -25,6 +26,8 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
 
 ## Can the first two jobs predict a later change?
+
+[Move the first reading](sample-time.html) and [audit both switch directions](docs/SAMPLE_TIME.md) with `make sample-time-check`. Moving a one-bit check to job 11 and fitting both directions cuts the worst local excess from 750 to 588 clocks at the same 1,288-clock full peak. Two switches can still raise local excess to 1,116.
 
 [Compare one bit with six timing bins](pause-history.html) and [verify the lower bound](docs/PAUSE_HISTORY.md) with `make pause-history-check`. With a local limit of 588 excess clocks, the one-bit controller matches the full-bin peak of 1,280 using 12 instead of 33 valid pairs. Tightening the limit to 572 exposes an 82-clock penalty.
 

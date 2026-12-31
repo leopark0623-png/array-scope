@@ -54,7 +54,7 @@ struct Compiler {
     std::map<std::pair<int,int>,Scores> byTime;
     Scores fixed;
 
-    Compiler(const Tables &w, const Row &first, int m, bool paired=false) : warm(w), sample(m) {
+    Compiler(const Tables &w, const Row &first, int m, int firstJob=0) : warm(w), sample(m) {
         for (int a=m+1; a<=61; ++a)
             for (int b=a+1; b<=62; ++b)
                 for (int c=b+1; c<=63; ++c) plans.push_back({a,b,c});
@@ -76,7 +76,7 @@ struct Compiler {
                 int now=q, t=0, early=0;
                 for (int j=3; j<=m; ++j) {
                     t=warm[j<=cut][now%period];
-                    if (paired && j==6) early=t;
+                    if (j==firstJob) early=t;
                     now+=t;
                 }
                 int delta=now-q-ideal[q];
@@ -144,7 +144,7 @@ struct Compiler {
         else for (size_t i=0; i<src.size(); ++i) dst[i].include(src[i]);
     }
 
-    void history() const {
+    void history(int jointJob=0) const {
         Grid raw;
         std::set<int> alphabet;
         auto bins=[](int t) {
@@ -168,18 +168,46 @@ struct Compiler {
             Grid compact;
             for (auto &[k,row] : raw)
                 merge(compact[{k.first<0 ? -1 : p.encoder.at(k.first),k.second}],row);
-            for (int cap : {572,588}) emitHistory(compact,p,cap);
+            emitGrid(compact,p,jointJob);
         }
-        for (int cap : {572,588}) emitHistory(raw,{},cap);
+        emitGrid(raw,{},jointJob);
     }
 
-    void emitHistory(const Grid &grid,Policy p,int cap) const {
+    // A missing input must not disqualify a feasible two-report policy.
+    // Find a separate minimax window limit for each availability pattern.
+    static int availability(Policy::Key k) {
+        return (k.first<0)+2*(k.second<0);
+    }
+
+    void emitGrid(const Grid &grid,Policy p,int jointJob) const {
+        if (!jointJob) {
+            for (int cap : {572,588}) emitHistory(grid,p,cap,{cap,cap,inf,inf});
+            return;
+        }
+        p.first_job=jointJob;
+        std::array<int,4> limits{};
+        for (auto &[k,row] : grid) {
+            int best=inf;
+            for (Loss v : row) best=std::min(best,v.window);
+            int d=availability(k);
+            limits[d]=std::max(limits[d],best);
+        }
+        // Zero requests the minimum local loss. Positive caps apply to
+        // valid pairs only. Keep the fallback plans fixed across trials.
+        for (int cap : {0,588,612,750}) {
+            if (cap && cap<limits[0]) continue;
+            auto trial=limits;
+            if (cap) trial[0]=cap;
+            emitHistory(grid,p,cap,trial);
+        }
+    }
+
+    void emitHistory(const Grid &grid,Policy p,int cap,const std::array<int,4> &limits) const {
         std::array<Loss,4> peaks{};
         for (auto &[k,row] : grid) {
-            // If the late reading is absent, prioritize full-period loss.
-            size_t i=choose(row,k.second<0 ? inf : cap);
+            size_t i=choose(row,limits[availability(k)]);
             if (i==row.size()) return;
-            peaks[(k.first<0)+2*(k.second<0)].include(row[i]);
+            peaks[availability(k)].include(row[i]);
             p.entries[k]=plans[i];
         }
         p.validate();
@@ -241,7 +269,8 @@ struct Compiler {
 }
 
 int main(int argc,char **argv) {
-    if (argc>2 || (argc==2 && std::string(argv[1])!="--history")) return 2;
+    const bool joint=argc==2 && std::string(argv[1])=="--joint";
+    if (argc>2 || (argc==2 && !joint && std::string(argv[1])!="--history")) return 2;
     Tables warm{};
     Row first{};
     for (int p=0; p<period; ++p) {
@@ -253,8 +282,21 @@ int main(int argc,char **argv) {
         // Bound the exhaustive partition search to this experiment's alphabet.
         for (auto &row : warm)
             for (int t : row) if (t<881 || t>964) return 2;
-        if (!(std::cin >> std::ws).eof()) return 2;
-        Compiler(warm,first,18,true).history();
+        if (joint) {
+            Row moving{};
+            for (int &t : moving)
+                if (!(std::cin>>t) || t<3 || t>65533) return 2;
+            int job;
+            if (!(std::cin>>job) || job<3 || job>=18 || !(std::cin>>std::ws).eof()) return 2;
+            Tables swapped{warm[1],warm[0]};
+            Compiler both(warm,first,18,job), reverse(swapped,moving,18,job);
+            for (auto &[key,row] : reverse.byTime)
+                Compiler::merge(both.byTime[key],row);
+            both.history(job);
+        } else {
+            if (!(std::cin >> std::ws).eof()) return 2;
+            Compiler(warm,first,18,6).history();
+        }
         return 0;
     }
     int sample;

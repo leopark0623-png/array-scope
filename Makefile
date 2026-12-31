@@ -761,6 +761,11 @@ build/test-pause-history: tests/pause_history.cpp src/pause_history.hpp src/paus
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
+.PHONY: sample-time-check
+sample-time-check: build/flight build/pause-frontier build/test-pause-history
+	$(PYTHON) -B -m unittest discover -s tests -p test_sample_time.py
+	node tests/sample_time.cjs
+
 .PHONY: pause-history-check
 pause-history-check: build/flight build/pause-frontier build/test-pause-history
 	$(PYTHON) -B -m unittest discover -s tests -p test_pause_history.py
@@ -1026,7 +1031,7 @@ rom-check: build/flight
 	node tests/selector_rom.cjs
 
 .PHONY: masked-check
-masked-check: pause-history-check pause-frontier-check launch-window-check pause-revision-check calendar-switch-check pause-transfer-check paired-pause-check pause-feedback-check finite-check phase-gaps-check phase-chain-check phase-setup-check phase-progress-check phase-hint-check phase-policy-check phase-probe-check phase-drift-check learn-phase-check phase-wait-check retry-modes-check retry-swaps-check retry-integrity-check retry-capture-check latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
+masked-check: sample-time-check pause-history-check pause-frontier-check launch-window-check pause-revision-check calendar-switch-check pause-transfer-check paired-pause-check pause-feedback-check finite-check phase-gaps-check phase-chain-check phase-setup-check phase-progress-check phase-hint-check phase-policy-check phase-probe-check phase-drift-check learn-phase-check phase-wait-check retry-modes-check retry-swaps-check retry-integrity-check retry-capture-check latency-order-check free-slot-check double-reset-check retirement-check response-restart-check panel-restart-check launch-restart-check launch-gate-check read-phase-check launch-risk-check fixed-launch-check latency-pair-check latency-step-check selector-phase-check selector-jitter-check selector-lookup-check dag-check rom-check selector-check ready-plan-check corner-plan-check corner-check lane-watch-check input-watch-check cadence-check cache-boundary-check staging-watch-check bank-watch-check link-watch-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_edges.py
 	$(PYTHON) -B -m unittest discover -s tests -p "test_masked*.py"
 	$(PYTHON) -B examples/masked.py

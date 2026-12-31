@@ -12,7 +12,8 @@ template<class F> void rejects(F f) {
     throw std::logic_error("accepted invalid input");
 }
 
-int main() {
+int main(int argc,char **argv) {
+    int job=argc==2 ? std::stoi(argv[1]) : 6;
     HistoryPolicy p;
     rejects([&]{ p.validate(); });
     p.entries[{-1,-1}]={18,20,21};
@@ -21,9 +22,14 @@ int main() {
     p.encoder[55]=2;
     rejects([&]{ p.validate(); });
     p.encoder[55]=1;
+    for (int n : {2,18}) {
+        p.first_job=n;
+        rejects([&]{ p.validate(); });
+    }
+    p.first_job=job;
     PauseHistory guard(p);
     for (int j=3; j<=64; ++j) {
-        if (j==6 || j==18) {
+        if (j==job || j==18) {
             for (int n : {-2,0,65536}) rejects([&]{ guard.commit(n); });
         } else rejects([&]{ guard.commit(930); });
         if (guard.commit()!=2*(j==19 || j==20 || j==63)) return 1;
@@ -33,6 +39,7 @@ int main() {
     std::string line;
     while (std::getline(std::cin,line)) {
         HistoryPolicy policy;
+        policy.first_job=job;
         std::istringstream row(line);
         int cap,n,a,b,x,y,z;
         if (!(row>>cap>>n)) return 2;
@@ -49,7 +56,7 @@ int main() {
             auto control=initial;
             std::cout<<u<<' '<<v;
             for (int j=3; j<=64; ++j) {
-                int gap=control.commit(j==6 ? u : j==18 ? v : -1);
+                int gap=control.commit(j==job ? u : j==18 ? v : -1);
                 if (gap==2) std::cout<<' '<<j;
                 else if (gap) return 1;
             }

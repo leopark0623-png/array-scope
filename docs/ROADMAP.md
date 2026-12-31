@@ -996,7 +996,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [One bit of history](PAUSE_HISTORY.md) separates some job 18 collisions. Retain the 1,280-clock lower bound, the 82-clock compression penalty at a tighter limit, both missing-report paths and the 750-clock reverse-order failure in `make pause-history-check`.
 
-Next, isolate the reverse-order failure. Compare the best possible plan after job 18 with the same oracle before changing the encoder. If waiting itself costs too much, test a bounded early commitment with the same total pause budget.
+[Observation timing](SAMPLE_TIME.md) separates the deadline penalty from indistinguishable observations. Preserve the job 6 lower bound, the job 11 one-bit peaks of 588 and 1,288 and the two-switch failure at 1,116 in `make sample-time-check`.
+
+Next, determine whether the two-switch failure needs new information or a different pause triple. Distinguish the three stress patterns already examined from unseen switch pairs. Keep missing-report policies separate.
 
 ## Next experiment — hardware comparison and capture quality
 

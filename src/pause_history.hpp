@@ -4,14 +4,17 @@
 
 namespace arrayscope {
 
-// Rows for job 6, columns for job 18. -1 denotes a missing observation.
-// A nonempty encoder maps observed job 6 bins to a single decision bit.
+// Rows for the first reading, columns for job 18. -1 denotes a missing observation.
+// A nonempty encoder maps first-reading bins to a single decision bit.
 struct HistoryPolicy {
     using Key = std::pair<int,int>;
     std::map<int,int> encoder;
     std::map<Key,PauseRevision::Plan> entries;
 
+    int first_job=6;
+
     void validate() const {
+        if (first_job<3 || first_job>=18) throw std::invalid_argument("invalid first job");
         if (!entries.count({-1,-1})) throw std::invalid_argument("missing default");
         for (auto [bin,bit] : encoder)
             if (bin<0 || bin>4095 || (bit!=0 && bit!=1))
@@ -40,10 +43,10 @@ public:
     int commit(int report=-1) {
         int j=done+1;
         if (j>64) throw std::logic_error("batch complete");
-        if (report!=-1 && ((j!=6 && j!=18) || report<1 || report>65535))
+        if (report!=-1 && ((j!=table.first_job && j!=18) || report<1 || report>65535))
             throw std::invalid_argument("invalid report");
         int bin=report==-1 ? -1 : report/16;
-        if (j==6) {
+        if (j==table.first_job) {
             early=bin;
             if (!table.encoder.empty()) {
                 auto it=table.encoder.find(bin);
