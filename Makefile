@@ -761,13 +761,18 @@ build/test-pause-history: tests/pause_history.cpp src/pause_history.hpp src/paus
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-build/late-feedback: examples/late_feedback.cpp
+build/late-feedback: examples/late_feedback.cpp src/registered_timer.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-build/timer-fifo: examples/timer_fifo.cpp src/timer_fifo.hpp
+build/timer-fifo: examples/timer_fifo.cpp src/timer_fifo.hpp src/registered_timer.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
+
+.PHONY: registered-timer-check
+registered-timer-check: build/timer-fifo build/late-feedback build/flight
+	$(PYTHON) -B -m unittest discover -s tests -p test_registered_timer.py
+	node tests/registered_timer.cjs
 
 .PHONY: timer-fifo-check
 timer-fifo-check: build/timer-fifo build/late-feedback build/flight
@@ -780,7 +785,7 @@ read-channel-check: build/flight build/late-feedback
 	node tests/read_channel.cjs
 
 .PHONY: late-feedback-check
-late-feedback-check: build/flight build/late-feedback read-channel-check timer-fifo-check
+late-feedback-check: build/flight build/late-feedback read-channel-check timer-fifo-check registered-timer-check
 	$(PYTHON) -B -m unittest discover -s tests -p test_late_feedback.py
 	$(PYTHON) -B -m unittest discover -s tests -p test_causal_feedback.py
 	$(PYTHON) -B -m unittest discover -s tests -p test_fallback.py

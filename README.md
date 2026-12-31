@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Compare registered responses | [The last slot](registered-timer.html) | Choose Reuse a slot, then Match capacity. |
 | Catch a stale response | [Timer FIFO](timer-fifo.html) | Select Two resets and follow the two words with tag 0. |
 | Trace a delayed timer read | [Read channel](read-channel.html) | Choose One-clock stall and compare jobs 52, 53 and 64. |
 | Stress a wrapping counter | [Timestamp experiment](timestamp-margin.html) | Set opposite read errors and compare the two pause decisions. |
@@ -33,6 +34,8 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
 
 ## Can the first two jobs predict a later change?
+
+[When is a timer slot free?](docs/REGISTERED_TIMER.md) A registered timer now feeds the C++ scheduler on each clock. Moving ownership into the register saves 188 clocks in one synthetic replay. Give the other design one extra slot and the advantage disappears in all 906 matched comparisons. [Try equal capacity](registered-timer.html) or run `make registered-timer-check`.
 
 [Can a cancelled reading pass as new?](docs/TIMER_FIFO.md) Two resets reuse a one-bit tag. In a synthetic 64-job replay, a deliberately faulty tag-only receiver takes 59,114 clocks. Tracking the current queue slot keeps the correct pause and takes 58,778. [Inspect the response edges](timer-fifo.html) or run `make timer-fifo-check`.
 

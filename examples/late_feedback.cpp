@@ -1,4 +1,5 @@
 // Exact minimax search over the 990 late, two-switch futures of one launch.
+#include "../src/registered_timer.hpp"
 #include <algorithm>
 #include <array>
 #include <iostream>
@@ -594,6 +595,82 @@ struct Batch {
 
 int counter(int ticks) { return (ticks+65536)%65536; }
 
+// Couple the registered response to the live controller. The port advances
+// on each clock including idle alignment, reset, and programmed pause edges.
+int registered_runs(const Table &table) {
+    auto valid=[](Batch x) {
+        return 0<=x.phase && x.phase<period && 2<=x.a && x.a<x.b && x.b<=63;
+    };
+    while(!(std::cin>>std::ws).eof()) {
+        int depth,move,resets,opening,stride;
+        Batch current,old;
+        if(!(std::cin>>depth>>move>>resets>>opening>>stride
+              >>current.phase>>current.a>>current.b>>old.phase>>old.a>>old.b)
+           || depth<1 || depth>4 || move<0 || move>1 || resets<0 || resets>4
+           || opening<0 || opening>5000 || stride<1 || stride>8
+           || !valid(current) || !valid(old)) return 2;
+        arrayscope::RegisteredTimer port(depth,move);
+        int clock=0;
+        for(int attempt=0;attempt<=resets;++attempt) {
+            const bool final=attempt==resets;
+            auto batch=final ? current : old;
+            while(clock%period!=batch.phase) {
+                port.tick(false,false,-1,false);
+                ++clock;
+            }
+            Feedback controller(table,true,true,false,true,true);
+            int start=clock, stamp=0, issue=-1, sample=-1, due=-1, last=0;
+            int admitted=0, applied=-1, value=-1, discarded=0, pending=0;
+            for(int j=1;j<=64;++j) {
+                const int duration=batch.duration(j,clock);
+                const int end=clock+duration;
+                auto step=[&](int capture,bool deadline) {
+                    ++clock;
+                    int age=clock-issue;
+                    bool ready=final && issue>=0 && age>=opening && (age-opening)%stride==0;
+                    auto e=port.tick(false,ready,capture,deadline);
+                    if(e.apply) {
+                        controller.accept51(e.value);
+                        applied=age;
+                        value=e.value;
+                    } else if(e.take) ++discarded;
+                    if(e.stored) ++admitted;
+                    pending=e.occupancy;
+                };
+                while(clock+1<end) step(-1,false);
+                int elapsed=end-start,report=-1;
+                if(j==3 || j==35) report=counter(end);
+                if(j==33) report=duration;
+                if(j==39) {
+                    stamp=counter(end);
+                    report=counter(stamp-counter(start));
+                }
+                if(j==51) {
+                    if(controller.request()!=51) return 2;
+                    issue=end;
+                    sample=counter(counter(end)-stamp);
+                }
+                step(j==51 ? sample : -1,j==55);
+                if(j==55) due=end-issue;
+                int gap=controller.commit(report);
+                if(j==51 && !final) {
+                    port.tick(true,true,-1,false);
+                    ++clock;
+                    break;
+                }
+                if(gap) last=j;
+                for(int k=0;k<gap;++k) step(-1,false);
+                if(j==64) {
+                    std::cout<<sample<<' '<<admitted<<' '<<due<<' '<<applied<<' '
+                             <<value<<' '<<discarded<<' '<<last<<' '<<elapsed<<' '
+                             <<pending<<'\n';
+                }
+            }
+        }
+    }
+    return 0;
+}
+
 struct ReadTrial {
     int block=0, latency=0, busy=0, origin=0;
     int d_error=0, span_error=0, zero_error=0, mid_error=0, end_error=0;
@@ -758,11 +835,12 @@ int main(int argc,char **argv) {
     bool guard=pairs || watch || mode=="--guarded", adapt=guard || mode=="--adaptive";
     bool replay=adapt || mode=="--replay", compare=sweep || mode=="--fallback-audit";
     bool trace=mode=="--read-trace", cost=mode=="--read-cost";
-    if(argc>1 && !trace && !cost && !replay && !compare && mode!="--audit" && mode!="--fallback-search") return 2;
+    bool registered=mode=="--registered";
+    if(argc>1 && !registered && !trace && !cost && !replay && !compare && mode!="--audit" && mode!="--fallback-search") return 2;
     for(int p=0;p<period;++p)
         for(int *v:{&moving[p],&cold[p],&stationary[p]})
             if(!(std::cin>>*v) || *v<880 || *v>975) return 2;
-    if(!trace && !replay && !(std::cin>>std::ws).eof()) return 2;
+    if(!registered && !trace && !replay && !(std::cin>>std::ws).eof()) return 2;
     std::vector<Future> worlds;
     std::map<Key,std::vector<int>> groups;
     auto bins=[](int d) {
@@ -797,6 +875,7 @@ int main(int argc,char **argv) {
                     entry=std::min(entry,Choice{peak,{x,y,z}});
                 }
             }
+    if(registered) return registered_runs(table);
     if(trace) return read_trace(table);
     if(cost) {
         try { read_cost(table); }
