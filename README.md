@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Stress a wrapping counter | [Timestamp experiment](timestamp-margin.html) | Set opposite read errors and compare the two pause decisions. |
 | Separate identical reports | [Timing lab](window-pair.html) | Compare jobs 6, 35 and 39, then turn off the bit. |
 | Test unseen reports | [Seven futures](fallback-map.html) | Toggle the budget between 1,569 and 1,570 clocks. |
 | Find the causal limit | [Five-case proof](late-feedback.html#proof) | Compare 709 and 710 clocks. |
@@ -30,6 +31,8 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
 
 ## Can the first two jobs predict a later change?
+
+[Timestamp margin](docs/TIMESTAMP_MARGIN.md) tests what happens when two counter reads each have ±2 clocks of error. Moving the start read eliminates 1,496 regressions against the guard on the synthetic grid. Twelve counterexamples rule out a six-clock margin for a single shared interval and replacement plan under the same constraints.
 
 [One timing bit](docs/WINDOW_PAIR.md) separates two batches with identical reports. Across 3,993,792 synthetic batches, the early-switch peak drops from 1,714 to 1,524 clocks and the late peak stays at 1,570. Only 272 batches improve. [Try the collision](window-pair.html) or run `make late-feedback-check`.
 

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Timestamp margin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:3vw 5vw 2em;max-width:1100px;background:#f7f6f0;color:#142c38;font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,footer,.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6em}
+header,footer{font-size:.88rem;border-bottom:1px solid #b8c4c3;padding:.8em 0}
+header strong{letter-spacing:.11em}a{color:#126157}
+h1{font-size:clamp(2rem,5vw,3.8rem);line-height:1.05;letter-spacing:-.05em;margin:.55em 0 .35em}
+p{margin:.6em 0 1.1em;max-width:78ch}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1rem 0}
+fieldset,article{margin:0;border:1px solid #bcc9c8;background:white;border-radius:13px;padding:1.3rem;min-width:0}
+fieldset{background:#173945;color:white;border:none}
+label{display:block;font-weight:600}select,button{font:inherit;padding:.45rem .65rem;border:none;border-radius:6px;cursor:pointer;background:#eef5ed;color:#143541}
+select{margin:.45rem 0 1rem;max-width:100%;width:100%}button{background:#fae6b3}
+input{accent-color:#ffcc68;cursor:pointer}input[type=range]{width:100%;margin:.8rem 0}
+output{color:#ffdb92}h2{font-size:1.3rem;margin:0}
+article strong{font-size:2.2rem;letter-spacing:-.04em}
+article small{display:block;color:#475f69}
+.meter{height:13px;background:#e6eceb;position:relative;margin:1.8rem 0 .6rem}
+.band,.pin{position:absolute;top:0;height:100%;background:#74caba}
+.pin{top:-7px;height:27px;width:4px;background:#122935;transform:translateX(-50%)}
+.status{font-weight:700;margin-top:.5rem}
+[data-tone=bad]{color:#a2321f}[data-tone=good]{color:#086555}
+aside{padding:1rem 1.3rem;background:#e2ebe6;border-radius:10px}
+footer{border:0}
+@media(max-width:660px){.grid{grid-template-columns:1fr}body{padding:1rem}article,fieldset{padding:1rem}}
+</style>
+<header><strong>ARRAYSCOPE / TIMING</strong><a href="docs/TIMESTAMP_MARGIN.md">Reproduction guide ↗</a></header>
+<main>
+<h1>When two clocks of error become four</h1>
+<p>Two reads of a 16-bit counter decide where a matrix accelerator pauses. Move the errors in opposite directions and watch the measured interval cross the green acceptance band.</p>
+<fieldset aria-label="Experiment controls">
+<div class="grid">
+<div>
+<label for="batch">Synthetic batch</label>
+<select id="batch">
+<option value="0">False hit / phase 1,663</option>
+<option value="1">Missed hit / phase 1,962</option>
+<option value="2">Lower edge / phase 2,061</option>
+<option value="3">Near miss / phase 2,066</option>
+</select>
+<label><input type="checkbox" id="wrap" checked> Start the batch at count 50,000</label>
+</div>
+<div>
+<label class="row" for="x">Start error <output id="left"></output></label>
+<input id="x" type="range" min="-3" max="3" step="1" value="-2">
+<label class="row" for="y">Stop error <output id="right"></output></label>
+<input id="y" type="range" min="-3" max="3" step="1" value="2">
+</div>
+</div>
+<div class="row"><span id="detail"></span><button id="reset">Zero errors</button></div>
+</fieldset>
+<div class="grid" aria-live="polite">
+<article>
+<h2>After jobs 6 and 35</h2><small>Original interval · accepts 26,840–26,871</small>
+<div class="meter"><div class="band" style="left:25%;width:48.4375%"></div><div class="pin" id="oldPin"></div></div>
+<small id="oldRaw"></small><p id="oldPlan"></p>
+<strong id="oldLoss"></strong> excess clocks<div class="status" id="oldDelta"></div>
+</article>
+<article>
+<h2>After jobs 3 and 35</h2><small>Revised interval · accepts 29,575–29,645</small>
+<div class="meter"><div class="band" style="left:18.26923%;width:67.30769%"></div><div class="pin" id="newPin"></div></div>
+<small id="newRaw"></small><p id="newPlan"></p>
+<strong id="newLoss"></strong> excess clocks<div class="status" id="newDelta"></div>
+</article>
+</div>
+<aside id="note"></aside>
+<p>Excess compares each plan with a scheduler that knows all 64 jobs in advance. Changes below each total use the guarded plan as the baseline. Each strip has its own scale. ±3 per read is a stress test.</p>
+</main>
+<footer>Finite C++ model and Python replay · no hardware measurements</footer>
+<script type="application/json" id="data">[[1663,38,61,2809,5541,32377,964,36031,770,1146],[1962,6,7,2702,5474,32342,924,35966,1714,1288],[2061,8,9,2663,5399,32243,924,35867,1590,1164],[2066,42,51,2670,5402,32238,924,35862,948,1228]]</script>
+<script>
+const el=id=>document.getElementById(id);
+const cases=JSON.parse(el('data').textContent);
+const fmt=n=>n.toLocaleString('en-US');
+const signed=n=>n>0?'+'+n:String(n);
+function draw(){
+  const [p,a,b,t3,t6,t35,d,e,base,hit]=cases[Number(el('batch').value)];
+  const x=Number(el('x').value),y=Number(el('y').value);
+  const origin=el('wrap').checked?50000:0;
+  const stop=(origin+t35+y)%65536;
+  el('left').textContent=signed(x);
+  el('right').textContent=signed(y);
+  el('detail').textContent='Interval error '+signed(y-x)+' clocks · switches '+a+' / '+b+' · reports '+fmt(d)+' and '+fmt(e);
+  function show(id,t,lo,hi,min,width){
+    const start=(origin+t+x)%65536;
+    const span=(stop-start+65536)%65536;
+    const accept=lo<=span&&span<=hi;
+    const loss=accept?hit:base,delta=loss-base;
+    el(id+'Pin').style.left=((span-min)*100/width)+'%';
+    el(id+'Raw').textContent=fmt(stop)+' − '+fmt(start)+(stop<start?' + 65,536':'')+' = '+fmt(span);
+    el(id+'Plan').textContent=accept?'Hit · pause after 20 / 43 / 57':'Miss · pause after 20 / 40 / 51';
+    el(id+'Loss').textContent=fmt(loss);
+    el(id+'Delta').textContent=delta?signed(delta)+' clocks vs. guard':'Same as guard';
+    el(id+'Delta').dataset.tone=delta>0?'bad':delta<0?'good':'flat';
+    return [span,loss];
+  }
+  const old=show('old',t6,26840,26871,26824,64);
+  const revised=show('new',t3,29575,29645,29556,104);
+  el('note').textContent=p===1663?'At +4, the original interval reaches 26,840. Changing the pauses costs 376 extra clocks. The elapsed report includes a −2 clock error.':
+    p===1962?'At +4, the original interval leaves its band. Try +6 to see the revised interval miss as well.':
+    'Try −6 on the lower edge and +6 on the near miss. Both can read 29,574. One needs a change and the other is harmed by it.';
+  return [...old,...revised];
+}
+for(const id of ['batch','x','y','wrap']) el(id).oninput=draw;
+el('reset').onclick=()=>{el('x').value=el('y').value='0';draw()};
+draw();
+</script>
+</html>

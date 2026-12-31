@@ -80,17 +80,25 @@ bool in_window(int report) {
 // after the indicated completion. The next job absorbs the lookup latency.
 class Feedback {
     const Table &table;
-    bool enabled, guard, windowed, match=false;
-    int done=0, first=-1, sample=0;
+    bool enabled, guard, windowed, timestamps, match=false;
+    int done=0, first=-1, sample=0, start=-1;
     Plan plan{20,0,0};
 public:
-    explicit Feedback(const Table &t,bool adapt=false,bool protect=false,bool watch=false)
-        :table(t),enabled(adapt),guard(protect),windowed(watch) {}
+    explicit Feedback(const Table &t,bool adapt=false,bool protect=false,bool watch=false,bool stamps=false)
+        :table(t),enabled(adapt),guard(protect),windowed(watch),timestamps(stamps) {}
     int request() const { return sample; }
     int commit(int report=-1) {
         int job=done+1;
         if(job>64) throw std::logic_error("batch complete");
-        if(job==35 && windowed) {
+        if(timestamps && (job==3 || job==35)) {
+            // Raw counter samples can be zero. A missing endpoint disables the bit.
+            if(report< -1 || report>65535) throw std::invalid_argument("invalid timestamp");
+            if(job==3) start=report;
+            else if(start!=-1 && report!=-1) {
+                int elapsed=(report-start+65536)%65536;
+                match=29575<=elapsed && elapsed<=29645;
+            }
+        } else if(job==35 && windowed) {
             bin(report);
             match=in_window(report);
         } else if(job!=33 && job!=39 && job!=sample && report!=-1) throw std::invalid_argument("wrong job");
@@ -318,7 +326,9 @@ struct WindowFit {
     }
 };
 
-void audit(const Table &table,bool compare_guard,bool windowed) {
+void audit(const Table &table,bool compare_guard,bool windowed,bool stamps) {
+    std::array<Audit,4> margins;
+    std::array<int,4> regressions{},early_peak{};
     WindowFit fit;
     Audit design,other,early,rest;
     int active=0, improved=0, harmed=0, known_peak=0, miss_peak=0;
@@ -331,25 +341,28 @@ void audit(const Table &table,bool compare_guard,bool windowed) {
             auto time=[&](int j,int now) {
                 return (a<j && j<=b ? stationary : moving)[now%period];
             };
-            int clock=p+cold[p],d=0,span=0;
+            int clock=p+cold[p],d=0,span=0,start=0,stop=0;
             for(int j=2;j<=39;++j) {
                 int t=time(j,clock);
                 if(j==33) d=t;
                 clock+=t+(j==20 ? 2 : 0);
+                if(stamps && j==3) start=(clock+50000)%65536;
+                if(stamps && j==35) stop=(clock+50000)%65536;
                 if(j==6) span=clock;
                 if(j==35) span=clock-span;
             }
             int e=clock-p, before=0,after=0;
             bool unknown=false, fitted=false;
+            std::array<int,4> worst{};
             for(int u=bin(d-2);u<=bin(d+2);++u)
                 for(int v=bin(e-2);v<=bin(e+2);++v) {
                     bool miss=!table.count({u,v});
                     unknown|=miss;
                     // Walk the controller itself, branching only at a requested read.
-                    auto run=[&](bool adapt,bool guard,int report=-1) {
-                        Feedback controller(table,adapt,guard,report!=-1);
+                    auto run=[&](bool adapt,bool guard,int report=-1,int begin=-1) {
+                        Feedback controller(table,adapt,guard,report!=-1 && begin==-1,begin!=-1);
                         for(int j=1;j<=39;++j)
-                            controller.commit(j==33 ? u*16 : j==35 ? report : j==39 ? v*16 : -1);
+                            controller.commit(j==3 ? begin : j==33 ? u*16 : j==35 ? report : j==39 ? v*16 : -1);
                         int now=clock;
                         for(int j=40;j<=64;++j) {
                             int t=time(j,now);
@@ -372,7 +385,25 @@ void audit(const Table &table,bool compare_guard,bool windowed) {
                     int left=compare_guard ? current : run(false,false);
                     int right=current;
                     if(!windowed && compare_guard && miss) right=run(true,true);
-                    if(windowed) {
+                    if(stamps) {
+                        // All other keys ignore the timer. For a fixed key, only
+                        // the difference of the endpoint errors can affect cost.
+                        std::array<int,4> costs{};
+                        if(miss && window_key(u,v)) {
+                            ++active;
+                            for(int err=-6;err<=6;++err) {
+                                int cost=run(true,true,(stop+err+65536)%65536,start);
+                                for(int k=1;k<=3;++k)
+                                    if(-3-k<=err && err<=3+k) costs[k]=std::max(costs[k],cost);
+                                if(-4<=err && err<=4)
+                                    costs[0]=std::max(costs[0],run(true,true,span+err));
+                            }
+                        } else costs.fill(left);
+                        for(int k=0;k<4;++k) {
+                            regressions[k]+=costs[k]>left;
+                            worst[k]=std::max(worst[k],costs[k]);
+                        }
+                    } else if(windowed) {
                         int &peak=miss ? miss_peak : known_peak;
                         peak=std::max(peak,left);
                         if(left>1570) {
@@ -398,8 +429,23 @@ void audit(const Table &table,bool compare_guard,bool windowed) {
                     before=std::max(before,left);
                     after=std::max(after,right);
                 }
+            if(stamps) {
+                for(int k=0;k<4;++k) {
+                    margins[k].record(p,a,b,before,worst[k],unknown);
+                    if(a<19) early_peak[k]=std::max(early_peak[k],worst[k]);
+                }
+                continue;
+            }
             (a<19 ? (p==phase ? early : rest) : p==phase ? design : other).record(p,a,b,before,after,unknown);
         }
+    }
+    if(stamps) {
+        const char *names[]={"interval4","stamp4","stamp5","stamp6"};
+        for(int k=0;k<4;++k) {
+            margins[k].print_row(names[k],true);
+            std::cout<<"keys "<<active<<' '<<regressions[k]<<" early "<<early_peak[k]<<'\n';
+        }
+        return;
     }
     design.print_row("design",compare_guard);
     other.print_row("other",compare_guard);
@@ -422,8 +468,9 @@ void print(Choice v) {
 
 int main(int argc,char **argv) {
     std::string mode=argc==2 ? argv[1] : "";
-    bool watch=mode=="--windowed", sweep=mode=="--window-audit";
-    bool guard=watch || mode=="--guarded", adapt=guard || mode=="--adaptive";
+    bool pairs=mode=="--timestamps", stamps=mode=="--timestamp-audit";
+    bool watch=mode=="--windowed", sweep=stamps || mode=="--window-audit";
+    bool guard=pairs || watch || mode=="--guarded", adapt=guard || mode=="--adaptive";
     bool replay=adapt || mode=="--replay", compare=sweep || mode=="--fallback-audit";
     if(argc>1 && !replay && !compare && mode!="--audit" && mode!="--fallback-search") return 2;
     for(int p=0;p<period;++p)
@@ -465,22 +512,23 @@ int main(int argc,char **argv) {
                 }
             }
     if(mode=="--fallback-search") search_fallback(table);
-    else if(mode=="--audit" || compare) audit(table,compare,sweep);
+    else if(mode=="--audit" || compare) audit(table,compare,sweep,stamps);
     else if(replay) {
         int d,e;
         while(!(std::cin>>std::ws).eof()) {
             if(!(std::cin>>d>>e)) return 2;
-            int sample=0,report=-1,span=-1;
+            int sample=0,report=-1,span=-1,start=-1;
+            if(pairs && !(std::cin>>start>>span)) return 2;
             if(watch && !(std::cin>>span)) return 2;
             if(adapt && (!(std::cin>>sample>>report) || sample<0 || sample>64 ||
                          (!sample && report!=-1))) return 2;
-            Feedback controller(table,adapt,guard,watch);
+            Feedback controller(table,adapt,guard,watch,pairs);
             try {
                 Plan result{};
                 int n=0;
                 for(int j=1;j<=64;++j) {
                     if(j==40 && sample!=controller.request()) return 2;
-                    int value=j==33 ? d : j==35 ? span : j==39 ? e : j==sample ? report : -1;
+                    int value=j==3 ? start : j==33 ? d : j==35 ? span : j==39 ? e : j==sample ? report : -1;
                     if(controller.commit(value)==2) result.at(n++)=j;
                 }
                 if(n!=3) return 1;

@@ -775,6 +775,8 @@ late-feedback-check: build/flight build/late-feedback
 	node tests/late_feedback.cjs
 	$(PYTHON) -B -m unittest discover -s tests -p test_window_pair.py
 	node tests/window_pair.cjs
+	$(PYTHON) -B -m unittest discover -s tests -p test_timestamp_margin.py
+	node tests/timestamp_margin.cjs
 
 .PHONY: sample-time-check
 sample-time-check: build/flight build/pause-frontier build/test-pause-history

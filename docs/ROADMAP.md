@@ -1006,7 +1006,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [One timing bit](WINDOW_PAIR.md) covers early and late switches across 2,112 phases. Preserve the identical-report pair, the +4 clock failure and the full sweep in `make late-feedback-check`. The worst early excess is 1,524 and the late peak remains 1,570.
 
-Next, compare a single interval counter with independently rounded start and stop timestamps. Find the widest safe error range and test whether another interval can tolerate the +4 clock counterexample without increasing any previous worst case.
+[Timestamp margin](TIMESTAMP_MARGIN.md) covers a wrapping 16-bit counter. A shared interval measured from completion 3 to 35 tolerates ±5 clocks of difference error with a 1,570 peak and no losses against the guard. Twelve batches exclude ±6 under the stated restrictions. Keep the endpoint, rollover and missing-read checks in `make late-feedback-check`.
+
+Next, test the other reports when they also come from differences of noisy counter reads. Preserve the original ±2 duration contract as a separate baseline. Check whether bin crossings change which late sample gets requested.
 
 ## Next experiment — hardware comparison and capture quality
 
