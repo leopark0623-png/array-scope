@@ -992,7 +992,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Launch uncertainty](LAUNCH_WINDOW.md) pools three launches and checks all 228 distinct job 3 states. Keep the original counterexample, the 572-clock window peak and the 1,704-clock transfer failure in `make launch-window-check`.
 
-Next, test whether alternate suffixes under the same job 18 reading can retain the window bound and limit losses on other phases. Include familiar bins that select an unsafe schedule for the new state. Separate calibration from evaluation when reporting transfer.
+[Pause tradeoffs](PAUSE_FRONTIER.md) resolve the job 18 question with no early pauses. Keep the identical-report lower bounds and all seven width-16 points in `make pause-frontier-check`. A local limit of 587 forces a full-period peak of at least 1,704 clocks. At 588 the optimum drops to 1,350.
+
+Next, test whether a noisy earlier reading can separate both groups of counterexamples. Account for lookup entries and missing reports. Freeze any candidate before testing on a different memory calendar.
 
 ## Next experiment — hardware comparison and capture quality
 
