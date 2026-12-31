@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Across tile boundaries</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf1f5;color:#162941;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1000px;margin:auto;padding:clamp(10px,3vw,30px)}
+header,section{padding:clamp(14px,3vw,32px);border-radius:18px;margin-bottom:16px}
+header{background:#12293e;color:white}
+small,h2{font-weight:750;letter-spacing:.1em;font-size:12px;text-transform:uppercase}
+small{color:#7ee3ce}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.14;letter-spacing:-.034em;margin:.4em 0}
+p,h2{margin:0 0 14px}header p{color:#d4e5f3;max-width:76ch;margin:0}
+section{background:white;border:1px solid #d5dfe8}
+.options,.stats,.pair,.line{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.options label{flex:1;min-width:112px}
+select,button{border:1px solid #b6c7d2;border-radius:7px;background:white;font:inherit;color:#162941;padding:8px;cursor:pointer}
+select{display:block;width:100%;margin-top:4px}
+label,footer,.hint{font-size:14px;color:#405772}
+.stats{gap:1px;background:#d3e0ea;margin:20px 0;border-radius:10px;overflow:hidden}
+.stats div{flex:1;padding:12px;background:#f3f7fa;min-width:104px;font-size:13px;color:#42576a}
+strong{display:block;color:#152941;font-size:24px}
+.chart{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.plot{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin-top:10px}
+.rail{background:#ecf2f6;height:18px;border-radius:4px}
+i{display:block;height:100%;background:#375f9a;border-radius:4px}
+.carry{background:#008072}
+#take{border-left:4px solid #068376;padding-left:12px;margin:20px 0 0}
+.line{justify-content:space-between}button{padding:6px 12px}button:disabled{opacity:.4;cursor:default}
+input[type=range]{width:100%;margin:16px 0;accent-color:#007466}
+.pair>div{background:#f4f7fa;border-radius:10px;padding:14px;flex:1 1 250px}
+code{display:block;font-size:clamp(15px,2vw,21px);letter-spacing:.05em;white-space:pre;margin:8px 0}
+mark{background:#ffdc9a;color:#694300}
+#explain{margin:14px 0 0}a{color:#185883}footer{padding:8px}
+@media(max-width:620px){.chart{grid-template-columns:1fr;gap:16px}.stats div{min-width:45%}.line label{width:100%}}
+</style>
+<main>
+<header>
+<small>ArrayScope &nbsp; / &nbsp; Signed INT8 datapath</small>
+<h1>Fewer flips, larger bursts?</h1>
+<p>Compare two ways to start a new tile. Clear resets every cell. Carry keeps only the two multiplier input bytes. Both clear the sum, count, links and add enable.</p>
+</header>
+<section>
+<h2>01 &nbsp; / &nbsp; Nine tiles · 2 × 2 mesh</h2>
+<p class="hint">Synthetic 5 × 16 by 16 × 5 product. Each setting loads a recorded C++ schedule with 400 terms. Try changing the pattern, then switch on stalls.</p>
+<div class="options">
+<label>Pattern<select id="pattern"><option value="dense">Dense</option><option value="repeat">Repeated</option></select></label>
+<label>Tile order<select id="order"><option value="row">Row</option><option value="col">Column</option><option value="snake">Snake</option></select></label>
+<label>Bytes / clock<select id="width"><option>8</option><option>2</option></select></label>
+<label>Stage bytes<select id="stage"><option>64</option><option>0</option></select></label>
+<label>Stalls<select id="stalls"><option value="0">Off</option><option value="1">On</option></select></label>
+</div>
+<div class="stats"><div>Clocks<strong id="time"></strong></div><div>Read bytes<strong id="read"></strong></div><div>Hidden clocks<strong id="hidden"></strong></div><div>Enable edges¹<strong id="enable"></strong></div></div>
+<div class="chart">
+<div><b>Total input bit flips</b><div class="plot">
+Clear<div class="rail"><i id="b0"></i></div><b id="v0"></b>
+Carry<div class="rail"><i class="carry" id="b1"></i></div><b id="v1"></b>
+</div></div>
+<div><b>Most flips in one sample</b><div class="plot">
+Clear<div class="rail"><i id="b2"></i></div><b id="v2"></b>
+Carry<div class="rail"><i class="carry" id="b3"></i></div><b id="v3"></b>
+</div></div>
+</div>
+<p id="take" aria-live="polite"></p>
+</section>
+<section>
+<h2>02 &nbsp; / &nbsp; Two-tile counterexample · one cell</h2>
+<p>Multiply 1 by −16, then by 15. Start at clock 5 and step back to the boundary. Highlighted bits changed since the previous sample.</p>
+<div class="line">
+<label><input id="reset" type="checkbox"> Reset pins before tile 2</label>
+<b id="at"></b>
+<div><button id="back">Back</button> <button id="next">Next</button></div>
+</div>
+<input id="step" type="range" min="0" max="9" value="7" aria-label="Trace sample">
+<div class="pair">
+<div><b>Clear</b><code id="bits0"></code><span id="info0"></span></div>
+<div><b>Carry</b><code id="bits1"></code><span id="info1"></span></div>
+</div>
+<p id="explain" aria-live="polite"></p>
+</section>
+<footer>¹ Enable edges count changes in the effective accumulator enable, equal for both policies. Boundary and final clear samples add no scheduled clocks. Synthetic signal activity excludes glitches, circuit delay and physical power. <a href="docs/TILE_CARRY.md">Method and reproduction</a></footer>
+</main>
+<script type="application/json" id="traces">{"records":{"repeat/row/2/0/0":[366,320,100,0,0,400,700,60,400,146,52,400],"repeat/row/2/0/1":[397,320,100,0,0,400,700,60,400,146,52,400],"repeat/row/2/64/0":[262,320,100,104,32,400,700,60,400,146,52,400],"repeat/row/2/64/1":[293,320,100,104,32,400,700,60,400,146,52,400],"repeat/row/8/0/0":[209,320,100,0,0,400,700,60,400,146,52,400],"repeat/row/8/0/1":[240,320,100,0,0,400,700,60,400,146,52,400],"repeat/row/8/64/0":[177,320,100,32,64,400,700,60,400,146,52,400],"repeat/row/8/64/1":[208,320,100,32,64,400,700,60,400,146,52,400],"repeat/col/2/0/0":[366,320,100,0,0,400,700,60,400,146,52,400],"repeat/col/2/0/1":[397,320,100,0,0,400,700,60,400,146,52,400],"repeat/col/2/64/0":[262,320,100,104,32,400,700,60,400,146,52,400],"repeat/col/2/64/1":[293,320,100,104,32,400,700,60,400,146,52,400],"repeat/col/8/0/0":[209,320,100,0,0,400,700,60,400,146,52,400],"repeat/col/8/0/1":[240,320,100,0,0,400,700,60,400,146,52,400],"repeat/col/8/64/0":[177,320,100,32,64,400,700,60,400,146,52,400],"repeat/col/8/64/1":[208,320,100,32,64,400,700,60,400,146,52,400],"repeat/snake/2/0/0":[342,272,100,0,0,400,700,60,400,142,54,400],"repeat/snake/2/0/1":[373,272,100,0,0,400,700,60,400,142,54,400],"repeat/snake/2/64/0":[238,272,100,104,32,400,700,60,400,142,54,400],"repeat/snake/2/64/1":[269,272,100,104,32,400,700,60,400,142,54,400],"repeat/snake/8/0/0":[203,272,100,0,0,400,700,60,400,142,54,400],"repeat/snake/8/0/1":[234,272,100,0,0,400,700,60,400,142,54,400],"repeat/snake/8/64/0":[177,272,100,26,32,400,700,60,400,142,54,400],"repeat/snake/8/64/1":[208,272,100,26,32,400,700,60,400,142,54,400],"dense/row/2/0/0":[366,320,100,0,0,400,3280,37,50,3120,42,50],"dense/row/2/0/1":[397,320,100,0,0,400,3280,37,200,3120,42,200],"dense/row/2/64/0":[262,320,100,104,32,400,3280,37,50,3120,42,50],"dense/row/2/64/1":[293,320,100,104,32,400,3280,37,200,3120,42,200],"dense/row/8/0/0":[209,320,100,0,0,400,3280,37,50,3120,42,50],"dense/row/8/0/1":[240,320,100,0,0,400,3280,37,200,3120,42,200],"dense/row/8/64/0":[177,320,100,32,64,400,3280,37,50,3120,42,50],"dense/row/8/64/1":[208,320,100,32,64,400,3280,37,200,3120,42,200],"dense/col/2/0/0":[366,320,100,0,0,400,3280,37,50,3126,42,50],"dense/col/2/0/1":[397,320,100,0,0,400,3280,37,200,3126,42,200],"dense/col/2/64/0":[262,320,100,104,32,400,3280,37,50,3126,42,50],"dense/col/2/64/1":[293,320,100,104,32,400,3280,37,200,3126,42,200],"dense/col/8/0/0":[209,320,100,0,0,400,3280,37,50,3126,42,50],"dense/col/8/0/1":[240,320,100,0,0,400,3280,37,200,3126,42,200],"dense/col/8/64/0":[177,320,100,32,64,400,3280,37,50,3126,42,50],"dense/col/8/64/1":[208,320,100,32,64,400,3280,37,200,3126,42,200],"dense/snake/2/0/0":[342,272,100,0,0,400,3280,37,50,3112,39,50],"dense/snake/2/0/1":[373,272,100,0,0,400,3280,37,200,3112,39,200],"dense/snake/2/64/0":[238,272,100,104,32,400,3280,37,50,3112,39,50],"dense/snake/2/64/1":[269,272,100,104,32,400,3280,37,200,3112,39,200],"dense/snake/8/0/0":[203,272,100,0,0,400,3280,37,50,3112,39,50],"dense/snake/8/0/1":[234,272,100,0,0,400,3280,37,200,3112,39,200],"dense/snake/8/64/0":[177,272,100,26,32,400,3280,37,50,3112,39,50],"dense/snake/8/64/1":[208,272,100,26,32,400,3280,37,200,3112,39,200]},"witness":[{"clear":[[["begin",0,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["loadA",0,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["loadB",1,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["mac",2,0,0,0,1,0,-16,1,-16,1,-16,1,5,1],["store",3,0,-1,0,1,0,-16,1,-16,1,-16,0,0,1],["begin",4,1,-1,-1,0,-1,0,0,0,0,0,0,5,0],["loadB",4,1,-1,-1,0,-1,0,0,0,0,0,0,0,0],["mac",5,1,0,0,1,0,15,1,15,1,15,1,5,1],["store",6,1,-1,0,1,0,15,1,15,1,15,0,0,1],["end",7,-1,-1,-1,0,-1,0,0,0,0,0,0,5,0]],[7,3,8,0,0,2,20,5,4,-16,15]],"carry":[[["begin",0,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["loadA",0,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["loadB",1,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["mac",2,0,0,0,1,0,-16,1,-16,1,-16,1,5,1],["store",3,0,-1,0,1,0,-16,1,-16,1,-16,0,0,1],["begin",4,1,-1,-1,0,-1,0,0,0,1,-16,0,0,0],["loadB",4,1,-1,-1,0,-1,0,0,0,1,-16,0,0,0],["mac",5,1,0,0,1,0,15,1,15,1,15,1,8,1],["store",6,1,-1,0,1,0,15,1,15,1,15,0,0,1],["end",7,-1,-1,-1,0,-1,0,0,0,0,0,0,5,0]],[7,3,8,0,0,2,18,8,4,-16,15]]},{"clear":[[["begin",0,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["loadA",0,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["loadB",1,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["mac",2,0,0,0,1,0,-16,1,-16,1,-16,1,5,1],["store",3,0,-1,0,1,0,-16,1,-16,1,-16,0,0,1],["begin",4,1,-1,-1,0,-1,0,0,0,0,0,0,5,0],["loadB",4,1,-1,-1,0,-1,0,0,0,0,0,0,0,0],["mac",5,1,0,0,1,0,15,1,15,1,15,1,5,1],["store",6,1,-1,0,1,0,15,1,15,1,15,0,0,1],["end",7,-1,-1,-1,0,-1,0,0,0,0,0,0,5,0]],[7,3,8,0,0,2,20,5,4,-16,15]],"carry":[[["begin",0,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["loadA",0,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["loadB",1,0,-1,-1,0,-1,0,0,0,0,0,0,0,0],["mac",2,0,0,0,1,0,-16,1,-16,1,-16,1,5,1],["store",3,0,-1,0,1,0,-16,1,-16,1,-16,0,0,1],["begin",4,1,-1,-1,0,-1,0,0,0,0,0,0,5,0],["loadB",4,1,-1,-1,0,-1,0,0,0,0,0,0,0,0],["mac",5,1,0,0,1,0,15,1,15,1,15,1,5,1],["store",6,1,-1,0,1,0,15,1,15,1,15,0,0,1],["end",7,-1,-1,-1,0,-1,0,0,0,0,0,0,5,0]],[7,3,8,0,0,2,20,5,4,-16,15]]}]}</script>
+<script>
+const el=id=>document.getElementById(id);
+const data=JSON.parse(el('traces').textContent);
+const controls=['pattern','order','width','stage','stalls'];
+function compare(){
+ const key=controls.map(id=>el(id).value).join('/');
+ const v=data.records[key];
+ for(const [id,j] of [['time',0],['read',1],['hidden',3],['enable',8]]) el(id).textContent=v[j];
+ const vals=[v[6],v[9],v[7],v[10]];
+ vals.forEach((x,i)=>{
+   el('v'+i).textContent=x;
+   el('b'+i).style.width=100*x/Math.max(x,vals[i^1])+'%';
+ });
+ const delta=v[10]-v[7];
+ el('take').textContent='Carry saves '+(v[6]-v[9])+' input flips across the run. Its largest sample has '+
+    Math.abs(delta)+(delta>0?' more':' fewer')+' flips. Both schedules take '+v[0]+' clocks.';
+}
+function word(row){
+ return [row[10],row[11]].map(x=>(x&255).toString(2).padStart(8,'0')).join(' ');
+}
+const slide=el('step');
+function show(){
+ const i=+slide.value, run=data.witness[Number(el('reset').checked)];
+ const row=run.clear[0][i];
+ el('back').disabled=i===0;
+ el('next').disabled=i===run.clear[0].length-1;
+ el('at').textContent=row[0]==='begin'?'Before clock '+row[1]:row[0]==='end'?'Final clear':'Clock '+row[1]+' · '+row[0];
+ ['clear','carry'].forEach((mode,n)=>{
+    const rows=run[mode][0], now=rows[i], old=word(rows[Math.max(0,i-1)]);
+    el('bits'+n).innerHTML=[...word(now)].map((x,j)=>x===old[j]?x:'<mark>'+x+'</mark>').join('');
+    el('info'+n).textContent=now[13]+' flips · Sum '+now[9]+' · Add '+(now[12]?'on':'off');
+ });
+ const c=run.carry[1];
+ el('explain').textContent='Carry totals '+c[6]+' flips with a maximum of '+c[7]+'. '+
+   (el('reset').checked?'Reset makes both traces identical.':'The two right operands differ in all eight bits. Clear splits the change across two samples.')+
+   ' Both outputs are [−16, 15].';
+}
+controls.forEach(id=>el(id).onchange=compare);
+el('back').onclick=()=>{slide.value=Math.max(0,+slide.value-1);show()};
+el('next').onclick=()=>{slide.value=Math.min(+slide.max,+slide.value+1);show()};
+slide.oninput=el('reset').onchange=show;
+compare();show();
+</script>
+</html>

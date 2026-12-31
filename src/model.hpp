@@ -14,6 +14,9 @@
 
 namespace arrayscope {
 using Matrix = std::vector<std::vector<int>>;
+#ifdef ARRAYSCOPE_ISOLATION
+enum class TilePins { Direct, Clear, Carry };
+#endif
 struct Config {
 #ifdef ARRAYSCOPE_FLIGHT
     int sum_guard = 0;
@@ -76,6 +79,10 @@ struct Config {
     std::vector<std::vector<int>> retry_caps;
     std::string read_ready = "1", write_ready = "1";
     std::string order = "row";
+#ifdef ARRAYSCOPE_ISOLATION
+    TilePins tile_pins = TilePins::Direct;
+    int reset_pins_before = -1;
+#endif
     std::vector<int> path;
     bool scripted = false;
     std::vector<int> read_waits, write_waits;
@@ -301,6 +308,18 @@ private:
     Isolation mode = Isolation::Direct;
 public:
     Mesh(int d, Isolation policy) : Mesh(d) { mode = policy; }
+
+    // Only the multiplier data survives a soft boundary, even in inactive cells.
+    void begin_tile(bool carry) {
+        if (!carry) return clear();
+        if (mode != Isolation::Hold) throw std::logic_error("carry requires Hold");
+        for (auto& pe : grid) {
+            const auto old = pe.pins;
+            pe = PE{};
+            pe.pins.left = old.left;
+            pe.pins.right = old.right;
+        }
+    }
 #endif
     const std::vector<Token>& boundary() const { return ingress; }
     void clear() { std::fill(grid.begin(), grid.end(), PE{}); }
@@ -383,14 +402,26 @@ public:
 template<class Observer>
 Matrix execute(const Problem& p, const Config& cfg, Plan& plan, Observer observe) {
     Matrix out(p.m, std::vector<int>(p.n));
+#ifdef ARRAYSCOPE_ISOLATION
+    const bool inspect_pins = cfg.tile_pins != TilePins::Direct;
+    Mesh mesh(cfg.size, inspect_pins ? Isolation::Hold : Isolation::Direct);
+    const Mesh* idle_state = inspect_pins ? &mesh : nullptr;
+#else
     Mesh mesh(cfg.size);
+    const Mesh* idle_state = nullptr;
+#endif
     int cycle = 0;
     plan.stats.macs = 0;
     Panels staged;
     int occupied = 0, hidden = 0;
     for (int id = 0; id < int(plan.tiles.size()); ++id) {
         const auto& t = plan.tiles[id];
+#ifdef ARRAYSCOPE_ISOLATION
+        mesh.begin_tile(cfg.tile_pins == TilePins::Carry && id != cfg.reset_pins_before);
+        if (cfg.trace && inspect_pins) observe(cycle, "begin", id, -1, idle_state);
+#else
         mesh.clear();
+#endif
         staged.ready(p,t);
         Panels inputs = std::move(staged);
         staged = Panels{};
@@ -404,14 +435,14 @@ Matrix execute(const Problem& p, const Config& cfg, Plan& plan, Observer observe
         };
         auto idle = [&](const char* phase, int clocks) {
             if (cfg.trace)
-                for (int x = 0; x < clocks; ++x) observe(cycle+x, phase, id, -1, nullptr);
+                for (int x = 0; x < clocks; ++x) observe(cycle+x, phase, id, -1, idle_state);
             cycle += clocks;
         };
         idle("loadA", t.a_cycles);
         idle("loadB", t.b_cycles);
         for (int step = 0; step < p.k + t.h + t.w - 2; ++step) {
             if (cfg.stalls && step % 5 == 2) {
-                if (cfg.trace) observe(cycle, "stall", id, step, nullptr);
+                if (cfg.trace) observe(cycle, "stall", id, step, idle_state);
                 prefetch();
                 ++cycle;  // Clock enable low: keep every register, including operands.
             }
@@ -424,6 +455,12 @@ Matrix execute(const Problem& p, const Config& cfg, Plan& plan, Observer observe
         idle("store", t.store_cycles);
         if (cycle != t.end) throw std::logic_error("schedule drift");
     }
+#ifdef ARRAYSCOPE_ISOLATION
+    if (inspect_pins) {
+        mesh.clear();
+        if (cfg.trace) observe(cycle, "end", -1, -1, idle_state);
+    }
+#endif
     if (hidden != plan.stats.hidden || occupied != plan.stats.peak)
         throw std::logic_error("staging accounting mismatch");
     if (plan.stats.macs != p.m*p.k*p.n) throw std::logic_error("work mismatch");

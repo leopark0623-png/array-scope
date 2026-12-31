@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Compare tile boundaries | [Fewer flips, larger bursts?](tile-carry.html) | Step back from clock 5, then force a reset before tile 2. |
 | Inspect multiplier inputs | [Does zero switch less?](operand-isolation.html) | Step from clock 0 to 1 and compare the constant right operand. |
 | Compare registered responses | [The last slot](registered-timer.html) | Choose Reuse a slot, then Match capacity. |
 | Catch a stale response | [Timer FIFO](timer-fifo.html) | Select Two resets and follow the two words with tag 0. |
@@ -33,6 +34,10 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Debug a sensor error | [Feedback panel](phase-gaps.html#feedback) | Move the offset from +1 to +2 at the bin boundary. |
 
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
+
+## What survives a tile boundary?
+
+[Compare 48 synthetic schedules](tile-carry.html) with the C++ mesh. Keeping only multiplier input bits across tiles cuts total flips from 3280 to 3120 on a dense row traversal, while the largest sample rises from 37 to 42. Both runs take 177 clocks. [Follow the two-tile counterexample](docs/TILE_CARRY.md) or run `make tile-carry-check`. Physical power remains unmeasured.
 
 ## Does a zero product reduce switching?
 

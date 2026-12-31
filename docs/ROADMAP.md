@@ -1020,7 +1020,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Operand isolation](OPERAND_ISOLATION.md) runs three policies in the signed C++ mesh. Preserve the 576 → 1,024 clamp counterexample and the Hold enable cost in `make isolation-check`. The [pin inspector](../operand-isolation.html) follows links and accumulation across bubbles, stalls and reset.
 
-Next, use the memory scheduler to drive multiple tiles. Check whether tile boundaries and blocked clocks alter input and control transitions. Separate the cost of clearing history from the cost of retaining it. Keep pin activity distinct from physical power.
+## Verified milestone — input retention between tiles
+
+[Tile boundaries](TILE_CARRY.md) couples the Hold datapath to the multi-tile memory schedule. Preserve the two-tile 20 → 18 total and 5 → 8 maximum sample, the boundary reset and the 48 settings in `make tile-carry-check`. The [comparison](../tile-carry.html) separates control edges from data transitions.
+
+Next, test retention with the ready/valid stream controller. Drive backpressure during a clipped tile, reset during a held request and compare accepted memory events and partial sums. Locate any first divergence. Keep external HDL simulation a priority.
 
 ## Next experiment — hardware comparison and capture quality
 

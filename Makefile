@@ -1439,7 +1439,7 @@ check: test masked-check port-capture-check tile-origin-check write-capture-chec
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/operand-isolation build/lane-watch build/advance-watch build/guard-sweep build/flight build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/tile-carry build/operand-isolation build/lane-watch build/advance-watch build/guard-sweep build/flight build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 
 .PHONY: isolation-check
 build/operand-isolation: examples/operand_isolation.cpp src/operand_isolation.hpp src/model.hpp
@@ -1451,3 +1451,14 @@ isolation-check: build/operand-isolation
 	node tests/operand_isolation.cjs
 
 check: isolation-check
+
+.PHONY: tile-carry-check
+build/tile-carry: examples/tile_carry.cpp src/operand_isolation.hpp src/model.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+tile-carry-check: build/tile-carry build/arrayscope
+	$(PYTHON) -B -m unittest discover -s tests -p test_tile_carry.py
+	node tests/tile_carry.cjs
+
+check: tile-carry-check
