@@ -988,7 +988,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Mid-batch changes](CALENDAR_SWITCH.md) cover all 63 internal cuts in both directions. Preserve the same-reading pair at phase 2,016, the 150-clock same-deadline bound and the job 49 divergence in `make calendar-switch-check`.
 
-Next, test whether an additional decision after a later commit can separate indistinguishable futures. Preserve elapsed clocks and already spent pauses. Charge a lookup window and compare against both a fixed plan and an oracle with matching decision constraints.
+[Revising a schedule](PAUSE_REVISION.md) covers one noisy reading with a locked prefix. Preserve the job 15 result at phase 2,016, the job 21 lookup penalty and the phase 2,015 failure in `make pause-revision-check`.
+
+Next, compile a shared policy over adjacent launch phases. Compare it against a single plan trained on the same uncertainty set. Keep the cut and phase hidden, report missing-bin behavior and test on held-out phases before widening the claim.
 
 ## Next experiment — hardware comparison and capture quality
 
