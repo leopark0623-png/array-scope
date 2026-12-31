@@ -14,6 +14,8 @@ What if two memory changes happen **after** an accelerator has picked its schedu
 
 The 126-clock reduction (14.7%) is in worst excess over a reference. Total runtime still includes the matrix jobs. The full feedback table has 74 entries including fallbacks. The fixed design needs no later reports. Counter area, lookup energy and circuit timing remain unmeasured.
 
+The [adaptive extension](CAUSAL_FEEDBACK.md) revisits the final pause. It also tests the two policies across all 2,112 launch phases. The fixed and job 39 comparisons below remain available on the same page.
+
 ## Reproduce
 
 Use C++17, Make, Python 3.10+ and Node.js 18+ at the project root.

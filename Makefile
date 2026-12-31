@@ -768,6 +768,7 @@ build/late-feedback: examples/late_feedback.cpp
 .PHONY: late-feedback-check
 late-feedback-check: build/flight build/late-feedback
 	$(PYTHON) -B -m unittest discover -s tests -p test_late_feedback.py
+	$(PYTHON) -B -m unittest discover -s tests -p test_causal_feedback.py
 	node tests/late_feedback.cjs
 
 .PHONY: sample-time-check

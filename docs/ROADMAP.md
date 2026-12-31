@@ -1000,7 +1000,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Late feedback](LATE_FEEDBACK.md) gives tight fixed and two-stage peaks of 858 and 732 for the 990 late switches at phase 2,017. Preserve the pair certificate, the missing-report rows and the 1,072 early-switch failure in `make late-feedback-check`.
 
-Next, check whether another decision after the second pause breaks the 732 bound. Keep the first pause and deadline rules explicit. Separately audit other launch phases and earlier switches before extending the claim.
+[Conditional feedback](CAUSAL_FEEDBACK.md) reaches 710 with four revised keys. Preserve the five-future certificate, conditional reading deadlines, missing reports and full phase sweep in `make late-feedback-check`.
+
+Next, separate unseen keys from recognized keys that perform poorly at other phases. Compare a single replacement fallback with additional rows under the same pause budget. Keep the 710 guarantee and track the early-switch failures.
 
 ## Next experiment — hardware comparison and capture quality
 
