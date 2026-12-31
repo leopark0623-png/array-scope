@@ -54,9 +54,12 @@ def packed(first, second, pair):
     return '\n'.join(lines)+'\n'
 
 
-def controller(requests):
+def controller(requests, *, compare=False):
     source = ''.join(f'{t} {u}\n' for t,u in requests)
-    lines = subprocess.check_output([ROOT/'build/paired-pause'], input=source,
+    command = [ROOT/'build/paired-pause']
+    if compare:
+        command.append('--compare')
+    lines = subprocess.check_output(command, input=source,
                                     text=True).splitlines()
     if len(lines) != len(requests):
         raise ValueError('response count')

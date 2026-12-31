@@ -984,7 +984,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Paired observations](PAIRED_PAUSE.md) reserve job three for lookup. Keep the 98 reachable pairs, 35,990-code round trip and bin (110, 115) lower bound in `make paired-pause-check`. The second reading reduces mean excess but leaves the worst case unchanged.
 
-Next, vary the lookup deadline and constrain table storage. Check whether smaller tables can retain the mean improvement under the same peak guarantee. Separate schedule opportunity cost from hardware timing and test the frozen choices on a different synthetic memory calendar.
+[Calendar transfer](PAUSE_TRANSFER.md) tests two 36-byte policies. Preserve the stationary peak, the bin (13, 57) impossibility check and the job 19 to 20 deadline boundary in `make pause-transfer-check`.
+
+Next, freeze both tables and switch calendars inside a batch. Establish a full-information comparator for the transition. Check whether early readings can distinguish a late change and capture the first divergent job before extending the controller.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -13,10 +13,15 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Change memory timing | [Compare calendars](phase-gaps.html#transfer) | Try Stationary peak, then Guard costs 708. |
 | Compare one and two readings | [Paired timing panel](phase-gaps.html#paired) | Switch between the largest gain and loss. |
 | Debug a sensor error | [Feedback panel](phase-gaps.html#feedback) | Move the offset from +1 to +2 at the bin boundary. |
 
 [Build and run](#reproduce-the-experiment) · [Verification](#what-is-checked) · [Scope](#scope)
+
+## What if memory timing changes?
+
+A 36-byte controller picks three pauses without knowing whether a slow memory slot moves. Training on both synthetic calendars reduces the stationary worst excess from 546 to 454 clocks and raises the moving peak from 1,234 to 1,248. [Compare the same launch on both calendars](phase-gaps.html#transfer) or [reproduce the trade-off](docs/PAUSE_TRANSFER.md) with `make pause-transfer-check`.
 
 ## Is a second reading worth the storage?
 
