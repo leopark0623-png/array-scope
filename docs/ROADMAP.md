@@ -1028,7 +1028,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Stream pin checks](STREAM_PINS.md) sample the shared port and the working mesh through every load, drain, store and reset. Preserve the 91 blocked-clock fault injections and the [43-clock divergence](../stream-pins.html) in `make stream-pins-check`.
 
-Next, stress a split write and a held input on independent channels. Compare the accepted byte prefixes and the time of publication with the pin trace during cancellation. Keep the single-port contract and boundary tap regressions. Prioritize the external HDL comparison when a simulator is available.
+[Split writes](PIN_BUS.md) now cover both arbitration modes through 930 reset positions, including 42 cuts with two held offers and an incomplete word. Preserve `make pin-bus-check` and the single-port regressions.
+
+Next, switch operands on restart and distinguish an old accepted prefix from a new output even when the byte counts agree. Compare against a disposable fault that selects stale data. Prioritize external HDL comparison when available.
 
 ## Next experiment — hardware comparison and capture quality
 

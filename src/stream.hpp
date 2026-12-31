@@ -330,6 +330,7 @@ class Stream {
     const Config& cfg;
 #ifdef ARRAYSCOPE_STREAM_PINS
     StreamPins pin_trace{cfg};
+    int publication_boundary = -1;
 #endif
     std::vector<Tile> tiles;
     StreamStats s;
@@ -1723,11 +1724,18 @@ class Stream {
         record(phase,id,step,fire);
     }
 
+    bool separate_channels() const {
+#ifdef ARRAYSCOPE_STREAM_PINS
+        if (cfg.pin_bus) return true;
+#endif
+        return generation==2 && cfg.retry_ports==2;
+    }
+
     // Retire only bytes accepted by the sink. A beat may split an INT32.
     void write(int id, const Matrix& sums) {
         const auto& t = tiles[id];
         const int length = 4*t.h*t.w;
-        const bool dual = generation==2 && cfg.retry_ports==2;
+        const bool dual = separate_channels();
         Beat input;
         // Preserve a read held across the final multiply. C now has its
         // own channel and cannot withdraw or displace this input offer.
@@ -1796,6 +1804,9 @@ class Stream {
     void publish() {
         if (!cfg.replace) {
             sink.commit(generation);
+#ifdef ARRAYSCOPE_STREAM_PINS
+            publication_boundary = s.cycles;
+#endif
             return;
         }
         port = {'K',-1,0,false,{},generation};
@@ -1955,7 +1966,7 @@ class Stream {
                 victim.clear();
             }
             cache.release(t,std::move(inputs));
-            if (generation!=2 || cfg.retry_ports==1) drain(id);
+            if (!separate_channels()) drain(id);
             if (cfg.recycle) account(resident,staged.size());
             write(id,sums);
             if (cfg.copy_width) {
@@ -2739,6 +2750,14 @@ public:
         if (cfg.inspect) inspection(o);
 #ifdef ARRAYSCOPE_STREAM_PINS
         pin_trace.report(o);
+        // Samples precede publish(), which adds no clock in this mode.
+        if (cfg.pin_bus) {
+            o << R"(,"sink":{"discarded":)" << discarded
+              << R"(,"boundary":)" << publication_boundary
+              << R"(,"visible":)" << sink.visible()
+              << R"(,"bytes":)" << sink.visible_bytes()
+              << R"(,"pending":)" << sink.buffered() << '}';
+        }
 #endif
         o << R"(,"trace":[)";
         const char* digits = "0123456789abcdef";
@@ -2817,7 +2836,11 @@ public:
                 o << R"(,"cache_bytes":)" << u.cache << R"(,"visible_bytes":)" << u.visible
                   << R"(,"reserved_bytes":)" << u.reserved << R"(,"live":)" << u.live;
             }
+#ifdef ARRAYSCOPE_STREAM_PINS
+            if (cfg.pin_bus || cfg.replace)
+#else
             if (cfg.replace)
+#endif
                 o << R"(,"generation":)" << f.generation
                   << R"(,"pending":)" << f.pending
                   << R"(,"visible":)" << f.visible;

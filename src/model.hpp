@@ -80,6 +80,9 @@ struct Config {
     std::string read_ready = "1", write_ready = "1";
     std::string order = "row";
 #ifdef ARRAYSCOPE_ISOLATION
+#ifdef ARRAYSCOPE_STREAM_PINS
+    bool pin_bus = false;
+#endif
     TilePins tile_pins = TilePins::Direct;
     int reset_pins_before = -1;
 #endif

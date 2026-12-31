@@ -13,10 +13,12 @@ CASE = dict(a=[[0,1,0,-1,2],[-128,0,127,3,0],[0,-1,1,2,-2]],
 
 
 def capture(a,b,size,order,cache,width,space,holds,read,write,reset,
-            mode='carry',tap=True,exe=EXE):
+            mode='carry',tap=True,exe=EXE,bus=None):
     args = [exe,'--resume','1','--trace','1','--size',str(size),'--cache',str(cache),
             '--order',order,'--bandwidth',str(width),'--stage',str(space),
             '--stalls',str(holds),'--read-ready',read,'--write-ready',write]
+    if bus:
+        args += ['--pin-bus',bus]
     if tap:
         args += ['--inspect','1','--tap','1']
     if mode:

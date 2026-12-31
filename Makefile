@@ -1474,3 +1474,10 @@ stream-pins-check: build/stream-pins build/arrayscope
 	node tests/stream_pins.cjs
 
 check: stream-pins-check
+
+.PHONY: pin-bus-check
+pin-bus-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_pin_bus.py
+	$(PYTHON) -B examples/pin_bus.py
+
+check: pin-bus-check

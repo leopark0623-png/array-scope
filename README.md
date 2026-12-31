@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Trace a cancelled half-word | [Two memory channels](docs/PIN_BUS.md) | Run `make pin-bus-check` to see why 38 accepted bytes produce a 36-byte matrix. |
 | Debug a reset during backpressure | [Correct output, stale inputs](stream-pins.html) | Compare clocks 41 and 42, then jump to the first mismatch and recovery. |
 | Compare tile boundaries | [Fewer flips, larger bursts?](tile-carry.html) | Step back from clock 5, then force a reset before tile 2. |
 | Inspect multiplier inputs | [Does zero switch less?](operand-isolation.html) | Step from clock 0 to 1 and compare the constant right operand. |
