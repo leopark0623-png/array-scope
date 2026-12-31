@@ -66,21 +66,34 @@ int bin(int report) {
     return report==-1 ? -1 : report/16;
 }
 
+// Misses whose old continuation exceeds the late-grid bound on early switches.
+bool window_key(int d,int e) {
+    return (d==57 && ((2241<=e && e<=2243) || (2246<=e && e<=2249) || e==2253))
+        || (d==60 && 2249<=e && e<=2251);
+}
+
+bool in_window(int report) {
+    return 26840<=report && report<26872;
+}
+
 // No calendar or start phase enters the runtime interface. Reports arrive
 // after the indicated completion. The next job absorbs the lookup latency.
 class Feedback {
     const Table &table;
-    bool enabled, guard;
+    bool enabled, guard, windowed, match=false;
     int done=0, first=-1, sample=0;
     Plan plan{20,0,0};
 public:
-    explicit Feedback(const Table &t,bool adapt=false,bool protect=false)
-        :table(t),enabled(adapt),guard(protect) {}
+    explicit Feedback(const Table &t,bool adapt=false,bool protect=false,bool watch=false)
+        :table(t),enabled(adapt),guard(protect),windowed(watch) {}
     int request() const { return sample; }
     int commit(int report=-1) {
         int job=done+1;
         if(job>64) throw std::logic_error("batch complete");
-        if(job!=33 && job!=39 && job!=sample && report!=-1) throw std::invalid_argument("wrong job");
+        if(job==35 && windowed) {
+            bin(report);
+            match=in_window(report);
+        } else if(job!=33 && job!=39 && job!=sample && report!=-1) throw std::invalid_argument("wrong job");
         if(job==33) first=bin(report);
         if(job==39) {
             int second=bin(report);
@@ -95,6 +108,7 @@ public:
             if(guard && it==table.end() && first>=0 && second>=0) {
                 if(first==57 && (second==2252 || (2254<=second && second<=2257))) plan={20,47,55};
                 if(first==60 && 2237<=second && second<=2248) plan={20,41,43};
+                if(match && window_key(first,second)) plan={20,43,57};
             }
         }
         // Only the last boundary may change. Missing data retains the old plan.
@@ -272,32 +286,70 @@ struct Audit {
     }
 };
 
-void audit(const Table &table,bool compare_guard) {
-    Audit design,other,early;
+// Offline fit for a single replacement shared by all possible matches.
+// Count a batch once even when several sensor readings can activate it.
+struct WindowFit {
+    int batches=0;
+    std::array<int,276> peaks{}, penalties{};
+    template<class Duration>
+    void observe(int clock,int reference_end,int old,Duration time) {
+        ++batches;
+        int i=0;
+        for(int y=40;y<=62;++y) for(int z=y+1;z<=63;++z,++i) {
+            int end=clock;
+            for(int j=40;j<=64;++j)
+                end+=time(j,end)+((j==y || j==z) ? 2 : 0);
+            int excess=end-reference_end;
+            peaks[i]=std::max(peaks[i],excess);
+            penalties[i]=std::max(penalties[i],excess-old);
+        }
+    }
+    void print() const {
+        int i=0,feasible=0;
+        Choice best{inf,{}};
+        for(int y=40;y<=62;++y) for(int z=y+1;z<=63;++z,++i)
+            if(!penalties[i] && peaks[i]<=1570) {
+                ++feasible;
+                best=std::min(best,Choice{peaks[i],{20,y,z}});
+            }
+        std::cout<<"fit "<<batches<<' '<<feasible;
+        if(feasible) std::cout<<' '<<best.first<<' '<<best.second[1]<<' '<<best.second[2];
+        std::cout<<'\n';
+    }
+};
+
+void audit(const Table &table,bool compare_guard,bool windowed) {
+    WindowFit fit;
+    Audit design,other,early,rest;
+    int active=0, improved=0, harmed=0, known_peak=0, miss_peak=0;
+    int low=inf,high=0;
+    std::map<Key,int> violations;
     for(int a=2;a<=62;++a) for(int b=a+1;b<=63;++b) {
         auto oracle=reference(a,b);
         for(int p=0;p<period;++p) {
-            if(a<19 && p!=phase) continue;
+            if(!windowed && a<19 && p!=phase) continue;
             auto time=[&](int j,int now) {
                 return (a<j && j<=b ? stationary : moving)[now%period];
             };
-            int clock=p+cold[p],d=0;
+            int clock=p+cold[p],d=0,span=0;
             for(int j=2;j<=39;++j) {
                 int t=time(j,clock);
                 if(j==33) d=t;
                 clock+=t+(j==20 ? 2 : 0);
+                if(j==6) span=clock;
+                if(j==35) span=clock-span;
             }
             int e=clock-p, before=0,after=0;
-            bool unknown=false;
+            bool unknown=false, fitted=false;
             for(int u=bin(d-2);u<=bin(d+2);++u)
                 for(int v=bin(e-2);v<=bin(e+2);++v) {
                     bool miss=!table.count({u,v});
                     unknown|=miss;
                     // Walk the controller itself, branching only at a requested read.
-                    auto run=[&](bool adapt,bool guard) {
-                        Feedback controller(table,adapt,guard);
+                    auto run=[&](bool adapt,bool guard,int report=-1) {
+                        Feedback controller(table,adapt,guard,report!=-1);
                         for(int j=1;j<=39;++j)
-                            controller.commit(j==33 ? u*16 : j==39 ? v*16 : -1);
+                            controller.commit(j==33 ? u*16 : j==35 ? report : j==39 ? v*16 : -1);
                         int now=clock;
                         for(int j=40;j<=64;++j) {
                             int t=time(j,now);
@@ -315,18 +367,51 @@ void audit(const Table &table,bool compare_guard) {
                         }
                         return now-p-oracle[p];
                     };
-                    int current=run(true,false);
+                    // Compare successive policies at the same readings.
+                    int current=run(true,windowed);
                     int left=compare_guard ? current : run(false,false);
-                    int right=compare_guard && miss ? run(true,true) : current;
+                    int right=current;
+                    if(!windowed && compare_guard && miss) right=run(true,true);
+                    if(windowed) {
+                        int &peak=miss ? miss_peak : known_peak;
+                        peak=std::max(peak,left);
+                        if(left>1570) {
+                            ++violations[{u,v}];
+                            low=std::min(low,span);
+                            high=std::max(high,span);
+                        }
+                        if(miss && window_key(u,v)) {
+                            ++active;
+                            right=0;
+                            for(int error=-2;error<=2;++error) {
+                                if(!fitted && in_window(span+error)) {
+                                    fit.observe(clock,p+oracle[p],left,time);
+                                    fitted=true;
+                                }
+                                int cost=run(true,true,span+error);
+                                improved+=cost<left;
+                                harmed+=cost>left;
+                                right=std::max(right,cost);
+                            }
+                        }
+                    }
                     before=std::max(before,left);
                     after=std::max(after,right);
                 }
-            (a<19 ? early : p==phase ? design : other).record(p,a,b,before,after,unknown);
+            (a<19 ? (p==phase ? early : rest) : p==phase ? design : other).record(p,a,b,before,after,unknown);
         }
     }
     design.print_row("design",compare_guard);
     other.print_row("other",compare_guard);
     early.print_row("early",compare_guard);
+    if(windowed) {
+        rest.print_row("rest",true);
+        fit.print();
+        std::cout<<"peaks "<<known_peak<<' '<<miss_peak<<" span "<<low<<' '<<high<<'\n';
+        std::cout<<"paths "<<active<<' '<<improved<<' '<<harmed<<'\n';
+        for(auto [k,n]:violations)
+            std::cout<<"violations "<<k.first<<' '<<k.second<<' '<<n<<'\n';
+    }
 }
 
 void print(Choice v) {
@@ -337,8 +422,9 @@ void print(Choice v) {
 
 int main(int argc,char **argv) {
     std::string mode=argc==2 ? argv[1] : "";
-    bool guard=mode=="--guarded", adapt=guard || mode=="--adaptive";
-    bool replay=adapt || mode=="--replay", compare=mode=="--fallback-audit";
+    bool watch=mode=="--windowed", sweep=mode=="--window-audit";
+    bool guard=watch || mode=="--guarded", adapt=guard || mode=="--adaptive";
+    bool replay=adapt || mode=="--replay", compare=sweep || mode=="--fallback-audit";
     if(argc>1 && !replay && !compare && mode!="--audit" && mode!="--fallback-search") return 2;
     for(int p=0;p<period;++p)
         for(int *v:{&moving[p],&cold[p],&stationary[p]})
@@ -379,21 +465,22 @@ int main(int argc,char **argv) {
                 }
             }
     if(mode=="--fallback-search") search_fallback(table);
-    else if(mode=="--audit" || compare) audit(table,compare);
+    else if(mode=="--audit" || compare) audit(table,compare,sweep);
     else if(replay) {
         int d,e;
         while(!(std::cin>>std::ws).eof()) {
             if(!(std::cin>>d>>e)) return 2;
-            int sample=0,report=-1;
+            int sample=0,report=-1,span=-1;
+            if(watch && !(std::cin>>span)) return 2;
             if(adapt && (!(std::cin>>sample>>report) || sample<0 || sample>64 ||
                          (!sample && report!=-1))) return 2;
-            Feedback controller(table,adapt,guard);
+            Feedback controller(table,adapt,guard,watch);
             try {
                 Plan result{};
                 int n=0;
                 for(int j=1;j<=64;++j) {
                     if(j==40 && sample!=controller.request()) return 2;
-                    int value=j==33 ? d : j==39 ? e : j==sample ? report : -1;
+                    int value=j==33 ? d : j==35 ? span : j==39 ? e : j==sample ? report : -1;
                     if(controller.commit(value)==2) result.at(n++)=j;
                 }
                 if(n!=3) return 1;

@@ -1004,7 +1004,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Unseen reports](FALLBACK.md) reach a tight 1,570-clock peak with 17 changed keys and two rules. Keep the seven-future map, the phase-996 penalty and the unchanged 710 and 1,188 peaks in `make late-feedback-check`.
 
-Next, sweep early switches across all phases. Separate collisions with known entries from unseen keys and measure the cost of changing either class. Preserve both late-switch guarantees.
+[One timing bit](WINDOW_PAIR.md) covers early and late switches across 2,112 phases. Preserve the identical-report pair, the +4 clock failure and the full sweep in `make late-feedback-check`. The worst early excess is 1,524 and the late peak remains 1,570.
+
+Next, compare a single interval counter with independently rounded start and stop timestamps. Find the widest safe error range and test whether another interval can tolerate the +4 clock counterexample without increasing any previous worst case.
 
 ## Next experiment — hardware comparison and capture quality
 

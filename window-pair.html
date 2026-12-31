@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One bit of timing history | ArrayScope</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f4f5f0;color:#172f38;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:0}
+main{max-width:1050px;margin:auto;padding:clamp(14px,3vw,40px)}
+header,.flex{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+header{font-size:12px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;border-bottom:1px solid #b8c5c4;padding:0 0 14px}
+a{color:#09655c}h1{font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.045em;margin:26px 0 12px}
+h2{font-size:19px;letter-spacing:-.02em;margin:0 0 8px}p{margin:6px 0 16px;max-width:80ch}
+article{padding:clamp(14px,2vw,24px);border-radius:12px;background:white;border:1px solid #ccd7d5;margin-bottom:14px}
+section{display:grid;grid-template-columns:1fr 1fr;gap:14px}section article{min-width:0}
+svg{display:block;width:100%;margin:4px auto 12px}svg text{font:15px system-ui,sans-serif;fill:#49616a}
+small,footer{font-size:14px;color:#435e67}button,select{font:inherit;font-size:14px;border-radius:6px;border:1px solid #a9c1c1;background:white;color:inherit;padding:7px;cursor:pointer}
+button:hover{background:#e3f6f0}input{width:100%;accent-color:#126c65}input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:14px;text-align:right;margin:10px 0 14px}td,th{border-bottom:1px solid #dae2df;padding:8px 2px}
+th:first-child,td:first-child{text-align:left}.a{color:#006e65}.b{color:#ab471e}strong{font-size:20px}
+output{font-weight:700}.box{margin-top:14px;background:#eaf2ee;padding:12px;border-radius:8px}.box b{display:block;font-size:20px}
+#outcome{background:#183943;color:white;border-radius:9px;margin:0 0 15px;padding:18px}
+@media(max-width:760px){section{display:block}svg text{font-size:21px}td,th{font-size:13px}body{font-size:15px}}
+</style>
+<main>
+<header>ArrayScope / Timing lab <a href="docs/WINDOW_PAIR.md">Experiment notes</a></header>
+<h1>When two histories look identical</h1>
+<p>Both batches report a 924-clock job and 35,966 elapsed clocks. The controller must choose its last two pauses. Can one extra bit keep the slower batch within budget without delaying the other?</p>
+<article>
+<div class="flex"><h2>Elapsed time difference · A minus B</h2><small>Clocks after each job, before its pause</small></div>
+<svg viewBox="0 0 800 195" role="img" aria-label="Difference between elapsed times at jobs 1 through 39. The histories converge at job 39.">
+<rect x="145" y="12" width="565" height="148" fill="#eef5f1"/>
+<path d="M48 86 H788" stroke="#8ea6a1" stroke-dasharray="5 4"/>
+<path id="curve" stroke-width="3" stroke="#147568" fill="none" stroke-linejoin="round"/>
+<path id="cursor" stroke="#9c421d" stroke-width="2"/>
+<circle id="point" r="5" fill="#9c421d"/>
+<text x="8" y="91">0</text><text x="48" y="185">1</text><text x="145" y="185" text-anchor="middle">6</text>
+<text x="430" y="185" text-anchor="middle">Timing window</text><text x="710" y="185" text-anchor="middle">35</text><text x="788" y="185" text-anchor="end">39</text>
+</svg>
+<div class="flex"><label for="job">Job <output id="step"></output></label><div><button id="start">Start · 6</button> <button id="stop">Stop · 35</button> <button id="end">Decision · 39</button></div></div>
+<input id="job" type="range" min="1" max="39" value="39">
+<div class="flex"><span class="a">A · phase 1962 · switches 6, 7</span><span class="b">B · phase 146 · switches 37, 39</span><output id="times"></output></div>
+</article>
+<section>
+<article>
+<h2>One plan for both batches</h2>
+<p>Try all 276 pause pairs after the fixed pause at job 20. Minimize B's excess while meeting A's budget.</p>
+<div class="flex"><label for="budget">Budget for A</label><strong id="limit"></strong></div>
+<input id="budget" type="range" min="1288" max="1714" step="2" value="1570">
+<div class="flex"><button id="tight">1,288</button><button id="target">1,570</button><button id="loose">1,714</button></div>
+<div class="box" id="choice"></div>
+</article>
+<article>
+<h2>One bit from jobs 7–35</h2>
+<label><input type="checkbox" id="enabled" checked> Keep the timing bit</label>
+<div class="flex"><label for="noise">Interval error in clocks</label>
+<select id="noise"><option value="-2">−2</option><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option><option value="2">+2</option><option value="missing">Missing</option></select></div>
+<table><thead><tr><th>Batch</th><th>Interval</th><th>Bit</th><th>Pauses</th><th>Excess</th></tr></thead><tbody id="rows"></tbody></table>
+<small>The bit is 1 for 26,840–26,871 clocks. It selects a different plan only for 11 report combinations. Missing data retains the previous schedule.</small>
+</article>
+</section>
+<div id="outcome" aria-live="polite"></div>
+<footer>Each excess is elapsed time minus the best schedule with advance knowledge. A's ideal is 57,292 clocks and B's is 57,672. The budget slider changes only the shared-plan search. These synthetic examples use exact job 33 and 39 reports. The full audit varies each sensor independently.</footer>
+</main>
+<script type="application/json" id="data">[{"phase":1962,"cut":6,"back":7,"ideal":57292,"elapsed":[904,1792,2702,3662,4550,5474,6398,7354,8318,9202,10094,11018,11902,12866,13790,14714,15638,16594,17558,18518,19406,20290,21182,22138,23102,23986,24878,25802,26686,27650,28574,29498,30422,31378,32342,33302,34190,35074,35966],"loss":[1368,1774,1368,1542,1542,1542,1542,1542,1344,1774,1714,1774,1714,1774,1618,1774,1668,1774,1668,1690,1690,1738,1738,1714,1368,1714,1368,1368,1368,1368,1368,1354,1354,1368,1368,1368,1368,1368,1288,1288,1368,1368,1368,1368,1404,1368,1542,1542,1542,1542,1542,1344,1774,1714,1774,1714,1774,1618,1774,1668,1774,1668,1690,1690,1738,1738,1270,1368,1368,1368,1368,1368,1354,1354,1368,1368,1368,1368,1368,1288,1288,1368,1368,1368,1368,1404,1368,1368,1542,1228,1378,1542,1378,1542,1354,1542,1368,1542,1368,1354,1354,1476,1476,1444,1474,1368,1542,1228,1378,1542,1378,1542,1354,1542,1368,1542,1368,1354,1354,1476,1476,1444,1474,1368,1368,1542,1542,1714,1344,1542,1602,1450,1542,1450,1450,1542,1476,1476,1444,1474,1368,1542,1542,1714,1344,1542,1602,1450,1542,1450,1450,1542,1476,1476,1444,1474,1542,1714,1542,1344,1344,1354,1354,1354,1368,1354,1354,1476,1476,1444,1474,1542,1344,1344,1344,1344,1542,1344,1534,1542,1344,1420,1354,1344,1354,1714,1774,1714,1774,1618,1774,1668,1774,1668,1690,1690,1738,1738,1714,1714,1618,1618,1618,1714,1618,1714,1690,1714,1624,1714,1714,1774,1618,1774,1668,1774,1668,1690,1690,1738,1738,1714,1668,1714,1684,1690,1714,1690,1714,1624,1714,1618,1774,1668,1774,1668,1690,1690,1738,1738,1618,1618,1618,1618,1618,1584,1584,1624,1668,1774,1668,1690,1690,1738,1738,1674,1668,1714,1668,1668,1708,1668,1690,1690,1738,1738,1600,1668,1668,1708,1668,1668,1722,1650,1690,1708]},{"phase":146,"cut":37,"back":39,"ideal":57672,"elapsed":[930,1818,2742,3626,4590,5550,6438,7322,8214,9170,10134,11018,11910,12834,13718,14682,15606,16530,17454,18410,19374,20334,21222,22106,22998,23954,24918,25802,26694,27618,28502,29466,30390,31314,32238,33194,34158,35082,35966],"loss":[1230,948,948,948,948,948,866,866,866,866,668,866,942,866,848,848,948,948,848,848,884,884,948,1098,1098,1098,1098,1098,1038,1038,1038,1098,1038,1098,1038,1098,942,1098,992,1098,992,1014,1014,1062,1062,992,1362,992,1098,1098,1098,1098,1098,1008,1362,1230,1362,1230,1362,1238,1362,1328,1362,1328,1296,1304,1230,992,1230,992,992,992,992,992,942,942,992,992,992,992,992,908,948,992,992,1032,992,1098,1098,1098,1098,1098,1008,1362,1230,1362,1230,1362,1238,1362,1328,1362,1328,1296,1304,926,992,992,992,992,992,942,942,992,992,992,992,992,908,948,992,992,1032,992,992,1098,884,1038,1098,1038,1098,942,1098,992,1098,992,1014,1014,1062,1062,992,1098,884,1038,1098,1038,1098,942,1098,992,1098,992,1014,1014,1062,1062,992,992,1098,1098,1230,1008,1098,1190,1106,1130,1106,1106,1098,1062,1062,992,1098,1098,1230,1008,1098,1190,1106,1130,1106,1106,1098,1062,1062,1098,1230,1098,1008,1008,1014,1014,1014,992,1014,1014,1062,1062,1098,1008,1008,1008,1008,1130,1008,1122,1098,1008,1040,1014,1230,1362,1230,1362,1238,1362,1328,1362,1328,1296,1304,1230,1230,1238,1238,1238,1230,1238,1230,1304,1230,1230,1362,1238,1362,1328,1362,1328,1296,1304,1230,1328,1230,1344,1304,1230,1304,1230,1238,1362,1328,1362,1328,1296,1304,1238,1238,1238,1238,1238,1244,1328,1362,1328,1296,1304,1338,1328,1302,1328,1328,1296,1304,1256,1328,1328]}]</script>
+<script>
+const get=id=>document.getElementById(id);
+const [a,b]=JSON.parse(get('data').textContent);
+const pairs=[];
+for(let y=40;y<=62;y++)for(let z=y+1;z<=63;z++)pairs.push([y,z]);
+const gaps=i=>'20 / '+pairs[i].join(' / ');
+const fmt=n=>n.toLocaleString('en-US');
+const diff=a.elapsed.map((v,i)=>v-b.elapsed[i]);
+const range=Math.max(...diff.map(Math.abs));
+const x=i=>48+740*i/38, y=i=>86-70*diff[i]/range;
+get('curve').setAttribute('d',diff.map((_,i)=>(i?'L':'M')+x(i)+' '+y(i)).join(' '));
+function inspect(){
+  const i=Number(get('job').value)-1;
+  get('cursor').setAttribute('d','M'+x(i)+' 12 V160');
+  get('point').setAttribute('cx',x(i));get('point').setAttribute('cy',y(i));
+  get('step').textContent=String(i+1);
+  get('times').textContent=fmt(a.elapsed[i])+' − '+fmt(b.elapsed[i])+' = '+fmt(diff[i]);
+}
+function replay(row){
+  const enabled=get('enabled').checked,noise=get('noise').value;
+  const span=enabled && noise!=='missing'?row.elapsed[34]-row.elapsed[5]+Number(noise):null;
+  const bit=span!==null && span>=26840 && span<26872;
+  const i=pairs.findIndex(([u,v])=>bit?u===43 && v===57:u===40 && v===51);
+  const tr=document.createElement('tr');
+  for(const value of [row===a?'A':'B',span===null?'—':fmt(span),span===null?'—':Number(bit),gaps(i),fmt(row.loss[i])]){
+    const td=document.createElement('td');td.textContent=value;tr.appendChild(td);
+  }
+  get('rows').appendChild(tr);
+  return row.loss[i];
+}
+function draw(){
+  const cap=Number(get('budget').value);
+  get('limit').textContent=fmt(cap)+' clocks';
+  const ok=pairs.map((_,i)=>i).filter(i=>a.loss[i]<=cap);
+  const best=ok.reduce((i,j)=>b.loss[j]<b.loss[i] || (b.loss[j]===b.loss[i] && a.loss[j]<a.loss[i])?j:i);
+  get('choice').textContent=ok.length+' pairs meet A’s budget. Best for B at '+gaps(best)+'. Excess is '+fmt(a.loss[best])+' for A and '+fmt(b.loss[best])+' for B.';
+  get('rows').replaceChildren();
+  const left=replay(a),right=replay(b);
+  get('outcome').textContent=(left<=cap?'A meets the budget. ':'A exceeds the budget by '+fmt(left-cap)+' clocks. ')+
+    'B stays at '+fmt(right)+' clocks. The best shared plan within budget costs B '+fmt(b.loss[best]-right)+' additional clocks.';
+  return [ok.length,a.loss[best],b.loss[best],left,right];
+}
+for(const [id,n] of [['start',6],['stop',35],['end',39]])get(id).onclick=()=>{get('job').value=n;inspect()};
+for(const [id,n] of [['tight',1288],['target',1570],['loose',1714]])get(id).onclick=()=>{get('budget').value=n;draw()};
+get('job').oninput=inspect;
+get('budget').oninput=get('noise').onchange=get('enabled').onchange=draw;
+inspect();draw();
+</script>
+</html>
