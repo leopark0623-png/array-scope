@@ -1030,7 +1030,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Split writes](PIN_BUS.md) now cover both arbitration modes through 930 reset positions, including 42 cuts with two held offers and an incomplete word. Preserve `make pin-bus-check` and the single-port regressions.
 
-Next, switch operands on restart and distinguish an old accepted prefix from a new output even when the byte counts agree. Compare against a disposable fault that selects stale data. Prioritize external HDL comparison when available.
+[Replacement replay](BYTE_REPLAY.md) now checks both jobs through explicit commit, including a reset on the commit edge. Keep the five offline cases and `make byte-replay-check`. The temporary fault changed stored values in 300 comparisons and reused equal bytes in 12.
+
+Next, trace the originating generation through the data selector to expose equal-value reuse. Test legitimate repeated values without an alarm. Prioritize external HDL comparison when available.
 
 ## Next experiment — hardware comparison and capture quality
 

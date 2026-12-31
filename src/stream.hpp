@@ -1816,6 +1816,9 @@ class Stream {
             if (fire) {
                 retain_previous();
                 sink.commit(port.generation);
+#ifdef ARRAYSCOPE_STREAM_PINS
+                publication_boundary = s.cycles+1;
+#endif
                 cache_bytes = 0;
             }
             record("commit",-1,-1,fire);

@@ -13,7 +13,7 @@ CASE = dict(a=[[0,1,0,-1,2],[-128,0,127,3,0],[0,-1,1,2,-2]],
 
 
 def capture(a,b,size,order,cache,width,space,holds,read,write,reset,
-            mode='carry',tap=True,exe=EXE,bus=None):
+            mode='carry',tap=True,exe=EXE,bus=None,replacement=None,commit="1"):
     args = [exe,'--resume','1','--trace','1','--size',str(size),'--cache',str(cache),
             '--order',order,'--bandwidth',str(width),'--stage',str(space),
             '--stalls',str(holds),'--read-ready',read,'--write-ready',write]
@@ -26,6 +26,10 @@ def capture(a,b,size,order,cache,width,space,holds,read,write,reset,
     if reset>=0:
         args += ['--reset-at',str(reset)]
     values = [len(a),len(b),len(b[0])] + [v for row in a+b for v in row]
+    if replacement is not None:
+        args += ['--replace','1','--commit-ready',commit]
+        x,y = replacement
+        values += [len(x),len(y),len(y[0])] + [v for row in x+y for v in row]
     raw = subprocess.check_output(args,input=' '.join(map(str,values)),text=True,timeout=20)
     return json.loads(raw)
 

@@ -37,4 +37,4 @@ A cut follows a clock with two held offers and an incomplete output word. At wid
 
 The tests sweep clock zero through the completion boundary inclusive for each row and mode. These 930 runs include 42 split-word cuts. Python schedules output service first and overlays input reservations at absolute times. It reconstructs partial sums from matrix coordinates and checks both offers, the sink and the pins. Corrupting a recorded input, pending count, visible generation or restart generation must identify the first bad clock.
 
-This synthetic C++ experiment uses one optional reset with the same operands. It cannot establish provenance for identical byte values from different jobs. The normal retry interface is unchanged. Physical port cost, external RTL timing and hardware throughput remain unverified.
+The [replacement experiment](BYTE_REPLAY.md) adds changed operands and explicit commit. This synthetic C++ experiment uses one optional reset with the same operands. It cannot establish provenance for identical byte values from different jobs. The normal retry interface is unchanged. Physical port cost, external RTL timing and hardware throughput remain unverified.

@@ -461,12 +461,16 @@ Config options(int argc, char** argv) {
 #endif
 #ifdef ARRAYSCOPE_STREAM_PINS
     const std::set<std::string> supported{
-        "--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
+        "--replace","--commit-ready","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
         "--read-ready","--write-ready","--size","--order","--stalls","--cache",
         "--bandwidth","--stage"
     };
     for (const auto& key : seen)
         if (!supported.count(key)) throw std::invalid_argument("unsupported pin option "+key);
+    if (c.replace && !c.pin_bus)
+        throw std::invalid_argument("replacement pin capture requires --pin-bus");
+    // Capture actual sink writes alongside both channels for both generations.
+    if (c.replace) c.audit_output = true;
     if (c.tile_pins==TilePins::Direct || !c.resume || !c.trace)
         throw std::invalid_argument("use --stream-pins clear or carry with --resume 1 --trace 1");
 #endif
