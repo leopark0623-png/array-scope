@@ -14,6 +14,7 @@ def calendar(job, start):
         bits = job[key]
         pos = start % len(bits)
         cfg[key] = bits[pos:]+bits[:pos]
+    timing = job.get('bank_timing')
     layout = job.get('pack_banks')
     side = cfg['size']
     # Enumerate slots by walking the physical rows. Holes still take
@@ -27,7 +28,7 @@ def calendar(job, start):
         counts[bank] += 1
     ports = job.get('ports')
     c, origins, events, _ = oracle(**cfg,reset=-1,dual=True,priority=job['bus']=='priority',
-                                    ports=ports,pack_banks=layout)
+                                    ports=ports,pack_banks=layout,bank_timing=timing)
     # Label the full calendar before truncation so that a cancelled
     # collection is still checked even if no output was ever offered.
     previous = set()
@@ -51,13 +52,23 @@ def calendar(job, start):
                 if len(group)==2 or (layout and group and slot(group[0])[0]==slot(word)[0]):
                     rounds.append([])
                 rounds[-1].append(word)
+            # Work backward from the first visible offer. A registered
+            # request must precede its return even if reset cuts the trace.
+            spacing = 2 if timing=='serial' else 1
+            last = n-int(bool(timing and fresh))
+            i,j = origins[row['tile']]
             buffered = len(carry)
             for k,pair in enumerate(rounds):
-                at = n+1-len(rounds)+k
+                at = last-(len(rounds)-1-k)*spacing
                 events[at]['collection'] = [off,buffered,*(pair+[-1,-1])[:2]]
                 if layout:
                     events[at]['reads'] = [[w,*slot(w)] for w in pair]
                 buffered += len(pair)
+                if timing and pair:
+                    target = events[at+1]
+                    target['collection'] = [off,buffered,-1,-1]
+                    target['returns'] = [[w,*slot(w),c[i+w//pitch][j+w%pitch] % (1<<32)]
+                                         for w in pair]
     mask = job['commit']
     while True:
         t = start+len(events)
@@ -82,6 +93,9 @@ def check(job, got, *, sources=True, offers=True, routes=True):
         raise AssertionError('collection schema')
     if (job.get('pack_banks') is not None)!=('bank_reads' in got):
         raise AssertionError('bank schema')
+    if (job.get('bank_timing') is not None)!=('bank_returns' in got):
+        raise AssertionError('return schema')
+    returned = iter(got.get('bank_returns',[]))
     reads = iter(got.get('bank_reads',[]))
     collections = iter(got.get('collections',[]))
     packed = iter(got.get('routes') or [])
@@ -101,6 +115,11 @@ def check(job, got, *, sources=True, offers=True, routes=True):
         size = 4*len(c)*cols
         for e in rows:
             visible = -1
+            for response in e.pop('returns',[]):
+                want = [time,time-1,gen,e['tile'],*response]
+                actual = next(returned,None)
+                if actual!=want:
+                    raise AssertionError(f'clock {time} bank return expected {want} got {actual}')
             for read in e.pop('reads',[]):
                 actual = next(reads,None)
                 if actual!=[time,*read]:
@@ -157,6 +176,8 @@ def check(job, got, *, sources=True, offers=True, routes=True):
             if time>=len(got['trace']) or got['trace'][time]!=expected:
                 raise AssertionError(f'clock {time} expected {expected} got {got["trace"][time:time+1]}')
             time += 1
+    if next(returned,missing) is not missing:
+        raise AssertionError('extra bank return')
     if next(reads,missing) is not missing:
         raise AssertionError('extra bank read')
     if next(collections,missing) is not missing:

@@ -15,7 +15,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
 
 def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False,
            copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0, split_words=False, align_reads=False,
-           response=None, response_ready="1", link=None, ports=None, pack_banks=None):
+           response=None, response_ready="1", link=None, ports=None, pack_banks=None, bank_timing=None):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -139,6 +139,10 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                                 cost.append(1+best)
                                 last = color
                             rounds = cost[-1]
+                        # A registered pair costs two edges in isolation.
+                        # Overlap saves all but the final return edge.
+                        if bank_timing and reads:
+                            rounds = 2*rounds if bank_timing=='serial' else rounds+1
                         for _ in range(rounds-1):
                             trace.append(sample(start+len(trace),'gather',tile))
                     reserve(beat, 'store')

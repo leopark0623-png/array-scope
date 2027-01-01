@@ -30,6 +30,11 @@ public:
     // supplies one 32-bit word per clock during subsequent collection.
     class OutputBanks {
         struct Read { int clock, index, bank, address, cell; };
+    public:
+        struct Response { Read request; Word data; };
+    private:
+        struct Delivery { int clock; Response response; };
+        std::vector<Delivery> deliveries;
         std::vector<Read> reads;
         std::vector<Word> slots[2];
         int side = 0, width = 0;
@@ -68,12 +73,34 @@ public:
             reads.push_back({clock,index,b,address,word.cell});
             return word;
         }
-        void report(std::ostream& out) const {
+        Response issue(int index, int clock) {
+            const Word data = read(index,clock);
+            return {reads.back(),data};
+        }
+        void deliver(const Response& response, int clock) {
+            if (response.request.clock+1!=clock)
+                throw std::logic_error("unexpected bank response time");
+            deliveries.push_back({clock,response});
+        }
+        void report(std::ostream& out, bool registered) const {
             out << R"(,"bank_reads":[)";
             for (const auto& r : reads) {
                 if (&r!=&reads.front()) out << ',';
                 out << '[' << r.clock << ',' << r.index << ',' << r.bank << ','
                     << r.address << ',' << r.cell << ']';
+            }
+            out << ']';
+            if (registered) report_returns(out);
+        }
+        void report_returns(std::ostream& out) const {
+            out << R"(,"bank_returns":[)";
+            for (const auto& d : deliveries) {
+                if (&d!=&deliveries.front()) out << ',';
+                const auto& q = d.response.request;
+                const auto& w = d.response.data;
+                out << '[' << d.clock << ',' << q.clock << ',' << w.generation << ','
+                    << w.tile << ',' << q.index << ',' << q.bank << ',' << q.address
+                    << ',' << w.cell << ',' << w.value << ']';
             }
             out << ']';
         }
@@ -88,20 +115,33 @@ public:
     // again until acceptance. Reset unwinds the entire window with write().
     class WordWindow {
         std::vector<Word> words;
+        // Copied payloads cross the edge. Unwinding write() on reset
+        // drops these two response slots before either can be consumed.
+        OutputBanks::Response pending[2]{};
+        int count = 0;
     public:
         template<class Read>
-        bool collect(int begin, int end, Collection& sample, Read read, const OutputBanks* banks) {
+        bool collect(int begin, int end, Collection& sample, Read read,
+                     OutputBanks* banks, Config::BankTiming timing) {
+            const bool returning = count!=0;
+            for (int k=0; k<count; ++k) {
+                banks->deliver(pending[k],sample.clock);
+                words.push_back(pending[k].data);
+            }
+            count = 0;
             sample.buffered = int(words.size());
             int next = begin/4 + sample.buffered;
             const int stop = (end+3)/4;
+            if (returning && timing==Config::BankTiming::Serial) return next==stop;
             for (int port=0; port<2 && next<stop; ++port,++next) {
                 // Keep strict word order. A blocked second request
                 // becomes the first request on the following clock.
                 if (port && banks && banks->conflict(sample.first,next)) break;
                 (port==0 ? sample.first : sample.second) = next;
-                words.push_back(read(4*next));
+                if (timing==Config::BankTiming::Direct) words.push_back(read(4*next));
+                else pending[count++] = banks->issue(next,sample.clock);
             }
-            return next==stop;
+            return next==stop && count==0;
         }
         const Word& at(int start, int byte) const {
             return words.at(byte/4-start/4);

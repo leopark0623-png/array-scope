@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| When does a one-clock read cost seven clocks? | [Timing inspector](bank-timing.html) · [Registered bank responses](docs/BANK_TIMING.md) | Step through a missed ready window and compare serial and pipelined reads. Run `make bank-timing-check`. |
 | How can two single-read banks match two ports? | [Bank replay](output-banks.html) · [Placement and checks](docs/OUTPUT_BANKS.md) | Change the live tile width to reverse the winning layout. Stripe matches all 762 reference timelines. Run `make output-banks-check`. |
 | Compare two output read ports | [Ready pattern replay](port-replay.html) · [Read schedule](docs/TWO_PORTS.md) | Keep a split word and inspect clocks 12–13. Four fewer reads save time for 26 of 127 patterns. Run `make pack-ports-check`. |
 | Trace a byte back to its accumulator | [Packing inspector](packing.html) · [Width comparison](docs/PACKING.md) · [Chart](examples/packing.svg) | Switch from 7 to 8 bytes. At write phase 4, cycles fall from 63 to 48 and peak source demand falls from three words to two. Run `make packing-check`. |

@@ -1773,7 +1773,7 @@ class Stream {
             if (limited && !port.valid()) {
                 StreamPins::Collection sample{s.cycles,generation,id,sent,0};
                 gathering = !window.collect(sent,std::min(sent+cfg.bandwidth,length),sample,read_word,
-                                            cfg.pack_banks.empty() ? nullptr : &pin_trace.banks);
+                                            cfg.pack_banks.empty() ? nullptr : &pin_trace.banks,cfg.bank_timing);
                 pin_trace.collections.push_back(sample);
             }
 #endif
@@ -2830,7 +2830,7 @@ public:
         pin_trace.report(o);
         if (cfg.replace) {
             pin_trace.report_routes(o);
-            if (!cfg.pack_banks.empty()) pin_trace.banks.report(o);
+            if (!cfg.pack_banks.empty()) pin_trace.banks.report(o,cfg.bank_timing!=Config::BankTiming::Direct);
             if (cfg.pack_ports!=Config::PackPorts::Unlimited) pin_trace.report_collections(o);
             o << R"(,"offers":[)";
             for (const auto& a : offers) {

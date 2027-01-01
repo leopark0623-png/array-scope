@@ -83,6 +83,8 @@ struct Config {
 #ifdef ARRAYSCOPE_STREAM_PINS
     bool pin_bus = false;
     std::string pack_banks;
+    enum class BankTiming { Direct, Serial, Pipeline };
+    BankTiming bank_timing = BankTiming::Direct;
     enum class PackPorts { Unlimited, Reread, Reuse };
     PackPorts pack_ports = PackPorts::Unlimited;
 #endif

@@ -1528,3 +1528,13 @@ output-banks-check: build/stream-pins
 	$(PYTHON) -B examples/output_banks.py
 
 check: output-banks-check
+
+.PHONY: bank-timing-check
+bank-timing-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_bank_timing.py
+	$(PYTHON) -B tests/timing_sweep.py
+	node tests/bank_timing.cjs
+	CXX="$(CXX)" $(PYTHON) -B tests/return_fault.py
+	$(PYTHON) -B examples/bank_timing.py
+
+check: bank-timing-check

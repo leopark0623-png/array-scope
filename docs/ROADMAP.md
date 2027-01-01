@@ -1042,7 +1042,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Output register banks](OUTPUT_BANKS.md) model two single-read banks. Fixed layouts trade wins at a row boundary. Stripe selects the row parity rule at retirement and matches the two-port reference across 762 combinations. A wrong read address is detectable at clock 8 even with equal sums.
 
-Next, challenge the same-edge read assumption. Model registered bank responses, account for outstanding words, and test reset during a return or a held offer. Compare issue and completion times separately. Prioritize external HDL comparison when available.
+[Registered responses](BANK_TIMING.md) separate bank issues from deliveries. On a 4 × 3 result, overlapping requests with returns reduces the always-ready Stripe run from 24 to 20 clocks. The gain disappears under 27 of 127 ready patterns. Return identity detects 15 cancelled faults before any wrong word reaches the packer.
+
+Next, test bounded lookahead across transfers. Keep a stalled offer stable and account for the next transfer's storage, split-word dependencies and cancelled reads. Compare against the registered pipeline with the same masks and verify that no word crosses a tile or generation boundary. Prioritize external HDL comparison when available.
 
 ## Next experiment — hardware comparison and capture quality
 
