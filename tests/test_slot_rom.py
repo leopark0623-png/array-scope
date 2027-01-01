@@ -21,7 +21,7 @@ def absolute_events(job, slots, start):
     q = middle[3][-1]['cycle']
     if service.release()>=q or job['reader_start']<p:
         raise AssertionError('unexpected reader interval')
-    last = calendar(cfg,q+1)
+    last = calendar(dict(cfg,read=job.get('last_read',cfg['read'])),q+1)
     events = []
     for seg in (first,middle,last):
         edges = seg[3]

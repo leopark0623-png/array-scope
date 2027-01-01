@@ -1,6 +1,7 @@
 // Run the actual traced three-job model without serializing idle frames.
 #include "../src/stream.hpp"
 #include <iostream>
+#include <optional>
 using namespace arrayscope;
 
 static Problem read_job() {
@@ -27,7 +28,25 @@ int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
     try {
-        const bool edges = argc==2 && std::string(argv[1])=="--edges";
+        bool edges = argc==2 && std::string(argv[1])=="--edges";
+#ifdef ARRAYSCOPE_SLOT_ROM
+        if (argc==2 && std::string(argv[1])=="--tail-grid") {
+            for (int delay=-1;delay<=8;++delay)
+                for (int arm=32;arm<64;++arm) {
+                    TailGate gate(delay);
+                    bool pending=true;
+                    for (int t=0;t<160;++t) {
+                        bool grant=gate.slot(t,pending && t>=arm);
+                        if (grant && t>=arm) pending=false;
+                        std::cout << int(grant);
+                    }
+                    std::cout << '\n';
+                }
+            return 0;
+        }
+        const bool tail=argc==2 && std::string(argv[1])=="--tail";
+        if (tail) edges=true;
+#endif
         if (argc!=1 && !edges) throw std::invalid_argument("expected --edges");
         Config c;
         c.size=2; c.order="snake"; c.cache=2; c.bandwidth=1; c.stage=128;
@@ -39,22 +58,31 @@ int main(int argc, char** argv) {
         if (!(std::cin >> count) || count<1 || count>50000)
             throw std::invalid_argument("count");
 #ifdef ARRAYSCOPE_SLOT_ROM
-        int entries, bytes;
-        if (!edges || !(std::cin >> entries >> bytes) || bytes<1 || bytes>66557)
-            throw std::invalid_argument("table header");
-        std::vector<unsigned char> image(bytes);
-        for (auto& b : image) {
-            int v;
-            if (!(std::cin >> v) || v<0 || v>255) throw std::invalid_argument("table byte");
-            b=static_cast<unsigned char>(v);
+        int entries=0, bytes=0;
+        std::vector<unsigned char> image;
+        if (!tail) {
+            if (!edges || !(std::cin >> entries >> bytes) || bytes<1 || bytes>66557)
+                throw std::invalid_argument("table header");
+            image.resize(bytes);
+            for (auto& b : image) {
+                int v;
+                if (!(std::cin >> v) || v<0 || v>255) throw std::invalid_argument("table byte");
+                b=static_cast<unsigned char>(v);
+            }
         }
 #endif
         for (int i=0;i<count;++i) {
 #ifdef ARRAYSCOPE_SLOT_ROM
-            int key, latency, mode;
-            if (!(std::cin >> key >> latency >> mode))
-                throw std::invalid_argument("lookup request");
-            SlotRom rom(image,entries,key,latency,mode);
+            int key=0, latency=0, mode=0, boundary=0, delay=-1;
+            std::optional<SlotRom> rom;
+            if (tail) {
+                if (!(std::cin >> boundary >> delay)) throw std::invalid_argument("tail request");
+            } else {
+                if (!(std::cin >> key >> latency >> mode))
+                    throw std::invalid_argument("lookup request");
+                rom.emplace(image,entries,key,latency,mode);
+            }
+            TailGate gate(delay);
 #endif
             if (!(std::cin >> c.read_ready >> c.write_ready >> c.reader_ready >> c.reader_start >> c.commit_ready)
                     || c.reader_start<0 || c.reader_start>=100000)
@@ -68,7 +96,8 @@ int main(int argc, char** argv) {
 #ifdef ARRAYSCOPE_SLOT_ROM
             std::string later;
             if (!(std::cin >> later)) throw std::invalid_argument("missing successor mask");
-            stream.attach_schedule(rom,later);
+            if (tail) stream.attach_tail(gate,later,boundary);
+            else stream.attach_schedule(*rom,later);
 #endif
             stream.run(&last,&middle);
             stream.finish_reader();
@@ -77,10 +106,12 @@ int main(int argc, char** argv) {
             if (pubs.size()!=4 || beats.empty() || !beats.back().ready)
                 throw std::logic_error("incomplete sequence");
 #ifdef ARRAYSCOPE_SLOT_ROM
-            std::cout << rom.ready << ' ' << rom.decision << ' ' << rom.fallback << ' '
-                      << rom.selected() << ' ' << rom.reads.size() << ' ';
-            for (int addr : rom.reads) std::cout << addr << ' ';
-            for (int t : rom.completions) std::cout << t << ' ';
+            if (!tail) {
+                std::cout << rom->ready << ' ' << rom->decision << ' ' << rom->fallback << ' '
+                          << rom->selected() << ' ' << rom->reads.size() << ' ';
+                for (int addr : rom->reads) std::cout << addr << ' ';
+                for (int t : rom->completions) std::cout << t << ' ';
+            }
 #endif
             for (int j=1;j<=3;++j) std::cout << pubs[j].start << ' ';
             std::cout << beats.back().clock << ' ' << beats.front().source;

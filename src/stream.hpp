@@ -6,6 +6,7 @@
 #include "stream_pins.hpp"
 #ifdef ARRAYSCOPE_SLOT_ROM
 #include "slot_rom.hpp"
+#include "tail_gate.hpp"
 #endif
 #endif
 #ifdef ARRAYSCOPE_FLIGHT
@@ -350,9 +351,11 @@ class Stream {
     CommitGate commit_gate;
 #ifdef ARRAYSCOPE_SLOT_ROM
     SlotRom* slot_rom = nullptr;
+    TailGate* tail_gate = nullptr;
+    int change_at = 1;
     std::string later_reads;
     const std::string& slot_reads() const {
-        return generation>0 && !later_reads.empty() ? later_reads : cfg.read_ready;
+        return generation>=change_at && !later_reads.empty() ? later_reads : cfg.read_ready;
     }
 #endif
     struct SnapshotRun { int start, generation; Matrix value; };
@@ -1538,11 +1541,14 @@ class Stream {
             return true;
         }
 #ifdef ARRAYSCOPE_SLOT_ROM
-        if (slot_rom) {
-            if (port.panel=='K') return slot_rom->slot(s.cycles,commit_gate.armed);
+        if (slot_rom || tail_gate) {
+            if (port.panel=='K') {
+                if (tail_gate) return tail_gate->slot(s.cycles,generation==2 && commit_gate.armed);
+                return slot_rom->slot(s.cycles,commit_gate.armed);
+            }
             if (port.panel=='A' || port.panel=='B') {
                 const auto& bits=slot_reads();
-                return slot_rom->allow_input() && bits[s.cycles%bits.size()]=='1';
+                return (!slot_rom || slot_rom->allow_input()) && bits[s.cycles%bits.size()]=='1';
             }
         }
 #endif
@@ -2459,15 +2465,27 @@ public:
 
 #ifdef ARRAYSCOPE_STREAM_PINS
 #ifdef ARRAYSCOPE_SLOT_ROM
-    void attach_schedule(SlotRom& rom, const std::string& later) {
-        if (s.cycles || slot_rom || !cfg.observe_commit || cfg.scripted || cfg.reset_at>=0)
+private:
+    void configure_phase(const std::string& later) {
+        if (s.cycles || slot_rom || tail_gate || !cfg.observe_commit || cfg.scripted || cfg.reset_at>=0)
             throw std::logic_error("expected a fresh observed stream");
         if (later.empty() || later.size()>64 || later.find('1')==std::string::npos ||
                 later.find_first_not_of("01")!=std::string::npos || cfg.deny_read_at>=0 ||
                 !cfg.fair_bus || !cfg.replace || cfg.producer_banks!=3)
             throw std::invalid_argument("expected three-bank fair probe");
         later_reads=later;
+    }
+public:
+    void attach_schedule(SlotRom& rom, const std::string& later) {
+        configure_phase(later);
         slot_rom=&rom;
+    }
+    void attach_tail(TailGate& gate, const std::string& later, int boundary) {
+        if ((boundary!=1 && boundary!=2) || cfg.commit_ready!="00100000")
+            throw std::invalid_argument("expected baseline and boundary 1 or 2");
+        configure_phase(later);
+        change_at=boundary;
+        tail_gate=&gate;
     }
 #endif
     void finish_reader() { sink.drain_reader(s.cycles,cfg); }

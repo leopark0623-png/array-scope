@@ -1097,7 +1097,11 @@ The [phase error comparison](STORE_BOUND.md#when-the-phase-estimate-is-wrong) ad
 
 The [byte-port model](STORE_BOUND.md#schedule-lookup-latency) and [lookup replay](../slot-rom.html) charge for the packed schedule table. Reserving only free slots matches dedicated lookup on the 2,240 stable cases, including four fallbacks. When the actual phase changes after the first job, 44 of 624 comparisons finish later. A timely decision alone cannot prevent that error.
 
-Next, test whether preserving the first two baseline publications can protect changing traffic while keeping useful final-job savings. Compare against an independent set of transition times and include the selector cost. Retain the 610 to 626 counterexample.
+## Verified milestone — terminal publication
+
+The [terminal gate](TAIL.md) preserves both earlier publications and needs no phase estimate. On the [610-clock example](../tail.html) it finishes at 608, 609 or 610 for zero through two clocks of decision delay. The gate checks cover 320 traces including recovery. An independent following request loses up to eight clocks in the recovery interval.
+
+Next, carry recovery state into another three-job batch. Measure the second completion and total time under back-to-back traffic. Test a guard that permits borrowing only with a guaranteed idle interval. Keep the 618 to 626 follow-on failure and the sliding-window counterexample.
 
 ## Next experiment — hardware comparison and capture quality
 
