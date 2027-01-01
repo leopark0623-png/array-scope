@@ -1572,3 +1572,15 @@ fair-check: build/stream-pins build/fair-states
 	$(PYTHON) -B examples/fair_bus.py
 
 check: fair-check
+
+.PHONY: wait-check
+build/wait-states: tests/wait_states.cpp src/stream_pins.hpp src/model.hpp src/operand_isolation.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_ISOLATION -DARRAYSCOPE_STREAM_PINS $< -o $@
+
+wait-check: build/stream-pins build/wait-states
+	$(PYTHON) -B -m unittest discover -s tests -p test_wait_bounds.py
+	node tests/wait_bounds.cjs
+	$(PYTHON) -B examples/wait_bounds.py --matrix
+
+check: wait-check

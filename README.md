@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| When must each request win? | [Wait explorer](wait-bounds.html) · [Phase bounds](docs/WAIT_BOUNDS.md) | Shift one schedule to halve worst waits from 16 to 8 clocks. See why jobs with equal bounds finish seven clocks apart. Run `make wait-check`. |
 | Can a request lose twice? | [Bus replay](fair-bus.html) · [One-bit arbitration](docs/FAIR_BUS.md) | Bound consecutive losses on either channel. Compare 117 → 105 clocks with a 113 → 115 counterexample. Run `make fair-check`. |
 | Can a blocked input predict contention? | [Three-policy replay](guarded.html) · [Guard design and tradeoffs](docs/GUARDED.md) | Follow one request through three denials. On four tiles, eager finishes in 102 clocks, baseline in 115 and guarded in 117. Run `make guarded-check`. |
 | Can an earlier write slow the next tile? | [Grant replay](pack-ahead.html) · [Lookahead and reset](docs/PACK_AHEAD.md) | At clock 55 an early write delays the last input until 62. Switch to independent channels to isolate the cause. Run `make pack-ahead-check`. |

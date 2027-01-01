@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Grant latency</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101e2d;color:#f1f6fa;font:16px/1.5 system-ui,sans-serif}
+main{width:min(980px,94%);margin:36px auto}h1{font-size:clamp(28px,5vw,49px);letter-spacing:-.04em;margin:4px 0}
+h2{font-size:19px;margin:0 0 8px}p{color:#c1d1de;margin:6px 0 14px}
+small{color:#9fb5c7;letter-spacing:.14em;font-weight:bold}section{background:#172c40;padding:20px;border:1px solid #335168;border-radius:14px;margin-top:16px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.field{flex:1 1 240px;min-width:0}
+input[type=text]{display:block;width:100%;background:#0d1a28;color:white;border:1px solid #60819b;border-radius:7px;padding:10px;font:18px monospace;letter-spacing:.12em}
+button{border:1px solid #60819b;color:#e0edf9;background:#203c55;border-radius:7px;padding:9px 13px;font:inherit;cursor:pointer}
+button:hover{background:#c7e6ff;color:#162734}button:disabled{opacity:.5;cursor:default}
+strong{font:600 28px monospace}.read{color:#65e1cb}.write{color:#ffc380}.metric{flex:1 1 130px}
+#phase{width:100%;accent-color:#9fd2ff}#bars{margin:18px 0 12px}#bars div{padding:6px 10px;margin:6px 0;border-left:4px solid currentColor;overflow-wrap:anywhere}
+#bars .read{background:linear-gradient(to right,#225054 var(--width),transparent 0)}
+#bars .write{background:linear-gradient(to right,#554235 var(--width),transparent 0)}
+#choice{overflow-wrap:anywhere}#error{color:#ffadab}#demo button{flex:1;min-width:78px;padding:10px 4px;font:600 17px monospace}#demo small{display:block;font:13px/1.6 monospace;letter-spacing:0;color:inherit}
+</style>
+<main>
+<small>ARRAYSCOPE &nbsp; / &nbsp; FAIR BUS</small>
+<h1>When must a request win?</h1>
+<p>One shared bus, two repeating schedules. Each 1 opens a transfer slot. The first digit is clock zero. A write wins a tie unless a previous loss reserved the next read.</p>
+<section>
+<div class="row">
+<label class="field read">Read mask<input type="text" id="r" value="10000000" spellcheck="false"></label>
+<label class="field write">Write mask<input type="text" id="w" value="10000000" spellcheck="false"></label>
+</div>
+<p id="error" role="alert"></p>
+<div class="row"><button id="sparse">Aligned slots</button><button id="dense">Frequent reads</button><button id="mixed">Unequal periods</button></div>
+</section>
+<section id="result">
+<div class="row">
+<div class="metric"><small>PERIOD</small><br><strong id="period"></strong></div>
+<div class="metric read"><small>READ MAX</small><br><strong id="rPeak"></strong></div>
+<div class="metric write"><small>WRITE MAX</small><br><strong id="wPeak"></strong></div>
+</div>
+<p>Maxima over all launch phases, in clocks. Include the first valid clock and the grant. Each direction has its own worst-case traffic.</p>
+<label><input type="checkbox" id="cold"> Start clear at clock 0 and launch during the first period</label>
+<h2 style="margin-top:20px"><label for="phase">Launch phase <output id="pos"></output></label></h2>
+<input type="range" id="phase" min="0" max="7" value="1">
+<div id="bars" aria-live="polite"></div>
+<p id="reason"></p>
+<h2>Move the write slots</h2>
+<p id="choice"></p><button id="apply">Apply best left shift</button>
+</section>
+<section>
+<h2>Four tiles · C++ example</h2>
+<p>Fixed read mask 10000000. Select a write shift to inspect the bounds above. Each button shows the shift and total job clocks from a saved run.</p>
+<div class="row" id="demo"></div>
+<p>All seven nonzero shifts halve both worst waits. The finish still varies by seven clocks because readiness can arrive just before or after a slot. The buttons always show the original example.</p>
+</section>
+<p>Offline analysis of periodic masks, continuous fair arbitration and stable valid until grant. No intervening reset. With prior traffic allowed, negative clock offsets refer to the preceding period. Synthetic software results only.</p>
+</main>
+<script>
+'use strict'
+const el = id => document.getElementById(id)
+const gcd = (a,b) => b ? gcd(b,a%b) : a
+const openAt = (bits,t) => bits[(t%bits.length+bits.length)%bits.length] === '1'
+function offsets(bits,step) {
+  return Array.from(bits,(_,i) => {
+    let d=0
+    while(!openAt(bits,i+d)) d+=step
+    return d
+  })
+}
+function schedule(r,w,cold) {
+  const period=r.length*w.length/gcd(r.length,w.length)
+  const rr=offsets(r,1), ww=offsets(w,1), back=offsets(r,-1)
+  function at(t) {
+    const a=t+rr[t%r.length], b=t+ww[t%w.length]
+    const prev=b-1+back[(b-1+r.length)%r.length]
+    const loseR=openAt(w,a)
+    const loseW=openAt(r,b) && prev<t && (!cold || prev>=0) && openAt(w,prev)
+    const endR=loseR ? a+1+rr[(a+1)%r.length] : a
+    const endW=loseW ? b+1+ww[(b+1)%w.length] : b
+    return {a,b,prev,loseR,loseW,read:endR-t+1,write:endW-t+1}
+  }
+  let read=0,write=0
+  for(let i=0;i<period;i++) {
+    const x=at(i)
+    read=Math.max(read,x.read)
+    write=Math.max(write,x.write)
+  }
+  return {at,period,read,write,peak:Math.max(read,write)}
+}
+function bestShift(r,w,cold) {
+  let best
+  for(let shift=0;shift<w.length;shift++) {
+    const bits=w.slice(shift)+w.slice(0,shift)
+    const score=schedule(r,bits,cold).peak
+    if(!best || score<best.score) best={shift,bits,score}
+  }
+  return best
+}
+let model,best
+function inspect() {
+  if(!model) return
+  const t=Number(el('phase').value), x=model.at(t)
+  el('pos').textContent=t+' / '+(model.period-1)
+  function bar(label,n,slot,lost) {
+    return '<div class="'+label+'" style="--width:'+100*n/model.peak+'%">'+
+      label.toUpperCase()+' · '+n+(n===1?' clock':' clocks')+' &nbsp; '+(lost?'lose at '+slot+', ':'')+'grant at '+(t+n-1)+'</div>'
+  }
+  el('bars').innerHTML=bar('read',x.read,x.a,x.loseR)+bar('write',x.write,x.b,x.loseW)
+  el('reason').textContent=(x.loseR?'A competing write can take the first read slot. ':'The first read slot has no competing write slot. ')+
+    (x.loseW?'A tie at clock '+x.prev+' can reserve clock '+x.b+' for a held read.':
+    'The first write slot cannot be taken by a reserved read at this phase.')
+}
+function refresh() {
+  const r=el('r').value,w=el('w').value,cold=el('cold').checked
+  const ok=[r,w].every(s=>s.length<=64 && s.includes('1') && !/[^01]/.test(s))
+  el('error').textContent=ok?'':'Use 1–64 bits with at least one 1 in each mask.'
+  el('result').hidden=!ok
+  if(!ok) {model=best=null;return}
+  model=schedule(r,w,cold)
+  best=bestShift(r,w,cold)
+  el('period').textContent=model.period
+  el('rPeak').textContent=model.read
+  el('wPeak').textContent=model.write
+  el('phase').max=model.period-1
+  el('phase').value=Math.min(Number(el('phase').value),model.period-1)
+  el('choice').textContent='Left shift '+best.shift+' gives '+best.bits+'. Worst channel wait '+model.peak+' → '+best.score+' clocks. Ties use the smallest shift.'
+  el('apply').disabled=!best.shift
+  inspect()
+}
+function preset(r,w) {
+  el('r').value=r
+  el('w').value=w
+  el('cold').checked=false
+  el('phase').max=r.length*w.length-1
+  el('phase').value=1
+  refresh()
+}
+const clocks=[290,249,248,255,254,253,252,251]
+const aligned='10000000'
+clocks.forEach((n,i)=>{
+  const button=document.createElement('button')
+  button.innerHTML='+'+i+'<small>'+n+' clk</small>'
+  button.onclick=()=>preset(aligned,aligned.slice(i)+aligned.slice(0,i))
+  el('demo').appendChild(button)
+})
+el('sparse').onclick=()=>preset(aligned,aligned)
+el('dense').onclick=()=>preset('11','1000')
+el('mixed').onclick=()=>preset('11001','00000110101')
+el('apply').onclick=()=>{if(best){el('w').value=best.bits;refresh()}}
+for(const id of ['r','w','cold']) el(id).oninput=refresh
+el('phase').oninput=inspect
+refresh()
+</script>
+</html>

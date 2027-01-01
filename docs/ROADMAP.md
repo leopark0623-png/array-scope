@@ -1050,7 +1050,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Fair arbitration](FAIR_BUS.md) reserves the next read opportunity after a loss. The C++ arbiter and two monitors reach eight states through 60 legal transitions. The [bus replay](../fair-bus.html) shows how the write can pay for that bound. Four-tile completion improves on 63 schedules and regresses on seven.
 
-Next, compare grants and reservation state with external RTL at every clock, including a reset between a denial and its next slot. Check how long a request can wait in clocks when input and output service gaps differ.
+[Launch-phase bounds](WAIT_BOUNDS.md) use the preceding read slot to decide whether a new write can lose. The C++ state explorer checks 162,432 bounds for cold and steady traffic. The [wait explorer](../wait-bounds.html) compares rotations at fixed slot counts and shows why the tightest deadline can miss the fastest job.
+
+Next, compare grants and reservation state with external RTL at every clock, including a reset between a denial and its next slot. For workload scheduling, test whether one shift still helps across uncertain launch phases and packing delays.
 
 ## Next experiment — hardware comparison and capture quality
 
