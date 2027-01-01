@@ -15,7 +15,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
 
 def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False,
            copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0, split_words=False, align_reads=False,
-           response=None, response_ready="1", link=None, ports=None, pack_banks=None, bank_timing=None, pack_ahead=False):
+           response=None, response_ready="1", link=None, ports=None, pack_banks=None, bank_timing=None, pack_ahead=False, fair=False):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -58,15 +58,39 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
             fill = 0
 
             occupied = set()
+            protected = set()
+            if fair:
+                # Rank available read slots by absolute time. Subtract prior
+                # stores that took a slot before the stage was full.
+                prefix = [0]
+                for bit in read:
+                    prefix.append(prefix[-1]+int(bit))
+                def rank(t):
+                    periods, tail = divmod(t, len(read))
+                    return periods*prefix[-1]+prefix[tail]
+                collisions = 0
 
             def reserve(beat, phase, early=False):
-                nonlocal fill
+                nonlocal fill, collisions
                 panel, off, data = beat
                 mask = write if panel == 'C' else read
                 pos = (start + len(trace)) % len(mask)
                 # Removing the first available slot leaves the mask running.
                 slots = mask[pos:] + mask[:pos]
                 wait = slots.index('1')
+                if fair and panel == 'C':
+                    candidate = start+len(trace)+wait
+                    if candidate in protected and read[candidate%len(read)]=='1':
+                        # The protected input consumes this slot. The next
+                        # write opportunity cannot be protected by it.
+                        wait = (slots+slots).index('1',wait+1)
+                        candidate = start+len(trace)+wait
+                    served = rank(candidate)-rank(start+begin)-collisions
+                    if served < eligible and read[candidate%len(read)]=='1':
+                        collisions += 1
+                        end = (read+read).index('1',candidate%len(read)+1)
+                        gap = end-candidate%len(read)
+                        protected.update(range(candidate+1,candidate+gap+1))
                 if early and priority:
                     # Remove all pre-booked output slots before choosing
                     # a read grant. A store can span many mask periods.
@@ -115,7 +139,7 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                 trace.extend([None]*len(window))
                 next_start = stop
                 guarded = priority and pack_ahead == 'guarded'
-                if guarded:
+                if guarded or fair:
                     # Count whole beats that fit. While C holds the bus,
                     # the next batch can start one edge after a successful
                     # input, after the final eligible beat, or after C fires.
@@ -237,6 +261,8 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                         if priority:
                             t = e['cycle']
                             store['input']['contended'] = t in occupied and read[t%len(read)]=='1'
+                            if fair:
+                                store['input']['owed'] = t in protected
                         store['fill'] = e['fill']
                         trace[pos] = store
                     else:

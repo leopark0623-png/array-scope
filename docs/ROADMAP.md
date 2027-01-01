@@ -1048,7 +1048,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Guarded collection](GUARDED.md) avoids all 21 slowdowns on the two-tile sweep but still slows 14 of 217 four-tile schedules against baseline. The [replay](../guarded.html) shows a single request losing three slots even with the guard.
 
-Next, test whether an input that has lost one eligible slot can win the next. Check stability of both offers, bound the delay imposed on writes and test reset with arbitration state pending. Prioritize external HDL comparison when available.
+[Fair arbitration](FAIR_BUS.md) reserves the next read opportunity after a loss. The C++ arbiter and two monitors reach eight states through 60 legal transitions. The [bus replay](../fair-bus.html) shows how the write can pay for that bound. Four-tile completion improves on 63 schedules and regresses on seven.
+
+Next, compare grants and reservation state with external RTL at every clock, including a reset between a denial and its next slot. Check how long a request can wait in clocks when input and output service gaps differ.
 
 ## Next experiment — hardware comparison and capture quality
 

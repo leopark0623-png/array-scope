@@ -3,6 +3,18 @@
 #include <ostream>
 
 namespace arrayscope {
+// One bit per shared bus. While owed, the unaccepted input must
+// remain valid, so arbitration needs no new input-valid path to C.
+struct FairBus {
+    bool owed = false;
+
+    bool grant_write(bool read_slot, bool write_request) const {
+        return write_request && !(owed && read_slot);
+    }
+    void advance(bool read_request, bool write_granted) {
+        if (read_request) owed = write_granted;
+    }
+};
 // Sample the same registers that execute signed products. Record once per
 // committed clock, including idle memory phases and cancelled transfers.
 class StreamPins {

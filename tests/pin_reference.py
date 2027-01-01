@@ -28,7 +28,8 @@ def calendar(job, start):
         slots.append([bank,counts[bank],z])
         counts[bank] += 1
     ports = job.get('ports')
-    c, origins, events, _ = oracle(**cfg,reset=-1,dual=True,priority=job['bus']=='priority',
+    c, origins, events, _ = oracle(**cfg,reset=-1,dual=True,priority=job['bus'] in ('priority','fair'),
+                                    fair=job['bus']=='fair',
                                     ports=ports,pack_banks=layout,bank_timing=timing,pack_ahead=look)
     # Label the full calendar before truncation so that a cancelled
     # collection is still checked even if no output was ever offered.
@@ -64,7 +65,7 @@ def calendar(job, start):
                     # Locate the first legal issue after the preceding offer.
                     # Completion can precede the next visible offer.
                     first = previous_offer+1
-                    if look=='guarded' and job['bus']=='priority':
+                    if look=='guarded' and job['bus'] in ('priority','fair'):
                         # Reconstruct the launch from independent input and
                         # output handshakes. This also covers zero fresh words.
                         while first < n:
@@ -122,6 +123,8 @@ def calendar(job, start):
 
 
 def check(job, got, *, sources=True, offers=True, routes=True):
+    if job['bus']=='fair' and (got.get('fair_bus') is not True or 'write_priority' in got):
+        raise AssertionError('fair bus schema')
     cut = job['reset']
     first = calendar(job,0)
     segments = [first]

@@ -155,7 +155,7 @@ struct Sample {
     Beat beat;
     int generation, pending, visible;
     Beat concurrent{};
-    bool read_ready = false;
+    bool read_ready = false, owed = false;
 #ifdef ARRAYSCOPE_FLIGHT
     int sampled_ready = -1, sampled_read = -1;
 #endif
@@ -1509,7 +1509,7 @@ class Stream {
     }
 
     void record(const char* phase, int id, int step, bool accepted,
-                const Beat* concurrent = nullptr, bool read_ready = false) {
+                const Beat* concurrent = nullptr, bool read_ready = false, bool owed = false) {
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.check_advance) {
             AdvanceWatch::Pins pins;
@@ -1547,6 +1547,7 @@ class Stream {
             if (concurrent) {
                 log.back().concurrent = *concurrent;
                 log.back().read_ready = read_ready;
+                log.back().owed = owed;
             }
         }
         if (s.cycles<cfg.read_bits) {
@@ -1749,6 +1750,11 @@ class Stream {
         const auto& t = tiles[id];
         const int length = 4*t.h*t.w;
         const bool dual = separate_channels();
+        // A reset unwinds this invocation. An input still held after the
+        // final store drains on a dedicated path with no arbitration.
+#ifdef ARRAYSCOPE_STREAM_PINS
+        FairBus arbiter;
+#endif
         Beat input;
         // Preserve a read held across the final multiply. C now has its
         // own channel and cannot withdraw or displace this input offer.
@@ -1771,6 +1777,7 @@ class Stream {
         while (sent < length) {
             edge();
             bool gathering = false;
+            bool owed = false;
 #ifdef ARRAYSCOPE_STREAM_PINS
             const int begin = cfg.pack_ahead ? cursor : sent;
             // Only a previously blocked input can inhibit a new batch.
@@ -1810,6 +1817,11 @@ class Stream {
             }
             bool fire = handshake();
 #ifdef ARRAYSCOPE_STREAM_PINS
+            // An owed input remains valid until accepted. Raw readiness
+            // qualifies each channel before a single transfer is granted.
+            const bool slot = cfg.fair_bus && cfg.read_ready[s.cycles%cfg.read_ready.size()]=='1';
+            owed = arbiter.owed;
+            if (cfg.fair_bus) fire = arbiter.grant_write(slot,fire);
             if (cfg.replace && !gathering) {
                 port.bytes = selected.bytes;
                 offers.push_back({s.cycles,selected.generation,selected.first,
@@ -1857,7 +1869,10 @@ class Stream {
             // internal stage-to-slot path available for one whole cycle.
             if (tail.valid()) finish_tail(staged);
             else if (cfg.copy_width) copy_step();
-            record(gathering ? "gather" : "store",id,-1,fire,input.valid() ? &input : nullptr,loaded);
+            record(gathering ? "gather" : "store",id,-1,fire,input.valid() ? &input : nullptr,loaded,owed);
+#ifdef ARRAYSCOPE_STREAM_PINS
+            if (cfg.fair_bus) arbiter.advance(slot && input.valid(), fire);
+#endif
             if (loaded) input = Beat{};
         }
         // A short store can finish before a blocked input. Stop issuing
@@ -2702,6 +2717,10 @@ public:
               << R"(,"slot":)" << slot_bytes << R"(,"capacity":)" << reserved
               << R"(,"peak_live":)" << peak_live << '}';
         if (cfg.retry_ports==2) o << R"(,"retry_ports":2)";
+#ifdef ARRAYSCOPE_STREAM_PINS
+        if (cfg.fair_bus) o << R"(,"fair_bus":true)";
+        else
+#endif
         if (cfg.write_priority) o << R"(,"write_priority":true)";
         if (denied) o << R"(,"denied_read_at":)" << cfg.deny_read_at;
         if (cfg.reset_after) o << R"(,"reset_after":)" << cfg.reset_after;
@@ -2941,6 +2960,9 @@ public:
                 if (cfg.write_priority) {
                     const bool eligible = cfg.read_ready[(tick-1)%cfg.read_ready.size()]=='1';
                     o << R"(,"contended":)" << (f.ready && eligible);
+#ifdef ARRAYSCOPE_STREAM_PINS
+                    if (cfg.fair_bus) o << R"(,"owed":)" << f.owed;
+#endif
                 }
                 o << R"(,"data":")";
                 for (int x : a.bytes) o << digits[(x&255)>>4] << digits[x&15];

@@ -57,10 +57,11 @@ Config options(int argc, char** argv) {
             continue;
         }
         if (key == "--pin-bus") {
-            if (s != "parallel" && s != "priority")
-                throw std::invalid_argument("expected parallel or priority");
+            if (s != "parallel" && s != "priority" && s != "fair")
+                throw std::invalid_argument("expected parallel, priority or fair");
             c.pin_bus = true;
-            c.write_priority = s == "priority";
+            c.fair_bus = s == "fair";
+            c.write_priority = s != "parallel";
             continue;
         }
         if (key == "--stream-pins") {
@@ -500,6 +501,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--pack-banks needs --pack-ports");
     if (seen.count("--pack-ports") && !c.replace)
         throw std::invalid_argument("--pack-ports needs --replace 1");
+    if (c.fair_bus && !c.replace)
+        throw std::invalid_argument("--pin-bus fair needs --replace 1");
     if (c.replace && !c.pin_bus)
         throw std::invalid_argument("replacement pin capture requires --pin-bus");
     // Capture actual sink writes alongside both channels for both generations.

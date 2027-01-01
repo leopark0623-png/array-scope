@@ -1557,3 +1557,18 @@ guarded-check: build/stream-pins
 	$(PYTHON) -B examples/guarded.py
 
 check: guarded-check
+
+.PHONY: fair-check
+build/fair-states: tests/fair_states.cpp src/stream_pins.hpp src/model.hpp src/operand_isolation.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_ISOLATION -DARRAYSCOPE_STREAM_PINS $< -o $@
+
+fair-check: build/stream-pins build/fair-states
+	build/fair-states
+	$(PYTHON) -B -m unittest discover -s tests -p test_fair_bus.py
+	$(PYTHON) -B tests/fair_sweep.py
+	$(PYTHON) -B tests/fair_replay.py
+	node tests/fair_bus.cjs
+	$(PYTHON) -B examples/fair_bus.py
+
+check: fair-check

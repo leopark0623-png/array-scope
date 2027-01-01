@@ -81,7 +81,7 @@ struct Config {
     std::string order = "row";
 #ifdef ARRAYSCOPE_ISOLATION
 #ifdef ARRAYSCOPE_STREAM_PINS
-    bool pin_bus = false;
+    bool pin_bus = false, fair_bus = false;
     std::string pack_banks;
     enum class BankTiming { Direct, Serial, Pipeline };
     BankTiming bank_timing = BankTiming::Direct;
