@@ -156,6 +156,9 @@ struct Sample {
     int generation, pending, visible;
     Beat concurrent{};
     bool read_ready = false, owed = false;
+#ifdef ARRAYSCOPE_STREAM_PINS
+    bool commit_armed = false;
+#endif
 #ifdef ARRAYSCOPE_FLIGHT
     int sampled_ready = -1, sampled_read = -1;
 #endif
@@ -331,6 +334,7 @@ class Stream {
 #ifdef ARRAYSCOPE_STREAM_PINS
     StreamPins pin_trace{cfg};
     int publication_boundary = -1;
+    CommitGate commit_gate;
     // A C offer exists before the sink has accepted any of its bytes.
     struct OutputOffer {
         int generation, first, tile, offset;
@@ -1544,6 +1548,9 @@ class Stream {
             }
             log.push_back({phase,id,step,staged.size(),accepted,port,generation,
                            sink.buffered(),sink.visible()});
+#ifdef ARRAYSCOPE_STREAM_PINS
+            log.back().commit_armed = commit_gate.armed;
+#endif
             if (concurrent) {
                 log.back().concurrent = *concurrent;
                 log.back().read_ready = read_ready;
@@ -1649,6 +1656,9 @@ class Stream {
         pin_trace.mesh.clear();
 #endif
         record("reset",-1,-1,false);
+#ifdef ARRAYSCOPE_STREAM_PINS
+        commit_gate.cancel();
+#endif
         ++generation;
         ++s.resets;
         throw Restart{};
@@ -1903,7 +1913,11 @@ class Stream {
         port = {'K',-1,0,false,{},generation};
         do {
             edge();
-            bool fire = handshake();
+#ifdef ARRAYSCOPE_STREAM_PINS
+            const bool fire = commit_gate.fire(handshake(), cfg.observe_commit);
+#else
+            const bool fire = handshake();
+#endif
             if (fire) {
                 retain_previous();
                 sink.commit(port.generation);
@@ -1913,6 +1927,9 @@ class Stream {
                 cache_bytes = 0;
             }
             record("commit",-1,-1,fire);
+#ifdef ARRAYSCOPE_STREAM_PINS
+            commit_gate.sample(fire, cfg.observe_commit);
+#endif
         } while (port.valid());
     }
 
@@ -2974,6 +2991,12 @@ public:
                   << R"(,"reserved_bytes":)" << u.reserved << R"(,"live":)" << u.live;
             }
 #ifdef ARRAYSCOPE_STREAM_PINS
+            if (cfg.commit_probe) {
+                const bool slot = cfg.commit_ready[(tick-1)%cfg.commit_ready.size()]=='1';
+                o << R"(,"commit_slot":)" << slot
+                  << R"(,"commit_armed":)" << f.commit_armed
+                  << R"(,"commit_fire":)" << (b.panel=='K' && f.ready);
+            }
             if (cfg.pin_bus || cfg.replace)
 #else
             if (cfg.replace)

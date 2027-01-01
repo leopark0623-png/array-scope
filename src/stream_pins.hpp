@@ -3,6 +3,20 @@
 #include <ostream>
 
 namespace arrayscope {
+// The producer holds K until acceptance or reset. The gate belongs
+// to the receiver and observes only commit offers, never C beats.
+struct CommitGate {
+    bool armed = false;
+
+    bool fire(bool slot, bool observed) const {
+        return slot && (!observed || armed);
+    }
+    void sample(bool accepted, bool observed) {
+        armed = observed && !accepted;
+    }
+    void cancel() { armed = false; }
+};
+
 // One bit per shared bus. While owed, the unaccepted input must
 // remain valid, so arbitration needs no new input-valid path to C.
 struct FairBus {

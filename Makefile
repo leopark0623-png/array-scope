@@ -1603,3 +1603,17 @@ commit-risk-check: build/stream-pins
 	$(PYTHON) -B examples/commit_risk.py
 
 check: commit-risk-check
+
+.PHONY: observed-check
+build/commit-gate: tests/commit_gate.cpp src/stream_pins.hpp src/model.hpp src/sink.hpp src/address_watch.hpp src/operand_isolation.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_ISOLATION -DARRAYSCOPE_STREAM_PINS $< -o $@
+
+observed-check: build/stream-pins build/commit-gate
+	build/commit-gate
+	$(PYTHON) -B -m unittest discover -s tests -p test_observed.py
+	$(PYTHON) -B tests/observed_fault.py
+	node tests/observed.cjs
+	$(PYTHON) -B examples/commit_risk.py --commit-mode observed
+
+check: observed-check

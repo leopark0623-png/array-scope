@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Receiver replay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1422;color:#f1f6fb;font:16px/1.55 system-ui,sans-serif}
+main{max-width:940px;margin:auto;padding:4vh 4vw}
+small,dt,label{font:600 12px/1.6 monospace;text-transform:uppercase;letter-spacing:.1em;color:#9fc4dd}
+small,output{color:#60e1cb}
+h1{font-size:clamp(27px,4vw,40px);letter-spacing:-.04em;margin:8px 0}
+p{color:#c3d2e3;margin:8px 0 18px}
+select,button{font:inherit;color:inherit;background:#16283d;border:1px solid #37516b;padding:8px 12px;border-radius:7px;cursor:pointer}
+select{width:100%;margin:4px 0 12px}
+button:hover,button:focus-visible{border-color:#60e1cb}
+button:disabled{opacity:.45}
+nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+output{margin-right:auto;font:bold 22px monospace}
+input{width:100%;accent-color:#60e1cb;margin:18px 0 10px}
+article:empty{display:none}
+article{margin-top:6px;display:grid;gap:3px;grid-auto-flow:column;grid-auto-columns:1fr}
+article b{min-width:0;height:14px;background:#344963;border-radius:2px}
+article .on{background:#60e1cb}
+article .reset{background:#d39afd}
+article .diff{background:#ffb566}
+article [aria-current=true]{outline:2px solid white;outline-offset:1px}
+aside{font-size:13px;color:#bfd4eb;margin:10px 0 16px}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+div{background:#122034;border-radius:10px;padding:16px;border-top:3px solid #60e1cb}
+div+div{border-color:#ffb566}
+h2{margin:0;font-size:18px}
+dl{display:grid;grid-template-columns:1fr auto;align-items:center;margin-bottom:0;row-gap:5px}
+dd{margin:0;font:16px monospace;text-align:right}
+.hot{color:#ffc481;font-weight:bold}
+#note{border-left:3px solid #ffc481;padding-left:12px;margin-top:18px}
+@media(max-width:620px){main{padding:16px}section{gap:6px}div{padding:9px}dl{display:block}dd{text-align:left;margin-bottom:5px}dt{font-size:10px}button{font-size:14px;padding:7px}h2{font-size:15px}}
+</style>
+<main>
+<small>ArrayScope / Receiver replay</small>
+<h1>When does a result become visible?</h1>
+<p>A complete matrix waits for the receiver to accept it. Compare two C++ runs at the same clock. A reset cancels the waiting matrix and starts a new job.</p>
+<label for="pick">Experiment</label>
+<select id="pick">
+<option value="105">Reset 105 · Early acceptance</option>
+<option value="98">Reset 98 · Hidden state error</option>
+<option value="policy">No reset · Immediate vs observed</option>
+</select>
+<nav>
+<output id="clock" for="step"></output>
+<button id="back" aria-label="Previous clock">−1</button>
+<button id="next" aria-label="Next clock">+1</button>
+<button id="cut">Reset</button>
+<button id="first">First difference</button>
+<button id="fire">First acceptance</button>
+</nav>
+<input type="range" id="step" aria-label="Clock" min="94">
+<article id="laneA" aria-label="First run"></article>
+<article id="laneB" aria-label="Second run"></article>
+<aside>Top and bottom follow the cards in order. Purple marks reset, amber marks a difference before acceptance and green marks acceptance. The white outline follows the slider.</aside>
+<section><div><h2 id="titleA"></h2><dl id="a"></dl></div><div><h2 id="titleB"></h2><dl id="b"></dl></div></section>
+<p id="note" aria-live="polite"></p>
+<p id="story"></p>
+<aside>Rows start at clock 94. Slot and armed show inputs to the edge. Pending bytes and visible generation show the state after it. An ended run has no further samples. These synthetic traces come from a software model. The fault is a test build with one reset action removed.</aside>
+</main>
+<script id="data" type="application/json">{"98":[[[94,0,"store","C",false,false,false,54,-1],[95,0,"store","C",false,false,false,54,-1],[96,0,"store","C",false,false,false,56,-1],[97,0,"commit","K",true,false,false,56,-1],[98,0,"reset","-",false,true,false,0,-1],[99,1,"load","A",false,false,false,0,-1],[100,1,"load","A",false,false,false,0,-1],[101,1,"load","B",false,false,false,0,-1],[102,1,"load","B",false,false,false,0,-1],[103,1,"mac","-",false,false,false,0,-1],[104,1,"store","C",false,false,false,0,-1],[105,1,"store","C",true,false,false,2,-1],[106,1,"store","C",false,false,false,2,-1],[107,1,"store","C",false,false,false,2,-1],[108,1,"store","C",false,false,false,4,-1],[109,1,"commit","K",false,false,false,4,-1],[110,1,"commit","K",false,true,false,4,-1],[111,1,"commit","K",false,true,false,4,-1],[112,1,"commit","K",false,true,false,4,-1],[113,1,"commit","K",true,true,true,0,1]],[[94,0,"store","C",false,false,false,54,-1],[95,0,"store","C",false,false,false,54,-1],[96,0,"store","C",false,false,false,56,-1],[97,0,"commit","K",true,false,false,56,-1],[98,0,"reset","-",false,true,false,0,-1],[99,1,"load","A",false,true,false,0,-1],[100,1,"load","A",false,true,false,0,-1],[101,1,"load","B",false,true,false,0,-1],[102,1,"load","B",false,true,false,0,-1],[103,1,"mac","-",false,true,false,0,-1],[104,1,"store","C",false,true,false,0,-1],[105,1,"store","C",true,true,false,2,-1],[106,1,"store","C",false,true,false,2,-1],[107,1,"store","C",false,true,false,2,-1],[108,1,"store","C",false,true,false,4,-1],[109,1,"commit","K",false,true,false,4,-1],[110,1,"commit","K",false,true,false,4,-1],[111,1,"commit","K",false,true,false,4,-1],[112,1,"commit","K",false,true,false,4,-1],[113,1,"commit","K",true,true,true,0,1]]],"105":[[[94,0,"store","C",false,false,false,54,-1],[95,0,"store","C",false,false,false,54,-1],[96,0,"store","C",false,false,false,56,-1],[97,0,"commit","K",true,false,false,56,-1],[98,0,"commit","K",false,true,false,56,-1],[99,0,"commit","K",false,true,false,56,-1],[100,0,"commit","K",false,true,false,56,-1],[101,0,"commit","K",false,true,false,56,-1],[102,0,"commit","K",false,true,false,56,-1],[103,0,"commit","K",false,true,false,56,-1],[104,0,"commit","K",false,true,false,56,-1],[105,0,"reset","-",true,true,false,0,-1],[106,1,"load","A",false,false,false,0,-1],[107,1,"load","A",false,false,false,0,-1],[108,1,"load","B",false,false,false,0,-1],[109,1,"load","B",false,false,false,0,-1],[110,1,"load","B",false,false,false,0,-1],[111,1,"load","B",false,false,false,0,-1],[112,1,"load","B",false,false,false,0,-1],[113,1,"mac","-",true,false,false,0,-1],[114,1,"store","C",false,false,false,0,-1],[115,1,"store","C",false,false,false,0,-1],[116,1,"store","C",false,false,false,0,-1],[117,1,"store","C",false,false,false,2,-1],[118,1,"store","C",false,false,false,2,-1],[119,1,"store","C",false,false,false,2,-1],[120,1,"store","C",false,false,false,4,-1],[121,1,"commit","K",true,false,false,4,-1],[122,1,"commit","K",false,true,false,4,-1],[123,1,"commit","K",false,true,false,4,-1],[124,1,"commit","K",false,true,false,4,-1],[125,1,"commit","K",false,true,false,4,-1],[126,1,"commit","K",false,true,false,4,-1],[127,1,"commit","K",false,true,false,4,-1],[128,1,"commit","K",false,true,false,4,-1],[129,1,"commit","K",true,true,true,0,1]],[[94,0,"store","C",false,false,false,54,-1],[95,0,"store","C",false,false,false,54,-1],[96,0,"store","C",false,false,false,56,-1],[97,0,"commit","K",true,false,false,56,-1],[98,0,"commit","K",false,true,false,56,-1],[99,0,"commit","K",false,true,false,56,-1],[100,0,"commit","K",false,true,false,56,-1],[101,0,"commit","K",false,true,false,56,-1],[102,0,"commit","K",false,true,false,56,-1],[103,0,"commit","K",false,true,false,56,-1],[104,0,"commit","K",false,true,false,56,-1],[105,0,"reset","-",true,true,false,0,-1],[106,1,"load","A",false,true,false,0,-1],[107,1,"load","A",false,true,false,0,-1],[108,1,"load","B",false,true,false,0,-1],[109,1,"load","B",false,true,false,0,-1],[110,1,"load","B",false,true,false,0,-1],[111,1,"load","B",false,true,false,0,-1],[112,1,"load","B",false,true,false,0,-1],[113,1,"mac","-",true,true,false,0,-1],[114,1,"store","C",false,true,false,0,-1],[115,1,"store","C",false,true,false,0,-1],[116,1,"store","C",false,true,false,0,-1],[117,1,"store","C",false,true,false,2,-1],[118,1,"store","C",false,true,false,2,-1],[119,1,"store","C",false,true,false,2,-1],[120,1,"store","C",false,true,false,4,-1],[121,1,"commit","K",true,true,true,0,1]]],"policy":[[[94,0,"store","C",false,false,false,54,-1],[95,0,"store","C",false,false,false,54,-1],[96,0,"store","C",false,false,false,56,-1],[97,0,"commit","K",true,false,true,0,0]],[[94,0,"store","C",false,false,false,54,-1],[95,0,"store","C",false,false,false,54,-1],[96,0,"store","C",false,false,false,56,-1],[97,0,"commit","K",true,false,false,56,-1],[98,0,"commit","K",false,true,false,56,-1],[99,0,"commit","K",false,true,false,56,-1],[100,0,"commit","K",false,true,false,56,-1],[101,0,"commit","K",false,true,false,56,-1],[102,0,"commit","K",false,true,false,56,-1],[103,0,"commit","K",false,true,false,56,-1],[104,0,"commit","K",false,true,false,56,-1],[105,0,"commit","K",true,true,true,0,0]]]}</script>
+<script>
+'use strict'
+const el = id => document.getElementById(id)
+const runs = JSON.parse(el('data').textContent)
+const story = {
+  105:'Reset wins even with an open slot and an armed receiver. Both runs discard 56 bytes. The faulty receiver remembers the cancelled job and accepts the replacement at 121. The correct receiver first sees the new request at 121 and waits until 129. Both return −16,256.',
+  98:'The stale permission first appears at 99. The replacement requests acceptance at 109, when the slot is closed. By 110 both receivers are armed. Both accept at 113 and return −16,256. Checking only data and completion time would miss the error.',
+  policy:'An immediate receiver accepts on the first open slot at 97. The observed receiver needs a prior request, so it misses that slot. Its next chance comes at 105. Both publish the same 56 bytes.'
+}
+const fields = ['Generation','Phase','Slot','Armed','Accepted','Pending','Visible']
+function values(r) {
+  if (!r) return ['—','ended','—','—','—','—','—']
+  const [,gen,phase,panel,slot,armed,fire,bytes,visible] = r
+  return [gen,phase+(panel==='-'?'':' '+panel),+slot,+armed,fire?'yes':'no',bytes+' B',visible<0?'none':visible]
+}
+function render() {
+  const key = el('pick').value
+  const pair = runs[key]
+  const start = pair[0][0][0]
+  const count = Math.max(...pair.map(x=>x.length))
+  const differs = i => pair[0][i] && pair[1][i] &&
+    values(pair[0][i]).some((x,k)=>x!==values(pair[1][i])[k])
+  const diff = pair[0].findIndex((_,i)=>differs(i))
+  const fire = Math.min(...pair.map(rows=>rows.findIndex(row=>row[6])))
+  const policy = key==='policy'
+  el('titleA').textContent = policy?'Immediate':'Reset clears state'
+  el('titleB').textContent = policy?'Observed':'Fault injected'
+  el('story').textContent = story[key]
+  const slider = el('step')
+  slider.min = start
+  slider.max = start+count-1
+  function go(t) {
+    const pos = Math.max(0,Math.min(t-start,count-1))
+    slider.value = start+pos
+    el('clock').textContent = 'CLK '+(start+pos)
+    el('back').disabled = pos===0
+    el('next').disabled = pos===count-1
+    const cards = pair.map(rows=>values(rows[pos]))
+    pair.forEach((rows,j)=>{
+      const lane = el(j?'laneB':'laneA')
+      const card = el(j?'b':'a')
+      lane.replaceChildren()
+      card.replaceChildren()
+      for (let i=0;i<count;i++) {
+        const cell = document.createElement('b')
+        const row = rows[i]
+        if (!row) cell.style.visibility = 'hidden'
+        else {
+          cell.className = row[6]?'on':row[2]==='reset'?'reset':differs(i)?'diff':''
+          cell.setAttribute('aria-current',String(i===pos))
+          cell.title = 'Clock '+row[0]+' · '+row[2]
+        }
+        lane.appendChild(cell)
+      }
+      fields.forEach((name,k)=>{
+        const label = document.createElement('dt')
+        const value = document.createElement('dd')
+        label.textContent = name
+        value.textContent = String(cards[j][k])
+        if (differs(pos) && cards[0][k]!==cards[1][k]) value.className='hot'
+        card.appendChild(label)
+        card.appendChild(value)
+      })
+    })
+    el('note').textContent = !pair.every(rows=>rows[pos])?'One run has ended. Compare the two acceptance clocks.':
+      pair[0][pos][2]==='reset'?'Reset cancels the pending result. Check the armed bit on the next clock.':
+      differs(pos)?'Different fields · '+fields.filter((_,i)=>cards[0][i]!==cards[1][i]).join(', '):
+      'The displayed signals agree on this clock.'
+  }
+  slider.oninput = ()=>go(+slider.value)
+  el('next').onclick = ()=>go(+slider.value+1)
+  el('back').onclick = ()=>go(+slider.value-1)
+  el('cut').disabled = policy
+  el('cut').onclick = ()=>go(+key)
+  el('first').onclick = ()=>go(start+diff)
+  el('fire').onclick = ()=>go(start+fire)
+  go(start+diff)
+}
+el('pick').onchange = render
+render()
+</script>
+</html>

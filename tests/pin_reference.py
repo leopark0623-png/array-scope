@@ -114,9 +114,12 @@ def calendar(job, start):
             held = len(row['data'])//2 if row['panel']=='C' and not row['ready'] else 0
             row['state'] = [held,cursor,live,pending,int(done)]
     mask = job['commit']
+    # The earliest eligible clock is fixed by the end of the data
+    # schedule. This reference has no receiver state machine.
+    earliest = start + len(events) + int(job.get('commit_mode') == 'observed')
     while True:
         t = start+len(events)
-        fire = mask[t%len(mask)]=='1'
+        fire = t >= earliest and mask[t%len(mask)]=='1'
         events.append(dict(sample(t,'commit'),panel='K',valid=True,ready=fire))
         if fire:
             return cfg,c,origins,events
@@ -156,13 +159,12 @@ def check(job, got, *, sources=True, offers=True, routes=True):
         pins = got['pins'][time:time+len(rows)]
         if any(f[0]!=gen for f in pins):
             raise AssertionError('pin generation')
-        check_pins(cfg,job.get('mode','carry'),[[0]+f[1:] for f in pins],origins,rows)
         pending = 0
         held = None
         advances = {}
         cols = len(c[0])
         size = 4*len(c)*cols
-        for e in rows:
+        for index,e in enumerate(rows):
             visible = -1
             if 'state' in e:
                 want = [time,gen,e['tile'],*e.pop('state')]
@@ -227,9 +229,17 @@ def check(job, got, *, sources=True, offers=True, routes=True):
                     raise AssertionError('incomplete commit')
                 visible,pending = gen,0
             expected = dict(e,generation=gen,pending=pending,visible=visible)
+            if job.get('commit_mode') is not None:
+                mask = job['commit']
+                expected.update(commit_slot=mask[time % len(mask)] == '1',
+                                commit_armed=job['commit_mode']=='observed' and index>0
+                                and rows[index-1]['panel']=='K'
+                                and not rows[index-1]['ready'],
+                                commit_fire=e['panel']=='K' and e['ready'])
             if time>=len(got['trace']) or got['trace'][time]!=expected:
                 raise AssertionError(f'clock {time} expected {expected} got {got["trace"][time:time+1]}')
             time += 1
+        check_pins(cfg,job.get('mode','carry'),[[0]+f[1:] for f in pins],origins,rows)
     if next(states,missing) is not missing:
         raise AssertionError('extra pack state')
     if next(returned,missing) is not missing:

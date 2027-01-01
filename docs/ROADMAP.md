@@ -1056,7 +1056,11 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Commit backpressure](COMMIT_RISK.md) separates private writes from publication. The [commit replay](../commit-risk.html) exposes a 99-clock estimate that misses a 103-clock launch. Residue classes give the worst launch and exact late counts without materializing the full three-mask grid.
 
-Next, compare grants and reservation state with external RTL at every clock, including a reset between a denial and its next slot. Check whether a receiver that only becomes ready after observing valid can still use a periodic commit model.
+## Verified milestone — reset during commit backpressure
+
+The [receiver replay](../observed.html) compares immediate acceptance with a receiver that must first observe a request. The [independent check](OBSERVED.md) finds a stale permission bit one clock after reset even when all writes, the final matrix and the acceptance time agree. The periodic projection still works for uninterrupted jobs if the search starts one clock later at the correct phase. With the new receiver the best worst case moves from 101 to 103 clocks on the four-tile example.
+
+Next, compare grants and reservation state with external RTL at every clock, including a reset between a denial and its next slot. Extend the pin trace to cover an already visible result throughout cancellation and replacement. The retained-bank test currently exercises that case at component level.
 
 ## Next experiment — hardware comparison and capture quality
 

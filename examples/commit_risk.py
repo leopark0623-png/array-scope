@@ -27,7 +27,7 @@ class Report:
     sink_steps: int
 
 
-def project(base, commit, deadline, cap=None):
+def project(base, commit, deadline, cap=None, *, commit_mode='immediate'):
     """Use a complete, always-ready commit grid from phase_risk.solve."""
     if type(deadline) is not int or deadline <= 0:
         raise ValueError('deadline must be a positive number of clocks')
@@ -44,7 +44,12 @@ def project(base, commit, deadline, cap=None):
     p, q = base.period, len(mask)
     g = gcd(p, q)
     repeats = q // g
-    lag = [rotate(mask, i).index('1') for i in range(q)]
+    if commit_mode not in ('immediate','observed'):
+        raise ValueError('expected immediate or observed')
+    # Observation consumes the first offer clock even if a slot is open.
+    # Start the slot search one clock later, keeping absolute mask phase.
+    skip = int(commit_mode == 'observed')
+    lag = [skip + rotate(mask, i+skip).index('1') for i in range(q)]
     # Each projected offer phase visits exactly its residue class modulo g.
     # Share sorted delays for threshold counts. Keep the first maximizing
     # repeat separately because its index depends on the starting phase.
@@ -95,12 +100,13 @@ if __name__ == '__main__':
     cli.add_argument('--commit', default='00100000')
     cli.add_argument('--deadline', type=int, default=101)
     cli.add_argument('--cap', type=int)
+    cli.add_argument('--commit-mode', choices=['immediate','observed'], default='immediate')
     cli.add_argument('--guarded', action='store_true')
     args = cli.parse_args()
     try:
         primitive(args.commit)
         grid = solve(args.read, args.write, guarded=args.guarded, complete=True)
-        report = project(grid, args.commit, args.deadline, args.cap)
+        report = project(grid, args.commit, args.deadline, args.cap, commit_mode=args.commit_mode)
     except ValueError as error:
         cli.error(str(error))
     print('base C++ runs', grid.calls, 'launches per shift', report.period)

@@ -56,6 +56,13 @@ Config options(int argc, char** argv) {
             else throw std::invalid_argument("expected reread or reuse");
             continue;
         }
+        if (key == "--commit-mode") {
+            if (s != "immediate" && s != "observed")
+                throw std::invalid_argument("expected immediate or observed");
+            c.commit_probe = true;
+            c.observe_commit = s == "observed";
+            continue;
+        }
         if (key == "--pin-bus") {
             if (s != "parallel" && s != "priority" && s != "fair")
                 throw std::invalid_argument("expected parallel, priority or fair");
@@ -487,7 +494,7 @@ Config options(int argc, char** argv) {
 #endif
 #ifdef ARRAYSCOPE_STREAM_PINS
     const std::set<std::string> supported{
-        "--pack-ahead","--bank-timing","--pack-banks","--pack-ports","--replace","--commit-ready","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
+        "--pack-ahead","--bank-timing","--pack-banks","--pack-ports","--replace","--commit-ready","--commit-mode","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
         "--read-ready","--write-ready","--size","--order","--stalls","--cache",
         "--bandwidth","--stage"
     };
@@ -501,6 +508,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--pack-banks needs --pack-ports");
     if (seen.count("--pack-ports") && !c.replace)
         throw std::invalid_argument("--pack-ports needs --replace 1");
+    if (c.commit_probe && !c.replace)
+        throw std::invalid_argument("--commit-mode needs --replace 1");
     if (c.fair_bus && !c.replace)
         throw std::invalid_argument("--pin-bus fair needs --replace 1");
     if (c.replace && !c.pin_bus)
