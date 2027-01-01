@@ -1060,7 +1060,12 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 The [receiver replay](../observed.html) compares immediate acceptance with a receiver that must first observe a request. The [independent check](OBSERVED.md) finds a stale permission bit one clock after reset even when all writes, the final matrix and the acceptance time agree. The periodic projection still works for uninterrupted jobs if the search starts one clock later at the correct phase. With the new receiver the best worst case moves from 101 to 103 clocks on the four-tile example.
 
-Next, compare grants and reservation state with external RTL at every clock, including a reset between a denial and its next slot. Extend the pin trace to cover an already visible result throughout cancellation and replacement. The retained-bank test currently exercises that case at component level.
+Next, compare grants and reservation state with external RTL at every clock, including a reset between a denial and its next slot.
+## Verified milestone — consumer visibility across replacement
+
+The [retained pin probe](RETAINED_PINS.md) checks every visible word while an update stalls, aborts or commits. In the [replay](../retained.html), the faulty reader exposes a partial update for one clock despite unchanged generation tags. Keep the phase-aligned cold run as a control.
+
+The snapshot probe assumes a free read path. Next, model a reader that needs several transfers to fetch one matrix. Decide how to prevent a read spanning a publication from mixing generations, and quantify the cost of holding the old bank until the final transfer.
 
 ## Next experiment — hardware comparison and capture quality
 

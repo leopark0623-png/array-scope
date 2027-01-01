@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Atomic publication</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f6;color:#112943;font:16px/1.5 system-ui,sans-serif}
+main{max-width:910px;margin:auto;padding:4vh 22px}
+small,label{font:600 12px/1.6 monospace;letter-spacing:.09em;text-transform:uppercase;color:#456279}
+h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.04em;line-height:1.1;margin:10px 0}
+p{margin:10px 0 18px}
+nav{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+button,select{font:inherit;font-size:14px;background:white;color:inherit;border:1px solid #adbdcb;border-radius:6px;padding:8px;cursor:pointer}
+button:disabled{opacity:.45}
+button:hover,button:focus-visible{border-color:#00816c}
+select{margin:0 0 12px;width:100%}
+output{font:bold 21px monospace;margin-right:auto}
+input{width:100%;accent-color:#112943;margin:14px 0 6px}
+#timeline{display:flex;gap:1px;height:46px;align-items:end;margin-bottom:5px}
+#timeline span{flex:1;background:#98adbf;min-height:3px}
+#timeline .fire{background:#12826b}
+#timeline .reset{background:#ac53a1}
+#timeline [aria-current=true]{outline:2px solid #112943;outline-offset:1px}
+aside{font-size:13px;color:#456279}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+article{background:#fff;border-radius:9px;border-top:4px solid #12826b;padding:15px}
+article+article{border-color:#dd6b32}
+h2{font-size:17px;margin:0}
+table{margin:12px 0 0;width:100%;border-spacing:4px}
+td{text-align:center;background:#e9f0f5;padding:9px 0;font:600 16px monospace;border-radius:4px}
+td.bad{background:#ffd5b7;color:#882f00}
+#stats{background:#112943;color:white;padding:12px 16px;border-radius:8px;font:15px/1.6 monospace}
+#why{border-left:4px solid #dd6b32;padding-left:12px}
+@media(max-width:590px){section{grid-template-columns:1fr}article{padding:9px}td{padding:5px 0}main{padding:18px 12px}button{font-size:13px}}
+</style>
+<main>
+<small>ArrayScope / Output banks</small>
+<h1>Can a reader see a partial update?</h1>
+<p>Compare a normal receiver with a test build that reads three bytes from the wrong bank. Both report the same generation on every clock.</p>
+<label for="pick">Reset timing</label>
+<select id="pick">
+<option value="66">Clock 66 · Cancel the update on its acceptance edge</option>
+<option value="67">Clock 67 · The update has already committed</option>
+</select>
+<nav>
+<output id="clock" for="step"></output>
+<button id="back" aria-label="Previous clock">−1</button>
+<button id="next" aria-label="Next clock">+1</button>
+<button id="old">First result</button>
+<button id="glitch">Wrong read</button>
+<button id="cut">Clock 66</button>
+<button id="end">Final result</button>
+</nav>
+<input type="range" id="step" min="0" aria-label="Clock">
+<div id="timeline" aria-hidden="true"></div>
+<aside>Bar height shows live payload bytes on a 68 B scale. Green marks publication and purple marks reset. The outline tracks the selected clock.</aside>
+<p id="stats"></p>
+<section>
+<article><h2>Normal reader</h2><small id="left"></small><table id="a" aria-label="Normal matrix"></table></article>
+<article><h2>Injected fault</h2><small id="right"></small><table id="b" aria-label="Faulty matrix"></table></article>
+</section>
+<p id="why" aria-live="polite"></p>
+<aside>Offline C++ simulation with synthetic signed matrices. Every sample follows the clock edge. The live byte count includes cache, staged inputs and both banks’ valid data. It excludes control logic, trace storage and physical memory overhead.</aside>
+</main>
+<script id="data" type="application/json">{"66":{"runs":[[0,-1,[]],[26,0,[[-11,-22],[33,22]]],[82,2,[[-16256,0,16384]]]],"clocks":[["load",0,0,3,false,false],["load",0,0,3,false,false],["load",0,0,4,true,false],["load",0,0,7,false,false],["load",0,0,7,false,false],["load",0,0,8,false,false],["mac",0,0,8,false,false],["mac",0,0,8,false,false],["mac",0,0,8,false,false],["mac",0,0,8,false,false],["store",0,0,8,true,false],["store",0,3,11,false,false],["store",0,6,14,false,false],["store",0,6,14,false,false],["store",0,6,14,false,false],["store",0,9,17,false,false],["store",0,12,20,false,false],["store",0,12,20,false,false],["store",0,12,20,true,false],["store",0,15,23,false,false],["store",0,16,24,false,false],["commit",0,16,24,false,false],["commit",0,16,24,false,false],["commit",0,16,24,false,false],["commit",0,16,24,false,false],["commit",0,16,24,false,false],["commit",0,0,16,true,true],["load",1,0,19,false,false],["load",1,0,19,false,false],["load",1,0,22,false,false],["load",1,0,25,false,false],["load",1,0,25,false,false],["load",1,0,28,false,false],["mac",1,0,31,false,false],["mac",1,0,31,true,false],["mac",1,0,31,false,false],["mac",1,0,31,false,false],["mac",1,0,31,false,false],["store",1,0,31,false,false],["store",1,3,34,false,false],["store",1,6,37,false,false],["store",1,6,37,false,false],["store",1,6,37,true,false],["store",1,9,40,false,false],["store",1,12,43,false,false],["store",1,12,43,false,false],["store",1,12,43,false,false],["store",1,15,46,false,false],["store",1,16,47,false,false],["mac",1,16,41,false,false],["mac",1,16,41,true,false],["mac",1,16,41,false,false],["mac",1,16,41,false,false],["store",1,16,41,false,false],["store",1,16,41,false,false],["store",1,19,44,false,false],["store",1,22,47,false,false],["store",1,22,47,false,false],["store",1,22,47,true,false],["store",1,24,49,false,false],["commit",1,24,49,false,false],["commit",1,24,49,false,false],["commit",1,24,49,false,false],["commit",1,24,49,false,false],["commit",1,24,49,false,false],["commit",1,24,49,false,false],["reset",1,0,16,true,false],["load",2,0,16,false,false],["load",2,0,17,false,false],["load",2,0,19,false,false],["mac",2,0,19,false,false],["mac",2,0,20,false,false],["store",2,3,23,false,false],["store",2,3,23,false,false],["store",2,3,23,true,false],["store",2,6,26,false,false],["store",2,8,28,false,false],["mac",2,8,26,false,false],["store",2,8,26,false,false],["store",2,11,29,false,false],["store",2,12,30,false,false],["commit",2,12,30,false,false],["commit",2,0,12,true,true]],"fault":[[0,-1,[]],[26,0,[[-11,-22],[33,22]]],[39,0,[[-4,-22],[33,22]]],[40,0,[[-11,-22],[33,22]]],[82,2,[[-16256,0,16384]]]]},"67":{"runs":[[0,-1,[]],[26,0,[[-11,-22],[33,22]]],[66,1,[[-4,4,22],[-9,6,33]]]],"clocks":[["load",0,0,3,false,false],["load",0,0,3,false,false],["load",0,0,4,true,false],["load",0,0,7,false,false],["load",0,0,7,false,false],["load",0,0,8,false,false],["mac",0,0,8,false,false],["mac",0,0,8,false,false],["mac",0,0,8,false,false],["mac",0,0,8,false,false],["store",0,0,8,true,false],["store",0,3,11,false,false],["store",0,6,14,false,false],["store",0,6,14,false,false],["store",0,6,14,false,false],["store",0,9,17,false,false],["store",0,12,20,false,false],["store",0,12,20,false,false],["store",0,12,20,true,false],["store",0,15,23,false,false],["store",0,16,24,false,false],["commit",0,16,24,false,false],["commit",0,16,24,false,false],["commit",0,16,24,false,false],["commit",0,16,24,false,false],["commit",0,16,24,false,false],["commit",0,0,16,true,true],["load",1,0,19,false,false],["load",1,0,19,false,false],["load",1,0,22,false,false],["load",1,0,25,false,false],["load",1,0,25,false,false],["load",1,0,28,false,false],["mac",1,0,31,false,false],["mac",1,0,31,true,false],["mac",1,0,31,false,false],["mac",1,0,31,false,false],["mac",1,0,31,false,false],["store",1,0,31,false,false],["store",1,3,34,false,false],["store",1,6,37,false,false],["store",1,6,37,false,false],["store",1,6,37,true,false],["store",1,9,40,false,false],["store",1,12,43,false,false],["store",1,12,43,false,false],["store",1,12,43,false,false],["store",1,15,46,false,false],["store",1,16,47,false,false],["mac",1,16,41,false,false],["mac",1,16,41,true,false],["mac",1,16,41,false,false],["mac",1,16,41,false,false],["store",1,16,41,false,false],["store",1,16,41,false,false],["store",1,19,44,false,false],["store",1,22,47,false,false],["store",1,22,47,false,false],["store",1,22,47,true,false],["store",1,24,49,false,false],["commit",1,24,49,false,false],["commit",1,24,49,false,false],["commit",1,24,49,false,false],["commit",1,24,49,false,false],["commit",1,24,49,false,false],["commit",1,24,49,false,false],["commit",1,0,24,true,true]],"fault":[[0,-1,[]],[26,0,[[-11,-22],[33,22]]],[39,0,[[-4,-22],[33,22]]],[40,0,[[-11,-22],[33,22]]],[66,1,[[-4,4,22],[-9,6,33]]]]}}</script>
+<script>
+'use strict'
+const el = id => document.getElementById(id)
+const data = JSON.parse(el('data').textContent)
+const slider = el('step')
+function render(t) {
+  const {runs,fault,clocks} = data[el('pick').value]
+  const last = clocks.length-1
+  t = Math.min(last,Math.max(0,t))
+  slider.max = last
+  slider.value = t
+  el('clock').textContent = 'CLK '+t
+  el('back').disabled = t===0
+  el('next').disabled = t===last
+  const [phase,gen,pending,live,slot,fire] = clocks[t]
+  el('stats').textContent = 'Job '+gen+' · '+phase+' · Pending '+pending+' B · Live '+live+
+    ' B · Slot '+(slot?'open':'closed')+' · '+(fire?'published':'no publication')
+  const track = el('timeline')
+  track.replaceChildren()
+  clocks.forEach(([stage,,,bytes,,accepted],i)=>{
+    const bar = document.createElement('span')
+    bar.className = accepted?'fire':stage==='reset'?'reset':''
+    bar.style.height = 100*bytes/68+'%'
+    bar.title = 'Clock '+i+' · '+bytes+' B'
+    bar.setAttribute('aria-current',String(i===t))
+    track.appendChild(bar)
+  })
+  function at(list){return list.filter(r=>r[0]<=t).pop()}
+  const clean = at(runs)
+  let wrong = false
+  function draw([,owner,m],label,id){
+    el(label).textContent = owner<0?'No result yet':'Visible job '+owner+' · '+m.length+' × '+m[0].length
+    const table = el(id)
+    table.replaceChildren()
+    m.forEach((row,r)=>{
+      const tr = table.insertRow()
+      row.forEach((x,c)=>{
+        const cell = tr.insertCell()
+        cell.textContent = String(x)
+        if(x!==clean[2][r][c]){
+          cell.className = 'bad'
+          wrong = true
+        }
+      })
+    })
+  }
+  draw(clean,'left','a')
+  draw(at(fault),'right','b')
+  el('why').textContent = wrong?
+    'The first word changes from −11 to −4 for one clock. The faulty reader borrows the low three bytes of the pending update. Step forward to see the fault disappear.':
+    phase==='reset'?'The open slot loses to reset. All 24 pending bytes are discarded. The first 16 bytes remain visible.':
+    fire?'The entire matrix changes on this edge. Its dimensions and generation change together.':
+    t===40?'The word has recovered. Final values and generation tags alone miss the bad read.':
+    clean[1]<0?'The first matrix is still private.':'Only a completed handshake can replace the visible result.'
+}
+el('pick').onchange = ()=>render(66)
+slider.oninput = ()=>render(+slider.value)
+el('back').onclick = ()=>render(+slider.value-1)
+el('next').onclick = ()=>render(+slider.value+1)
+el('old').onclick = ()=>render(26)
+el('glitch').onclick = ()=>render(39)
+el('cut').onclick = ()=>render(66)
+el('end').onclick = ()=>render(+slider.max)
+render(39)
+</script>
+</html>

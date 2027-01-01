@@ -2,6 +2,7 @@
 from struct import pack
 
 from test_stream import oracle, sample
+from test_model import resident
 from test_stream_pins import check_pins
 
 
@@ -125,15 +126,62 @@ def calendar(job, start):
             return cfg,c,origins,events
 
 
+def cache_usage(segment):
+    # Reconstruct complete LRU contents, then subtract the demand bytes
+    # still missing at each edge. Run before trimming a cancelled job.
+    cfg,_,origins,rows = segment
+    m,k,n = len(cfg['a']),len(cfg['b']),len(cfg['b'][0])
+    history, sizes, complete = [], {}, []
+    for i,j in origins:
+        history.extend([('A',i),('B',j)])
+        sizes['A',i] = k*min(cfg['size'],m-i)
+        sizes['B',j] = k*min(cfg['size'],n-j)
+        complete.append(sum(sizes[t] for t in resident(history,cfg['cache'])))
+    missing = [0]*len(origins)
+    result = {}
+    for e in reversed(rows):
+        tile = e['tile']
+        if tile < 0:
+            result[e['cycle']] = complete[-1]
+            continue
+        result[e['cycle']] = complete[tile]-missing[tile]
+        if e['phase']=='load' and e['ready']:
+            missing[tile] += len(e['data'])//2
+    return result
+
+
 def check(job, got, *, sources=True, offers=True, routes=True):
     if job['bus']=='fair' and (got.get('fair_bus') is not True or 'write_priority' in got):
         raise AssertionError('fair bus schema')
     cut = job['reset']
     first = calendar(job,0)
     segments = [first]
-    if 0 <= cut < len(first[3]):
-        first[3][cut:] = [sample(cut,'reset')]
+    retained = job.get('update') is not None
+    start = 0
+    cache = {}
+    if retained:
+        start = len(first[3])
+        if cut < start:
+            raise ValueError('reset precedes the first publication')
+        segments.append(calendar(dict(job,replacement=job['update']),start))
+        cache.update(cache_usage(first))
+        cache.update(cache_usage(segments[-1]))
+    if start <= cut < start+len(segments[-1][3]):
+        segments[-1][3][cut-start:] = [sample(cut,'reset')]
         segments.append(calendar(job,cut+1))
+        if retained:
+            cache.update(cache_usage(segments[-1]))
+    if retained:
+        jobs = [(job['a'],job['b']),job['update'],job['replacement']]
+        slot = max(len(b)*min(job['size'],max(len(a),len(b[0]))) for a,b in jobs)
+        bank_a,update_bytes,retry_bytes = (4*len(a)*len(b[0]) for a,b in jobs)
+        capacity = bank_a+max(update_bytes,retry_bytes)+job['cache']*slot+job['space']
+        peak = visible_bytes = 0
+        snapshots = [[0,-1,[]]]
+    elif 'snapshots' in got:
+        raise AssertionError('unexpected consumer trace')
+    cells = None
+    visible = -1
 
     stores = []
     tags = []
@@ -165,7 +213,6 @@ def check(job, got, *, sources=True, offers=True, routes=True):
         cols = len(c[0])
         size = 4*len(c)*cols
         for index,e in enumerate(rows):
-            visible = -1
             if 'state' in e:
                 want = [time,gen,e['tile'],*e.pop('state')]
                 actual = next(states,None)
@@ -229,6 +276,16 @@ def check(job, got, *, sources=True, offers=True, routes=True):
                     raise AssertionError('incomplete commit')
                 visible,pending = gen,0
             expected = dict(e,generation=gen,pending=pending,visible=visible)
+            if retained:
+                if e['panel']=='K' and e['ready']:
+                    snapshots.append([time,gen,c])
+                    visible_bytes = size
+                demand = 0 if e['phase']=='reset' or visible==gen else cache[time]
+                reserved = 0 if e['phase']=='reset' or visible==gen else size
+                live = demand+e['fill']+visible_bytes+pending
+                peak = max(peak,live)
+                expected.update(cache_bytes=demand,visible_bytes=visible_bytes,
+                                reserved_bytes=reserved,live=live)
             if job.get('commit_mode') is not None:
                 mask = job['commit']
                 expected.update(commit_slot=mask[time % len(mask)] == '1',
@@ -239,7 +296,19 @@ def check(job, got, *, sources=True, offers=True, routes=True):
             if time>=len(got['trace']) or got['trace'][time]!=expected:
                 raise AssertionError(f'clock {time} expected {expected} got {got["trace"][time:time+1]}')
             time += 1
-        check_pins(cfg,job.get('mode','carry'),[[0]+f[1:] for f in pins],origins,rows)
+        local = [[0]+f[1:] for f in pins]
+        cells = check_pins(cfg,job.get('mode','carry'),local,origins,rows,cells)
+    if retained:
+        if got['initial']!=first[1]:
+            raise AssertionError('initial matrix')
+        if got['snapshots']!=snapshots:
+            for a,b in zip(got['snapshots'],snapshots):
+                if a!=b:
+                    raise AssertionError(f'clock {min(a[0],b[0])} consumer snapshot mismatch')
+            raise AssertionError('consumer snapshot count')
+        if peak>capacity or got['footprint']!=dict(bank_a=bank_a,bank_b=max(update_bytes,retry_bytes),
+                                                   slot=slot,capacity=capacity,peak_live=peak):
+            raise AssertionError('retained footprint')
     if next(states,missing) is not missing:
         raise AssertionError('extra pack state')
     if next(returned,missing) is not missing:

@@ -335,6 +335,21 @@ class Stream {
     StreamPins pin_trace{cfg};
     int publication_boundary = -1;
     CommitGate commit_gate;
+    struct SnapshotRun { int start, generation; Matrix value; };
+    std::vector<SnapshotRun> snapshot_runs;
+    int sampled_words = 0;
+
+    // Read through the consumer interface even when the generation tag
+    // is unchanged. Compress only after comparing every signed word.
+    void sample_output() {
+        sampled_words += sink.visible_bytes()/4;
+        if (sampled_words > 4000000)
+            throw std::invalid_argument("retained pin trace exceeds 4000000 word samples");
+        auto current = sink.snapshot();
+        if (snapshot_runs.empty() || snapshot_runs.back().generation != sink.visible()
+            || snapshot_runs.back().value != current)
+            snapshot_runs.push_back({s.cycles,sink.visible(),std::move(current)});
+    }
     // A C offer exists before the sink has accepted any of its bytes.
     struct OutputOffer {
         int generation, first, tile, offset;
@@ -1586,6 +1601,7 @@ class Stream {
         if (observer) observer->tick(s.cycles,s.cycles==reset_clock,false);
 #ifdef ARRAYSCOPE_STREAM_PINS
         pin_trace.sample(s.cycles,generation);
+        if (cfg.retain) sample_output();
 #endif
         ++s.cycles;
         if (port.valid() && !accepted) ++s.blocked;
@@ -2388,6 +2404,9 @@ public:
     const std::vector<Sample>& samples() const { return log; }
     const StreamStats& stats() const { return s; }
 
+#ifdef ARRAYSCOPE_STREAM_PINS
+    const auto& snapshots() const { return snapshot_runs; }
+#endif
     const Matrix& initial() const { return previous; }
 
     Matrix series(const std::vector<Problem>& retries) {

@@ -14,10 +14,11 @@ FIELDS = 'left right add sum count east_q east south_q south'.split()
 ZERO = [0,0,0,0,0,-1,0,-1,0]
 
 
-def check_pins(cfg,mode,frames,origins,events):
+def check_pins(cfg,mode,frames,origins,events,cells=None):
     """Index into the original input panels, independent of the C++ shift links."""
     a,b,d = cfg['a'],cfg['b'],cfg['size']
-    cells = [ZERO]*(d*d)
+    if cells is None:
+        cells = [ZERO]*(d*d)
     generation = 0
     if len(frames)!=len(events):
         raise AssertionError('pin sample count')
@@ -56,6 +57,7 @@ def check_pins(cfg,mode,frames,origins,events):
             if got!=want:
                 j = next(i for i in range(len(want)) if got[i]!=want[i])
                 raise AssertionError(f'{label} PE {z} {FIELDS[j]} expected {want[j]} got {got[j]}')
+    return cells
 
 
 class StreamPinTests(unittest.TestCase):

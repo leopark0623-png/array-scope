@@ -1617,3 +1617,12 @@ observed-check: build/stream-pins build/commit-gate
 	$(PYTHON) -B examples/commit_risk.py --commit-mode observed
 
 check: observed-check
+
+.PHONY: retained-pins-check
+retained-pins-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_retained_pins.py
+	$(PYTHON) -B tests/retained_fault.py
+	node tests/retained.cjs
+	$(PYTHON) -B examples/retained_pins.py
+
+check: retained-pins-check

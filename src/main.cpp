@@ -494,7 +494,7 @@ Config options(int argc, char** argv) {
 #endif
 #ifdef ARRAYSCOPE_STREAM_PINS
     const std::set<std::string> supported{
-        "--pack-ahead","--bank-timing","--pack-banks","--pack-ports","--replace","--commit-ready","--commit-mode","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
+        "--retain","--pack-ahead","--bank-timing","--pack-banks","--pack-ports","--replace","--commit-ready","--commit-mode","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
         "--read-ready","--write-ready","--size","--order","--stalls","--cache",
         "--bandwidth","--stage"
     };
@@ -585,6 +585,17 @@ void run(const Config& cfg, const Problem& p, const Problem* replacement, const 
         if (cfg.retain) {
             cout << R"(,"initial":)";
             print_matrix(stream.initial());
+#ifdef ARRAYSCOPE_STREAM_PINS
+            cout << R"(,"snapshots":[)";
+            const auto& runs = stream.snapshots();
+            for (const auto& r : runs) {
+                if (&r != &runs.front()) cout << ',';
+                cout << '[' << r.start << ',' << r.generation << ',';
+                print_matrix(r.value);
+                cout << ']';
+            }
+            cout << ']';
+#endif
         }
         cout << R"(,"c":)";
         print_matrix(out);

@@ -29,15 +29,19 @@ def checked(cfg):
     return run
 
 
-def compile_fault(tmp):
-    src = Path(tmp)/'src'
-    shutil.copytree(ROOT/'src',src)
+def retain_permission(src):
     file = src/'stream.hpp'
     code = file.read_text()
     site = 'commit_gate.cancel();'
     if code.count(site)!=1:
         raise AssertionError('reset site changed')
     file.write_text(code.replace(site,'// fault injection: retain permission across reset'))
+
+
+def compile_fault(tmp, modify=retain_permission):
+    src = Path(tmp)/'src'
+    shutil.copytree(ROOT/'src',src)
+    modify(src)
     exe = Path(tmp)/'mutant'
     subprocess.run([*shlex.split(os.environ.get('CXX','c++')),'-std=c++17','-O1',
                     '-DARRAYSCOPE_ISOLATION','-DARRAYSCOPE_STREAM_PINS',
