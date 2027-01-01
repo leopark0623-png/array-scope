@@ -15,7 +15,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
 
 def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False,
            copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0, split_words=False, align_reads=False,
-           response=None, response_ready="1", link=None):
+           response=None, response_ready="1", link=None, ports=None):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -114,6 +114,14 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
             if dual:
                 trace.extend([None]*len(window))
                 for beat in results[tile]:
+                    if ports:
+                        # Count distinct source words by interval, deduct a
+                        # forwarded prefix and reserve every non-final pair.
+                        _,off,data = beat
+                        reads = (off+len(data)-1)//4 - off//4 + 1
+                        reads -= int(ports=='reuse' and off%4!=0)
+                        for _ in range(max(0, (reads-1)//2)):
+                            trace.append(sample(start+len(trace),'gather',tile))
                     reserve(beat, 'store')
                 stores = trace[stop:]
                 if priority:

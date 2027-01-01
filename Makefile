@@ -1509,3 +1509,12 @@ packing-check: build/stream-pins
 	CXX="$(CXX)" $(PYTHON) -B tests/route_fault.py
 
 check: packing-check
+
+.PHONY: pack-ports-check
+pack-ports-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_pack_ports.py
+	$(PYTHON) -B tests/port_sweep.py
+	node tests/port_replay.cjs
+	$(PYTHON) -B examples/two_ports.py
+
+check: pack-ports-check

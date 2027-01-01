@@ -82,6 +82,8 @@ struct Config {
 #ifdef ARRAYSCOPE_ISOLATION
 #ifdef ARRAYSCOPE_STREAM_PINS
     bool pin_bus = false;
+    enum class PackPorts { Unlimited, Reread, Reuse };
+    PackPorts pack_ports = PackPorts::Unlimited;
 #endif
     TilePins tile_pins = TilePins::Direct;
     int reset_pins_before = -1;

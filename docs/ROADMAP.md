@@ -1038,7 +1038,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Accumulator routing and packing](PACKING.md) connects the register selected at retirement to each serialized byte. The independent reference localized 1,314 activated selector faults. The 80-run inspector compares model cycles and simultaneous source demand under five write phases.
 
-Next, model a limited number of source reads. Check whether holding a split word reduces pack latency with two read ports. Preserve reset priority during collection and the absolute ready masks. Keep the unconstrained model as a baseline. Prioritize external HDL comparison when available.
+[Two output read ports](TWO_PORTS.md) limit collection to two source words per clock. Keeping a split word reduces reads from 13 to 9 in the seven-byte example. Completion improves for 26 of 127 ready patterns. The other 101 tie.
+
+Next, test the assumption that both words can always be read together. Compare two single-read banks with unrestricted two-port access, including partial tiles and conflicts across row boundaries. Verify physical placement and arbitration independently. Prioritize external HDL comparison when available.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -1754,20 +1754,34 @@ class Stream {
         // own channel and cannot withdraw or displace this input offer.
         if (dual) std::swap(input,port);
 #ifdef ARRAYSCOPE_STREAM_PINS
+        StreamPins::WordWindow window;
+        const bool limited = cfg.pack_ports!=Config::PackPorts::Unlimited;
         OutputOffer selected{};  // unwound on reset, retained across stalls
 #endif
+        auto read_word = [&](int x) -> const OutputWord& {
+            const auto& word = sums[t.i+(x/4)/t.w][t.j+(x/4)%t.w];
+            return word;
+        };
         int sent = 0;
         while (sent < length) {
             edge();
-            if (!port.valid()) {
+            bool gathering = false;
+#ifdef ARRAYSCOPE_STREAM_PINS
+            if (limited && !port.valid()) {
+                StreamPins::Collection sample{s.cycles,generation,id,sent,0};
+                gathering = !window.collect(sent,std::min(sent+cfg.bandwidth,length),sample,read_word);
+                pin_trace.collections.push_back(sample);
+            }
+#endif
+            if (!port.valid() && !gathering) {
                 int start = sent;
                 port = {'C',id,start,false,{},generation};
                 for (int x=start; x<std::min(start+cfg.bandwidth,length); ++x) {
-                    const auto& word = sums[t.i+(x/4)/t.w][t.j+(x/4)%t.w];
 #ifdef ARRAYSCOPE_STREAM_PINS
+                    const auto& word = limited ? window.at(start,x) : read_word(x);
                     port.bytes.push_back(pin_trace.pack(word,x%4,s.cycles,x,cfg.replace));
 #else
-                    port.bytes.push_back((std::uint32_t(word) >> (8*(x%4))) & 255u);
+                    port.bytes.push_back((std::uint32_t(read_word(x)) >> (8*(x%4))) & 255u);
 #endif
                 }
 #ifdef ARRAYSCOPE_STREAM_PINS
@@ -1777,13 +1791,13 @@ class Stream {
             }
             bool fire = handshake();
 #ifdef ARRAYSCOPE_STREAM_PINS
-            if (cfg.replace) {
+            if (cfg.replace && !gathering) {
                 port.bytes = selected.bytes;
                 offers.push_back({s.cycles,selected.generation,selected.first,
                                   selected.tile,selected.offset});
             }
 #endif
-            if (!fire) ++s.store_waits;
+            if (!fire && !gathering) ++s.store_waits;
             if (fire) {
                 sink.accept(port.generation,port.tile,port.offset,port.bytes,
                             cfg.audit_output ? &stores : nullptr,s.cycles,
@@ -1796,6 +1810,9 @@ class Stream {
                     if (sink.buffered()==cfg.reset_after) reset_clock = s.cycles+1;
                 }
                 sent += int(port.bytes.size());
+#ifdef ARRAYSCOPE_STREAM_PINS
+                if (limited) window.accepted(sent,cfg.pack_ports==Config::PackPorts::Reuse);
+#endif
                 s.write_bytes += int(port.bytes.size());
             }
             bool loaded = false;
@@ -1812,7 +1829,7 @@ class Stream {
             // internal stage-to-slot path available for one whole cycle.
             if (tail.valid()) finish_tail(staged);
             else if (cfg.copy_width) copy_step();
-            record("store",id,-1,fire,input.valid() ? &input : nullptr,loaded);
+            record(gathering ? "gather" : "store",id,-1,fire,input.valid() ? &input : nullptr,loaded);
             if (loaded) input = Beat{};
         }
         // A short store can finish before a blocked input. Stop issuing
@@ -2801,6 +2818,7 @@ public:
         pin_trace.report(o);
         if (cfg.replace) {
             pin_trace.report_routes(o);
+            if (cfg.pack_ports!=Config::PackPorts::Unlimited) pin_trace.report_collections(o);
             o << R"(,"offers":[)";
             for (const auto& a : offers) {
                 if (&a!=&offers.front()) o << ',';

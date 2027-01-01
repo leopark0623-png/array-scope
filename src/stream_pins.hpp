@@ -26,6 +26,50 @@ public:
         int generation = -1, tile = -1, cell = -1, completed = -1;
     };
 
+    struct Collection {
+        int clock, generation, tile, offset, buffered, first = -1, second = -1;
+    };
+    std::vector<Collection> collections;
+
+    // Tile-local working storage. A held offer does not access this window
+    // again until acceptance. Reset unwinds the entire window with write().
+    class WordWindow {
+        std::vector<Word> words;
+    public:
+        template<class Read>
+        bool collect(int begin, int end, Collection& sample, Read read) {
+            sample.buffered = int(words.size());
+            int next = begin/4 + sample.buffered;
+            const int stop = (end+3)/4;
+            for (int port=0; port<2 && next<stop; ++port,++next) {
+                (port==0 ? sample.first : sample.second) = next;
+                words.push_back(read(4*next));
+            }
+            return next==stop;
+        }
+        const Word& at(int start, int byte) const {
+            return words.at(byte/4-start/4);
+        }
+        void accepted(int sent, bool reuse) {
+            if (reuse && sent%4) {
+                Word last = words.back();
+                words.assign(1,last);
+            } else {
+                words.clear();
+            }
+        }
+    };
+
+    void report_collections(std::ostream& out) const {
+        out << R"(,"collections":[)";
+        for (const auto& s : collections) {
+            if (&s!=&collections.front()) out << ',';
+            out << '[' << s.clock << ',' << s.generation << ',' << s.tile << ','
+                << s.offset << ',' << s.buffered << ',' << s.first << ',' << s.second << ']';
+        }
+        out << ']';
+    }
+
     Word retire(const PE& pe, int generation, int tile) const {
         // Identify the actual register passed by Mesh, even if its value
         // happens to equal the sum at the intended destination.

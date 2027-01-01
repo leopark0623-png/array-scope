@@ -31,6 +31,12 @@ Config options(int argc, char** argv) {
         if (i+1 == argc) throw std::invalid_argument("missing option value");
         std::string s(argv[i+1]);
 #ifdef ARRAYSCOPE_STREAM_PINS
+        if (key == "--pack-ports") {
+            if (s == "reread") c.pack_ports = Config::PackPorts::Reread;
+            else if (s == "reuse") c.pack_ports = Config::PackPorts::Reuse;
+            else throw std::invalid_argument("expected reread or reuse");
+            continue;
+        }
         if (key == "--pin-bus") {
             if (s != "parallel" && s != "priority")
                 throw std::invalid_argument("expected parallel or priority");
@@ -461,12 +467,14 @@ Config options(int argc, char** argv) {
 #endif
 #ifdef ARRAYSCOPE_STREAM_PINS
     const std::set<std::string> supported{
-        "--replace","--commit-ready","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
+        "--pack-ports","--replace","--commit-ready","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
         "--read-ready","--write-ready","--size","--order","--stalls","--cache",
         "--bandwidth","--stage"
     };
     for (const auto& key : seen)
         if (!supported.count(key)) throw std::invalid_argument("unsupported pin option "+key);
+    if (seen.count("--pack-ports") && !c.replace)
+        throw std::invalid_argument("--pack-ports needs --replace 1");
     if (c.replace && !c.pin_bus)
         throw std::invalid_argument("replacement pin capture requires --pin-bus");
     // Capture actual sink writes alongside both channels for both generations.
