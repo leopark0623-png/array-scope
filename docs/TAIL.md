@@ -100,3 +100,49 @@ python3 -B tests/batch_recovery_page.py --write
 ~~~
 
 The [independent check](../tests/test_batch_pair.py) reconstructs transfers and reader timing in absolute time, searches feasible publications and enumerates displaced slots. It compares all six publication times, first reads, last stores, reader releases and integer products. It tests delayed decisions, spacing violations and malformed requests. The final command regenerates 147 offline captures for one A configuration. The Make target checks the page against the stream and tests the controls with Node in a mock DOM.
+
+## Matrix launch under stalls
+
+[Replay the two failures](../batch-recovery.html#shape). The scalar experiment leaves a question open. Once the publication grid has recovered, can a head start still hurt a matrix? Here is a cold 3 × 2 by 2 × 3 product on the 2 × 2 mesh. A uses write gap 3 and read phase 4 of 6. After 11 idle clocks B reads on `10000` and writes on `10`, indexed from absolute clock zero. Its reader is always ready.
+
+| Absolute clock | Fixed | Shape limit | Launch guard |
+|---|---:|---:|---:|
+| A finishes | 314 | 311 | 314 |
+| B first read | 330 | 325 | 330 |
+| B1 last store | 454 | 458 | 454 |
+| B1 eligible | 456 | 460 | 456 |
+| B1 published | 458 | 466 | 458 |
+| B2 published | 602 | 610 | 602 |
+| B3 published | 642 | 658 | 642 |
+
+The shifted grid rejoins the fixed grid at 338. Both eligibility clocks fall well after recovery. The earlier read changes how tile loads and stores overlap. The last write now misses the cutoff for 458. B2 and B3 then see different input phases. A second example with bursty reads and unrestricted writes ends at 426 instead of 418. In that case the guard still advances A from 242 to 239 because the first available read is 243 either way.
+
+### Decision and cost
+
+The [C++ gate](../src/tail_gate.hpp) can use a descriptor supplied before A. The [driver](../tests/commit_batch.cpp) checks it against B's first dimensions and unrotated masks. A mismatch fails the experiment. Let A propose clock `t`, advancing by `d` with `h` idle clocks. For B1 of shape M × K by K × N, let `s = min(M,2) + min(N,2)`. The first tile needs `R = K*s` operand bytes and a wave of `K+s-2` clocks. All `W = 4*M*N` result bytes follow that wave. At one byte per clock, let r and w be the shortest circular gaps between input and output grants, including the wrap.
+
+* The first read can occur at `t+h+1`. Count the remaining reads, the wave, one clock to the first store, remaining stores and two clocks to observed eligibility. This gives a lower bound of `t+E`, where `E = h+4+(R-1)*r+(K+s-2)+(W-1)*w`.
+* For positive d, the last displaced fixed slot is `t+9*d-8`. Requiring it strictly before eligibility caps d at `min(5, floor((E+7)/9))`. The existing frame and grant constraints still apply.
+* For multiple tiles, also reject an advance if **any** input grant falls in `[t+h+1, t+h+d]`. This keeps the first accepted read unchanged. A fresh stream has no stored result or earlier panel to process in that interval. Single-tile jobs use the shape limit alone.
+
+The extra check needs a known read calendar and up to five bit inspections per candidate. One can lose a profitable early launch by declining to change the first read. This is a zero-delay scheduling experiment. Hardware timing, storage area and power remain open.
+
+### Reproduce and interpret
+
+~~~sh
+make shape-recovery-check
+python3 -B tests/shape_sweep.py
+~~~
+
+The [synthetic sweep](../tests/shape_sweep.py) crosses five A configurations, eight B1 shapes, eight read masks, five write masks, three reader masks and three idle intervals (0, 2, 11). Both batches start cold and each runs three products. Only A can borrow a publication slot. B's reader holds the first result and can compete for the output port during the third product. For each of 14,400 pairs compare against fixed publication. The producer finishes at B3 publication. The pair finishes at the later of that clock and B1 reader release. Savings sum independent differences, in model clocks.
+
+| Policy | Producer slower | Producer savings | Pair faster | Pair slower | Worst pair loss | Pair savings |
+|---|---:|---:|---:|---:|---:|---:|
+| Unrestricted | 33 | 29,048 | 2,848 | 39 | 16 | 29,222 |
+| Scalar spacing | 3 | 21,384 | 2,082 | 9 | 16 | 21,500 |
+| Shape limit | 6 | 27,360 | 2,668 | 12 | 16 | 27,534 |
+| Launch guard | 0 | 16,424 | 1,597 | 0 | 0 | 16,424 |
+
+The [independent Python check](../tests/test_shape_sweep.py) searches candidate clocks and explicitly enumerates displaced opportunities. It finds the next grant from both starting times, reconstructs accepted transfers and releases, and checks event clocks and signed results against C++. The suite also exercises all 100 supported first-product shapes with continuous service and a one-clock selector delay, rejects invalid descriptors and checks both offline examples. Node tests the controls in a mock DOM.
+
+Zero losses apply to this sample. The later two products are fixed, masks repeat, batches share no warm state, and the test stops after draining one reader. The default stream policy is unchanged.

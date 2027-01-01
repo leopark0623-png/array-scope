@@ -1720,3 +1720,10 @@ batch-recovery-check: build/slot-rom build/stream-pins
 	node tests/batch_recovery.cjs
 
 check: batch-recovery-check
+
+.PHONY: shape-recovery-check
+shape-recovery-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_shape_sweep.py -v
+	node tests/batch_recovery.cjs
+
+check: shape-recovery-check

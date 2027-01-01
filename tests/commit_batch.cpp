@@ -24,6 +24,36 @@ static void mask(const std::string& m) {
         throw std::invalid_argument("binary mask");
 }
 
+#ifdef ARRAYSCOPE_SLOT_ROM
+// A descriptor is available before A starts. Check it against B's
+// actual shape and unrotated masks before accepting the pair.
+struct Contract {
+    int m=0,k=0,n=0,mode=0;
+    std::string reads,writes;
+
+    static int gap(const std::string& bits) {
+        mask(bits);
+        const int period=int(bits.size());
+        int last=-period, shortest=period;
+        for (int i=0;i<2*period;++i) {
+            if (bits[i%period]=='0') continue;
+            shortest=std::min(shortest,i-last);
+            last=i;
+        }
+        return shortest;
+    }
+
+    int load(int idle) {
+        if (!(std::cin >> mode >> m >> k >> n >> reads >> writes) || mode<0 || mode>3)
+            throw std::invalid_argument("matrix descriptor");
+        const int r=gap(reads), w=gap(writes);
+        const int cap=TailGate::matrix_limit(idle,m,k,n,r,w);
+        if (!mode) return 5;
+        return mode==1 ? TailGate::scalar_limit(idle,r) : cap;
+    }
+};
+#endif
+
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
@@ -44,7 +74,9 @@ int main(int argc, char** argv) {
                 }
             return 0;
         }
-        const bool pair=argc==2 && std::string(argv[1])=="--pair";
+        const bool matrix=argc==2 && std::string(argv[1])=="--shape-pair";
+        const bool pair=matrix || (argc==2 && std::string(argv[1])=="--pair");
+        Contract contract;
         const bool tail=pair || (argc==2 && std::string(argv[1])=="--tail");
         if (tail) edges=true;
 #endif
@@ -84,9 +116,14 @@ int main(int argc, char** argv) {
             if (pair) {
                 boundary=1;
                 if (!second) {
-                    if (!(std::cin >> pause >> delay >> spacing) || pause<0 || pause>64 ||
-                        spacing<0 || spacing>64) throw std::invalid_argument("pair policy");
-                    if (spacing) limit=TailGate::scalar_limit(pause,spacing);
+                    if (!(std::cin >> pause >> delay) || pause<0 || pause>64)
+                        throw std::invalid_argument("pair policy");
+                    if (matrix) limit=contract.load(pause);
+                    else {
+                        if (!(std::cin >> spacing) || spacing<0 || spacing>64)
+                            throw std::invalid_argument("pair spacing");
+                        if (spacing) limit=TailGate::scalar_limit(pause,spacing);
+                    }
                 } else {
                     for (int t=0;t<pause;++t) gate->slot(gate->ticks(),false);
                 }
@@ -97,7 +134,11 @@ int main(int argc, char** argv) {
                     throw std::invalid_argument("lookup request");
                 rom.emplace(image,entries,key,latency,mode);
             }
-            if (tail && !second) gate.emplace(delay,limit);
+            if (tail && !second) {
+                gate.emplace(delay,limit);
+                if (matrix && contract.mode==3 && (contract.m>2 || contract.n>2))
+                    gate->preserve_launch(pause,contract.reads);
+            }
 #endif
             if (!(std::cin >> c.read_ready >> c.write_ready >> c.reader_ready >> c.reader_start >> c.commit_ready)
                     || c.reader_start<0 || c.reader_start>=100000)
@@ -105,8 +146,11 @@ int main(int argc, char** argv) {
             for (const auto* s : {&c.read_ready,&c.write_ready,&c.reader_ready,&c.commit_ready}) mask(*s);
 #ifdef ARRAYSCOPE_SLOT_ROM
             if (pair) {
-                if (c.reader_start || c.reader_ready!="1")
+                if (c.reader_start || (!(matrix && second) && c.reader_ready!="1"))
                     throw std::invalid_argument("pair expects an eager reader");
+                if (second && matrix &&
+                    (c.read_ready!=contract.reads || c.write_ready!=contract.writes))
+                    throw std::invalid_argument("mask mismatch");
                 if (second && spacing) {
                     int previous=-128;
                     const int n=int(c.read_ready.size());
@@ -117,13 +161,16 @@ int main(int argc, char** argv) {
                         previous=t;
                     }
                 }
-                for (auto bits : {&c.read_ready,&c.write_ready})
+                for (auto bits : {&c.read_ready,&c.write_ready,&c.reader_ready})
                     std::rotate(bits->begin(),bits->begin()+gate->ticks()%bits->size(),bits->end());
             }
 #endif
             const auto first=read_job(), middle=read_job(), last=read_job();
 #ifdef ARRAYSCOPE_SLOT_ROM
-            if (second && (first.m!=1 || first.n!=1 || first.k!=1))
+            if (second && matrix &&
+                (first.m!=contract.m || first.k!=contract.k || first.n!=contract.n))
+                throw std::invalid_argument("shape mismatch");
+            if (second && !matrix && (first.m!=1 || first.n!=1 || first.k!=1))
                 throw std::invalid_argument("second batch must start with a scalar");
 #endif
             Config base=c;
@@ -146,7 +193,7 @@ int main(int argc, char** argv) {
 #ifdef ARRAYSCOPE_SLOT_ROM
             if (pair) {
                 const int origin=gate->ticks()-int(stream.samples().size());
-                if (beats.back().clock>=pubs[2].start ||
+                if ((!(matrix && second) && beats.back().clock>=pubs[2].start) ||
                     pubs[3].start+1!=int(stream.samples().size()))
                     throw std::logic_error("pair must drain its reader before the middle publication");
                 std::cout << origin << ' ';

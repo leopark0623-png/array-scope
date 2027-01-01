@@ -20,12 +20,16 @@ def cases():
                     yield (gap,phase,period,offset),(a,b)
 
 
-def capture(pairs, pause, delay, guard):
+def capture(pairs, pause, delay, guard, *, matrix=False):
     blocks = [str(len(pairs))+'\n']
     for a,b in pairs.values():
-        spacing = len(b['read']) if guard=='period' else guard
+        if matrix:
+            shape = (len(b['a']),len(b['b']),len(b['b'][0]))
+            spacing = ' '.join(map(str,(guard,*shape,b['read'],b['write'])))
+        else:
+            spacing = len(b['read']) if guard=='period' else guard
         blocks.append(f'{pause} {delay} {spacing}\n'+request(a)+request(b))
-    lines = subprocess.check_output([EXE,'--pair'],input=''.join(blocks),text=True).splitlines()
+    lines = subprocess.check_output([EXE,'--shape-pair' if matrix else '--pair'],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')
     rows = {}

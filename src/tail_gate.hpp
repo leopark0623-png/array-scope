@@ -1,5 +1,6 @@
 #pragma once
 #include <stdexcept>
+#include <string>
 
 namespace arrayscope {
 
@@ -7,6 +8,8 @@ namespace arrayscope {
 // opportunity returns to the 8-clock grid one clock per following grant.
 class TailGate {
     int cap, elapsed=0;
+    std::string next_reads;
+    int pause=0;
     int delay, armed_at=-1, recovery=-1, early=0;
 public:
     explicit TailGate(int clocks, int limit=5) : cap(limit), delay(clocks) {
@@ -21,6 +24,27 @@ public:
             throw std::invalid_argument("scalar service contract");
         const int limit=(idle+15+spacing)/9;
         return limit<5 ? limit : 5;
+    }
+
+    // Cold 2x2 mesh. All stores follow the first tile's operand loads
+    // and wave. Additional tiles or blocked ports can only add time.
+    static int matrix_limit(int idle, int m, int k, int n, int read_gap, int write_gap) {
+        if (idle<0 || idle>64 || m<1 || m>4 || k<1 || k>5 || n<1 || n>5 ||
+            read_gap<1 || read_gap>64 || write_gap<1 || write_gap>64)
+            throw std::invalid_argument("matrix service contract");
+        const int span=(m<2 ? m : 2)+(n<2 ? n : 2);
+        const int reads=k*span, wave=k+span-2, writes=4*m*n;
+        const int earliest=idle+4+(reads-1)*read_gap+wave+(writes-1)*write_gap;
+        const int limit=(earliest+7)/9;
+        return limit<5 ? limit : 5;
+    }
+
+    void preserve_launch(int idle, const std::string& bits) {
+        if (elapsed || idle<0 || idle>64 || bits.empty() || bits.size()>64 ||
+            bits.find_first_not_of("01")!=std::string::npos || bits.find('1')==std::string::npos)
+            throw std::invalid_argument("invalid read calendar");
+        pause=idle;
+        next_reads=bits;
     }
 
     int ticks() const { return elapsed; }
@@ -41,6 +65,12 @@ public:
         // Cannot move before the frame, or leave too few 9-clock
         // intervals to reach the next frame starting at offset zero.
         if (advance>cap || advance>offset || advance>6-offset/8) return false;
+        // An advance exposes these extra clocks before the baseline launch.
+        // A cold stream cannot make progress there without an input grant.
+        if (!next_reads.empty()) {
+            for (int j=1;j<=advance;++j)
+                if (next_reads[(clock+pause+j)%next_reads.size()]=='1') return false;
+        }
         early=advance;
         recovery=clock+9;
         return true;

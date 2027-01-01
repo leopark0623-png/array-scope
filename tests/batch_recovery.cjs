@@ -3,6 +3,7 @@ const assert=require('node:assert/strict')
 const html=require('node:fs').readFileSync('batch-recovery.html','utf8')
 class Element {
   constructor(){this.children=[]}
+  setAttribute(name,value){this[name]=value}
   append(child){this.children.push(child)}
   replaceChildren(){this.children=[]}
 }
@@ -40,3 +41,16 @@ for(const [key,rows] of Object.entries(data)){
   })
 }
 console.log('147 paired views and three presets passed in a mock DOM')
+const launchRow=i=>ids.launch.children[i].children.slice(1).map(c=>Number(c.textContent))
+assert.deepEqual(launchRow(6),[642,658,642])
+ids.bursts.onclick()
+assert.deepEqual(launchRow(0),[242,238,239])
+assert.deepEqual(launchRow(6),[418,426,418])
+assert.match(ids.explain.textContent,/274, before B1 is eligible at 315/)
+assert.equal(ids.bursts['aria-pressed'],'true')
+ids.sparse.onclick()
+assert.deepEqual(launchRow(1),[330,325,330])
+assert.deepEqual(launchRow(6),[642,658,642])
+assert.match(ids.explain.textContent,/338, before B1 is eligible at 460/)
+assert.equal(ids.bursts['aria-pressed'],'false')
+console.log('Two matrix launches passed in a mock DOM')

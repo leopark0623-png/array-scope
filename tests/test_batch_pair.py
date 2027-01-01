@@ -25,14 +25,14 @@ def shifted(arm,pause,delay,spacing):
     raise AssertionError('fixed schedule should be feasible')
 
 
-def model(job,start,select):
+def model(job,start,select,*,allow_retired=False):
     # Request the first eligible edge. The selected service time becomes
     # the new absolute origin for the next job and the eager reader.
     cfg = dict(job,commit='1')
     reader = None
     events,publications = [],[]
     for i,inputs in enumerate(((job['a'],job['b']),job['update'],job['replacement'])):
-        seg = calendar(dict(cfg,replacement=inputs),start,reader if i==1 else None)
+        seg = calendar(dict(cfg,replacement=inputs),start,reader if i==1 or allow_retired else None)
         edges = seg[3]
         events.append(next(x['cycle'] for x in edges if x['panel'] in ('A','B') and x['ready']))
         events.append(max(x['cycle'] for x in edges if x['panel']=='C' and x['ready']))
@@ -44,7 +44,7 @@ def model(job,start,select):
         start = pub+1
         if i==0:
             reader = OutputCalendar(dict(cfg,reader_start=pub),seg)
-        if i==1 and reader.release()>=pub:
+        if i==1 and not allow_retired and reader.release()>=pub:
             raise AssertionError('late reader')
     return (*publications,reader.release(),*events)
 

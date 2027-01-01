@@ -1105,7 +1105,9 @@ The [terminal gate](TAIL.md) preserves both earlier publications and needs no ph
 
 The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery through a second cold batch. [Replay the 410 to 426 failure](../batch-recovery.html). Across 10,584 synthetic pairs, using the minimum input spacing prevented all 111 observed slowdowns at a cost of 2,376 clocks of aggregate savings. The guard assumes a scalar first product in batch B.
 
-Next, vary the first shape in B, include bursty input and shared write stalls, and track whether earlier launch can delay completion even when no displaced slot is used. Preserve the independent reader and sliding-window counterexamples.
+[Matrix launch](TAIL.md#matrix-launch-under-stalls) reproduces 642 → 658 even after grid recovery. Protecting the first multi-tile read left 0 of 14,400 pairs slower including reader drain, with 16,424 net clocks saved. Keep both [witnesses](../batch-recovery.html#shape) and `make shape-recovery-check`.
+
+Next, vary the second and third products with a single-tile first launch. Look for a change in reader contention that defeats the shape limit. Preserve the independent reader and sliding-window counterexamples.
 
 ## Next experiment — hardware comparison and capture quality
 
