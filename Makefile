@@ -1584,3 +1584,13 @@ wait-check: build/stream-pins build/wait-states
 	$(PYTHON) -B examples/wait_bounds.py --matrix
 
 check: wait-check
+
+.PHONY: phase-risk-check
+phase-risk-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_phase_risk.py
+	$(PYTHON) -B tests/phase_risk_data.py
+	node tests/phase_risk.cjs
+	$(PYTHON) -B examples/phase_risk.py
+	$(PYTHON) -B examples/phase_risk.py --cap 5
+
+check: phase-risk-check

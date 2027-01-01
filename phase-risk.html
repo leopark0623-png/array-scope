@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Unknown launch phase</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f3ed;color:#182f38;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:32px 18px}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #b3c2c0;padding-bottom:9px}
+small,header{font-size:12px;letter-spacing:.09em;text-transform:uppercase;font-weight:700}
+h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.045em;margin:22px 0 4px;line-height:1.1}
+p{margin:8px 0 16px;max-width:82ch}h2{font-size:20px;margin:6px 0}
+.controls,.cards{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
+label,article{flex:1 1 180px;min-width:0}label:first-child{flex:2 1 270px}
+select,button{font:inherit;color:inherit;cursor:pointer}select{width:100%;padding:9px;border:1px solid #91a6a7;border-radius:6px;background:white}
+article,section{padding:16px;border-radius:12px;background:white;border:1px solid #d4ded9}
+article:last-child{background:#143e44;color:#fff}
+strong{display:block;font-size:27px;font-variant-numeric:tabular-nums;line-height:1.25;margin:5px 0}
+#mask{font:14px/1.6 monospace;overflow-wrap:anywhere}
+#scroll{overflow:auto}
+table{border-spacing:3px;width:100%;font:600 13px/1.2 monospace;text-align:center}
+td,th{padding:0}th{padding:5px 3px}
+td button{background:var(--shade);border:none;border-radius:4px;min-width:37px;width:100%;padding:9px 2px}
+th:first-child{position:sticky;left:0;background:white;z-index:1}
+button:hover,button:focus-visible,button[aria-pressed=true]{outline:2px solid #122c38;outline-offset:-2px}
+.out button{background:#ebece9;color:#5a6666}.win th{color:#00694d;background:#d5efe3}
+td:last-child{font-weight:800;border-left:1px solid #b3c2c0;padding:0 5px}
+#detail{padding:12px;background:#eaf0f1;border-left:4px solid #246363;margin-top:14px;font-variant-numeric:tabular-nums}
+.key{font-size:14px}.key span{display:inline-block;background:linear-gradient(90deg,#a5e3da,#fff4d0,#ffa774);width:98px;height:10px}
+footer{font-size:14px;margin:20px 0;color:#41565d}
+</style>
+<main>
+<header><span>ArrayScope / 02</span><span>Bus scheduling</span></header>
+<h1>What if the job starts late?</h1>
+<p>Choose one write shift before the start clock is known. Compare the fastest shift at a known phase with the shift that minimizes the worst completion time across all phases.</p>
+<div class="controls">
+<label>Four-tile C++ workload<select id="case">
+<option>12 clocks · direct output</option><option>12 clocks · guarded pipeline</option>
+<option>7 clocks · tied choices</option><option>3 × 5 clocks · coprime periods</option>
+</select></label>
+<label>Request limit<select id="cap"></select></label>
+<label>Known phase<select id="phase"></select></label>
+</div>
+<div id="mask"></div>
+<div class="cards"><article><small>Fastest at known phase</small><strong id="nom"></strong><div id="nomNote"></div></article>
+<article><small>Worst with that choice</small><strong id="risk"></strong><div id="riskNote"></div></article>
+<article><small>Best worst case</small><strong id="best"></strong><div id="bestNote"></div></article></div>
+<section>
+<h2>Job clocks through commit</h2>
+<p class="key">Rows shift the write mask left. Columns advance both masks together. The limit applies to a single request. Gray rows exceed it. A star marks every best worst-case shift.</p>
+<div class="key">Faster <span></span> Slower &nbsp; · &nbsp; Select a cell to trace the first read.</div>
+<div id="scroll"><table id="map" aria-label="Clocks per shift and launch phase"></table></div>
+<div id="detail" aria-live="polite"></div>
+</section>
+<footer><h2>How much work did the search save?</h2>
+<p id="cost"></p>
+<p>Each cell adds the wait before the first read grant to a simulated run starting at that grant. Until then, the empty array cannot write. Matching read and write phases at that grant share the same remaining work. The search discards a shift only when it is already strictly worse than a completed candidate.</p>
+<p>Saved synthetic results from the fair bus with a 2 × 2 mesh, two bytes per transfer and no reset during the job. The request limit uses the steady bound across legal traffic. All timings are model clocks. Run <code>make phase-risk-check</code> to check the saved examples.</p></footer>
+</main>
+<script id="runs" type="application/json">[{"read":"110010000101","write":"001001101100","guarded":false,"bounds":[7,8,8,5,8,8,5,5,7,7,8,7],"grid":[[94,93,92,91,90,98,97,96,95,94,96,95],[93,92,100,99,98,97,96,95,94,93,95,94],[92,100,99,98,97,99,98,97,96,95,94,93],[91,99,101,100,99,98,97,96,95,94,93,92],[99,101,100,99,98,97,96,95,94,93,92,91],[98,100,99,98,97,96,95,94,93,92,91,90],[100,99,98,97,96,95,94,93,92,91,90,89],[99,98,97,96,95,94,93,92,91,90,89,88],[98,97,96,95,94,93,92,91,90,89,88,87],[97,96,95,94,93,92,91,90,89,88,99,98],[96,95,94,93,92,91,90,89,88,87,95,94],[95,94,93,92,91,90,89,88,87,86,97,96]],"calls":60,"fast":39},{"read":"110010000101","write":"001001101100","guarded":true,"bounds":[7,8,8,5,8,8,5,5,7,7,8,7],"grid":[[94,93,104,103,102,101,100,99,98,97,96,95],[93,104,103,102,101,100,99,98,97,96,95,94],[92,103,102,101,100,99,98,97,96,95,94,93],[103,102,101,100,99,98,97,96,95,94,93,92],[102,101,100,99,98,97,96,95,94,93,92,91],[101,100,99,98,97,96,95,94,93,92,91,90],[100,99,98,97,96,95,94,93,92,91,90,89],[99,98,97,96,95,94,93,92,91,90,89,88],[98,97,96,95,94,93,92,91,90,89,100,99],[97,96,95,94,93,92,91,90,89,88,99,98],[96,95,94,93,92,91,90,89,88,87,98,97],[95,94,93,92,91,102,101,100,99,98,97,96]],"calls":60,"fast":54},{"read":"1010000","write":"1000100","guarded":false,"bounds":[7,5,7,5,7,7,5],"grid":[[125,127,126,129,128,127,126],[124,126,125,128,127,126,125],[123,129,128,127,126,125,124],[122,128,127,126,125,124,123],[124,127,126,128,127,126,125],[123,126,125,127,126,125,124],[122,128,127,126,125,124,123]],"calls":14,"fast":14},{"read":"001","write":"01001","guarded":false,"bounds":[6,6,6,6,6],"grid":[[101,100,99,100,99,98,100,99,98,102,101,100,99,98,97],[100,99,98,102,101,100,99,98,97,101,100,99,100,99,98],[99,98,97,101,100,99,100,99,98,100,99,98,102,101,100],[100,99,98,100,99,98,102,101,100,99,98,97,101,100,99],[102,101,100,99,98,97,101,100,99,100,99,98,100,99,98]],"calls":5,"fast":5}]</script>
+<script>
+'use strict'
+const el = id => document.getElementById(id)
+const runs = JSON.parse(el('runs').textContent)
+const put = (id,value) => {el(id).textContent=value}
+const labels = xs => xs.map(i=>'+'+i).join(', ')
+let data, chosen
+function selectCell(button,s,t){
+  if(chosen) chosen.setAttribute('aria-pressed','false')
+  chosen=button
+  button.setAttribute('aria-pressed','true')
+  const total=data.grid[s][t], r=data.read
+  const delay=(r+r).indexOf('1',t%r.length)-t%r.length
+  put('detail','Shift +'+s+' · phase '+t+' · '+delay+' clocks before the first grant + '+
+    (total-delay)+' clocks from grant through commit = '+total+' clocks. Request bound '+data.bounds[s]+'.')
+}
+function draw(){
+  const cap=Number(el('cap').value), phase=Number(el('phase').value)
+  const rows=data.grid, peaks=rows.map(row=>Math.max(...row))
+  const allowed=rows.map((_,i)=>i).filter(i=>data.bounds[i]<=cap)
+  const winners=values=>{
+    const min=Math.min(...allowed.map(i=>values[i]))
+    return allowed.filter(i=>values[i]===min)
+  }
+  const fastest=winners(rows.map(row=>row[phase])), best=winners(peaks)
+  const pick=fastest[0]
+  put('nom',rows[pick][phase]+' clocks')
+  put('nomNote','Shift '+labels(fastest))
+  put('risk',peaks[pick]+' clocks')
+  put('riskNote','Using +'+pick+(fastest.length>1?' (first tie)':'')+' at phase '+rows[pick].indexOf(peaks[pick]))
+  put('best',peaks[best[0]]+' clocks')
+  put('bestNote','Shift '+labels(best))
+  const low=Math.min(...rows.flat()), high=Math.max(...peaks)
+  const map=el('map')
+  map.replaceChildren()
+  const tr=map.insertRow()
+  function header(row,text){
+    const th=document.createElement('th')
+    th.textContent=text
+    row.appendChild(th)
+  }
+  header(tr,'Shift')
+  header(tr,'Limit needed')
+  rows[0].forEach((_,t)=>header(tr,t===phase?'['+t+']':t))
+  header(tr,'Worst')
+  chosen=null
+  rows.forEach((row,s)=>{
+    const line=map.insertRow()
+    line.className=!allowed.includes(s)?'out':best.includes(s)?'win':''
+    header(line,(best.includes(s)?'★ ':'')+'+'+s)
+    line.insertCell().textContent=data.bounds[s]
+    row.forEach((v,t)=>{
+      const button=document.createElement('button')
+      button.textContent=v
+      button.setAttribute('aria-label','Shift '+s+', phase '+t+', '+v+' clocks')
+      const f=(v-low)/Math.max(1,high-low)
+      const a=f<.5?[165,227,218]:[255,244,208], b=f<.5?[255,244,208]:[255,167,116]
+      const rgb=a.map((x,i)=>Math.round(x+(b[i]-x)*(f<.5?2*f:2*f-1)))
+      button.style.setProperty('--shade','rgb('+rgb.join(',')+')')
+      button.onclick=()=>selectCell(button,s,t)
+      line.insertCell().appendChild(button)
+      if(s===pick && t===phase) button.onclick()
+    })
+    line.insertCell().textContent=peaks[s]
+  })
+}
+function loadCase(){
+  data=runs[el('case').selectedIndex]
+  put('mask','Read '+data.read+' · Write '+data.write+' · '+(data.guarded?'Guarded pipeline':'Direct output'))
+  function options(id,values){
+    const select=el(id)
+    select.replaceChildren()
+    for(const x of values) select.add(new Option(String(x),String(x)))
+    select.selectedIndex=0
+  }
+  options('phase',data.grid[0].map((_,i)=>i))
+  options('cap',[...new Set(data.bounds)].sort((a,b)=>b-a))
+  put('cost',data.grid.length*data.grid[0].length+' possible launches and shifts. Reconstructing the full table takes '+
+     data.calls+' C++ runs. Finding all optimal shifts without a request limit takes '+data.fast+' runs.')
+  draw()
+}
+el('case').onchange=loadCase
+el('phase').onchange=el('cap').onchange=draw
+loadCase()
+</script>
+</html>

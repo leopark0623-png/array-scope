@@ -1052,7 +1052,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Launch-phase bounds](WAIT_BOUNDS.md) use the preceding read slot to decide whether a new write can lose. The C++ state explorer checks 162,432 bounds for cold and steady traffic. The [wait explorer](../wait-bounds.html) compares rotations at fixed slot counts and shows why the tightest deadline can miss the fastest job.
 
-Next, compare grants and reservation state with external RTL at every clock, including a reset between a denial and its next slot. For workload scheduling, test whether one shift still helps across uncertain launch phases and packing delays.
+[Minimax scheduling](PHASE_RISK.md) groups launches by the first granted read and prunes strictly worse schedules. The [launch grid](../phase-risk.html) exposes the trade between per-request limits and worst completion time. Across nine mask pairs with two collectors, 274 runs reconstruct 1,210 direct timings.
+
+Next, compare grants and reservation state with external RTL at every clock, including a reset between a denial and its next slot. Extend the launch analysis to a stalled commit sink and check when the two-mask reduction breaks.
 
 ## Next experiment — hardware comparison and capture quality
 
