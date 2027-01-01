@@ -1054,7 +1054,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Minimax scheduling](PHASE_RISK.md) groups launches by the first granted read and prunes strictly worse schedules. The [launch grid](../phase-risk.html) exposes the trade between per-request limits and worst completion time. Across nine mask pairs with two collectors, 274 runs reconstruct 1,210 direct timings.
 
-Next, compare grants and reservation state with external RTL at every clock, including a reset between a denial and its next slot. Extend the launch analysis to a stalled commit sink and check when the two-mask reduction breaks.
+[Commit backpressure](COMMIT_RISK.md) separates private writes from publication. The [commit replay](../commit-risk.html) exposes a 99-clock estimate that misses a 103-clock launch. Residue classes give the worst launch and exact late counts without materializing the full three-mask grid.
+
+Next, compare grants and reservation state with external RTL at every clock, including a reset between a denial and its next slot. Check whether a receiver that only becomes ready after observing valid can still use a periodic commit model.
 
 ## Next experiment — hardware comparison and capture quality
 

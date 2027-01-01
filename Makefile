@@ -1594,3 +1594,12 @@ phase-risk-check: build/stream-pins
 	$(PYTHON) -B examples/phase_risk.py --cap 5
 
 check: phase-risk-check
+
+.PHONY: commit-risk-check
+commit-risk-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_commit_risk.py
+	$(PYTHON) -B tests/commit_capture.py
+	node tests/commit_risk.cjs
+	$(PYTHON) -B examples/commit_risk.py
+
+check: commit-risk-check

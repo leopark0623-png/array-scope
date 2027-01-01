@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| When is a completed matrix visible? | [Commit replay](commit-risk.html) · [Deadline analysis](docs/COMMIT_RISK.md) | Watch 56 bytes wait behind a final handshake. Reproduce a missed deadline and a reset on the acceptance edge with `make commit-risk-check`. |
 | What if the start clock is unknown? | [Launch grid](phase-risk.html) · [Minimax search](docs/PHASE_RISK.md) | Compare 91 clocks at one phase with 101 in the worst case. Find the 96-clock guarantee in 39 runs across 144 choices. Run `make phase-risk-check`. |
 | When must each request win? | [Wait explorer](wait-bounds.html) · [Phase bounds](docs/WAIT_BOUNDS.md) | Shift one schedule to halve worst waits from 16 to 8 clocks. See why jobs with equal bounds finish seven clocks apart. Run `make wait-check`. |
 | Can a request lose twice? | [Bus replay](fair-bus.html) · [One-bit arbitration](docs/FAIR_BUS.md) | Bound consecutive losses on either channel. Compare 117 → 105 clocks with a 113 → 115 counterexample. Run `make fair-check`. |

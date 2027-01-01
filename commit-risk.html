@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Commit backpressure</title>
+<style>
+*{box-sizing:border-box}
+body{background:#111d29;color:#eff6fc;font:16px/1.5 system-ui,sans-serif;margin:0}
+main{width:min(970px,94%);margin:30px auto}
+header{color:#86e1ce;letter-spacing:.12em;font-size:13px}
+h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.04em;line-height:1.15;margin:16px 0}
+p{color:#c8d6e3;max-width:82ch;margin:8px 0 14px}
+section{padding:18px;background:#1a2c3e;border:1px solid #324b62;border-radius:14px;margin:18px 0}
+h2{font-size:20px;margin:0 0 10px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+select,button{color:inherit;background:#213c54;border:1px solid #62829a;padding:9px;border-radius:6px;font:inherit;cursor:pointer;max-width:100%}
+button:hover{border-color:#a7ffed}button:disabled{opacity:.45;cursor:default}
+select{width:100%}
+input{accent-color:#7ae3c9;flex:1;min-width:110px}
+#ticks{position:relative;display:flex;overflow:auto;gap:4px;padding:5px;margin:12px -5px}
+#ticks button{font:bold 14px/1.6 monospace;min-width:42px;flex:1;padding:6px 3px;background:#2a445c}
+#ticks .held{background:#644426;color:#ffdfa5}
+#ticks .reset{background:#673847;color:#ffcbda}
+#ticks .won{background:#195448;color:#a2ffde}
+#ticks [aria-pressed=true]{outline:2px solid white}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:14px 0}
+.cards div{background:#102131;border-radius:7px;padding:12px;color:#a8c2d6;font-size:14px}
+strong{display:block;color:#fff;font:600 22px/1.5 monospace}
+#story{padding:10px 14px;border-left:4px solid #89e3ce;background:#142638}
+code{overflow-wrap:anywhere}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;text-align:right;font-size:15px}
+th,td{padding:6px 10px;border-bottom:1px solid #374e63}
+th{font-size:14px;color:#c2d7e8}
+.good{color:#92efcd;font-weight:bold}
+.bad{color:#ffd297}
+small{color:#acbfcd}
+</style>
+<main>
+<header>ARRAYSCOPE &nbsp; / &nbsp; COMMIT BACKPRESSURE</header>
+<h1>Written, but still invisible</h1>
+<p>The accelerator has sent all 56 bytes. The receiver holds them privately until the final handshake. Follow the offer across seven blocked clocks, then put a reset on the acceptance edge.</p>
+<section>
+<h2>1 &nbsp; Replay the last transfers</h2>
+<label for="pick">C++ trace window from local clock 93</label>
+<select id="pick">
+<option>Shift +10 · phase 0 · earlier launch</option>
+<option selected>Shift +10 · phase 12 · longest wait for this shift</option>
+<option>Shift +10 · phase 12 · reset at 102</option>
+<option>Shift +10 · phase 12 · reset scheduled at 103</option>
+<option>Shift +11 · phase 22 · worst launch for the winning shift</option>
+</select>
+<p id="mask"></p>
+<div id="ticks" aria-label="Recorded clocks"></div>
+<small>C = output bytes · K = commit · R = reset · A/B = input · – = internal. Amber marks a blocked commit and green marks acceptance.</small>
+<div class="row">
+<button id="back" aria-label="Previous clock">−1</button>
+<input id="cursor" type="range" min="0" value="0" aria-label="Trace position">
+<button id="next" aria-label="Next clock">+1</button>
+<button id="edge">Go to 102</button>
+<button id="last">Final clock</button>
+</div>
+<div class="cards">
+<div>Local clock<strong id="clock"></strong></div>
+<div>Commit valid / ready<strong id="pins"></strong></div>
+<div>Pending bytes<strong id="pending"></strong></div>
+<div>Visible result<strong id="visible"></strong></div>
+</div>
+<div id="story" aria-live="polite"></div>
+</section>
+<section>
+<h2>2 &nbsp; Test the deadline</h2>
+<p>Read and write opportunities repeat after 12 clocks. Commit opportunities repeat after 8. The first 12 launch phases miss some worst cases. Compare all 24 for the original job without reset.</p>
+<div class="row"><label for="limit">Deadline in clocks</label><input type="range" min="90" max="107" id="limit" value="101"><output id="deadline"></output></div>
+<p id="summary"></p>
+<div class="scroll"><table>
+<thead><tr><th>Write shift</th><th>Worst of first 12</th><th>Worst of all 24</th><th>First worst phase</th><th>Late / 24</th></tr></thead>
+<tbody id="body"></tbody>
+</table></div>
+<p>Amber in the second column flags an underestimated worst time. Green marks the best worst time or the fewest late phases. Equality meets the deadline. Phase counts carry no probability assumption.</p>
+</section>
+<p>Four synthetic tiles on a 2 × 2 mesh, a fair two-byte bus and direct output. Masks in global clock order are <code>110010000101</code> for reads, <code>001001101100</code> for writes before shifting, and <code>00100000</code> for commit. Jobs begin with an empty array. A reset replaces the job with one signed product.</p>
+<small>Offline software model · Replay uses captured pins. The deadline table projects the stored C++ durations over the full launch period.</small>
+</main>
+<script id="data" type="application/json">{"runs":[{"shift":10,"launch":0,"reset":null,"mask":"00100000","discarded":0,"rows":[[93,"store","C",1,0,54,-1,0],[94,"store","C",1,1,56,-1,0],[95,"commit","K",1,0,56,-1,0],[96,"commit","K",1,0,56,-1,0],[97,"commit","K",1,0,56,-1,0],[98,"commit","K",1,1,0,0,0]]},{"shift":10,"launch":12,"reset":null,"mask":"00000010","discarded":0,"rows":[[93,"store","C",1,0,54,-1,0],[94,"store","C",1,1,56,-1,0],[95,"commit","K",1,0,56,-1,0],[96,"commit","K",1,0,56,-1,0],[97,"commit","K",1,0,56,-1,0],[98,"commit","K",1,0,56,-1,0],[99,"commit","K",1,0,56,-1,0],[100,"commit","K",1,0,56,-1,0],[101,"commit","K",1,0,56,-1,0],[102,"commit","K",1,1,0,0,0]]},{"shift":10,"launch":12,"reset":102,"mask":"00000010","discarded":56,"rows":[[93,"store","C",1,0,54,-1,0],[94,"store","C",1,1,56,-1,0],[95,"commit","K",1,0,56,-1,0],[96,"commit","K",1,0,56,-1,0],[97,"commit","K",1,0,56,-1,0],[98,"commit","K",1,0,56,-1,0],[99,"commit","K",1,0,56,-1,0],[100,"commit","K",1,0,56,-1,0],[101,"commit","K",1,0,56,-1,0],[102,"reset","-",0,0,0,-1,0],[103,"load","A",1,0,0,-1,1],[104,"load","A",1,0,0,-1,1],[105,"load","A",1,1,0,-1,1],[106,"load","B",1,0,0,-1,1],[107,"load","B",1,1,0,-1,1],[108,"mac","-",0,0,0,-1,1],[109,"store","C",1,0,0,-1,1],[110,"store","C",1,0,0,-1,1],[111,"store","C",1,0,0,-1,1],[112,"store","C",1,1,2,-1,1],[113,"store","C",1,0,2,-1,1],[114,"store","C",1,0,2,-1,1],[115,"store","C",1,1,4,-1,1],[116,"commit","K",1,0,4,-1,1],[117,"commit","K",1,0,4,-1,1],[118,"commit","K",1,1,0,1,1]]},{"shift":10,"launch":12,"reset":103,"mask":"00000010","discarded":0,"rows":[[93,"store","C",1,0,54,-1,0],[94,"store","C",1,1,56,-1,0],[95,"commit","K",1,0,56,-1,0],[96,"commit","K",1,0,56,-1,0],[97,"commit","K",1,0,56,-1,0],[98,"commit","K",1,0,56,-1,0],[99,"commit","K",1,0,56,-1,0],[100,"commit","K",1,0,56,-1,0],[101,"commit","K",1,0,56,-1,0],[102,"commit","K",1,1,0,0,0]]},{"shift":11,"launch":22,"reset":null,"mask":"00001000","discarded":0,"rows":[[93,"store","C",1,1,54,-1,0],[94,"store","C",1,0,54,-1,0],[95,"store","C",1,1,56,-1,0],[96,"commit","K",1,0,56,-1,0],[97,"commit","K",1,0,56,-1,0],[98,"commit","K",1,0,56,-1,0],[99,"commit","K",1,0,56,-1,0],[100,"commit","K",1,1,0,0,0]]}],"grid":[[94,93,92,91,90,98,97,96,95,94,96,95],[93,92,100,99,98,97,96,95,94,93,95,94],[92,100,99,98,97,99,98,97,96,95,94,93],[91,99,101,100,99,98,97,96,95,94,93,92],[99,101,100,99,98,97,96,95,94,93,92,91],[98,100,99,98,97,96,95,94,93,92,91,90],[100,99,98,97,96,95,94,93,92,91,90,89],[99,98,97,96,95,94,93,92,91,90,89,88],[98,97,96,95,94,93,92,91,90,89,88,87],[97,96,95,94,93,92,91,90,89,88,99,98],[96,95,94,93,92,91,90,89,88,87,95,94],[95,94,93,92,91,90,89,88,87,86,97,96]],"mask":"00100000"}</script>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+const put=(id,v)=>{el(id).textContent=String(v)}
+const {runs,grid,mask}=JSON.parse(el('data').textContent)
+let run,buttons
+function show(i){
+  const [t,phase,panel,valid,ready,n,v,g]=run.rows[i]
+  el('cursor').value=i
+  el('back').disabled=i===0
+  el('next').disabled=i===buttons.length-1
+  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)))
+  const btn=buttons[i],box=el('ticks')
+  if(btn.offsetLeft<box.scrollLeft || btn.offsetLeft+btn.offsetWidth>box.scrollLeft+box.clientWidth)
+    box.scrollLeft=btn.offsetLeft-box.clientWidth/2+btn.offsetWidth/2
+  put('clock',t)
+  put('pins',panel==='K'?valid+' / '+ready:'—')
+  put('pending',n)
+  put('visible',v<0?'None':v===0?'Matrix':'−16256')
+  let text=g?'The replacement job is running.':'Output data is still private.'
+  if(phase==='reset') text='Reset wins this edge. The receiver discards '+run.discarded+' bytes. Neither result is visible.'
+  else if(panel==='K' && !ready) text='Commit is blocked. The receiver holds all '+n+' bytes and keeps the result hidden.'
+  else if(panel==='K') text=(g?'The replacement product becomes visible.':'The original matrix becomes visible.')+
+      ' Completion takes '+(t+1)+' clocks.'+(run.reset===103?' The scheduled reset falls outside the recorded job.':'')
+  put('story',text)
+}
+function loadRun(){
+  run=runs[el('pick').selectedIndex]
+  put('mask','Local commit mask '+run.mask+' · global launch phase '+run.launch)
+  const box=el('ticks')
+  box.replaceChildren()
+  buttons=run.rows.map(([t,phase,panel,valid,ready],i)=>{
+    const b=document.createElement('button')
+    b.className=phase==='reset'?'reset':panel==='K'?(ready?'won':'held'):''
+    b.innerHTML=t+'<br>'+(phase==='reset'?'R':panel==='-'?'–':panel)
+    b.onclick=()=>show(i)
+    box.appendChild(b)
+    return b
+  })
+  el('cursor').max=buttons.length-1
+  el('edge').disabled=run.rows.at(-1)[0]<102
+  show(run.rows.findIndex(row=>row[2]==='K'))
+}
+function schedule(){
+  const limit=Number(el('limit').value)
+  put('deadline',limit)
+  const rows=grid.map(row=>{
+    const times=Array.from({length:24},(_,t)=>{
+      let d=row[t%row.length]
+      while(mask[(t+d-1)%mask.length]==='0') d++
+      return d
+    })
+    const worst=Math.max(...times)
+    return [Math.max(...times.slice(0,12)),worst,times.indexOf(worst),times.filter(x=>x>limit).length]
+  })
+  const peak=Math.min(...rows.map(r=>r[1])), count=Math.min(...rows.map(r=>r[3]))
+  put('summary','Best worst time '+peak+' clocks. Fewest late phases '+count+' of 24.')
+  const body=el('body')
+  body.replaceChildren()
+  rows.forEach(([early,worst,t,late],s)=>{
+    const tr=body.insertRow()
+    tr.insertCell().textContent='+'+s
+    function add(n,c){const td=tr.insertCell();td.textContent=n;td.className=c}
+    add(early,early<worst?'bad':'')
+    add(worst,worst===peak?'good':'')
+    add(t,'')
+    add(late,late===count?'good':'')
+  })
+}
+el('pick').onchange=loadRun
+el('cursor').oninput=()=>show(Number(el('cursor').value))
+el('next').onclick=()=>show(Number(el('cursor').value)+1)
+el('back').onclick=()=>show(Number(el('cursor').value)-1)
+el('last').onclick=()=>show(buttons.length-1)
+el('edge').onclick=()=>show(102-run.rows[0][0])
+el('limit').oninput=schedule
+loadRun()
+schedule()
+</script>
+</html>
