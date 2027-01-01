@@ -1696,3 +1696,13 @@ phase-guard-check: build/stream-pins build/commit-batch
 	node tests/phase_guard.cjs
 
 check: phase-guard-check
+
+.PHONY: slot-rom-check
+build/slot-rom: tests/commit_batch.cpp src/model.hpp src/stream.hpp src/stream_pins.hpp src/operand_isolation.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp src/slot_rom.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_ISOLATION -DARRAYSCOPE_STREAM_PINS -DARRAYSCOPE_SLOT_ROM $< -o $@
+slot-rom-check: build/slot-rom build/commit-batch build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_slot_rom.py -v
+	node tests/slot_rom.cjs
+
+check: slot-rom-check

@@ -4,6 +4,9 @@
 #include "sink.hpp"
 #ifdef ARRAYSCOPE_STREAM_PINS
 #include "stream_pins.hpp"
+#ifdef ARRAYSCOPE_SLOT_ROM
+#include "slot_rom.hpp"
+#endif
 #endif
 #ifdef ARRAYSCOPE_FLIGHT
 #include "flight.hpp"
@@ -345,6 +348,13 @@ class Stream {
     StreamPins pin_trace{cfg};
     int publication_boundary = -1;
     CommitGate commit_gate;
+#ifdef ARRAYSCOPE_SLOT_ROM
+    SlotRom* slot_rom = nullptr;
+    std::string later_reads;
+    const std::string& slot_reads() const {
+        return generation>0 && !later_reads.empty() ? later_reads : cfg.read_ready;
+    }
+#endif
     struct SnapshotRun { int start, generation; Matrix value; };
     std::vector<SnapshotRun> snapshot_runs;
     int sampled_words = 0;
@@ -1527,6 +1537,15 @@ class Stream {
             ++index;
             return true;
         }
+#ifdef ARRAYSCOPE_SLOT_ROM
+        if (slot_rom) {
+            if (port.panel=='K') return slot_rom->slot(s.cycles,commit_gate.armed);
+            if (port.panel=='A' || port.panel=='B') {
+                const auto& bits=slot_reads();
+                return slot_rom->allow_input() && bits[s.cycles%bits.size()]=='1';
+            }
+        }
+#endif
         const auto& pattern = port.panel == 'K' ? cfg.commit_ready :
                               port.panel == 'C' ? cfg.write_ready : cfg.read_ready;
         if (pattern[s.cycles % pattern.size()]!='1') return false;
@@ -1616,6 +1635,14 @@ class Stream {
         report_balance();
         if (observer) observer->tick(s.cycles,s.cycles==reset_clock,false);
 #ifdef ARRAYSCOPE_STREAM_PINS
+#ifdef ARRAYSCOPE_SLOT_ROM
+        if (slot_rom) {
+            const auto& bits=slot_reads();
+            const bool reserved = bits[s.cycles%bits.size()]=='1' ||
+                                  cfg.write_ready[s.cycles%cfg.write_ready.size()]=='1';
+            slot_rom->tick(s.cycles,reserved);
+        }
+#endif
         pin_trace.sample(s.cycles,generation);
         if (cfg.retain) sample_output();
 #endif
@@ -1861,7 +1888,12 @@ class Stream {
 #ifdef ARRAYSCOPE_STREAM_PINS
             // An owed input remains valid until accepted. Raw readiness
             // qualifies each channel before a single transfer is granted.
-            const bool slot = cfg.fair_bus && cfg.read_ready[s.cycles%cfg.read_ready.size()]=='1';
+#ifdef ARRAYSCOPE_SLOT_ROM
+            const auto& read_slots = slot_reads();
+#else
+            const auto& read_slots = cfg.read_ready;
+#endif
+            const bool slot = cfg.fair_bus && read_slots[s.cycles%read_slots.size()]=='1';
             owed = arbiter.owed;
             if (cfg.fair_bus) fire = arbiter.grant_write(slot,fire);
             if (fire) fire = sink.grant_store(s.cycles,cfg);
@@ -2426,6 +2458,18 @@ public:
     const StreamStats& stats() const { return s; }
 
 #ifdef ARRAYSCOPE_STREAM_PINS
+#ifdef ARRAYSCOPE_SLOT_ROM
+    void attach_schedule(SlotRom& rom, const std::string& later) {
+        if (s.cycles || slot_rom || !cfg.observe_commit || cfg.scripted || cfg.reset_at>=0)
+            throw std::logic_error("expected a fresh observed stream");
+        if (later.empty() || later.size()>64 || later.find('1')==std::string::npos ||
+                later.find_first_not_of("01")!=std::string::npos || cfg.deny_read_at>=0 ||
+                !cfg.fair_bus || !cfg.replace || cfg.producer_banks!=3)
+            throw std::invalid_argument("expected three-bank fair probe");
+        later_reads=later;
+        slot_rom=&rom;
+    }
+#endif
     void finish_reader() { sink.drain_reader(s.cycles,cfg); }
     const auto& reader_samples() const { return sink.reader_samples(); }
     const auto& snapshots() const { return snapshot_runs; }

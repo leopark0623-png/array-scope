@@ -38,7 +38,24 @@ int main(int argc, char** argv) {
         int count;
         if (!(std::cin >> count) || count<1 || count>50000)
             throw std::invalid_argument("count");
+#ifdef ARRAYSCOPE_SLOT_ROM
+        int entries, bytes;
+        if (!edges || !(std::cin >> entries >> bytes) || bytes<1 || bytes>66557)
+            throw std::invalid_argument("table header");
+        std::vector<unsigned char> image(bytes);
+        for (auto& b : image) {
+            int v;
+            if (!(std::cin >> v) || v<0 || v>255) throw std::invalid_argument("table byte");
+            b=static_cast<unsigned char>(v);
+        }
+#endif
         for (int i=0;i<count;++i) {
+#ifdef ARRAYSCOPE_SLOT_ROM
+            int key, latency, mode;
+            if (!(std::cin >> key >> latency >> mode))
+                throw std::invalid_argument("lookup request");
+            SlotRom rom(image,entries,key,latency,mode);
+#endif
             if (!(std::cin >> c.read_ready >> c.write_ready >> c.reader_ready >> c.reader_start >> c.commit_ready)
                     || c.reader_start<0 || c.reader_start>=100000)
                 throw std::invalid_argument("job header");
@@ -48,12 +65,23 @@ int main(int argc, char** argv) {
             base.stage=0; base.trace=false;
             auto plan=schedule(first,base);
             Stream stream(first,c,plan);
+#ifdef ARRAYSCOPE_SLOT_ROM
+            std::string later;
+            if (!(std::cin >> later)) throw std::invalid_argument("missing successor mask");
+            stream.attach_schedule(rom,later);
+#endif
             stream.run(&last,&middle);
             stream.finish_reader();
             const auto& pubs=stream.snapshots();
             const auto& beats=stream.reader_samples();
             if (pubs.size()!=4 || beats.empty() || !beats.back().ready)
                 throw std::logic_error("incomplete sequence");
+#ifdef ARRAYSCOPE_SLOT_ROM
+            std::cout << rom.ready << ' ' << rom.decision << ' ' << rom.fallback << ' '
+                      << rom.selected() << ' ' << rom.reads.size() << ' ';
+            for (int addr : rom.reads) std::cout << addr << ' ';
+            for (int t : rom.completions) std::cout << t << ' ';
+#endif
             for (int j=1;j<=3;++j) std::cout << pubs[j].start << ' ';
             std::cout << beats.back().clock << ' ' << beats.front().source;
             if (edges) {

@@ -1095,7 +1095,9 @@ A [phase counterexample](STORE_BOUND.md#a-one-clock-input-shift-breaks-the-fitte
 
 The [phase error comparison](STORE_BOUND.md#when-the-phase-estimate-is-wrong) adds 316 bytes to cover both neighboring phases. It removes the observed 108-clock worst delay at a −1 index error. The phase remains constant during each run.
 
-Next, account for the latency of selecting a mask before launch. Hold back traffic with a mid-batch phase change and check when the static guarantee breaks. Retain the first failing trace and test a fallback.
+The [byte-port model](STORE_BOUND.md#schedule-lookup-latency) and [lookup replay](../slot-rom.html) charge for the packed schedule table. Reserving only free slots matches dedicated lookup on the 2,240 stable cases, including four fallbacks. When the actual phase changes after the first job, 44 of 624 comparisons finish later. A timely decision alone cannot prevent that error.
+
+Next, test whether preserving the first two baseline publications can protect changing traffic while keeping useful final-job savings. Compare against an independent set of transition times and include the selector cost. Retain the 610 to 626 counterexample.
 
 ## Next experiment — hardware comparison and capture quality
 

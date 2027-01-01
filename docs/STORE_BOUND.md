@@ -268,3 +268,50 @@ The [neighborhood selector](../tests/phase_error.py) evaluates the same mask for
 With correct estimates the extra protection gives up 1,044 clocks of aggregate savings. At +1 the exact table has the best aggregate result in this comparison yet delays 226 individual batches. The neighborhood table trades 316 additional bytes for avoiding delays within the tested uncertainty set. The conditions include a constant actual phase throughout each batch. The comparison does not establish protection against mid-batch drift or unseen shapes.
 
 After building the probes, run `python3 -B tests/phase_error.py`. The Make target also checks the table sizes, both wrap boundaries and the worst cases at −1 and +1 against full C++ and Python traces.
+
+## Schedule lookup latency
+
+**Can the schedule arrive in time?** The [lookup replay](../slot-rom.html) charges the selector for every byte fetched from the 1,345-byte neighborhood table. Choose **Miss the first read**, then **Use free slots**. Both runs select the same schedule. Delaying input until the sixth byte arrives changes the final clock from 2,978 to 3,106.
+
+### A deadline for the table
+
+The [C++ byte port](../src/slot_rom.hpp) reads one or two index bytes, then four bytes at the decoded dictionary address. The seven-bit index can cross a byte boundary. Clock zero starts the first access. A transfer completed on clock t becomes usable at t + 1. The table size and lookup key are supplied at launch. The model charges for the dependent memory accesses and assumes decoding fits between clocks.
+
+The [stream](../src/stream.hpp) samples the selector at the first armed publication edge, two clocks after the first job's last accepted store. A mask available exactly then is usable. A later lookup is cancelled and the evenly spaced baseline is used for the entire batch. The schedule stays fixed after this decision. This prevents a partial result from changing policy halfway through a wait.
+
+All comparisons use the same absolute operand, write and reader masks. Each of 2,240 synthetic inputs runs with the correct starting phase and the same reader request as in the previous sweep. The fixed baseline requires no lookup. The sum of its final clock indices is 5,073,312. Negative changes mean earlier results.
+
+| Lookup policy | Faster / tied / slower | Total change | Worst change | Fallback |
+|---|---:|---:|---:|---:|
+| Serial, one clock per byte | 1,089 / 814 / 337 | +12,143 | +128 | 0 |
+| Parallel, one clock per byte | 1,213 / 1,027 / 0 | −4,017 | 0 | 0 |
+| Free slots only | 1,213 / 1,027 / 0 | −4,017 | 0 | 4 |
+| Parallel, 64 clocks per byte | 884 / 1,356 / 0 | −3,096 | 0 | 646 |
+
+- **Serial** holds off operand acceptance. In 560 runs the lookup takes five clocks and in 1,680 runs it takes six. At write gap 31, phase 3, the first opportunity repeats every 62 clocks. A six-clock lookup misses clock 3. The first reads of the three jobs move from 3, 685 and 2,483 to 65, 747 and 2,607. Adding six to the original completion time would hide this failure.
+- **Parallel** uses a dedicated byte port during computation. The slow setting stresses the deadline. Partial reads before a timeout count as traffic.
+- **Free slots** reserves every operand or write opportunity for the producer, even if it is unused. The selector advances only when both periodic masks are closed. Four gap-one inputs leave no such clocks, so the fallback wins. All four already tied the baseline under parallel lookup. The model assumes the table can use the unreserved bandwidth and reach storage without an extra turnaround. It does not establish that a physical memory supports this arrangement.
+
+### When the phase changes during a batch
+
+The earlier ±1 test varied the estimate while keeping the underlying phase constant. Here the input phase itself changes. Freeze the table, choose using the true initial phase, then shift the operand grants for both successors by one clock modulo the period. Keep the write and reader masks unchanged. The test covers gaps 1 through 12, all phases and both reader requests. Each comparison uses the same transition rule for the fixed baseline and free-slot selector.
+
+| Successor phase shift | Cases | Total change | Slower | Worst change |
+|---|---:|---:|---:|---:|
+| −1 | 312 | −437 | 20 | +6 |
+| +1 | 312 | −391 | 24 | +16 |
+
+**Reproduce the failure.** At gap 6, phase 6, with the later reader request and shift +1, both first results publish at 146. Both middle jobs finish storing at 504. The fixed schedule publishes at 506 and reads at 511. The selected mask (1, 10, 18, 24) publishes at 513 and waits until 523 for input. The final clock moves from 610 to 626. Both readers finish at 336. A timely lookup can still select a poor mask when traffic changes. Keep the default policy unchanged.
+
+### Run and verify
+
+From the project root with C++17, Make, Python 3 and Node.js, run the following commands.
+
+```sh
+make slot-rom-check
+python3 -B tests/slot_rom.py
+```
+
+The [driver](../tests/slot_rom.py) tracks addresses, byte completion clocks, decision edge, selected mask, first inputs, stores, publications, reader owner and release. It checks all published and delivered words against independent integer products. The [tests](../tests/test_slot_rom.py) reconstruct all serial timings and both sides of the phase-change comparisons with the Python calendar. They also check 24 full reference traces using phase rotation to represent delayed starts, exact deadlines, timeouts and malformed tables. The deadline unit case uses a one-entry dictionary to isolate the four-byte word read.
+
+Run `python3 -B tests/slot_replay.py --write` to regenerate the embedded captures. The Make target checks the saved data and all 8,960 selections in a Node mock DOM. These are model clocks. The selector is enabled only for the dedicated test build. Hardware timing, area, power and browser layout remain unverified.
