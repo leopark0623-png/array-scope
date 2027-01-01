@@ -1657,3 +1657,17 @@ output-port-check: build/stream-pins
 	node tests/output_port.cjs
 	$(PYTHON) -B examples/output_port.py
 check: output-port-check
+
+.PHONY: store-bound-check
+build/composed-states: tests/composed_states.cpp src/stream_pins.hpp src/sink.hpp src/model.hpp src/operand_isolation.hpp src/address_watch.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_ISOLATION -DARRAYSCOPE_STREAM_PINS $< -o $@
+
+store-bound-check: build/stream-pins build/composed-states
+	CXX="$(CXX)" $(PYTHON) -B tests/store_bound_fault.py
+	build/composed-states
+	$(PYTHON) -B -m unittest discover -s tests -p test_store_bound.py
+	$(PYTHON) -B tests/store_bound_demo.py
+	node tests/store_bound.cjs
+	$(PYTHON) -B examples/store_bound.py
+check: store-bound-check

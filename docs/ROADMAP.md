@@ -1077,7 +1077,11 @@ The [consumer port](BANK_READER.md) holds a bank from the first valid offer thro
 
 [Output service](OUTPUT_PORT.md) compares write-first arbitration and a protected read opportunity using the same producer and reader jobs. Across 504 paired synthetic runs, fair service advances completion in two, ties in 497 and delays completion in five. The [replay](../output-port.html) includes a reader that outlives publication. A temporary fault loses a protected slot during a mask gap while preserving the final product.
 
-Next, analyze the interaction between input bus protection and output reader protection. Bound consecutive denials for a persistent store under recurring eligibility at both stages, and replay a worst case on the C++ probe. Keep opportunity counts separate from elapsed clocks.
+## Verified milestone — store latency through two fair arbiters
+
+The [composed arbitration check](STORE_BOUND.md) explores 30 reachable states and 576 transitions. A persistent store loses at most two eligible opportunities. [Full C++ traces](../store-bound.html) attain the 3G − 1 clock limit for write gaps G from 1 through 32. At G = 64 simultaneous read grants allow just one denial in the example, yet the wait reaches the 127-clock limit for 64-bit masks. A sticky reader priority fault violates the deadline without changing the product.
+
+Next, use the actual phases of all three masks to tighten the deadline for a specific offer. Distinguish bounds with unknown protection history from predictions with known history. Test simultaneous grants, wraparound and the first store after a tile transition.
 
 ## Next experiment — hardware comparison and capture quality
 

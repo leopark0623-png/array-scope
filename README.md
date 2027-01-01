@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| How long can a store wait? | [Two-arbiter replay](store-bound.html) · [Bound and evidence](docs/STORE_BOUND.md) | Compare 95 clocks at gap 32 with 127 at gap 64. The longer wait has fewer denials. Run `make store-bound-check`. |
 | Can a faster read delay the whole job? | [Output port replay](output-port.html) · [Arbitration and fault injection](docs/OUTPUT_PORT.md) | Inspect clocks 59 and 76. Run `make output-port-check`. |
 | Is a third output bank worth 12 bytes? | [Compare 189 pairs](producer-banks.html) · [Timing and storage](docs/PRODUCER_BANKS.md) | Try Longest delay and Hidden wait. Run `make producer-banks-check`. |
 | Can a single read mix two jobs? | [Bank swap replay](bank-reader.html) · [Width and stalls](docs/BANK_READER.md) | Compare clocks 65–67, then stall the first four-word offer. Run `make bank-reader-check`. |

@@ -4,6 +4,25 @@
 
 namespace arrayscope {
 
+#ifdef ARRAYSCOPE_STREAM_PINS
+// The output arbiter has no data-path state. Query it after the input
+// arbiter, then sample only the final store grant on the clock edge.
+struct OutputGrant {
+    bool reader_owed = false;
+
+    bool grant_store(bool reader_eligible) const {
+        return !(reader_owed && reader_eligible);
+    }
+    bool read(bool eligible, bool stored, const Config& cfg) {
+        const bool ready = eligible && (!stored || cfg.output_port==Config::OutputPort::Dedicated);
+        // A loss protects exactly the next eligible reader slot, even
+        // across idle clocks, tile boundaries and a change of generation.
+        if (eligible && cfg.output_port==Config::OutputPort::Fair) reader_owed = stored;
+        return ready;
+    }
+};
+#endif
+
 // One producer, ordered beats, one pending matrix. A snapshot can only
 // observe the last complete bank. Generation numbers never wrap or repeat.
 class OutputSink {
@@ -17,7 +36,8 @@ class OutputSink {
     // With three banks it can coexist with both published and pending.
     Bank retired;
     int owner = -1, read_offset = 0, read_rows = 0, read_cols = 0;
-    bool finished = false, reader_owed = false;
+    bool finished = false;
+    OutputGrant output;
     struct Conflict { int clock; bool write_won; };
     std::vector<Conflict> conflicts;
     struct ReadBeat {
@@ -147,11 +167,11 @@ public:
     // Called only for a store that already won the producer bus.
     // A held C offer without a grant cannot occupy the output port.
     bool grant_store(int clock, const Config& cfg) {
-        if (cfg.output_port==Config::OutputPort::Dedicated || finished ||
-            clock<cfg.reader_start || visible()<0 ||
-            cfg.reader_ready[clock%cfg.reader_ready.size()]!='1') return true;
-        const bool win = !reader_owed;
-        conflicts.push_back({clock,win});
+        const bool eligible = !finished && clock>=cfg.reader_start && visible()>=0 &&
+                              cfg.reader_ready[clock%cfg.reader_ready.size()]=='1';
+        const bool win = output.grant_store(eligible);
+        if (eligible && cfg.output_port!=Config::OutputPort::Dedicated)
+            conflicts.push_back({clock,win});
         return win;
     }
 
@@ -168,10 +188,7 @@ public:
         }
         const auto& source = owner==visible() ? published : retired;
         const bool eligible = cfg.reader_ready[clock%cfg.reader_ready.size()]=='1';
-        const bool ready = eligible && (!stored || cfg.output_port==Config::OutputPort::Dedicated);
-        // A loss protects exactly the next eligible reader slot, even
-        // across idle clocks, tile boundaries and a change of generation.
-        if (eligible && cfg.output_port==Config::OutputPort::Fair) reader_owed = stored;
+        const bool ready = output.read(eligible,stored,cfg);
         ReadBeat beat{clock,source.generation,visible(),read_offset,ready,0,{}};
         int end = std::min(read_offset+cfg.reader_width,read_rows*read_cols);
         for (int i=read_offset;i<end;++i) {
