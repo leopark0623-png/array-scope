@@ -14,7 +14,7 @@ def calendar(job, start):
         bits = job[key]
         pos = start % len(bits)
         cfg[key] = bits[pos:]+bits[:pos]
-    look = bool(job.get('pack_ahead'))
+    look = job.get('pack_ahead')
     timing = job.get('bank_timing')
     layout = job.get('pack_banks')
     side = cfg['size']
@@ -61,9 +61,19 @@ def calendar(job, start):
             if look:
                 row['new_offer'] = True
                 if off:
-                    # Issue as soon as the previous offer is latched.
+                    # Locate the first legal issue after the preceding offer.
                     # Completion can precede the next visible offer.
-                    last = previous_offer+len(rounds)
+                    first = previous_offer+1
+                    if look=='guarded' and job['bus']=='priority':
+                        # Reconstruct the launch from independent input and
+                        # output handshakes. This also covers zero fresh words.
+                        while first < n:
+                            prev = events[first-1]
+                            inp = prev.get('input')
+                            if prev['ready'] or not inp or inp['ready']:
+                                break
+                            first += 1
+                    last = first+len(rounds)-1
                 previous_offer = n
             i,j = origins[row['tile']]
             buffered = len(carry)

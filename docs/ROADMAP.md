@@ -1046,7 +1046,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [One-transfer lookahead](PACK_AHEAD.md) reuses the collector while output bytes are held. With output priority it improves 63 of 217 schedules and slows 21. Independent channels remove all 21 regressions on this workload. A reset can cancel six extra reads before a single store is accepted.
 
-Next, test whether withholding speculative reads while the input channel is blocked helps. Check for regressions across multiple tiles, preserve outstanding responses and compare lost opportunities with the unguarded design. Prioritize external HDL comparison when available.
+[Guarded collection](GUARDED.md) avoids all 21 slowdowns on the two-tile sweep but still slows 14 of 217 four-tile schedules against baseline. The [replay](../guarded.html) shows a single request losing three slots even with the guard.
+
+Next, test whether an input that has lost one eligible slot can win the next. Check stability of both offers, bound the delay imposed on writes and test reset with arbitration state pending. Prioritize external HDL comparison when available.
 
 ## Next experiment — hardware comparison and capture quality
 

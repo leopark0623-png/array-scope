@@ -1548,3 +1548,12 @@ pack-ahead-check: build/stream-pins
 	$(PYTHON) -B examples/pack_ahead.py
 
 check: pack-ahead-check
+
+.PHONY: guarded-check
+guarded-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_guarded.py
+	$(PYTHON) -B tests/guard_sweep.py
+	node tests/guarded.cjs
+	$(PYTHON) -B examples/guarded.py
+
+check: guarded-check

@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Can a blocked input predict contention? | [Three-policy replay](guarded.html) · [Guard design and tradeoffs](docs/GUARDED.md) | Follow one request through three denials. On four tiles, eager finishes in 102 clocks, baseline in 115 and guarded in 117. Run `make guarded-check`. |
 | Can an earlier write slow the next tile? | [Grant replay](pack-ahead.html) · [Lookahead and reset](docs/PACK_AHEAD.md) | At clock 55 an early write delays the last input until 62. Switch to independent channels to isolate the cause. Run `make pack-ahead-check`. |
 | When does a one-clock read cost seven clocks? | [Timing inspector](bank-timing.html) · [Registered bank responses](docs/BANK_TIMING.md) | Step through a missed ready window and compare serial and pipelined reads. Run `make bank-timing-check`. |
 | How can two single-read banks match two ports? | [Bank replay](output-banks.html) · [Placement and checks](docs/OUTPUT_BANKS.md) | Change the live tile width to reverse the winning layout. Stripe matches all 762 reference timelines. Run `make output-banks-check`. |

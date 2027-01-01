@@ -85,7 +85,7 @@ struct Config {
     std::string pack_banks;
     enum class BankTiming { Direct, Serial, Pipeline };
     BankTiming bank_timing = BankTiming::Direct;
-    bool pack_ahead = false;
+    bool pack_ahead = false, guard_ahead = false;
     enum class PackPorts { Unlimited, Reread, Reuse };
     PackPorts pack_ports = PackPorts::Unlimited;
 #endif

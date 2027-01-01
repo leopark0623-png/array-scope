@@ -32,7 +32,9 @@ Config options(int argc, char** argv) {
         std::string s(argv[i+1]);
 #ifdef ARRAYSCOPE_STREAM_PINS
         if (key == "--pack-ahead") {
-            if (s!="1") throw std::invalid_argument("expected --pack-ahead 1");
+            if (s!="1" && s!="guarded")
+                throw std::invalid_argument("expected --pack-ahead 1 or guarded");
+            c.guard_ahead = s=="guarded";
             c.pack_ahead = true;
             continue;
         }

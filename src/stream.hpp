@@ -1773,7 +1773,11 @@ class Stream {
             bool gathering = false;
 #ifdef ARRAYSCOPE_STREAM_PINS
             const int begin = cfg.pack_ahead ? cursor : sent;
-            if (limited && begin<length && !complete && (cfg.pack_ahead || !port.valid())) {
+            // Only a previously blocked input can inhibit a new batch.
+            // Never suppress a due response or interrupt its pipeline.
+            const bool defer = cfg.guard_ahead && cfg.write_priority && input.valid()
+                               && port.valid() && !window.outstanding();
+            if (!defer && limited && begin<length && !complete && (cfg.pack_ahead || !port.valid())) {
                 StreamPins::Collection sample{s.cycles,generation,id,begin,0};
                 complete = window.collect(begin,std::min(begin+cfg.bandwidth,length),sample,read_word,
                                           cfg.pack_banks.empty() ? nullptr : &pin_trace.banks,cfg.bank_timing);

@@ -114,6 +114,19 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
             if dual:
                 trace.extend([None]*len(window))
                 next_start = stop
+                guarded = priority and pack_ahead == 'guarded'
+                if guarded:
+                    # Count whole beats that fit. While C holds the bus,
+                    # the next batch can start one edge after a successful
+                    # input, after the final eligible beat, or after C fires.
+                    eligible = total = 0
+                    for _,_,payload in ahead:
+                        total += len(payload)
+                        if total > limit:
+                            break
+                        eligible += 1
+                    probe = begin
+                    grants = 0
                 for beat in results[tile]:
                     if ports:
                         # Count distinct source words by interval, deduct a
@@ -148,10 +161,23 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                         # releases the collector. The bus itself remains
                         # occupied through acceptance of the older bytes.
                         earliest = next_start if pack_ahead else len(trace)
+                        if guarded and off:
+                            # Scan only slots up to the last C acceptance.
+                            # No later output can affect these grants.
+                            while probe < len(trace) and grants < eligible:
+                                clock = start+probe
+                                probe += 1
+                                free = clock not in occupied and read[clock%len(read)]=='1'
+                                grants += int(free)
+                                if probe >= next_start and free:
+                                    break
+                            earliest = max(earliest,probe)
                         for _ in range(earliest+max(0,rounds-1)-len(trace)):
                             trace.append(sample(start+len(trace),'gather',tile))
                     next_start = len(trace)+1
                     reserve(beat, 'store')
+                    if guarded:
+                        occupied.add(start+len(trace)-1)
                 stores = trace[stop:]
                 if priority:
                     occupied = {s['cycle'] for s in stores if s['ready']}
