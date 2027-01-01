@@ -1566,7 +1566,7 @@ class Stream {
             if (cfg.retain) {
                 int held = 0;
 #ifdef ARRAYSCOPE_STREAM_PINS
-                if (cfg.reader_start>=0) sink.read_edge(s.cycles,cfg);
+                if (cfg.reader_start>=0) sink.read_edge(s.cycles,cfg,accepted && port.panel=='C');
                 // Legacy traces report displaced storage in reader.beats only.
                 if (cfg.producer_banks) held = sink.held_bytes();
 #endif
@@ -1864,6 +1864,7 @@ class Stream {
             const bool slot = cfg.fair_bus && cfg.read_ready[s.cycles%cfg.read_ready.size()]=='1';
             owed = arbiter.owed;
             if (cfg.fair_bus) fire = arbiter.grant_write(slot,fire);
+            if (fire) fire = sink.grant_store(s.cycles,cfg);
             if (cfg.replace && !gathering) {
                 port.bytes = selected.bytes;
                 offers.push_back({s.cycles,selected.generation,selected.first,
@@ -2954,7 +2955,7 @@ public:
 #endif
         if (cfg.inspect) inspection(o);
 #ifdef ARRAYSCOPE_STREAM_PINS
-        if (cfg.reader_start>=0) sink.report_reader(o);
+        if (cfg.reader_start>=0) sink.report_reader(o,cfg);
         pin_trace.report(o);
         if (cfg.replace) {
             pin_trace.report_routes(o);

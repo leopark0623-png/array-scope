@@ -1648,3 +1648,12 @@ producer-banks-check: build/stream-pins
 	node tests/producer_banks.cjs
 	$(PYTHON) -B examples/producer_banks.py
 check: producer-banks-check
+
+.PHONY: output-port-check
+output-port-check: build/stream-pins
+	CXX="$(CXX)" $(PYTHON) -B tests/output_port_fault.py
+	$(PYTHON) -B -m unittest discover -s tests -p test_output_port.py
+	$(PYTHON) -B tests/output_port_demo.py
+	node tests/output_port.cjs
+	$(PYTHON) -B examples/output_port.py
+check: output-port-check

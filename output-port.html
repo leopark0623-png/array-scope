@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Output port contention</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;margin:auto;max-width:1020px;padding:28px 4%;color:#18313e;background:#f4f6f5}
+header,nav,.between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #c3d0d3;padding-bottom:12px}header,small,footer{font-size:14px}
+h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.04em;line-height:1.14;margin:26px 0 10px}
+p{max-width:78ch;margin:8px 0 18px}button,output,b,select,.tag{font:600 15px ui-monospace,monospace}
+button,select{cursor:pointer;color:inherit;background:white;border-radius:7px;padding:10px;border:1px solid #a5b7be;max-width:100%}
+:focus-visible,button:hover{outline:3px solid #068478;outline-offset:1px}button:disabled{opacity:.45}
+section{border:1px solid #cad7d9;background:white;padding:clamp(14px,2vw,24px);margin:16px 0;border-radius:12px}
+#insight{background:#163546;color:white}#impact{font-size:24px;color:#89efd2;display:block;margin-bottom:10px}
+#reason{max-width:75ch}#rows{display:grid;gap:14px;margin:18px 0}
+.lane{display:grid;gap:2px;height:32px;margin:7px 0;background:#eef1f3}
+i{font:600 12px/32px monospace;text-align:center;background:#d9e1e4}
+i.pick{outline:2px solid #141e25;outline-offset:1px;z-index:1}
+.read{background:#9be5d2}.write{background:#ffce92}.both{background:#c8bff3}.ended{background:#eef1f3}.stall{background:#f4c6c9}
+input{width:100%;accent-color:#087a68;margin:12px 0}#tick{font-size:18px}
+.tag{font-size:13px;padding:4px;border-radius:4px;display:inline-block;margin:2px 0}
+.status{font-size:14px;min-height:22px}.name{font-weight:700}.score{font-variant-numeric:tabular-nums;font-size:14px}
+@media(max-width:620px){.lane{gap:1px}i{font-size:0}body{padding:12px 3%}button,select{font-size:13px}.status{min-height:44px}.between{gap:4px}}
+</style>
+<header><b>ARRAYSCOPE / OUTPUT PORT</b><span>Synthetic C++ replay</span></header>
+<main>
+<h1>Who gets the next clock?</h1>
+<p>Two clients need the output port. The producer writes a new result while the reader drains an earlier matrix. Compare separate ports with two ways to share one slot.</p>
+<nav aria-label="Cases">
+<select id="case" aria-label="Contention example">
+<option>01 · Earlier bank release</option>
+<option>02 · Missed publication slot</option>
+<option>03 · Reader outlasts producer</option>
+</select>
+<small id="config"></small>
+</nav>
+<section id="insight"><b id="impact"></b><div id="reason"></div></section>
+<section>
+<div class="between">
+<button id="prev" aria-label="Previous clock">−1</button>
+<label for="clock">Clock <output id="tick"></output></label>
+<button id="next" aria-label="Next clock">+1</button>
+<button id="jump">Next collision</button>
+</div>
+<input id="clock" type="range" min="55" max="90" value="59">
+<div class="between"><small id="begin"></small><small id="eligible"></small><small id="end"></small></div>
+<div id="rows" aria-live="polite"></div>
+<small><span class="tag read">R read</span> <span class="tag write">W write</span>
+<span class="tag both">B both</span> <span class="tag stall">A bank wait</span> · Gray indicates no output transfer. A dark outline marks the selected clock.</small>
+</section>
+<p><strong>Fair service</strong> lets a write win the first collision and protects the next eligible read. A blocked read keeps its original word. An unaccepted write occupies no slot. Move the slider to inspect each offer.</p>
+<footer>All clocks start at zero. Finish is the later of final publication and reader completion. The mask repeats from clock 0. Each read carries one signed word. Store offsets are bytes within a tile. These are model clocks with no hardware timing estimate.</footer>
+</main>
+<script id="data" type="application/json">[{"banks":2,"start":55,"mask":"010001","runs":[{"times":[65,66,67,82,82],"clocks":[["read",-11,"write",0,"store",null],["blocked",-22,"write",3,"store",null],["blocked",-22,"held",6,"store",null],["blocked",-22,"held",6,"store",null],["read",-22,"write",6,"store",null],["blocked",33,"idle",null,"commit",null],["read",33,"idle",null,"commit",null],["blocked",22,"idle",null,"commit",null],["blocked",22,"idle",null,"commit",null],["blocked",22,"idle",null,"commit",null],["read",22,"idle",null,"commit",null],["done",null,"idle",null,"publish 1",null],["done",null,"idle",null,"load",null],["done",null,"idle",null,"load",null],["done",null,"idle",null,"load",null],["done",null,"idle",null,"mac",null],["done",null,"idle",null,"mac",null],["done",null,"write",0,"store",null],["done",null,"held",3,"store",null],["done",null,"held",3,"store",null],["done",null,"write",3,"store",null],["done",null,"write",6,"store",null],["done",null,"idle",null,"mac",null],["done",null,"held",0,"store",null],["done",null,"write",0,"store",null],["done",null,"write",3,"store",null],["done",null,"idle",null,"commit",null],["done",null,"idle",null,"publish 2",null]]},{"times":[71,66,72,90,90],"clocks":[["blocked",-11,"write",0,"store",true],["blocked",-11,"write",3,"store",null],["blocked",-11,"held",6,"store",null],["blocked",-11,"held",6,"store",null],["blocked",-11,"write",6,"store",true],["blocked",-11,"idle",null,"commit",null],["read",-11,"idle",null,"commit",null],["blocked",-22,"idle",null,"commit",null],["blocked",-22,"idle",null,"commit",null],["blocked",-22,"idle",null,"commit",null],["read",-22,"idle",null,"commit",null],["blocked",33,"idle",null,"publish 1",null],["read",33,"idle",null,"bank_wait",null],["blocked",22,"idle",null,"bank_wait",null],["blocked",22,"idle",null,"bank_wait",null],["blocked",22,"idle",null,"bank_wait",null],["read",22,"idle",null,"bank_wait",null],["done",null,"idle",null,"load",null],["done",null,"idle",null,"load",null],["done",null,"idle",null,"load",null],["done",null,"idle",null,"mac",null],["done",null,"idle",null,"mac",null],["done",null,"held",0,"store",null],["done",null,"held",0,"store",null],["done",null,"write",0,"store",null],["done",null,"write",3,"store",null],["done",null,"held",6,"store",null],["done",null,"held",6,"store",null],["done",null,"write",6,"store",null],["done",null,"idle",null,"mac",null],["done",null,"held",0,"store",null],["done",null,"held",0,"store",null],["done",null,"write",0,"store",null],["done",null,"write",3,"store",null],["done",null,"idle",null,"commit",null],["done",null,"idle",null,"publish 2",null]]},{"times":[67,66,68,82,82],"clocks":[["blocked",-11,"write",0,"store",true],["blocked",-11,"write",3,"store",null],["blocked",-11,"held",6,"store",null],["blocked",-11,"held",6,"store",null],["read",-11,"held",6,"store",false],["blocked",-22,"write",6,"store",null],["read",-22,"idle",null,"commit",null],["blocked",33,"idle",null,"commit",null],["blocked",33,"idle",null,"commit",null],["blocked",33,"idle",null,"commit",null],["read",33,"idle",null,"commit",null],["blocked",22,"idle",null,"publish 1",null],["read",22,"idle",null,"bank_wait",null],["done",null,"idle",null,"load",null],["done",null,"idle",null,"load",null],["done",null,"idle",null,"mac",null],["done",null,"idle",null,"mac",null],["done",null,"write",0,"store",null],["done",null,"held",3,"store",null],["done",null,"held",3,"store",null],["done",null,"write",3,"store",null],["done",null,"write",6,"store",null],["done",null,"idle",null,"mac",null],["done",null,"held",0,"store",null],["done",null,"write",0,"store",null],["done",null,"write",3,"store",null],["done",null,"idle",null,"commit",null],["done",null,"idle",null,"publish 2",null]]}]},{"banks":3,"start":64,"mask":"000110","runs":[{"times":[75,66,67,82,82],"clocks":[["read",-11,"idle",null,"commit",null],["blocked",-22,"idle",null,"commit",null],["blocked",-22,"idle",null,"publish 1",null],["blocked",-22,"idle",null,"load",null],["blocked",-22,"idle",null,"load",null],["read",-22,"idle",null,"load",null],["read",33,"idle",null,"mac",null],["blocked",22,"idle",null,"mac",null],["blocked",22,"write",0,"store",null],["blocked",22,"held",3,"store",null],["blocked",22,"held",3,"store",null],["read",22,"write",3,"store",null],["done",null,"write",6,"store",null],["done",null,"idle",null,"mac",null],["done",null,"held",0,"store",null],["done",null,"write",0,"store",null],["done",null,"write",3,"store",null],["done",null,"idle",null,"commit",null],["done",null,"idle",null,"publish 2",null]]},{"times":[81,66,67,82,82],"clocks":[["read",-11,"idle",null,"commit",null],["blocked",-22,"idle",null,"commit",null],["blocked",-22,"idle",null,"publish 1",null],["blocked",-22,"idle",null,"load",null],["blocked",-22,"idle",null,"load",null],["read",-22,"idle",null,"load",null],["read",33,"idle",null,"mac",null],["blocked",22,"idle",null,"mac",null],["blocked",22,"write",0,"store",null],["blocked",22,"held",3,"store",null],["blocked",22,"held",3,"store",null],["blocked",22,"write",3,"store",true],["blocked",22,"write",6,"store",true],["blocked",22,"idle",null,"mac",null],["blocked",22,"held",0,"store",null],["blocked",22,"write",0,"store",null],["blocked",22,"write",3,"store",null],["read",22,"idle",null,"commit",null],["done",null,"idle",null,"publish 2",null]]},{"times":[76,66,67,90,90],"clocks":[["read",-11,"idle",null,"commit",null],["blocked",-22,"idle",null,"commit",null],["blocked",-22,"idle",null,"publish 1",null],["blocked",-22,"idle",null,"load",null],["blocked",-22,"idle",null,"load",null],["read",-22,"idle",null,"load",null],["read",33,"idle",null,"mac",null],["blocked",22,"idle",null,"mac",null],["blocked",22,"write",0,"store",null],["blocked",22,"held",3,"store",null],["blocked",22,"held",3,"store",null],["blocked",22,"write",3,"store",true],["read",22,"held",6,"store",false],["done",null,"held",6,"store",null],["done",null,"held",6,"store",null],["done",null,"write",6,"store",null],["done",null,"idle",null,"mac",null],["done",null,"held",0,"store",null],["done",null,"held",0,"store",null],["done",null,"write",0,"store",null],["done",null,"write",3,"store",null],["done",null,"idle",null,"commit",null],["done",null,"idle",null,"commit",null],["done",null,"idle",null,"commit",null],["done",null,"idle",null,"commit",null],["done",null,"idle",null,"commit",null],["done",null,"idle",null,"publish 2",null]]}]},{"banks":3,"start":64,"mask":"000010","runs":[{"times":[82,66,67,82,82],"clocks":[["read",-11,"idle",null,"commit",null],["blocked",-22,"idle",null,"commit",null],["blocked",-22,"idle",null,"publish 1",null],["blocked",-22,"idle",null,"load",null],["blocked",-22,"idle",null,"load",null],["blocked",-22,"idle",null,"load",null],["read",-22,"idle",null,"mac",null],["blocked",33,"idle",null,"mac",null],["blocked",33,"write",0,"store",null],["blocked",33,"held",3,"store",null],["blocked",33,"held",3,"store",null],["blocked",33,"write",3,"store",null],["read",33,"write",6,"store",null],["blocked",22,"idle",null,"mac",null],["blocked",22,"held",0,"store",null],["blocked",22,"write",0,"store",null],["blocked",22,"write",3,"store",null],["blocked",22,"idle",null,"commit",null],["read",22,"idle",null,"publish 2",null]]},{"times":[88,66,67,82,88],"clocks":[["read",-11,"idle",null,"commit",null],["blocked",-22,"idle",null,"commit",null],["blocked",-22,"idle",null,"publish 1",null],["blocked",-22,"idle",null,"load",null],["blocked",-22,"idle",null,"load",null],["blocked",-22,"idle",null,"load",null],["read",-22,"idle",null,"mac",null],["blocked",33,"idle",null,"mac",null],["blocked",33,"write",0,"store",null],["blocked",33,"held",3,"store",null],["blocked",33,"held",3,"store",null],["blocked",33,"write",3,"store",null],["blocked",33,"write",6,"store",true],["blocked",33,"idle",null,"mac",null],["blocked",33,"held",0,"store",null],["blocked",33,"write",0,"store",null],["blocked",33,"write",3,"store",null],["blocked",33,"idle",null,"commit",null],["read",33,"idle",null,"publish 2",null],["blocked",22,"idle",null,"done",null],["blocked",22,"idle",null,"done",null],["blocked",22,"idle",null,"done",null],["blocked",22,"idle",null,"done",null],["blocked",22,"idle",null,"done",null],["read",22,"idle",null,"done",null]]},{"times":[88,66,67,82,88],"clocks":[["read",-11,"idle",null,"commit",null],["blocked",-22,"idle",null,"commit",null],["blocked",-22,"idle",null,"publish 1",null],["blocked",-22,"idle",null,"load",null],["blocked",-22,"idle",null,"load",null],["blocked",-22,"idle",null,"load",null],["read",-22,"idle",null,"mac",null],["blocked",33,"idle",null,"mac",null],["blocked",33,"write",0,"store",null],["blocked",33,"held",3,"store",null],["blocked",33,"held",3,"store",null],["blocked",33,"write",3,"store",null],["blocked",33,"write",6,"store",true],["blocked",33,"idle",null,"mac",null],["blocked",33,"held",0,"store",null],["blocked",33,"write",0,"store",null],["blocked",33,"write",3,"store",null],["blocked",33,"idle",null,"commit",null],["read",33,"idle",null,"publish 2",null],["blocked",22,"idle",null,"done",null],["blocked",22,"idle",null,"done",null],["blocked",22,"idle",null,"done",null],["blocked",22,"idle",null,"done",null],["blocked",22,"idle",null,"done",null],["read",22,"idle",null,"done",null]]}]}]</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const data=JSON.parse($('data').textContent)
+const stories=[
+  [59,'Fair service finishes 8 clocks earlier',
+   'With two banks, the reader must release the first result before job 2 can start. Giving the reader clock 59 moves release from 71 to 67. Job 2 launches at 68 and publishes at 82 instead of 90.'],
+  [76,'A faster read costs 8 clocks overall',
+   'A third bank lets job 2 run immediately. Protecting the read at 76 ends the request five clocks earlier, but the delayed write misses a publication slot. The final result moves from clock 82 to 90.'],
+  [76,'Publication leaves 6 clocks of reading',
+   'Both shared policies give clock 76 to a write. Word 33 stays on offer until clock 82. Job 2 publishes then, but the last word of job 0 still needs service at 88.']
+]
+let item,collisions,last
+function add(parent,tag,style,text){
+  const node=document.createElement(tag)
+  node.className=style
+  node.textContent=text
+  parent.appendChild(node)
+  return node
+}
+function inspect(t){
+  const {runs,start,mask}=item
+  $('clock').value=String(t)
+  $('tick').textContent=t
+  $('prev').disabled=t===start
+  $('next').disabled=t===last
+  $('eligible').textContent='Reader mask bit '+mask[t%mask.length]
+  $('rows').replaceChildren()
+  runs.forEach(({clocks,times},i)=>{
+    const block=add($('rows'),'div','run','')
+    const line=add(block,'div','between','')
+    add(line,'span','name',['Dedicated','Write first','Fair'][i])
+    add(line,'span','score','Read '+times[0]+' · Publish '+times[3]+' · Finish '+times[4])
+    const lane=add(block,'div','lane','')
+    lane.style.gridTemplateColumns='repeat('+(last-start+1)+',1fr)'
+    for(let j=start;j<=last;j++){
+      const event=clocks[j-start]
+      let code='',color='ended'
+      if(event){
+        const [r,,w,,phase]=event
+        if(r==='read'&&w==='write'){color='both';code='B'}
+        else if(r==='read'){color='read';code='R'}
+        else if(w==='write'){color='write';code='W'}
+        else if(phase==='bank_wait'){color='stall';code='A'}
+        else color='idle'
+      }
+      add(lane,'i',color+(j===t?' pick':''),code).title='Clock '+j
+    }
+    const event=clocks[t-start]
+    let text='Finished'
+    if(event){
+      const [r,value,w,offset,phase,win]=event
+      const read=r==='done'?'Read done':(r==='blocked'?'Held word ':'Read word ')+value
+      const store=w==='idle'?'No write':(w==='held'?'Held byte offset ':'Wrote at offset ')+offset
+      const verdict=win===null?'':win?' · Write wins':' · Read wins'
+      text=read+' · '+store+' · '+phase.replace('_',' ')+verdict
+    }
+    add(block,'div','status',text)
+  })
+}
+function choose(){
+  const i=$('case').selectedIndex
+  item=data[i]
+  const [t,impact,reason]=stories[i]
+  $('config').textContent=item.banks+' banks · Reader starts at '+item.start+' · Mask '+item.mask
+  $('impact').textContent=impact
+  $('reason').textContent=reason
+  last=Math.max(...item.runs.map(r=>r.times[4]))
+  $('clock').min=item.start
+  $('clock').max=last
+  $('begin').textContent='t'+item.start
+  $('end').textContent='t'+last
+  collisions=[...new Set(item.runs.flatMap(r=>r.clocks.flatMap((e,k)=>e[5]===null?[]:[item.start+k])))].sort((a,b)=>a-b)
+  $('jump').disabled=collisions.length<2
+  inspect(t)
+}
+$('case').onchange=choose
+$('clock').oninput=()=>inspect(Number($('clock').value))
+$('prev').onclick=()=>inspect(Number($('clock').value)-1)
+$('next').onclick=()=>inspect(Number($('clock').value)+1)
+$('jump').onclick=()=>inspect(collisions.find(t=>t>Number($('clock').value))??collisions[0])
+choose()
+</script>
+</html>

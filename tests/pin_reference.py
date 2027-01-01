@@ -6,7 +6,7 @@ from test_model import resident
 from test_stream_pins import check_pins
 
 
-def calendar(job, start):
+def calendar(job, start, service=None):
     cfg = {k:job[k] for k in ('a','b','size','cache','order','space','width','holds')}
     if start:
         cfg['a'],cfg['b'] = job['replacement']
@@ -31,6 +31,7 @@ def calendar(job, start):
     ports = job.get('ports')
     c, origins, events, _ = oracle(**cfg,reset=-1,dual=True,priority=job['bus'] in ('priority','fair'),
                                     fair=job['bus']=='fair',
+                                    veto_store=(lambda t: service.reserve(start+t)) if service else None,
                                     ports=ports,pack_banks=layout,bank_timing=timing,pack_ahead=look)
     # Label the full calendar before truncation so that a cancelled
     # collection is still checked even if no output was ever offered.
@@ -150,7 +151,46 @@ def cache_usage(segment):
     return result
 
 
-def allocation(job, segments):
+class OutputCalendar:
+    """Assign ordinal numbers to reader opportunities, then subtract stores.
+
+    Each successful contending store removes one opportunity. Under fair
+    service the ordinal immediately following a removal is protected.
+    """
+    def __init__(self,job,first):
+        self.first = max(job['reader_start'],first[3][-1]['cycle'])
+        mask = job.get('reader_ready','1')
+        self.period = len(mask)
+        self.slots = [k for k in range(self.period) if mask[(self.first+k)%self.period]=='1']
+        self.rank = {k:i for i,k in enumerate(self.slots)}
+        self.width = job.get('reader_width',1)
+        self.fair = job['output_port']=='fair'
+        self.lost = set()
+        self.conflicts = []
+        self.bind(first[1])
+
+    def bind(self,matrix):
+        self.beats = (len(matrix)*len(matrix[0])-1)//self.width+1
+
+    def reserve(self,t):
+        periods,pos = divmod(t-self.first,self.period)
+        if periods<0 or pos not in self.rank:
+            return False
+        index = periods*len(self.slots)+self.rank[pos]
+        if index-len(self.lost)>=self.beats:
+            return False
+        veto = self.fair and index-1 in self.lost
+        if not veto:
+            self.lost.add(index)
+        self.conflicts.append([t,int(not veto)])
+        return veto
+
+    def release(self):
+        periods,pos = divmod(self.beats+len(self.lost)-1,len(self.slots))
+        return self.first+periods*self.period+self.slots[pos]
+
+
+def allocation(job, segments, service=None):
     """Determine the earliest reusable clock from periodic service slots."""
     pub0, pub1 = (seg[3][-1]['cycle'] for seg in segments)
     first = max(job['reader_start'],pub0)
@@ -164,6 +204,20 @@ def allocation(job, segments):
         return first + periods*len(mask) + slots[pos]
 
     start = pub1+1
+    if service:
+        # If a publication coincides with the request, no earlier store
+        # could have contended with it. Bind to the newly visible shape.
+        if first>=pub1:
+            service.bind(segments[1][1])
+        elif job['producer_banks']==2:
+            start = max(start,service.release()+1)
+        third = calendar(job,start,service)
+        pub2 = third[3][-1]['cycle']
+        owner = int(first>=pub1)+int(first>=pub2)
+        matrix = (segments+[third])[owner][1]
+        if owner==2:
+            service.bind(matrix)
+        return third, range(pub1+1,start), owner, service.release(), 4*len(matrix)*len(matrix[0])
     if first<pub1 and job['producer_banks']==2:
         start = max(start,release(segments[0][1])+1)
     third = calendar(job,start)
@@ -180,6 +234,7 @@ def check(job, got, *, sources=True, offers=True, routes=True):
     cut = job['reset']
     first = calendar(job,0)
     segments = [first]
+    service = OutputCalendar(job,first) if job.get('output_port') else None
     retained = job.get('update') is not None
     start = 0
     cache = {}
@@ -187,11 +242,16 @@ def check(job, got, *, sources=True, offers=True, routes=True):
         start = len(first[3])
         if cut < start and not banks:
             raise ValueError('reset precedes the first publication')
-        segments.append(calendar(dict(job,replacement=job['update']),start))
+        segments.append(calendar(dict(job,replacement=job['update']),start,service))
         cache.update(cache_usage(first))
         cache.update(cache_usage(segments[-1]))
     if banks:
-        third, waits, owner, release, owner_bytes = allocation(job,segments)
+        third, waits, owner, release, owner_bytes = allocation(job,segments,service)
+        if service:
+            reader = got['reader']
+            if (reader.get('port')!=job['output_port'] or reader.get('mask')!=job.get('reader_ready','1')
+                    or reader.get('conflicts')!=service.conflicts):
+                raise AssertionError('output arbitration')
         cache.update(cache_usage(third))
         third[3][:0] = [sample(t,'bank_wait') for t in waits]
         segments.append(third)

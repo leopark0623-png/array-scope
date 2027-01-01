@@ -1073,7 +1073,11 @@ The [consumer port](BANK_READER.md) holds a bank from the first valid offer thro
 
 [Three sequential jobs](PRODUCER_BANKS.md) run on one C++ clock with a pinned reader. In the [paired sweep](../producer-banks.html) a third bank adds 12 payload bytes and advances final publication by 8–24 clocks in 81 of 189 cases. The other 108 tie. The Python calendar independently derives release, launch and publication. The reader has a separate port.
 
-Next, isolate read/write contention. Compare an independent read path with one shared service slot, keeping the same requests. Check that a stalled offer retains its value, that only one client transfers per shared slot and that both make progress under recurring joint eligibility.
+## Verified milestone — a shared output port
+
+[Output service](OUTPUT_PORT.md) compares write-first arbitration and a protected read opportunity using the same producer and reader jobs. Across 504 paired synthetic runs, fair service advances completion in two, ties in 497 and delays completion in five. The [replay](../output-port.html) includes a reader that outlives publication. A temporary fault loses a protected slot during a mask gap while preserving the final product.
+
+Next, analyze the interaction between input bus protection and output reader protection. Bound consecutive denials for a persistent store under recurring eligibility at both stages, and replay a worst case on the C++ probe. Keep opportunity counts separate from elapsed clocks.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -56,6 +56,12 @@ Config options(int argc, char** argv) {
             else throw std::invalid_argument("expected reread or reuse");
             continue;
         }
+        if (key == "--output-port") {
+            if (s=="write") c.output_port = Config::OutputPort::WriteFirst;
+            else if (s=="fair") c.output_port = Config::OutputPort::Fair;
+            else throw std::invalid_argument("--output-port expects write or fair");
+            continue;
+        }
         if (key == "--producer-banks") {
             c.producer_banks = number(s,2,3,key);
             continue;
@@ -519,7 +525,7 @@ Config options(int argc, char** argv) {
 #endif
 #ifdef ARRAYSCOPE_STREAM_PINS
     const std::set<std::string> supported{
-        "--producer-banks","--reader-start","--reader-width","--reader-ready",
+        "--output-port","--producer-banks","--reader-start","--reader-width","--reader-ready",
         "--retain","--pack-ahead","--bank-timing","--pack-banks","--pack-ports","--replace","--commit-ready","--commit-mode","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
         "--read-ready","--write-ready","--size","--order","--stalls","--cache",
         "--bandwidth","--stage"
@@ -536,6 +542,8 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--pack-ports needs --replace 1");
     if ((seen.count("--reader-width") || seen.count("--reader-ready")) && c.reader_start<0)
         throw std::invalid_argument("reader options need --reader-start");
+    if (seen.count("--output-port") && !c.producer_banks)
+        throw std::invalid_argument("--output-port needs --producer-banks");
     if (c.reader_start>=0 && !c.retain)
         throw std::invalid_argument("--reader-start needs --retain 1");
     if (c.commit_probe && !c.replace)

@@ -15,7 +15,8 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
 
 def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False,
            copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0, split_words=False, align_reads=False,
-           response=None, response_ready="1", link=None, ports=None, pack_banks=None, bank_timing=None, pack_ahead=False, fair=False):
+           response=None, response_ready="1", link=None, ports=None, pack_banks=None, bank_timing=None, pack_ahead=False, fair=False,
+           veto_store=None):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -78,13 +79,17 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                 # Removing the first available slot leaves the mask running.
                 slots = mask[pos:] + mask[:pos]
                 wait = slots.index('1')
-                if fair and panel == 'C':
-                    candidate = start+len(trace)+wait
-                    if candidate in protected and read[candidate%len(read)]=='1':
-                        # The protected input consumes this slot. The next
-                        # write opportunity cannot be protected by it.
-                        wait = (slots+slots).index('1',wait+1)
+                if panel == 'C' and (fair or veto_store):
+                    while True:
                         candidate = start+len(trace)+wait
+                        # First remove slots already promised to input.
+                        busy = candidate in protected and read[candidate%len(read)]=='1'
+                        if not busy and not (veto_store and veto_store(candidate)):
+                            break
+                        wait += 1
+                        while slots[wait%len(slots)]!='1':
+                            wait += 1
+                if fair and panel == 'C':
                     served = rank(candidate)-rank(start+begin)-collisions
                     if served < eligible and read[candidate%len(read)]=='1':
                         collisions += 1

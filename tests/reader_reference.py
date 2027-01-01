@@ -20,8 +20,11 @@ def verify(cfg,run):
     if (reader['owner'],reader['rows'],reader['cols'])!=(owner,len(matrix),len(matrix[0])):
         raise AssertionError('reader owner or shape')
     packets = [words[i:i+width] for i in range(0,len(words),width)]
-    stop = first+len(packets)*len(mask)
-    slots = (t for t in range(first,stop) if mask[t%len(mask)]=='1')
+    # Physical store addresses were checked above. Count a multi-byte
+    # store once and exclude only the clocks with an actual transfer.
+    writes = {t for t,_,_ in run['stores']} if cfg.get('output_port') else set()
+    stop = first+(len(packets)+len(writes))*len(mask)
+    slots = (t for t in range(first,stop) if mask[t%len(mask)]=='1' and t not in writes)
     observed = iter(reader['beats'])
     begin = first
     for i,packet in enumerate(packets):

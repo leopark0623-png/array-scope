@@ -48,7 +48,7 @@ int main() {
                 }
                 require(free);
                 std::ostringstream log;
-                sink.report_reader(log);
+                sink.report_reader(log,cfg);
                 require(log.str().find("-2147483648")!=std::string::npos);
                 require(log.str().find("2147483647")!=std::string::npos);
                 ++trials;

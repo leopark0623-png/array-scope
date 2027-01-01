@@ -17,7 +17,9 @@ class OutputSink {
     // With three banks it can coexist with both published and pending.
     Bank retired;
     int owner = -1, read_offset = 0, read_rows = 0, read_cols = 0;
-    bool finished = false;
+    bool finished = false, reader_owed = false;
+    struct Conflict { int clock; bool write_won; };
+    std::vector<Conflict> conflicts;
     struct ReadBeat {
         int clock, source, visible, offset;
         bool ready;
@@ -142,9 +144,20 @@ public:
     }
 
 #ifdef ARRAYSCOPE_STREAM_PINS
+    // Called only for a store that already won the producer bus.
+    // A held C offer without a grant cannot occupy the output port.
+    bool grant_store(int clock, const Config& cfg) {
+        if (cfg.output_port==Config::OutputPort::Dedicated || finished ||
+            clock<cfg.reader_start || visible()<0 ||
+            cfg.reader_ready[clock%cfg.reader_ready.size()]!='1') return true;
+        const bool win = !reader_owed;
+        conflicts.push_back({clock,win});
+        return win;
+    }
+
     // One response per clock, after any commit. Bind at first VALID,
     // even when the consumer is stalled. Producer reset affects only writes.
-    void read_edge(int clock, const Config& cfg) {
+    void read_edge(int clock, const Config& cfg, bool stored = false) {
         if (finished || clock<cfg.reader_start || visible()<0) return;
         if (reads.size()>=100000)
             throw std::invalid_argument("reader trace exceeds 100000 offers");
@@ -154,7 +167,11 @@ public:
             read_cols = published.cols;
         }
         const auto& source = owner==visible() ? published : retired;
-        const bool ready = cfg.reader_ready[clock%cfg.reader_ready.size()]=='1';
+        const bool eligible = cfg.reader_ready[clock%cfg.reader_ready.size()]=='1';
+        const bool ready = eligible && (!stored || cfg.output_port==Config::OutputPort::Dedicated);
+        // A loss protects exactly the next eligible reader slot, even
+        // across idle clocks, tile boundaries and a change of generation.
+        if (eligible && cfg.output_port==Config::OutputPort::Fair) reader_owed = stored;
         ReadBeat beat{clock,source.generation,visible(),read_offset,ready,0,{}};
         int end = std::min(read_offset+cfg.reader_width,read_rows*read_cols);
         for (int i=read_offset;i<end;++i) {
@@ -185,7 +202,7 @@ public:
     }
 
     template<class Out>
-    void report_reader(Out& out) const {
+    void report_reader(Out& out, const Config& cfg) const {
         out << R"(,"reader":{"owner":)" << owner << R"(,"rows":)" << read_rows
             << R"(,"cols":)" << read_cols << R"(,"beats":[)";
         for (const auto& b : reads) {
@@ -196,7 +213,18 @@ public:
                 out << (i ? "," : "") << b.words[i];
             out << "]]";
         }
-        out << "]}";
+        out << ']';
+        if (cfg.output_port!=Config::OutputPort::Dedicated) {
+            const char* policy = cfg.output_port==Config::OutputPort::Fair ? "fair" : "write";
+            out << R"(,"port":")" << policy << R"(","mask":")" << cfg.reader_ready
+                << R"(","conflicts":[)";
+            for (const auto& c : conflicts) {
+                if (&c!=&conflicts.front()) out << ',';
+                out << '[' << c.clock << ',' << c.write_won << ']';
+            }
+            out << ']';
+        }
+        out << '}';
     }
 #endif
 
