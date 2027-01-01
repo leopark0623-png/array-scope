@@ -1044,7 +1044,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Registered responses](BANK_TIMING.md) separate bank issues from deliveries. On a 4 × 3 result, overlapping requests with returns reduces the always-ready Stripe run from 24 to 20 clocks. The gain disappears under 27 of 127 ready patterns. Return identity detects 15 cancelled faults before any wrong word reaches the packer.
 
-Next, test bounded lookahead across transfers. Keep a stalled offer stable and account for the next transfer's storage, split-word dependencies and cancelled reads. Compare against the registered pipeline with the same masks and verify that no word crosses a tile or generation boundary. Prioritize external HDL comparison when available.
+[One-transfer lookahead](PACK_AHEAD.md) reuses the collector while output bytes are held. With output priority it improves 63 of 217 schedules and slows 21. Independent channels remove all 21 regressions on this workload. A reset can cancel six extra reads before a single store is accepted.
+
+Next, test whether withholding speculative reads while the input channel is blocked helps. Check for regressions across multiple tiles, preserve outstanding responses and compare lost opportunities with the unguarded design. Prioritize external HDL comparison when available.
 
 ## Next experiment — hardware comparison and capture quality
 

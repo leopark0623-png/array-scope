@@ -15,7 +15,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
 
 def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False,
            copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0, split_words=False, align_reads=False,
-           response=None, response_ready="1", link=None, ports=None, pack_banks=None, bank_timing=None):
+           response=None, response_ready="1", link=None, ports=None, pack_banks=None, bank_timing=None, pack_ahead=False):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -113,6 +113,7 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
             stop = begin+len(window)
             if dual:
                 trace.extend([None]*len(window))
+                next_start = stop
                 for beat in results[tile]:
                     if ports:
                         # Count distinct source words by interval, deduct a
@@ -143,8 +144,13 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                         # Overlap saves all but the final return edge.
                         if bank_timing and reads:
                             rounds = 2*rounds if bank_timing=='serial' else rounds+1
-                        for _ in range(rounds-1):
+                        # With one transfer of lookahead the first offer
+                        # releases the collector. The bus itself remains
+                        # occupied through acceptance of the older bytes.
+                        earliest = next_start if pack_ahead else len(trace)
+                        for _ in range(earliest+max(0,rounds-1)-len(trace)):
                             trace.append(sample(start+len(trace),'gather',tile))
+                    next_start = len(trace)+1
                     reserve(beat, 'store')
                 stores = trace[stop:]
                 if priority:

@@ -14,6 +14,7 @@ def calendar(job, start):
         bits = job[key]
         pos = start % len(bits)
         cfg[key] = bits[pos:]+bits[:pos]
+    look = bool(job.get('pack_ahead'))
     timing = job.get('bank_timing')
     layout = job.get('pack_banks')
     side = cfg['size']
@@ -28,10 +29,11 @@ def calendar(job, start):
         counts[bank] += 1
     ports = job.get('ports')
     c, origins, events, _ = oracle(**cfg,reset=-1,dual=True,priority=job['bus']=='priority',
-                                    ports=ports,pack_banks=layout,bank_timing=timing)
+                                    ports=ports,pack_banks=layout,bank_timing=timing,pack_ahead=look)
     # Label the full calendar before truncation so that a cancelled
     # collection is still checked even if no output was ever offered.
     previous = set()
+    previous_offer = None
     for n,row in enumerate(events):
         row['cycle'] += start
         if ports and row['panel']=='C' and (not n or events[n-1]['panel']!='C' or events[n-1]['ready']):
@@ -56,6 +58,13 @@ def calendar(job, start):
             # request must precede its return even if reset cuts the trace.
             spacing = 2 if timing=='serial' else 1
             last = n-int(bool(timing and fresh))
+            if look:
+                row['new_offer'] = True
+                if off:
+                    # Issue as soon as the previous offer is latched.
+                    # Completion can precede the next visible offer.
+                    last = previous_offer+len(rounds)
+                previous_offer = n
             i,j = origins[row['tile']]
             buffered = len(carry)
             for k,pair in enumerate(rounds):
@@ -69,6 +78,30 @@ def calendar(job, start):
                     target['collection'] = [off,buffered,-1,-1]
                     target['returns'] = [[w,*slot(w),c[i+w//pitch][j+w%pitch] % (1<<32)]
                                          for w in pair]
+    if look:
+        # Account for words by conservation, independently of the C++
+        # window. Keep accepted bytes separate from already packed bytes.
+        active = None
+        for row in events:
+            if row['phase'] not in ('gather','store'):
+                continue
+            if row['tile']!=active:
+                active = row['tile']
+                cursor = live = 0
+                done = False
+            live += len(row.get('returns',[]))
+            pending = len(row.get('reads',[]))
+            if 'collection' in row:
+                done = pending==0
+            if row.pop('new_offer',False):
+                end = row['offset']+len(row['data'])//2
+                if cursor!=row['offset'] or not done or live!=(end+3)//4-cursor//4:
+                    raise AssertionError('reference window incomplete')
+                live -= (end//4 if ports=='reuse' else (end+3)//4)-cursor//4
+                cursor = end
+                done = False
+            held = len(row['data'])//2 if row['panel']=='C' and not row['ready'] else 0
+            row['state'] = [held,cursor,live,pending,int(done)]
     mask = job['commit']
     while True:
         t = start+len(events)
@@ -95,6 +128,9 @@ def check(job, got, *, sources=True, offers=True, routes=True):
         raise AssertionError('bank schema')
     if (job.get('bank_timing') is not None)!=('bank_returns' in got):
         raise AssertionError('return schema')
+    if bool(job.get('pack_ahead'))!=('pack_state' in got):
+        raise AssertionError('pack state schema')
+    states = iter(got.get('pack_state',[]))
     returned = iter(got.get('bank_returns',[]))
     reads = iter(got.get('bank_reads',[]))
     collections = iter(got.get('collections',[]))
@@ -115,6 +151,11 @@ def check(job, got, *, sources=True, offers=True, routes=True):
         size = 4*len(c)*cols
         for e in rows:
             visible = -1
+            if 'state' in e:
+                want = [time,gen,e['tile'],*e.pop('state')]
+                actual = next(states,None)
+                if actual!=want:
+                    raise AssertionError(f'clock {time} pack state expected {want} got {actual}')
             for response in e.pop('returns',[]):
                 want = [time,time-1,gen,e['tile'],*response]
                 actual = next(returned,None)
@@ -176,6 +217,8 @@ def check(job, got, *, sources=True, offers=True, routes=True):
             if time>=len(got['trace']) or got['trace'][time]!=expected:
                 raise AssertionError(f'clock {time} expected {expected} got {got["trace"][time:time+1]}')
             time += 1
+    if next(states,missing) is not missing:
+        raise AssertionError('extra pack state')
     if next(returned,missing) is not missing:
         raise AssertionError('extra bank return')
     if next(reads,missing) is not missing:

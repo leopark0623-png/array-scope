@@ -1538,3 +1538,13 @@ bank-timing-check: build/stream-pins
 	$(PYTHON) -B examples/bank_timing.py
 
 check: bank-timing-check
+
+.PHONY: pack-ahead-check
+pack-ahead-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_pack_ahead.py
+	$(PYTHON) -B tests/ahead_sweep.py
+	CXX="$(CXX)" $(PYTHON) -B tests/held_fault.py
+	node tests/pack_ahead.cjs
+	$(PYTHON) -B examples/pack_ahead.py
+
+check: pack-ahead-check

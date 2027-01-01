@@ -14,12 +14,14 @@ CASE = dict(a=[[0,1,0,-1,2],[-128,0,127,3,0],[0,-1,1,2,-2]],
 
 def capture(a,b,size,order,cache,width,space,holds,read,write,reset,
             mode='carry',tap=True,exe=EXE,bus=None,replacement=None,commit="1",ports=None,pack_banks=None,
-            bank_timing=None):
+            bank_timing=None,pack_ahead=None):
     args = [exe,'--resume','1','--trace','1','--size',str(size),'--cache',str(cache),
             '--order',order,'--bandwidth',str(width),'--stage',str(space),
             '--stalls',str(holds),'--read-ready',read,'--write-ready',write]
     if ports is not None:
         args += ['--pack-ports',ports]
+    if pack_ahead is not None:
+        args += ['--pack-ahead',str(pack_ahead)]
     if bank_timing is not None:
         args += ['--bank-timing',bank_timing]
     if pack_banks is not None:

@@ -111,8 +111,25 @@ public:
     };
     std::vector<Collection> collections;
 
-    // Tile-local working storage. A held offer does not access this window
-    // again until acceptance. Reset unwinds the entire window with write().
+    struct Occupancy {
+        int clock, generation, tile, held_bytes, offset, buffered, outstanding;
+        bool complete;
+    };
+    std::vector<Occupancy> occupancy;
+
+    void report_occupancy(std::ostream& out) const {
+        out << R"(,"pack_state":[)";
+        for (const auto& s : occupancy) {
+            if (&s!=&occupancy.front()) out << ',';
+            out << '[' << s.clock << ',' << s.generation << ',' << s.tile << ','
+                << s.held_bytes << ',' << s.offset << ',' << s.buffered << ','
+                << s.outstanding << ',' << int(s.complete) << ']';
+        }
+        out << ']';
+    }
+
+    // A latched offer owns its bytes. With lookahead, this same window
+    // can collect the following transfer until it is complete or reset.
     class WordWindow {
         std::vector<Word> words;
         // Copied payloads cross the edge. Unwinding write() on reset
@@ -146,7 +163,10 @@ public:
         const Word& at(int start, int byte) const {
             return words.at(byte/4-start/4);
         }
-        void accepted(int sent, bool reuse) {
+        int buffered() const { return int(words.size()); }
+        int outstanding() const { return count; }
+
+        void release(int sent, bool reuse) {
             if (reuse && sent%4) {
                 Word last = words.back();
                 words.assign(1,last);

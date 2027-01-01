@@ -1755,6 +1755,8 @@ class Stream {
         if (dual) std::swap(input,port);
 #ifdef ARRAYSCOPE_STREAM_PINS
         StreamPins::WordWindow window;
+        int cursor = 0;  // first byte not yet latched into an offer
+        bool complete = false;
         const bool limited = cfg.pack_ports!=Config::PackPorts::Unlimited;
         OutputOffer selected{};  // unwound on reset, retained across stalls
 #endif
@@ -1770,12 +1772,15 @@ class Stream {
             edge();
             bool gathering = false;
 #ifdef ARRAYSCOPE_STREAM_PINS
-            if (limited && !port.valid()) {
-                StreamPins::Collection sample{s.cycles,generation,id,sent,0};
-                gathering = !window.collect(sent,std::min(sent+cfg.bandwidth,length),sample,read_word,
-                                            cfg.pack_banks.empty() ? nullptr : &pin_trace.banks,cfg.bank_timing);
+            const int begin = cfg.pack_ahead ? cursor : sent;
+            if (limited && begin<length && !complete && (cfg.pack_ahead || !port.valid())) {
+                StreamPins::Collection sample{s.cycles,generation,id,begin,0};
+                complete = window.collect(begin,std::min(begin+cfg.bandwidth,length),sample,read_word,
+                                          cfg.pack_banks.empty() ? nullptr : &pin_trace.banks,cfg.bank_timing);
                 pin_trace.collections.push_back(sample);
             }
+            // A valid older offer can fire even during a speculative read.
+            gathering = limited && !port.valid() && !complete;
 #endif
             if (!port.valid() && !gathering) {
                 int start = sent;
@@ -1789,6 +1794,12 @@ class Stream {
 #endif
                 }
 #ifdef ARRAYSCOPE_STREAM_PINS
+                if (cfg.pack_ahead) {
+                    if (cursor!=start) throw std::logic_error("output cursor mismatch");
+                    cursor += int(port.bytes.size());
+                    window.release(cursor,cfg.pack_ports==Config::PackPorts::Reuse);
+                }
+                complete = false;
                 if (cfg.replace)
                     selected = {generation,s.cycles,id,start,std::move(port.bytes)};
 #endif
@@ -1815,10 +1826,19 @@ class Stream {
                 }
                 sent += int(port.bytes.size());
 #ifdef ARRAYSCOPE_STREAM_PINS
-                if (limited) window.accepted(sent,cfg.pack_ports==Config::PackPorts::Reuse);
+                if (limited && !cfg.pack_ahead)
+                    window.release(sent,cfg.pack_ports==Config::PackPorts::Reuse);
 #endif
                 s.write_bytes += int(port.bytes.size());
             }
+#ifdef ARRAYSCOPE_STREAM_PINS
+            if (cfg.pack_ahead) {
+                const int held = port.valid() && !fire ? int(selected.bytes.size()) : 0;
+                if (cursor!=sent+held) throw std::logic_error("unaccounted output bytes");
+                pin_trace.occupancy.push_back({s.cycles,generation,id,held,cursor,
+                                              window.buffered(),window.outstanding(),complete});
+            }
+#endif
             bool loaded = false;
             if (dual) {
                 std::swap(input,port);
@@ -2830,6 +2850,7 @@ public:
         pin_trace.report(o);
         if (cfg.replace) {
             pin_trace.report_routes(o);
+            if (cfg.pack_ahead) pin_trace.report_occupancy(o);
             if (!cfg.pack_banks.empty()) pin_trace.banks.report(o,cfg.bank_timing!=Config::BankTiming::Direct);
             if (cfg.pack_ports!=Config::PackPorts::Unlimited) pin_trace.report_collections(o);
             o << R"(,"offers":[)";

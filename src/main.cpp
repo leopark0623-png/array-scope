@@ -31,6 +31,11 @@ Config options(int argc, char** argv) {
         if (i+1 == argc) throw std::invalid_argument("missing option value");
         std::string s(argv[i+1]);
 #ifdef ARRAYSCOPE_STREAM_PINS
+        if (key == "--pack-ahead") {
+            if (s!="1") throw std::invalid_argument("expected --pack-ahead 1");
+            c.pack_ahead = true;
+            continue;
+        }
         if (key == "--bank-timing") {
             if (s=="serial") c.bank_timing = Config::BankTiming::Serial;
             else if (s=="pipeline") c.bank_timing = Config::BankTiming::Pipeline;
@@ -479,12 +484,14 @@ Config options(int argc, char** argv) {
 #endif
 #ifdef ARRAYSCOPE_STREAM_PINS
     const std::set<std::string> supported{
-        "--bank-timing","--pack-banks","--pack-ports","--replace","--commit-ready","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
+        "--pack-ahead","--bank-timing","--pack-banks","--pack-ports","--replace","--commit-ready","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
         "--read-ready","--write-ready","--size","--order","--stalls","--cache",
         "--bandwidth","--stage"
     };
     for (const auto& key : seen)
         if (!supported.count(key)) throw std::invalid_argument("unsupported pin option "+key);
+    if (c.pack_ahead && c.bank_timing!=Config::BankTiming::Pipeline)
+        throw std::invalid_argument("--pack-ahead needs --bank-timing pipeline");
     if (seen.count("--bank-timing") && c.pack_banks.empty())
         throw std::invalid_argument("--bank-timing needs --pack-banks");
     if (!c.pack_banks.empty() && !seen.count("--pack-ports"))
