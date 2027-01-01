@@ -82,6 +82,8 @@ struct Config {
 #ifdef ARRAYSCOPE_ISOLATION
 #ifdef ARRAYSCOPE_STREAM_PINS
     bool pin_bus = false, fair_bus = false;
+    int reader_start = -1, reader_width = 1;
+    std::string reader_ready = "1";
     bool commit_probe = false, observe_commit = false;
     std::string pack_banks;
     enum class BankTiming { Direct, Serial, Pipeline };

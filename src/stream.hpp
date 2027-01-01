@@ -1601,6 +1601,7 @@ class Stream {
         if (observer) observer->tick(s.cycles,s.cycles==reset_clock,false);
 #ifdef ARRAYSCOPE_STREAM_PINS
         pin_trace.sample(s.cycles,generation);
+        if (cfg.reader_start>=0) sink.read_edge(s.cycles,cfg);
         if (cfg.retain) sample_output();
 #endif
         ++s.cycles;
@@ -2405,6 +2406,7 @@ public:
     const StreamStats& stats() const { return s; }
 
 #ifdef ARRAYSCOPE_STREAM_PINS
+    void finish_reader() { sink.drain_reader(s.cycles,cfg); }
     const auto& snapshots() const { return snapshot_runs; }
 #endif
     const Matrix& initial() const { return previous; }
@@ -2906,6 +2908,7 @@ public:
 #endif
         if (cfg.inspect) inspection(o);
 #ifdef ARRAYSCOPE_STREAM_PINS
+        if (cfg.reader_start>=0) sink.report_reader(o);
         pin_trace.report(o);
         if (cfg.replace) {
             pin_trace.report_routes(o);

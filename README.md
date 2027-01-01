@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Can a single read mix two jobs? | [Bank swap replay](bank-reader.html) · [Width and stalls](docs/BANK_READER.md) | Compare clocks 65–67, then stall the first four-word offer. Run `make bank-reader-check`. |
 | Can a reader see a partial update? | [Atomic publication](retained.html) · [Experiment](docs/RETAINED_PINS.md) | Step from clock 39 to 40. A one-clock read error leaves the generation and final result intact. Run `make retained-pins-check`. |
 | Can a correct result hide a reset bug? | [Receiver replay](observed.html) · [Clock-by-clock check](docs/OBSERVED.md) | Compare resets 98 and 105. A single stale bit can publish a replacement eight clocks early. Run `make observed-check`. |
 | When is a completed matrix visible? | [Commit replay](commit-risk.html) · [Deadline analysis](docs/COMMIT_RISK.md) | Watch 56 bytes wait behind a final handshake. Reproduce a missed deadline and a reset on the acceptance edge with `make commit-risk-check`. |

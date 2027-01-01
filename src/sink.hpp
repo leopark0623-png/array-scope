@@ -12,6 +12,20 @@ class OutputSink {
         std::vector<std::uint8_t> data;
     };
     Bank published, pending;
+#ifdef ARRAYSCOPE_STREAM_PINS
+    // At most two occupied banks. After the swap, the pending slot is
+    // empty and the displaced bank can remain owned by one reader.
+    Bank retired;
+    int owner = -1, read_offset = 0, read_rows = 0, read_cols = 0;
+    bool finished = false;
+    struct ReadBeat {
+        int clock, source, visible, offset;
+        bool ready;
+        int held_bytes;
+        std::vector<int> words;
+    };
+    std::vector<ReadBeat> reads;
+#endif
     std::vector<Tile> route;
     int last = -1, tile = 0, offset = 0, count = 0;
 
@@ -36,6 +50,10 @@ public:
     int buffered() const { return count; }
 
     void begin(int generation, int rows, int cols, const std::vector<Tile>& tiles) {
+#ifdef ARRAYSCOPE_STREAM_PINS
+        if (retired.generation>=0)
+            throw std::logic_error("old output bank still in use");
+#endif
         if (pending.generation >= 0 || generation <= last ||
             rows < 1 || rows > 128 || cols < 1 || cols > 128)
             throw std::logic_error("invalid output transaction");
@@ -107,9 +125,75 @@ public:
         check(generation);
         if (tile != int(route.size()) || count != int(pending.data.size()))
             throw std::logic_error("premature output commit");
+#ifdef ARRAYSCOPE_STREAM_PINS
+        if (owner>=0 && !finished) {
+            if (owner!=visible() || retired.generation>=0)
+                throw std::logic_error("invalid output bank handoff");
+            retired = std::move(published);
+        }
+#endif
         published = std::exchange(pending,Bank{});
         count = 0;
     }
+
+#ifdef ARRAYSCOPE_STREAM_PINS
+    // One response per clock, after any commit. Bind at first VALID,
+    // even when the consumer is stalled. Producer reset affects only writes.
+    void read_edge(int clock, const Config& cfg) {
+        if (finished || clock<cfg.reader_start || visible()<0) return;
+        if (reads.size()>=100000)
+            throw std::invalid_argument("reader trace exceeds 100000 offers");
+        if (owner<0) {
+            owner = visible();
+            read_rows = published.rows;
+            read_cols = published.cols;
+        }
+        const auto& source = owner==visible() ? published : retired;
+        const bool ready = cfg.reader_ready[clock%cfg.reader_ready.size()]=='1';
+        ReadBeat beat{clock,source.generation,visible(),read_offset,ready,0,{}};
+        int end = std::min(read_offset+cfg.reader_width,read_rows*read_cols);
+        for (int i=read_offset;i<end;++i) {
+            const int row=i/read_cols, col=i%read_cols;
+            if (row>=source.rows || col>=source.cols)
+                throw std::logic_error("reader coordinate outside selected bank");
+            const int base = 4*(row*source.cols+col);
+            std::int64_t word = 0;
+            for (int lane=0;lane<4;++lane)
+                word += std::int64_t(source.data.at(base+lane)) << (8*lane);
+            if (word >= (1LL<<31)) word -= (1LL<<32);
+            beat.words.push_back(int(word));
+        }
+        if (ready) {
+            read_offset = end;
+            if (end==read_rows*read_cols) {
+                finished = true;
+                retired = Bank{};
+            }
+        }
+        beat.held_bytes = int(retired.data.size());
+        reads.push_back(std::move(beat));
+    }
+
+    void drain_reader(int clock, const Config& cfg) {
+        if (owner<0) throw std::invalid_argument("reader starts after producer completion");
+        while (!finished) read_edge(clock++,cfg);
+    }
+
+    template<class Out>
+    void report_reader(Out& out) const {
+        out << R"(,"reader":{"owner":)" << owner << R"(,"rows":)" << read_rows
+            << R"(,"cols":)" << read_cols << R"(,"beats":[)";
+        for (const auto& b : reads) {
+            if (&b!=&reads.front()) out << ',';
+            out << '[' << b.clock << ',' << b.source << ',' << b.visible << ','
+                << b.offset << ',' << b.ready << ',' << b.held_bytes << ",[";
+            for (std::size_t i=0;i<b.words.size();++i)
+                out << (i ? "," : "") << b.words[i];
+            out << "]]";
+        }
+        out << "]}";
+    }
+#endif
 
     Matrix snapshot() const {
         const auto& b = published;

@@ -56,6 +56,21 @@ Config options(int argc, char** argv) {
             else throw std::invalid_argument("expected reread or reuse");
             continue;
         }
+        if (key == "--reader-start") {
+            c.reader_start = number(s,0,99999,key);
+            continue;
+        }
+        if (key == "--reader-width") {
+            c.reader_width = number(s,1,16,key);
+            continue;
+        }
+        if (key == "--reader-ready") {
+            if (s.size()>64 || s.find_first_not_of("01")!=std::string::npos ||
+                s.find('1')==std::string::npos)
+                throw std::invalid_argument("reader mask needs 1 to 64 bits with at least one 1");
+            c.reader_ready = s;
+            continue;
+        }
         if (key == "--commit-mode") {
             if (s != "immediate" && s != "observed")
                 throw std::invalid_argument("expected immediate or observed");
@@ -494,6 +509,7 @@ Config options(int argc, char** argv) {
 #endif
 #ifdef ARRAYSCOPE_STREAM_PINS
     const std::set<std::string> supported{
+        "--reader-start","--reader-width","--reader-ready",
         "--retain","--pack-ahead","--bank-timing","--pack-banks","--pack-ports","--replace","--commit-ready","--commit-mode","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
         "--read-ready","--write-ready","--size","--order","--stalls","--cache",
         "--bandwidth","--stage"
@@ -508,6 +524,10 @@ Config options(int argc, char** argv) {
         throw std::invalid_argument("--pack-banks needs --pack-ports");
     if (seen.count("--pack-ports") && !c.replace)
         throw std::invalid_argument("--pack-ports needs --replace 1");
+    if ((seen.count("--reader-width") || seen.count("--reader-ready")) && c.reader_start<0)
+        throw std::invalid_argument("reader options need --reader-start");
+    if (c.reader_start>=0 && !c.retain)
+        throw std::invalid_argument("--reader-start needs --retain 1");
     if (c.commit_probe && !c.replace)
         throw std::invalid_argument("--commit-mode needs --replace 1");
     if (c.fair_bus && !c.replace)
@@ -577,6 +597,9 @@ void run(const Config& cfg, const Problem& p, const Problem* replacement, const 
         Plan route = schedule(p,base);
         Stream stream(p,cfg,route);
         Matrix out = cfg.tags ? stream.series(retries) : stream.run(replacement,update);
+#ifdef ARRAYSCOPE_STREAM_PINS
+        if (cfg.reader_start>=0) stream.finish_reader();
+#endif
         stream.report(cout);
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.launch_choice)

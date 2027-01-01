@@ -14,10 +14,14 @@ CASE = dict(a=[[0,1,0,-1,2],[-128,0,127,3,0],[0,-1,1,2,-2]],
 
 def capture(a,b,size,order,cache,width,space,holds,read,write,reset,
             mode='carry',tap=True,exe=EXE,bus=None,replacement=None,commit="1",ports=None,pack_banks=None,
-            bank_timing=None,pack_ahead=None,commit_mode=None,update=None):
+            bank_timing=None,pack_ahead=None,commit_mode=None,update=None,
+            reader_start=None,reader_width=None,reader_ready=None,stderr=None):
     args = [exe,'--resume','1','--trace','1','--size',str(size),'--cache',str(cache),
             '--order',order,'--bandwidth',str(width),'--stage',str(space),
             '--stalls',str(holds),'--read-ready',read,'--write-ready',write]
+    for key,value in (('start',reader_start),('width',reader_width),('ready',reader_ready)):
+        if value is not None:
+            args += ['--reader-'+key,str(value)]
     if commit_mode is not None:
         args += ['--commit-mode',commit_mode]
     if ports is not None:
@@ -45,7 +49,7 @@ def capture(a,b,size,order,cache,width,space,holds,read,write,reset,
         args += ['--replace','1','--commit-ready',commit]
         x,y = replacement
         values += [len(x),len(y),len(y[0])] + [v for row in x+y for v in row]
-    raw = subprocess.check_output(args,input=' '.join(map(str,values)),text=True,timeout=20)
+    raw = subprocess.check_output(args,input=' '.join(map(str,values)),text=True,timeout=20,stderr=stderr)
     return json.loads(raw)
 
 

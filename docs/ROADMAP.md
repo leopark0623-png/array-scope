@@ -1065,7 +1065,11 @@ Next, compare grants and reservation state with external RTL at every clock, inc
 
 The [retained pin probe](RETAINED_PINS.md) checks every visible word while an update stalls, aborts or commits. In the [replay](../retained.html), the faulty reader exposes a partial update for one clock despite unchanged generation tags. Keep the phase-aligned cold run as a control.
 
-The snapshot probe assumes a free read path. Next, model a reader that needs several transfers to fetch one matrix. Decide how to prevent a read spanning a publication from mixing generations, and quantify the cost of holding the old bank until the final transfer.
+## Verified milestone — a read spanning two publications
+
+The [consumer port](BANK_READER.md) holds a bank from the first valid offer through the last accepted word. The [replay](../bank-reader.html) shows a stalled first offer and a read crossing publication. An isolated selector change breaks eight of 288 paired reads. Preserve the 9,180 allocation checks covering the exact edge when a bank becomes free.
+
+Next, drive successive writes while a reader still owns the displaced bank. Replace the allocation error with explicit producer backpressure for that workload. Compare the stall cost of two banks against the storage needed for a third. Keep the separate read path assumption visible.
 
 ## Next experiment — hardware comparison and capture quality
 

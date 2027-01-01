@@ -1439,7 +1439,7 @@ check: test masked-check port-capture-check tile-origin-check write-capture-chec
 	node tests/waits.cjs --compiled
 	$(PYTHON) -B examples/generate.py --check
 clean:
-	rm -f build/stream-pins build/tile-carry build/operand-isolation build/lane-watch build/advance-watch build/guard-sweep build/flight build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
+	rm -f build/reader-lifetime build/stream-pins build/tile-carry build/operand-isolation build/lane-watch build/advance-watch build/guard-sweep build/flight build/phase-shapes build/store-watch build/tile-origin build/local-write build/deferred_mesh.hpp build/advance build/sink-probe build/split-k build/probe22 build/arrayscope22 build/residue-test build/grant-oracle build/lend-test build/replay-size build/share build/guarantee build/pair-test build/phase-filter build/live build/epoch build/watch build/history build/pause build/preview build/flight-range build/reserve-test build/echo-test build/guard-test build/wire-test build/arrayscope build/late build/probe build/replay build/sink-test build/enumerate build/waits build/blind build/holes build/envelope
 
 .PHONY: isolation-check
 build/operand-isolation: examples/operand_isolation.cpp src/operand_isolation.hpp src/model.hpp
@@ -1626,3 +1626,17 @@ retained-pins-check: build/stream-pins
 	$(PYTHON) -B examples/retained_pins.py
 
 check: retained-pins-check
+
+.PHONY: bank-reader-check
+build/reader-lifetime: tests/reader_lifetime.cpp src/sink.hpp src/model.hpp src/address_watch.hpp src/operand_isolation.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_ISOLATION -DARRAYSCOPE_STREAM_PINS $< -o $@
+
+bank-reader-check: build/stream-pins build/reader-lifetime
+	build/reader-lifetime
+	$(PYTHON) -B -m unittest discover -s tests -p test_bank_reader.py
+	$(PYTHON) -B tests/reader_fault.py
+	node tests/bank_reader.cjs
+	$(PYTHON) -B examples/bank_reader.py
+
+check: bank-reader-check

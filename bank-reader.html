@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Reading across a bank swap</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101924;color:#e8f0fa;font:16px/1.5 system-ui,sans-serif}
+main{max-width:930px;margin:auto;padding:4vh 3vw}
+small,label,dt{font:600 12px/1.6 monospace;letter-spacing:.09em;text-transform:uppercase;color:#a6bdd4}
+small,output{color:#64dfc2}
+h1{font-size:clamp(26px,4.2vw,42px);line-height:1.2;letter-spacing:-.04em;margin:8px 0}
+p{margin:8px 0 16px;color:#bed0e0}
+nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+button,select{border:1px solid #506581;color:inherit;background:#1b2c40;padding:9px;border-radius:7px;font:inherit;font-size:14px;cursor:pointer}
+button:disabled{opacity:.4}
+button:hover,button:focus-visible,select:focus-visible{outline:2px solid #64dfc2}
+select{width:100%;margin:4px 0 16px}
+output{font:700 22px monospace;margin-right:auto}
+input{width:100%;margin:14px 0;accent-color:#64dfc2}
+#lane{display:flex;gap:5px}
+#lane span{font:13px monospace;text-align:center;flex:1;padding:6px 0;border-radius:4px;background:#37475b}
+#lane .accepted{background:#21675c}
+#lane .swap{border-bottom:3px solid #ffb36e}
+#lane [aria-current=true]{outline:2px solid white}
+aside{font-size:13px;color:#adc1d6;margin:10px 0}
+dl,section{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+dl{grid-template-columns:repeat(4,minmax(0,1fr))}
+dd{margin:0;font-weight:650}
+article{background:#192838;border-top:3px solid #64dfc2;border-radius:8px;padding:16px}
+article+article{border-color:#ffb36e}
+h2{font-size:18px;margin:0 0 4px}
+table{width:100%;table-layout:fixed;border-spacing:5px}
+td{background:#24374a;font:bold 22px monospace;text-align:center;padding:10px;border-radius:6px;color:#79f6d4}
+td.wrong{color:#ffb36e;background:#4b342d}
+td.empty{color:#8fa4b9}
+code{font:15px monospace;display:block;min-height:24px;margin:4px 0}
+#note{margin-top:16px;border-left:3px solid #ffb36e;padding-left:12px}
+@media(max-width:600px){dl{grid-template-columns:repeat(2,1fr)}main{padding:12px}section{gap:6px}article{padding:7px}h2{font-size:15px}td{padding:8px 0;font-size:17px}code{font-size:13px;min-height:32px}#lane{gap:2px}#lane span{font-size:11px}button{padding:7px}}
+</style>
+<main>
+<small>ArrayScope / Consumer port</small>
+<h1>One read, two generations</h1>
+<p>A reader requests four words at clock 64. Job 1 replaces job 0 at clock 66. Which bank supplies the rest of the response?</p>
+<label for="pick">Read width and acceptance pattern</label>
+<select id="pick">
+<option>1 word · Always ready</option>
+<option>2 words · Always ready</option>
+<option>2 words · First acceptance at 66</option>
+<option>1 word · One acceptance every four clocks</option>
+<option>4 words · First acceptance at 66</option>
+</select>
+<nav>
+<output id="clk" for="step"></output>
+<button id="prev" aria-label="Previous clock">−1</button>
+<button id="next" aria-label="Next clock">+1</button>
+<button id="start">First offer</button>
+<button id="swap">Bank swap</button>
+<button id="last">Last transfer</button>
+</nav>
+<input id="step" type="range" min="64" aria-label="Clock">
+<div id="lane" aria-hidden="true"></div>
+<aside>Green means accepted. Gray means stalled. The orange underline marks publication at 66. The white outline follows the slider.</aside>
+<dl>
+<div><dt>Published</dt><dd id="visible"></dd></div>
+<div><dt>Transfer</dt><dd id="grant"></dd></div>
+<div><dt>Old bank held¹</dt><dd id="hold"></dd></div>
+<div><dt>Read finishes</dt><dd id="finish"></dd></div>
+</dl>
+<section>
+<article><h2>Fixed at first offer</h2><code id="a"></code><table id="left" aria-label="Accepted words from pinned bank"></table></article>
+<article><h2>Reselect each clock</h2><code id="b"></code><table id="right" aria-label="Accepted words from faulty selector"></table></article>
+</section>
+<p id="note" aria-live="polite"></p>
+<aside>Cells show accepted words in the original 2 × 2 frame. Orange values came from the wrong job. The replacement has two rows and three columns. Its first two columns contain −4, 4 and −9, 6.</aside>
+<aside id="cost"></aside>
+<aside>¹ Bytes retained after the edge beyond the current publication in the fixed design. Both panels use synthetic C++ traces. The second uses a deliberately altered bank selector.</aside>
+</main>
+<script id="data" type="application/json">[{"width":1,"mask":"1","swap":66,"old":[[-11,-22],[33,22]],"new":[[-4,4,22],[-9,6,33]],"safe":[[64,0,0,0,true,0,[-11]],[65,0,0,1,true,0,[-22]],[66,0,1,2,true,16,[33]],[67,0,1,3,true,0,[22]]],"faulty":[[64,0,0,0,true,0,[-11]],[65,0,0,1,true,0,[-22]],[66,1,1,2,true,16,[-9]],[67,1,1,3,true,0,[6]]]},{"width":2,"mask":"1","swap":66,"old":[[-11,-22],[33,22]],"new":[[-4,4,22],[-9,6,33]],"safe":[[64,0,0,0,true,0,[-11,-22]],[65,0,0,2,true,0,[33,22]]],"faulty":[[64,0,0,0,true,0,[-11,-22]],[65,0,0,2,true,0,[33,22]]]},{"width":2,"mask":"0010","swap":66,"old":[[-11,-22],[33,22]],"new":[[-4,4,22],[-9,6,33]],"safe":[[64,0,0,0,false,0,[-11,-22]],[65,0,0,0,false,0,[-11,-22]],[66,0,1,0,true,16,[-11,-22]],[67,0,1,2,false,16,[33,22]],[68,0,1,2,false,16,[33,22]],[69,0,1,2,false,16,[33,22]],[70,0,1,2,true,0,[33,22]]],"faulty":[[64,0,0,0,false,0,[-11,-22]],[65,0,0,0,false,0,[-11,-22]],[66,1,1,0,true,16,[-4,4]],[67,1,1,2,false,16,[-9,6]],[68,1,1,2,false,16,[-9,6]],[69,1,1,2,false,16,[-9,6]],[70,1,1,2,true,0,[-9,6]]]},{"width":1,"mask":"1000","swap":66,"old":[[-11,-22],[33,22]],"new":[[-4,4,22],[-9,6,33]],"safe":[[64,0,0,0,true,0,[-11]],[65,0,0,1,false,0,[-22]],[66,0,1,1,false,16,[-22]],[67,0,1,1,false,16,[-22]],[68,0,1,1,true,16,[-22]],[69,0,1,2,false,16,[33]],[70,0,1,2,false,16,[33]],[71,0,1,2,false,16,[33]],[72,0,1,2,true,16,[33]],[73,0,1,3,false,16,[22]],[74,0,1,3,false,16,[22]],[75,0,1,3,false,16,[22]],[76,0,1,3,true,0,[22]]],"faulty":[[64,0,0,0,true,0,[-11]],[65,0,0,1,false,0,[-22]],[66,1,1,1,false,16,[4]],[67,1,1,1,false,16,[4]],[68,1,1,1,true,16,[4]],[69,1,1,2,false,16,[-9]],[70,1,1,2,false,16,[-9]],[71,1,1,2,false,16,[-9]],[72,1,1,2,true,16,[-9]],[73,1,1,3,false,16,[6]],[74,1,1,3,false,16,[6]],[75,1,1,3,false,16,[6]],[76,1,1,3,true,0,[6]]]},{"width":4,"mask":"0010","swap":66,"old":[[-11,-22],[33,22]],"new":[[-4,4,22],[-9,6,33]],"safe":[[64,0,0,0,false,0,[-11,-22,33,22]],[65,0,0,0,false,0,[-11,-22,33,22]],[66,0,1,0,true,0,[-11,-22,33,22]]],"faulty":[[64,0,0,0,false,0,[-11,-22,33,22]],[65,0,0,0,false,0,[-11,-22,33,22]],[66,1,1,0,true,0,[-4,4,-9,6]]]}]</script>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+const cases=JSON.parse(el('data').textContent)
+const step=el('step')
+function draw(t){
+  const {safe,faulty,mask,swap}=cases[el('pick').selectedIndex]
+  const first=safe[0][0], last=safe[safe.length-1][0]
+  step.max=last
+  t=Math.min(last,Math.max(first,t))
+  step.value=t
+  const i=t-first
+  const row=safe[i]
+  el('clk').textContent='CLK '+t
+  el('prev').disabled=t===first
+  el('next').disabled=t===last
+  el('swap').disabled=last<swap
+  el('visible').textContent='Job '+row[2]
+  el('grant').textContent=row[4]?'Accepted':'Stalled'
+  el('hold').textContent=row[5]+' B'
+  el('finish').textContent='Clock '+last
+  el('lane').replaceChildren()
+  safe.forEach(([clock,,,,ready])=>{
+    const node=document.createElement('span')
+    node.textContent=String(clock)
+    node.className=(ready?'accepted':'')+(clock===swap?' swap':'')
+    node.setAttribute('aria-current',String(t===clock))
+    el('lane').appendChild(node)
+  })
+  function panel(list,id,offer){
+    const beat=list[i]
+    el(offer).textContent='Job '+beat[1]+' → '+beat[6].join(', ')
+    const accepted=[]
+    for(const b of list.slice(0,i+1)){
+      if(b[4]) for(const word of b[6]) accepted.push([b[1],word])
+    }
+    const table=el(id)
+    table.replaceChildren()
+    for(let r=0;r<2;r++){
+      const tr=table.insertRow()
+      for(let c=0;c<2;c++){
+        const cell=tr.insertCell()
+        const pair=accepted[2*r+c]
+        cell.textContent=pair?String(pair[1]):'·'
+        cell.className=!pair?'empty':pair[0]===0?'':'wrong'
+      }
+    }
+  }
+  panel(safe,'left','a')
+  panel(faulty,'right','b')
+  el('note').textContent=last<swap?'Both reads finish before publication. Select a stalled case to see why width alone cannot guarantee consistency.':
+    t<swap?'Both ports offer job 0. The fixed reader binds the bank even if the first offer stalls.':
+    !row[4] && t===swap?'The faulty port changed its offer during a stall. A receiver must see stable data until it accepts.':
+    !row[4]?'No transfer on this clock. The faulty port is offering words from job 1 for a job 0 request.':
+    row[3]===0?'The first acceptance coincides with or follows publication. Binding only at acceptance would change the promised response.':
+    !safe.some(b=>b[0]<swap && b[4])?'The faulty port returned a different job from the first offer, even though the data all came from one bank.':
+    'The faulty port has returned words from both jobs. Each individual word is valid, but the assembled matrix is inconsistent.'
+  const cost=safe.reduce((sum,b)=>sum+b[5],0)
+  el('cost').textContent='Ready mask '+mask+' · Old-bank occupancy after publication '+cost+' byte-clocks · Read tail '+Math.max(0,last-swap)+' clocks.'
+}
+el('pick').onchange=()=>draw(66)
+step.oninput=()=>draw(+step.value)
+el('prev').onclick=()=>draw(+step.value-1)
+el('next').onclick=()=>draw(+step.value+1)
+el('start').onclick=()=>draw(64)
+el('last').onclick=()=>draw(+step.max)
+el('swap').onclick=()=>draw(66)
+draw(66)
+</script>
+</html>
