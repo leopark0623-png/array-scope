@@ -137,3 +137,64 @@ The scheduler turns every required first service at F after arming at A into a m
 ### Reproduce
 
 Run `make commit-schedule-check store-bound-check`. The [tests](../tests/test_commit_schedule.py) compare the scheduler with direct subset enumeration on 48 problems through period 32 and check wraparound, impossible masks and invalid inputs. For periods 32 through 64 in steps of eight, a separate greedy check tries a one-clock tighter gap limit. Taking the farthest legal step toward each mandatory opening minimizes the number of openings needed. Each tighter limit exceeds the budget or makes a mandatory interval impassable. The [replay generator](../tests/commit_demo.py) runs all eight period winners on both gap-3 job sequences and checks every producer frame through the final store except the raw free-running commit slot bit. It also compares reader records and products. For other gaps it reruns both schedules and verifies each against its own reference. Regenerate the publication data with `python3 -B tests/commit_demo.py --write`. The byte timeline has a separate generator, `tests/store_bound_demo.py`.
+
+## Workload sweep
+
+**Should the gap-3 improvement replace the default?** Keep the evenly spaced slots. A schedule that saves 12 clocks in aggregate delays 44 of 66 batches. Its total also gets worse on new inputs. Open the [offline comparison](../commit-sweep.html) and choose **No cap** at gap 6 in the first group. The first publication moves from clock 138 to 135, the second from 514 to 519 and the last from 626 to 639. The reader finishes at 324 either way. A small phase change can move the next job past an input opportunity.
+
+### Cost and constraints
+
+Keep four opportunities in every 32 clocks, repeated from clock zero. The baseline opens at 2, 10, 18 and 26. Holding both earlier publications fixed for all 66 fitting cases leaves no freedom. At period 32, clocks 34, 114, 106 and 186 already require all four residues. For every multiple of eight from 8 to 64, the first two publications across these cases require every available slot at the same density.
+
+Instead, let earlier publications move. Bound each **final** clock relative to its own baseline, then minimize the sum of the 66 final clock indices. Ties prefer lower worst delay, smaller maximum circular gap and lexicographically earlier slots, in that order. All runs begin at zero. Using durations instead would add one to each index and leave the differences unchanged. Each input has equal weight.
+
+| Delay cap | Feasible masks | Selected slots | Sum of final clocks | Worst change | Faster / tied / slower |
+|---|---:|---|---:|---:|---:|
+| 0 | 1 | 2, 10, 18, 26 | 120,308 | 0 | 0 / 66 / 0 |
+| +1 | 16 | 3, 11, 18, 27 | 120,296 | +1 | 8 / 14 / 44 |
+| None | 35,960 | 7, 15, 22, 31 | 120,258 | +13 | 41 / 0 / 25 |
+
+The fitting set uses write gaps 1 through 32 and 64, with one reader request at first contention and another one clock later in separate runs. The dedicated-port control determines the request clock once per gap. Each candidate receives the same absolute stimulus.
+
+### Frozen schedules on 33 held-out cases
+
+For each gap, move the write opportunity from residue 0 to the last residue, request two clocks after the original control event, make the reader eligible on odd clocks and change the final product from 1×1 by 1×3 to 2×2 by 2×3. Keep all three masks fixed. The baseline sum is 67,538.
+
+| Fitting cap | Total change | Worst change | Faster / tied / slower |
+|---|---:|---:|---:|
+| +1 | +9 | +1 | 1 / 8 / 24 |
+| None | −3 | +5 | 18 / 0 / 15 |
+
+These are synthetic sensitivity checks. The changed factors vary together, so this comparison cannot assign the reversal to a single cause. The cap is a guarantee only on the enumerated fitting cases. Slot density stays fixed. Neither silicon area nor clock frequency was measured.
+
+### A one-clock input shift breaks the fitted cap
+
+After selection, repeat all 66 fitting runs with only the operand grant moved from residue zero to one. The schedule selected under the +1 cap adds 82 clocks in aggregate, ties 16 cases and delays 50. Four delays reach nine clocks at gaps 1 and 3. No choices were refitted. The uncapped schedule adds 102 clocks overall, with 28 faster and 38 slower.
+
+The dashboard starts at gap 1 with a reader request at clock 64. Operands now transfer on odd clocks. A successor can start only **after** publication, so publishing at 35 misses the opportunity at 35. That two-clock input delay also changes arbitration. The middle job finishes storing at 106 and cannot publish at 107 because observed commit requires two clocks from the last store. It waits until 114.
+
+| Event | Baseline | +1 fitting cap |
+|---|---:|---:|
+| First publication | 34 | 35 |
+| Middle job first operand | 35 | 37 |
+| Middle job last store | 103 | 106 |
+| Middle publication | 106 | 114 |
+| Final job first operand | 107 | 115 |
+| Final job last store | 126 | 134 |
+| Final publication | 130 | 139 |
+
+Run `python3 -B -m unittest discover -s tests -p test_commit_sweep.py -k missed_slot` after building both binaries to reproduce these seven events. This counterexample rules out treating the fitting cap as a general latency bound.
+
+### Verification and reproduction
+
+Run from the project root with a C++17 compiler, Make, Python 3 and Node.js.
+
+```sh
+make commit-sweep-check
+python3 -B tests/commit_sweep.py
+```
+
+- The [Python search](../tests/commit_sweep.py) evaluates 35,960 masks × 66 workloads. Four open slots leave at most 28 consecutive closed clocks. For each possible first publication the independent calendar schedules the second job and reader. It checks that the reader starts after the first publication and finishes before the second. A separate formula for the fixed last job then needs only the second publication clock. This shortcut applies to the fitting fixture.
+- The [C++ probe](../tests/commit_batch.cpp) runs the stream model and returns publication clocks, reader release, owner, every product and the delivered words. [Tests](../tests/test_commit_sweep.py) replay every mask on at least one workload. A delay above one eliminates a candidate from both capped searches. Every remaining candidate runs on all 66 cases. This independently establishes both capped results. The uncapped optimum relies on Python enumeration.
+- For every move of one baseline slot to a closed slot, compare the predicted events with C++ across all 66 inputs (7,392 comparisons). For the three selected schedules, check all 495 full traces with the separate Python pin and reader references. All readers receive generation zero. The probe checks products against integer matrix multiplication.
+- To rebuild the embedded event data, run `python3 -B tests/commit_dashboard.py --write`. The Make target compares those data with a fresh run and exercises all 495 dashboard selections in Node with a mock DOM. This checks event handling without testing browser layout. External RTL comparison remains open.

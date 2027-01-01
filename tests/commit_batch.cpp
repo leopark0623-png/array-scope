@@ -1,0 +1,71 @@
+// Run the actual traced three-job model without serializing idle frames.
+#include "../src/stream.hpp"
+#include <iostream>
+using namespace arrayscope;
+
+static Problem read_job() {
+    Problem p{};
+    if (!(std::cin >> p.m >> p.k >> p.n) || p.m<1 || p.m>4 || p.n<1 ||
+        p.n>5 || p.k<1 || p.k>5) throw std::invalid_argument("shape");
+    p.a.assign(p.m,std::vector<int>(p.k));
+    p.b.assign(p.k,std::vector<int>(p.n));
+    for (auto matrix : {&p.a,&p.b})
+        for (auto& row : *matrix)
+            for (int& v : row)
+                if (!(std::cin >> v) || v < -128 || v > 127)
+                    throw std::invalid_argument("operand");
+    return p;
+}
+
+static void mask(const std::string& m) {
+    if (m.size()>64 || m.find('1')==std::string::npos ||
+        m.find_first_not_of("01")!=std::string::npos)
+        throw std::invalid_argument("binary mask");
+}
+
+int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
+    try {
+        Config c;
+        c.size=2; c.order="snake"; c.cache=2; c.bandwidth=1; c.stage=128;
+        c.trace=c.resume=c.replace=c.retain=c.pin_bus=c.fair_bus=true;
+        c.write_priority=c.commit_probe=c.observe_commit=true;
+        c.producer_banks=3; c.output_port=Config::OutputPort::Fair;
+        c.tile_pins=TilePins::Carry;
+        int count;
+        if (!(std::cin >> count) || count<1 || count>50000)
+            throw std::invalid_argument("count");
+        for (int i=0;i<count;++i) {
+            if (!(std::cin >> c.read_ready >> c.write_ready >> c.reader_ready >> c.reader_start >> c.commit_ready)
+                    || c.reader_start<0 || c.reader_start>=100000)
+                throw std::invalid_argument("job header");
+            for (const auto* s : {&c.read_ready,&c.write_ready,&c.reader_ready,&c.commit_ready}) mask(*s);
+            const auto first=read_job(), middle=read_job(), last=read_job();
+            Config base=c;
+            base.stage=0; base.trace=false;
+            auto plan=schedule(first,base);
+            Stream stream(first,c,plan);
+            stream.run(&last,&middle);
+            stream.finish_reader();
+            const auto& pubs=stream.snapshots();
+            const auto& beats=stream.reader_samples();
+            if (pubs.size()!=4 || beats.empty() || !beats.back().ready)
+                throw std::logic_error("incomplete sequence");
+            for (int j=1;j<=3;++j) std::cout << pubs[j].start << ' ';
+            std::cout << beats.back().clock << ' ' << beats.front().source;
+            for (const auto& pub : pubs)
+                for (const auto& row : pub.value)
+                    for (int v : row) std::cout << ' ' << v;
+            for (const auto& beat : beats)
+                if (beat.ready)
+                    for (int v : beat.words) std::cout << ' ' << v;
+            std::cout << '\n';
+        }
+        std::string extra;
+        if (std::cin >> extra) throw std::invalid_argument("extra data");
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+}

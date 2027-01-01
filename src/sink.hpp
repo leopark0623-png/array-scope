@@ -213,6 +213,8 @@ public:
         reads.push_back(std::move(beat));
     }
 
+    const auto& reader_samples() const { return reads; }
+
     void drain_reader(int clock, const Config& cfg) {
         if (owner<0) throw std::invalid_argument("reader starts after producer completion");
         while (!finished) read_edge(clock++,cfg);

@@ -1089,7 +1089,9 @@ The [phase and history forecast](STORE_BOUND.md#forecast-at-first-offer) matches
 
 [Stage comparisons](STORE_BOUND.md#from-a-byte-to-a-batch) locate 26 ties at the next job’s first input. The [schedule explorer](../store-bound.html#design) moves a gap-3 publication from 330 to 323 while preserving five publication clocks across the pair. Keep the regression cases where the same pattern costs one clock.
 
-Next, bound the worst delay across a family of workloads before optimizing a single case. Separate unchanged publication constraints from tolerable delays, and evaluate held-out masks before considering a policy change.
+The [workload sweep](STORE_BOUND.md#workload-sweep) checked all 35,960 four-slot masks. Only the baseline avoided all fitting delays. The [offline comparison](../commit-sweep.html) shows why the one-clock allowance saved 12 clocks on the fitting inputs but cost nine on held-out inputs. Keep the baseline.
+
+A [phase counterexample](STORE_BOUND.md#a-one-clock-input-shift-breaks-the-fitted-cap) isolates one factor. Shifting only input availability by a clock turns a fitted one-clock allowance into a nine-clock delay. Next, derive a bound on how far a delayed publication can move the next input grant, then test how that delay propagates through subsequent arbitration. Separate changes in transfer timing from waits at the commit gate.
 
 ## Next experiment — hardware comparison and capture quality
 

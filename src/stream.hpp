@@ -2427,6 +2427,7 @@ public:
 
 #ifdef ARRAYSCOPE_STREAM_PINS
     void finish_reader() { sink.drain_reader(s.cycles,cfg); }
+    const auto& reader_samples() const { return sink.reader_samples(); }
     const auto& snapshots() const { return snapshot_runs; }
 #endif
     const Matrix& initial() const { return previous; }

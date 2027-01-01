@@ -1678,3 +1678,14 @@ commit-schedule-check: build/stream-pins
 	$(PYTHON) -B examples/commit_schedule.py
 
 check: store-bound-check commit-schedule-check
+
+.PHONY: commit-sweep-check
+build/commit-batch: tests/commit_batch.cpp src/model.hpp src/stream.hpp src/stream_pins.hpp src/operand_isolation.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_ISOLATION -DARRAYSCOPE_STREAM_PINS $< -o $@
+commit-sweep-check: build/stream-pins build/commit-batch
+	$(PYTHON) -B -m unittest discover -s tests -p test_commit_sweep.py -v
+	$(PYTHON) -B tests/commit_dashboard.py
+	node tests/commit_sweep.cjs
+
+check: commit-sweep-check
