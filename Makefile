@@ -1499,3 +1499,13 @@ offer-check: build/stream-pins
 	node tests/offer_sources.cjs
 
 check: offer-check
+
+.PHONY: packing-check
+packing-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_routes.py
+	$(PYTHON) -B tests/packing_data.py
+	node tests/packing.cjs
+	$(PYTHON) -B examples/packing_chart.py --check
+	CXX="$(CXX)" $(PYTHON) -B tests/route_fault.py
+
+check: packing-check

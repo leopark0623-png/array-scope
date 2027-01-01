@@ -392,13 +392,17 @@ private:
         return active;
     }
 public:
-    void retire(const Tile& t, Matrix& out, int depth) const {
+    template<class Emit>
+    void retire_to(const Tile& t, int depth, Emit emit) const {
         for (int r = 0; r < t.h; ++r)
             for (int c = 0; c < t.w; ++c) {
                 const auto& pe = grid[r*size+c];
                 if (pe.count != depth) throw std::logic_error("incomplete output");
-                out[t.i+r][t.j+c] = pe.sum;
+                emit(t.i+r,t.j+c,pe);
             }
+    }
+    void retire(const Tile& t, Matrix& out, int depth) const {
+        retire_to(t,depth,[&](int i,int j,const PE& pe) { out[i][j] = pe.sum; });
     }
 };
 

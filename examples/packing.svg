@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620">
+<title>Seven versus eight bytes per transfer at write phase four</title>
+<rect width="1120" height="620" rx="20" fill="#091723"/>
+<g font-family="DejaVu Sans, sans-serif">
+<text x="42" y="48" font-size="18" font-weight="700" text-anchor="start" fill="#7ee1cb">ARRAYSCOPE    /    OUTPUT PACKING</text>
+<text x="42" y="103" font-size="39" font-weight="700" text-anchor="start" fill="#eff5ff">A wider transfer can use fewer source words</text>
+<text x="42" y="147" font-size="22" font-weight="400" text-anchor="start" fill="#b4c8dd">Second transfer of tile 0   ·   Packed at clock 15   ·   Accepted at clock 19</text>
+<rect x="36" y="177" width="1048" height="163" rx="12" fill="#14293c"/>
+<text x="60" y="228" font-size="28" font-weight="700" text-anchor="start" fill="#eff5ff">7 bytes</text>
+<text x="60" y="268" font-size="24" font-weight="700" text-anchor="start" fill="#7ee1cb">63 cycles</text>
+<text x="60" y="303" font-size="20" font-weight="400" text-anchor="start" fill="#b4c8dd">8 transfers</text>
+<rect x="274" y="195" width="90" height="88" rx="8" fill="#ffc079"/>
+<text x="319" y="227" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 1</text>
+<text x="319" y="264" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">FF</text>
+<rect x="372" y="195" width="90" height="88" rx="8" fill="#79caff"/>
+<text x="417" y="227" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 2</text>
+<text x="417" y="264" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">0A</text>
+<rect x="470" y="195" width="90" height="88" rx="8" fill="#79caff"/>
+<text x="515" y="227" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 2</text>
+<text x="515" y="264" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">00</text>
+<rect x="568" y="195" width="90" height="88" rx="8" fill="#79caff"/>
+<text x="613" y="227" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 2</text>
+<text x="613" y="264" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">00</text>
+<rect x="666" y="195" width="90" height="88" rx="8" fill="#79caff"/>
+<text x="711" y="227" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 2</text>
+<text x="711" y="264" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">00</text>
+<rect x="764" y="195" width="90" height="88" rx="8" fill="#c5a6ff"/>
+<text x="809" y="227" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 3</text>
+<text x="809" y="264" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">FA</text>
+<rect x="862" y="195" width="90" height="88" rx="8" fill="#c5a6ff"/>
+<text x="907" y="227" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 3</text>
+<text x="907" y="264" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">FF</text>
+<text x="274" y="317" font-size="20" font-weight="400" text-anchor="start" fill="#b4c8dd">Peak of 3 words per transfer    ·    13 word selections across the job</text>
+<rect x="36" y="359" width="1048" height="163" rx="12" fill="#14293c"/>
+<text x="60" y="410" font-size="28" font-weight="700" text-anchor="start" fill="#eff5ff">8 bytes</text>
+<text x="60" y="450" font-size="24" font-weight="700" text-anchor="start" fill="#7ee1cb">48 cycles</text>
+<text x="60" y="485" font-size="20" font-weight="400" text-anchor="start" fill="#b4c8dd">5 transfers</text>
+<rect x="274" y="377" width="90" height="88" rx="8" fill="#79caff"/>
+<text x="319" y="409" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 2</text>
+<text x="319" y="446" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">0A</text>
+<rect x="372" y="377" width="90" height="88" rx="8" fill="#79caff"/>
+<text x="417" y="409" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 2</text>
+<text x="417" y="446" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">00</text>
+<rect x="470" y="377" width="90" height="88" rx="8" fill="#79caff"/>
+<text x="515" y="409" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 2</text>
+<text x="515" y="446" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">00</text>
+<rect x="568" y="377" width="90" height="88" rx="8" fill="#79caff"/>
+<text x="613" y="409" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 2</text>
+<text x="613" y="446" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">00</text>
+<rect x="666" y="377" width="90" height="88" rx="8" fill="#c5a6ff"/>
+<text x="711" y="409" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 3</text>
+<text x="711" y="446" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">FA</text>
+<rect x="764" y="377" width="90" height="88" rx="8" fill="#c5a6ff"/>
+<text x="809" y="409" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 3</text>
+<text x="809" y="446" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">FF</text>
+<rect x="862" y="377" width="90" height="88" rx="8" fill="#c5a6ff"/>
+<text x="907" y="409" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 3</text>
+<text x="907" y="446" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">FF</text>
+<rect x="960" y="377" width="90" height="88" rx="8" fill="#c5a6ff"/>
+<text x="1005" y="409" font-size="17" font-weight="700" text-anchor="middle" fill="#102234">PE 3</text>
+<text x="1005" y="446" font-size="28" font-weight="700" text-anchor="middle" fill="#102234">FF</text>
+<text x="274" y="499" font-size="20" font-weight="400" text-anchor="start" fill="#b4c8dd">Peak of 2 words per transfer    ·    9 word selections across the job</text>
+<text x="42" y="568" font-size="20" font-weight="400" text-anchor="start" fill="#eff5ff">3 × 3 result   /   2 × 2 array   /   Ready at clocks 4, 9, 14, …   /   Bytes in wire order</text>
+<text x="42" y="598" font-size="17" font-weight="400" text-anchor="start" fill="#b4c8dd">Synthetic C++ model. Width changes reads and writes. Source counts assume no reuse across transfers.</text>
+</g>
+</svg>

@@ -1036,7 +1036,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Producer offer tracking](OFFER_SOURCES.md) follows a stalled beat from packing to cancellation or acceptance. All 542 activated selections in 1,710 injection trials failed at the predicted clock. Only 16 changed the final matrix. Keep both producer and sink checks.
 
-Next, test selection before packing. A wrong accumulator can still receive the correct beat tag. Compare the producing cell and tile with independently predicted destinations, including equal sums and partial tiles. Prioritize external HDL comparison when available.
+[Accumulator routing and packing](PACKING.md) connects the register selected at retirement to each serialized byte. The independent reference localized 1,314 activated selector faults. The 80-run inspector compares model cycles and simultaneous source demand under five write phases.
+
+Next, model a limited number of source reads. Check whether holding a split word reduces pack latency with two read ports. Preserve reset priority during collection and the absolute ready masks. Keep the unconstrained model as a baseline. Prioritize external HDL comparison when available.
 
 ## Next experiment — hardware comparison and capture quality
 

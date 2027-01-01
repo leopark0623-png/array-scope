@@ -26,7 +26,7 @@ def calendar(job, start):
             return cfg,c,origins,events
 
 
-def check(job, got, *, sources=True, offers=True):
+def check(job, got, *, sources=True, offers=True, routes=True):
     cut = job['reset']
     first = calendar(job,0)
     segments = [first]
@@ -36,6 +36,7 @@ def check(job, got, *, sources=True, offers=True):
 
     stores = []
     tags = []
+    packed = iter(got.get('routes') or [])
     samples = iter(got.get('offers') or [])
     missing = object()
     discarded = 0
@@ -47,18 +48,35 @@ def check(job, got, *, sources=True, offers=True):
         check_pins(cfg,job.get('mode','carry'),[[0]+f[1:] for f in pins],origins,rows)
         pending = 0
         held = None
+        advances = {}
         cols = len(c[0])
         size = 4*len(c)*cols
         for e in rows:
             visible = -1
-            if offers and e['panel']=='C':
+            if e['phase']=='mac':
+                advances[e['tile'],e['step']] = time
+            if e['panel']=='C':
                 # Track the independent calendar across every blocked edge.
                 # Consecutive fires start separate offers even with no idle gap.
                 if held is None:
                     held = [gen,time,e['tile'],e['offset']]
+                    if routes:
+                        # Build the physical order from live cells. A tail
+                        # tile skips unused columns in the physical grid.
+                        d = cfg['size']
+                        i,j = origins[e['tile']]
+                        pitch = min(d,cols-j)
+                        for x in range(e['offset'],e['offset']+len(e['data'])//2):
+                            word,lane = divmod(x,4)
+                            r,col = divmod(word,pitch)
+                            finish = advances[e['tile'],len(cfg['b'])-1+r+col]
+                            want = [time,x,gen,e['tile'],r*d+col,finish,lane]
+                            actual = next(packed,None)
+                            if actual!=want:
+                                raise AssertionError(f'clock {time} byte {x} route expected {want} got {actual}')
                 want = [time,*held]
                 actual = next(samples,None)
-                if want!=actual:
+                if offers and want!=actual:
                     raise AssertionError(f'clock {time} offer expected {want} got {actual}')
                 if e['ready']:
                     held = None
@@ -82,6 +100,8 @@ def check(job, got, *, sources=True, offers=True):
             if time>=len(got['trace']) or got['trace'][time]!=expected:
                 raise AssertionError(f'clock {time} expected {expected} got {got["trace"][time:time+1]}')
             time += 1
+    if routes and next(packed,missing) is not missing:
+        raise AssertionError('extra packed byte')
     if offers and next(samples,missing) is not missing:
         raise AssertionError('extra offer')
     if time!=len(got['trace']) or time!=len(got['pins']):

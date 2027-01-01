@@ -1739,7 +1739,13 @@ class Stream {
     }
 
     // Retire only bytes accepted by the sink. A beat may split an INT32.
-    void write(int id, const Matrix& sums) {
+#ifdef ARRAYSCOPE_STREAM_PINS
+    using OutputWord = StreamPins::Word;
+#else
+    using OutputWord = int;
+#endif
+    using OutputMatrix = std::vector<std::vector<OutputWord>>;
+    void write(int id, const OutputMatrix& sums) {
         const auto& t = tiles[id];
         const int length = 4*t.h*t.w;
         const bool dual = separate_channels();
@@ -1757,8 +1763,12 @@ class Stream {
                 int start = sent;
                 port = {'C',id,start,false,{},generation};
                 for (int x=start; x<std::min(start+cfg.bandwidth,length); ++x) {
-                    std::uint32_t word = sums[t.i+(x/4)/t.w][t.j+(x/4)%t.w];
-                    port.bytes.push_back((word >> (8*(x%4))) & 255u);
+                    const auto& word = sums[t.i+(x/4)/t.w][t.j+(x/4)%t.w];
+#ifdef ARRAYSCOPE_STREAM_PINS
+                    port.bytes.push_back(pin_trace.pack(word,x%4,s.cycles,x,cfg.replace));
+#else
+                    port.bytes.push_back((std::uint32_t(word) >> (8*(x%4))) & 255u);
+#endif
                 }
 #ifdef ARRAYSCOPE_STREAM_PINS
                 if (cfg.replace)
@@ -1909,7 +1919,7 @@ class Stream {
                 record("wait",-1,-1,false);
             }
         }
-        Matrix sums(p.m, std::vector<int>(p.n));
+        OutputMatrix sums(p.m, std::vector<OutputWord>(p.n));
 #ifdef ARRAYSCOPE_STREAM_PINS
         Mesh& mesh = pin_trace.mesh;
 #else
@@ -1984,7 +1994,13 @@ class Stream {
                 if (cfg.recycle) account(resident,staged.size());
             }
             if (pending.valid() || !active.empty()) throw std::logic_error("unconsumed bank response");
+#ifdef ARRAYSCOPE_STREAM_PINS
+            mesh.retire_to(t,p.k,[&](int i,int j,const PE& pe) {
+                sums[i][j] = pin_trace.retire(pe,generation,id);
+            });
+#else
             mesh.retire(t,sums,p.k);
+#endif
             if (cfg.copy_width && id+1<int(tiles.size())) {
                 auto& victim = tiles[id+1].a_hit ? inputs.b : inputs.a;
                 victim.clear();
@@ -2784,6 +2800,7 @@ public:
 #ifdef ARRAYSCOPE_STREAM_PINS
         pin_trace.report(o);
         if (cfg.replace) {
+            pin_trace.report_routes(o);
             o << R"(,"offers":[)";
             for (const auto& a : offers) {
                 if (&a!=&offers.front()) o << ',';
