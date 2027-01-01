@@ -1689,3 +1689,10 @@ commit-sweep-check: build/stream-pins build/commit-batch
 	node tests/commit_sweep.cjs
 
 check: commit-sweep-check
+
+.PHONY: phase-guard-check
+phase-guard-check: build/stream-pins build/commit-batch
+	$(PYTHON) -B -m unittest discover -s tests -p test_phase_guard.py -v
+	node tests/phase_guard.cjs
+
+check: phase-guard-check

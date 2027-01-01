@@ -102,7 +102,7 @@ def batch(jobs, slots):
     return probe([(job, slots) for job in jobs])
 
 
-def probe(pairs):
+def probe(pairs, *, edges=False):
     blocks = [str(len(pairs))+'\n']
     expected = []
     for j, slots in pairs:
@@ -110,15 +110,17 @@ def probe(pairs):
         inputs = [(j['a'],j['b']), j['update'], j['replacement']]
         blocks.extend(encode(*pair) for pair in inputs)
         expected.append([v for pair in inputs+inputs[:1] for row in matmul(*pair) for v in row])
-    lines = subprocess.check_output([PROBE], input=''.join(blocks), text=True).splitlines()
+    fields = 11 if edges else 5
+    command = [PROBE, '--edges'] if edges else [PROBE]
+    lines = subprocess.check_output(command, input=''.join(blocks), text=True).splitlines()
     if len(lines) != len(pairs):
         raise AssertionError('incomplete batch')
     result = []
     for i,(line, words) in enumerate(zip(lines, expected)):
         row = list(map(int, line.split()))
-        if row[4] != 0 or row[5:] != words or row[3] >= row[2]:
+        if row[4] != 0 or row[fields:] != words or row[3] >= row[2]:
             raise AssertionError((pairs[i][1], i, row))
-        result.append(tuple(row[:5]))
+        result.append(tuple(row[:fields]))
     return result
 
 

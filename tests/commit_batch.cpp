@@ -23,10 +23,12 @@ static void mask(const std::string& m) {
         throw std::invalid_argument("binary mask");
 }
 
-int main() {
+int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
     try {
+        const bool edges = argc==2 && std::string(argv[1])=="--edges";
+        if (argc!=1 && !edges) throw std::invalid_argument("expected --edges");
         Config c;
         c.size=2; c.order="snake"; c.cache=2; c.bandwidth=1; c.stage=128;
         c.trace=c.resume=c.replace=c.retain=c.pin_bus=c.fair_bus=true;
@@ -54,6 +56,23 @@ int main() {
                 throw std::logic_error("incomplete sequence");
             for (int j=1;j<=3;++j) std::cout << pubs[j].start << ' ';
             std::cout << beats.back().clock << ' ' << beats.front().source;
+            if (edges) {
+                int first_read[3]={-1,-1,-1}, last_store[3]={-1,-1,-1};
+                int clock=0;
+                for (const auto& e : stream.samples()) {
+                    const int g=e.generation;
+                    if (g<0 || g>2) throw std::logic_error("generation");
+                    if (e.ready && e.beat.panel=='C') last_store[g]=clock;
+                    if (first_read[g]<0 && ((e.ready && (e.beat.panel=='A' || e.beat.panel=='B'))
+                            || (e.read_ready && e.concurrent.valid()))) first_read[g]=clock;
+                    ++clock;
+                }
+                for (int g=0;g<3;++g) {
+                    if (first_read[g]<0 || last_store[g]<=first_read[g])
+                        throw std::logic_error("missing transfer");
+                    std::cout << ' ' << first_read[g] << ' ' << last_store[g];
+                }
+            }
             for (const auto& pub : pubs)
                 for (const auto& row : pub.value)
                     for (int v : row) std::cout << ' ' << v;

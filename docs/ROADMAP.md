@@ -1091,7 +1091,11 @@ The [phase and history forecast](STORE_BOUND.md#forecast-at-first-offer) matches
 
 The [workload sweep](STORE_BOUND.md#workload-sweep) checked all 35,960 four-slot masks. Only the baseline avoided all fitting delays. The [offline comparison](../commit-sweep.html) shows why the one-clock allowance saved 12 clocks on the fitting inputs but cost nine on held-out inputs. Keep the baseline.
 
-A [phase counterexample](STORE_BOUND.md#a-one-clock-input-shift-breaks-the-fitted-cap) isolates one factor. Shifting only input availability by a clock turns a fitted one-clock allowance into a nine-clock delay. Next, derive a bound on how far a delayed publication can move the next input grant, then test how that delay propagates through subsequent arbitration. Separate changes in transfer timing from waits at the commit gate.
+A [phase counterexample](STORE_BOUND.md#a-one-clock-input-shift-breaks-the-fitted-cap) isolates one factor. Shifting only input availability by a clock turns a fitted one-clock allowance into a nine-clock delay. The [first-read bound](STORE_BOUND.md#preserving-first-reads) explains a 129-clock regression at input period 64. The [phase replay](../phase-guard.html) compares 34-byte and 1,029-byte schedule tables on 2,240 profiled inputs. Preserving first reads avoids slowdowns on those cases. The savings exclude lookup costs.
+
+The [phase error comparison](STORE_BOUND.md#when-the-phase-estimate-is-wrong) adds 316 bytes to cover both neighboring phases. It removes the observed 108-clock worst delay at a −1 index error. The phase remains constant during each run.
+
+Next, account for the latency of selecting a mask before launch. Hold back traffic with a mid-batch phase change and check when the static guarantee breaks. Retain the first failing trace and test a fallback.
 
 ## Next experiment — hardware comparison and capture quality
 

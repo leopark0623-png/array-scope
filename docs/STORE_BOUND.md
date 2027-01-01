@@ -198,3 +198,73 @@ python3 -B tests/commit_sweep.py
 - The [C++ probe](../tests/commit_batch.cpp) runs the stream model and returns publication clocks, reader release, owner, every product and the delivered words. [Tests](../tests/test_commit_sweep.py) replay every mask on at least one workload. A delay above one eliminates a candidate from both capped searches. Every remaining candidate runs on all 66 cases. This independently establishes both capped results. The uncapped optimum relies on Python enumeration.
 - For every move of one baseline slot to a closed slot, compare the predicted events with C++ across all 66 inputs (7,392 comparisons). For the three selected schedules, check all 495 full traces with the separate Python pin and reader references. All readers receive generation zero. The probe checks products against integer matrix multiplication.
 - To rebuild the embedded event data, run `python3 -B tests/commit_dashboard.py --write`. The Make target compares those data with a fresh run and exercises all 495 dashboard selections in Node with a mock DOM. This checks event handling without testing browser layout. External RTL comparison remains open.
+
+## Preserving first reads
+
+[Replay the phase sweep](../phase-guard.html) with **Two missed slots**, then **Keep the reads**. The earlier +1 fitting cap can cost 129 clocks when the operand phase changes. A table indexed by write gap and operand phase can avoid every regression in this particular set. Its aggregate saving is about **0.10%** of the baseline total before lookup costs. The main reason to consider it is predictable timing on repeated inputs.
+
+### Where the 129 clocks come from
+
+Use write gap 32, input phase 3 of 64 and reader request 1536. The two schedules share the first job's last store at 640. The baseline opens at slots 2, 10, 18 and 26. The fixed candidate opens at 3, 11, 18 and 27.
+
+| Event | Baseline | Fixed candidate | Change |
+|---|---:|---:|---:|
+| First result | 642 | 643 | +1 |
+| Middle first input | 643 | 707 | +64 |
+| Middle last store | 2,496 | 2,560 | +64 |
+| Middle result | 2,498 | 2,563 | +65 |
+| Final first input | 2,499 | 2,627 | +128 |
+| Final last store | 3,008 | 3,136 | +128 |
+| Final result | 3,010 | 3,139 | +129 |
+
+The middle job cannot read on the same clock as the first publication. It misses 643. The next job misses both 2,499 and 2,563 relative to baseline. The reader finishes at 1,760 in both runs. Both intervals from first input through last store keep their lengths. In this example the two extra waits at job boundaries explain the effect without any increase in those service intervals.
+
+For a request at clock `t`, let `w(t)` be the wait until the next open input slot, including the current clock. Shifting the request by `d` moves the grant by exactly `d + w(t+d) − w(t)`. Scanning one period gives the exact minimum and maximum for any signed shift. For positive `d` and maximum circular spacing `G`, the grant moves by at least zero and at most `d + G − 1`. The next-slot function is monotone and each wait lies in 0 through `G − 1`. With one grant per 64 clocks the upper limits for shifts of 1 and 65 are 64 and 128. Both are attained above. This bounds a single unopposed first read. Later arbitration still needs separate analysis.
+
+### Choosing a schedule from a profile
+
+Keep the signed three-job fixture, two fair arbiters, observed commit and three banks. Sweep every operand phase of period `min(2 × gap, 64)` at write gaps 1 through 32 and 64. Keep the two original absolute reader request times for each gap. There are 1,120 gap and phase pairs and 2,240 runs per policy.
+
+1. Record the baseline first accepted inputs, last accepted stores, publications and reader interval. The [C++ batch probe](../tests/commit_batch.cpp) exposes these clocks with `--edges`.
+2. Try all 280 four-slot masks with maximum circular spacing at most nine in 32 clocks. For each job, find the first open slot at or after its baseline last store plus two.
+3. Require the reader request at or after the first publication and its release strictly before the second. Require the first eligible input strictly after each of those publications to equal the recorded next first read. Reject a later final publication.
+4. Minimize the group's sum of final publication clocks. Keep the baseline on a tie with baseline. For improving ties prefer smaller maximum spacing, then the lexicographically smallest bit string. Both reader times use the same table entry.
+
+Why the check works here — the first job has identical data timing. Each successor begins with a cold operand request, the masks use absolute clocks, and three banks avoid a wait for a free bank. While that request waits, there is no store to contend with the reader. An unchanged first read and reader interval restore the same service conditions. This lets the next job reuse its recorded last store, one job at a time. The guard is sufficient and deliberately rejects some safe alternatives. It does not cover a two-bank wait, a reset or a changed request pattern.
+
+### Timing and storage trade-off
+
+| Selection | Entries | Distinct masks | Bytes | Total Δ | Faster / tied / slower | Worst Δ |
+|---|---:|---:|---:|---:|---|---:|
+| Fixed candidate | 1 | 1 | 4 | +4,651 | 124 / 387 / 1,729 | +129 |
+| Guarded by gap | 33 | 5 | 34 | −215 | 210 / 2,030 / 0 | 0 |
+| Guarded by gap and phase | 1,120 | 47 | 1,029 | −5,061 | 1,337 / 903 / 0 | 0 |
+
+No single guarded mask improves the total across the entire set. The reference sum is 5,073,312 final clock indices. These are independent synthetic runs starting at zero. For the two indexed policies the [encoder](../examples/phase_guard.py) stores one count byte, four bytes per unique mask and densely packed indices in sorted key order. For the larger table that is 1 + 188 + 840 bytes. The fixed candidate needs just a 32-bit word. The byte counts exclude the known key order, selection logic and profiling data. They describe serialized data, with no estimate of hardware area or timing.
+
+**Limits.** The guarded policies replay the same inputs used for selection. They require a stable phase known before launch. Lookup latency and profiling cost are excluded. A single extra clock per run would already exceed the gap-only saving. Keep the default unchanged. The fixed candidate is included to show sensitivity to phase and has no protection on this set.
+
+### Run the comparison
+
+Run `make phase-guard-check` with C++17, Python 3 and Node.js. Run `python3 -B tests/phase_profile.py` for the totals or add `--write` to regenerate the offline data. The [regression suite](../tests/test_phase_guard.py) checks the following.
+
+- Replay all four policies including baseline in C++, decoding both tables before use. Check signed matrix and reader words against Python. For the guarded runs compare every recorded first read, last store, publication, owner and release.
+- Independently enumerate all four-slot sets, exclude nine consecutive closed clocks, and test the publication interval between successive operand grants. Check minimum sums at all three grouping levels. The interval test uses the single-slot operand masks in this sweep.
+- Check 40 full traces against the independent pin and reader references, including all six worst cases under each policy. Exercise packed index boundaries, malformed inputs and all nonempty grant masks through eight clocks.
+- Compare embedded events with fresh C++ results and exercise 6,720 interactive selections in a Node mock DOM. Browser layout and RTL timing remain unverified.
+
+### When the phase estimate is wrong
+
+Now change only the **estimated** phase used to address the table. Define error as estimated minus actual, wrapping at the operand period. Each row below replays the same 2,240 stimuli. An error of −1 at gap 28 and actual phase 35 selects slots 6, 13, 22 and 29. For the original request the final clock moves from 2,666 to 2,774. The first reads shift by 56 and 112 clocks.
+
+The [neighborhood selector](../tests/phase_error.py) evaluates the same mask for every possible actual phase at the estimated index and its two neighbors. It includes both reader times and counts each distinct phase once. At period two the two neighbors coincide. The table now uses 91 masks and seven bits per index, or 1,345 bytes including the count byte.
+
+| Index error | Exact table total Δ | Slower | Worst Δ | Neighborhood total Δ | Slower | Worst Δ |
+|---|---:|---:|---:|---:|---:|---:|
+| −1 | −3,127 | 275 | +108 | −3,981 | 0 | 0 |
+| 0 | −5,061 | 0 | 0 | −4,017 | 0 | 0 |
+| +1 | −5,941 | 226 | +60 | −4,011 | 0 | 0 |
+
+With correct estimates the extra protection gives up 1,044 clocks of aggregate savings. At +1 the exact table has the best aggregate result in this comparison yet delays 226 individual batches. The neighborhood table trades 316 additional bytes for avoiding delays within the tested uncertainty set. The conditions include a constant actual phase throughout each batch. The comparison does not establish protection against mid-batch drift or unseen shapes.
+
+After building the probes, run `python3 -B tests/phase_error.py`. The Make target also checks the table sizes, both wrap boundaries and the worst cases at −1 and +1 against full C++ and Python traces.
