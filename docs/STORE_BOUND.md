@@ -60,3 +60,41 @@ python3 -B examples/store_bound.py
 - [End-to-end tests](../tests/test_store_bound.py) compare the C++ probe with the independent Python event calendar and reader reference. A separate trace monitor reconstructs priorities from prior losses without reading the hardware-model protection bits. Cases include 343 triples of nonempty three-bit masks, 100 seeded jobs, all 33 examples, a pending input at tile drain and deliberately corrupted traces.
 - [Fault injection](../tests/store_bound_fault.py) keeps reader priority set after acceptance in a temporary C++ build. The same byte then loses a third turn. The monitor rejects clocks 67, 204 and 1632 for gaps 1, 4 and 32 respectively, even though the middle and final products still match.
 - [Replay generation](../tests/store_bound_demo.py) compares embedded events against fresh captures. Pass `--write` to regenerate the page. A Node mock DOM tests its controls. All timing is from the software model. External RTL comparison is pending.
+
+## Forecast at first offer
+
+In the [replay](../store-bound.html), choose gap 32 and switch between the two request clocks. Both runs offer the same byte at clock 1537. The earlier request loses to the preceding store and gains priority. Starting the reader one clock later removes that loss.
+
+| Reader request | Priority at offer | Denied write slots | Byte grant | Reader end | All done |
+|---:|---|---|---:|---:|---:|
+| 1536 | Input and reader | 1568, 1600 | 1632 | 1728 | 3298 |
+| 1537 | Input | None | 1568 | 1792 | 3298 |
+
+At 1568 the input mask is closed. Only a protected reader can block the write. Moving the request advances the byte by 64 clocks and delays the reader by 64. The last of the three jobs still finishes at 3298. At gap 64 even the byte grant stays unchanged because the input independently blocks the same opportunity.
+
+### What information is necessary?
+
+The [forecaster](../examples/store_forecast.py) assumes the same two fair policies, empty state at clock zero, stable requests, and known nonempty periodic masks of up to 64 bits. For a new offer at t, consider each competing client separately.
+
+1. Find its last open mask slot strictly before t. With no such slot or with writes disabled there, the client cannot have priority. A prior protection would have forced service at that slot.
+2. If writes were enabled, the client is protected exactly when it was eligible and lost at that slot. The exact mode reads at most two past observations, one per client. The mask-only mode assumes each possible loss occurred.
+3. Reserve each protected client's first open slot on or after t. Select the first open write slot outside that set. Two simultaneous reservations block one clock. A reservation on a closed write slot still expires.
+
+The mask-only answer is attainable for the isolated arbiters with arbitrary legal arrivals. Leave the system idle except for a successful write and the corresponding competitor at each required past loss. If the two loss clocks differ, the earlier client has no intervening open slot through the later loss, so it cannot prevent that write. If they coincide, one write displaces both. Keep displaced requests valid. A specific matrix workload can constrain arrivals further.
+
+The prediction scans at most one period per mask lookup and at most three write opportunities. It needs no joint period table. The replay adapter stores only the two latest client observations for prediction and logs the answers separately. It predicts before inspecting the current grant. The existing payload and independent calendar checks still validate the trace.
+
+### Reproduce the comparison
+
+Run `make store-bound-check output-port-check` for the regression and temporary faulty build. Run `python3 -B examples/store_forecast.py` for the paired clocks.
+
+The [tests](../tests/test_store_forecast.py) enumerate reachable arbitration histories for all 1,331 triples of masks of lengths one through three at 12 start clocks each. They also check 260 starts with periods 64, 63 and 61. Separately, the C++ probe executes three synthetic matrix jobs per run. Slack is the sum of predicted clock minus observed grant clock over individual store offers.
+
+| Sample | Offers | Gap bound slack | Mask-only slack | Exact forecast mismatches |
+|---|---:|---:|---:|---:|
+| All 343 triples of three-bit masks | 31,556 | 84,200 | 26,400 | 0 |
+| 100 seeded workloads | 5,215 | 64,283 | 3,261 | 0 |
+
+On the first sample the mask-only bound tightens 25,879 deadlines and matches 18,242 actual grants. The 68.6% decrease in aggregate slack measures prediction quality. The forecaster changes no scheduling decisions.
+
+The [temporary mutation](../tests/output_port_fault.py) erases reader priority during a closed slot. Grants at 196 and 1568 arrive earlier than predicted at 204 and 1632. Both satisfy the upper bound and preserve the checked products. The exact checker rejects both. These are software simulations with synthetic inputs. RTL comparison and physical timing remain open.

@@ -4,6 +4,8 @@ import json
 import sys
 from test_output_port import check_port
 from store_bound import audit, deadline, witness
+from store_forecast import replay
+from output_port import timing
 
 
 def window(gap):
@@ -15,7 +17,27 @@ def window(gap):
     if (t+1,stop,1 if gap==64 else 2) not in stores:
         raise AssertionError('missing tight example')
     e = run['trace'][t+1]
-    return [t,e['offset'],e['data'],history[t:stop+1]]
+    # Change only the request clock. Verify both prefixes predict the
+    # observed grants for the same byte before exporting the paired view.
+    cases = []
+    for shift in (0,1):
+        job = dict(cfg,reader_start=t+shift)
+        actual = check_port(job) if shift else run
+        trace = audit(job,actual)[1] if shift else history
+        other = actual['trace'][t+1]
+        if any(e[k]!=other[k] for k in ('generation','target','offset','data','panel')):
+            raise AssertionError('different store')
+        _,cap,pred = next(row for row in replay(job,actual) if row[0]==t+1)
+        end = stop if gap==64 or not shift else t+gap
+        if (cap.clock,pred.clock,pred.protected)!=(stop,end,'I' if shift else 'IR'):
+            raise AssertionError('unexpected paired forecast')
+        if [j for j in range(t+1,end) if trace[j][2]]!=list(pred.blocked):
+            raise AssertionError('incorrect denial clocks')
+        release,_,_,_,finish = timing(actual)
+        cases.append([trace[t:end+1],pred.clock,pred.protected,release,finish])
+    if gap==32 and [row[3:] for row in cases]!=[[1728,3298],[1792,3298]]:
+        raise AssertionError('changed reader vs batch tradeoff')
+    return [t,e['offset'],e['data'],stop,cases]
 
 
 if __name__=='__main__':

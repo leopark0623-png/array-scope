@@ -1081,7 +1081,11 @@ The [consumer port](BANK_READER.md) holds a bank from the first valid offer thro
 
 The [composed arbitration check](STORE_BOUND.md) explores 30 reachable states and 576 transitions. A persistent store loses at most two eligible opportunities. [Full C++ traces](../store-bound.html) attain the 3G − 1 clock limit for write gaps G from 1 through 32. At G = 64 simultaneous read grants allow just one denial in the example, yet the wait reaches the 127-clock limit for 64-bit masks. A sticky reader priority fault violates the deadline without changing the product.
 
-Next, use the actual phases of all three masks to tighten the deadline for a specific offer. Distinguish bounds with unknown protection history from predictions with known history. Test simultaneous grants, wraparound and the first store after a tile transition.
+## Verified milestone — first-offer prediction
+
+The [phase and history forecast](STORE_BOUND.md#forecast-at-first-offer) matches 36,771 simulated grants across the short-mask sweep and seeded workloads. With only the masks, total slack falls from 84,200 to 26,400 clocks on the short sweep. The [paired replay](../store-bound.html) shows an earlier byte and later reader with unchanged batch completion. Preserve the two early-grant faults that pass the upper bound.
+
+Next, explain when a grant difference survives to publication. Trace the first differing transfer, reader release, tile drain and commit opportunities in matched runs. Separate local timing changes from end-to-end effects.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -43,7 +43,7 @@ for(let j=0;j<=128;j++){
   assert.equal(n.idle.textContent,126)
   count++
 }
-for(const [i,[start,offset,byte,frames]] of runs.slice(0,32).entries()){
+for(const [i,[start,offset,byte,cap,cases]] of runs.slice(0,32).entries()){
   const gap=i+1
   n.gap.value=String(gap)
   n.gap.oninput()
@@ -67,5 +67,37 @@ for(const [i,[start,offset,byte,frames]] of runs.slice(0,32).entries()){
     assert.equal(cell.className,(t%gap?'idle':t===0||t===3*gap?'win':'loss')+' pick')
     count++
   }
+}
+for(const [i,[start,offset,byte,cap,cases]] of runs.entries()){
+  const gap=i===32?64:i+1
+  n.gap.value=String(i+1)
+  n.gap.oninput()
+  n.late.onclick()
+  assert.equal(n.pair.children[1].className,'active')
+  if(gap===32)assert.deepEqual(n.pair.children.map(r=>r.children.map(x=>x.textContent)),
+    [[1536,1632,1728,3298],[1537,1568,1792,3298]])
+  const last=gap===64?128:gap
+  assert.equal(n.late['aria-pressed'],'true')
+  assert.equal(n.delay.textContent,last-1)
+  assert.equal(n.denials.textContent,Number(gap===64))
+  assert.equal(n.clock.max,last)
+  assert(n.comparison.textContent.includes('Predicted grant '+(start+last)+'.'))
+  assert(n.comparison.textContent.includes('Latest possible grant '+cap+'.'))
+  for(let t=0;t<=last;t++){
+    n.clock.value=String(t)
+    n.clock.oninput()
+    assert.equal(n.tick.textContent,start+t)
+    assert.equal(n.next.disabled,t===last)
+    assert.equal(n.events.children.length,gap===64?3:2)
+    const cell=n.tracks.children[2].children[1].children[t]
+    assert.equal(cell.className,(t%gap?'idle':t===0||t===last?'win':'loss')+' pick')
+    count++
+  }
+  n.jump.onclick()
+  assert.equal(n.tick.textContent,start)
+  assert.match(n.detail.textContent,/priority to Input\./)
+  n.early.onclick()
+  assert.equal(n.early['aria-pressed'],'true')
+  assert.equal(n.delay.textContent,cap-start-1)
 }
 console.log(count,'positions checked in a mock DOM')

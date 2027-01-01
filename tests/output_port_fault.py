@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 from test_output_port import check_port, verify
 from observed_fault import compile_fault
 from output_port import trial, capture, timing
+from store_forecast import replay, witness
 
 
 def expire(src):
@@ -38,3 +39,24 @@ if __name__=='__main__':
         else:
             raise AssertionError('lost protection escaped the reference check')
         print('Fault detected at the second collision, clock 59. Same product, finish 82 -> 90.')
+
+        # An early write still satisfies the numeric upper bound.
+        for gap in (4,32):
+            cfg = witness(gap)
+            ref = check_port(cfg)
+            bad = capture(**cfg,exe=exe)
+            t = cfg['reader_start']
+            expected = t+3*gap
+            early = t+gap
+            if bad['c'] != ref['c'] or bad['snapshots'][2][2] != ref['snapshots'][2][2]:
+                raise AssertionError('unexpected product change')
+            if not bad['trace'][early]['ready'] or bad['trace'][early]['panel']!='C':
+                raise AssertionError('missing early grant')
+            try:
+                replay(cfg,bad)
+            except AssertionError as error:
+                if str(error)!=f'clock {early} expected grant at {expected}':
+                    raise
+            else:
+                raise AssertionError('early grant escaped forecast')
+            print(f'Gap {gap} caught early grant at {early}, predicted {expected}')

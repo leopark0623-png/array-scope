@@ -1667,6 +1667,8 @@ store-bound-check: build/stream-pins build/composed-states
 	CXX="$(CXX)" $(PYTHON) -B tests/store_bound_fault.py
 	build/composed-states
 	$(PYTHON) -B -m unittest discover -s tests -p test_store_bound.py
+	$(PYTHON) -B -m unittest discover -s tests -p test_store_forecast.py
+	$(PYTHON) -B examples/store_forecast.py
 	$(PYTHON) -B tests/store_bound_demo.py
 	node tests/store_bound.cjs
 	$(PYTHON) -B examples/store_bound.py
