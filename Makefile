@@ -1640,3 +1640,11 @@ bank-reader-check: build/stream-pins build/reader-lifetime
 	$(PYTHON) -B examples/bank_reader.py
 
 check: bank-reader-check
+
+.PHONY: producer-banks-check
+producer-banks-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_producer_banks.py
+	$(PYTHON) -B tests/producer_demo.py
+	node tests/producer_banks.cjs
+	$(PYTHON) -B examples/producer_banks.py
+check: producer-banks-check

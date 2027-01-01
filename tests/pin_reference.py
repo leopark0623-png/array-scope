@@ -150,9 +150,33 @@ def cache_usage(segment):
     return result
 
 
+def allocation(job, segments):
+    """Determine the earliest reusable clock from periodic service slots."""
+    pub0, pub1 = (seg[3][-1]['cycle'] for seg in segments)
+    first = max(job['reader_start'],pub0)
+    mask = job.get('reader_ready','1')
+    slots = [i for i in range(len(mask)) if mask[(first+i)%len(mask)]=='1']
+    width = job.get('reader_width',1)
+
+    def release(matrix):
+        last_index = (len(matrix)*len(matrix[0])-1)//width
+        periods, pos = divmod(last_index,len(slots))
+        return first + periods*len(mask) + slots[pos]
+
+    start = pub1+1
+    if first<pub1 and job['producer_banks']==2:
+        start = max(start,release(segments[0][1])+1)
+    third = calendar(job,start)
+    pub2 = third[3][-1]['cycle']
+    owner = int(first>=pub1)+int(first>=pub2)
+    matrix = (segments+[third])[owner][1]
+    return third, range(pub1+1,start), owner, release(matrix), 4*len(matrix)*len(matrix[0])
+
+
 def check(job, got, *, sources=True, offers=True, routes=True):
     if job['bus']=='fair' and (got.get('fair_bus') is not True or 'write_priority' in got):
         raise AssertionError('fair bus schema')
+    banks = job.get('producer_banks')
     cut = job['reset']
     first = calendar(job,0)
     segments = [first]
@@ -161,12 +185,17 @@ def check(job, got, *, sources=True, offers=True, routes=True):
     cache = {}
     if retained:
         start = len(first[3])
-        if cut < start:
+        if cut < start and not banks:
             raise ValueError('reset precedes the first publication')
         segments.append(calendar(dict(job,replacement=job['update']),start))
         cache.update(cache_usage(first))
         cache.update(cache_usage(segments[-1]))
-    if start <= cut < start+len(segments[-1][3]):
+    if banks:
+        third, waits, owner, release, owner_bytes = allocation(job,segments)
+        cache.update(cache_usage(third))
+        third[3][:0] = [sample(t,'bank_wait') for t in waits]
+        segments.append(third)
+    elif start <= cut < start+len(segments[-1][3]):
         segments[-1][3][cut-start:] = [sample(cut,'reset')]
         segments.append(calendar(job,cut+1))
         if retained:
@@ -175,7 +204,12 @@ def check(job, got, *, sources=True, offers=True, routes=True):
         jobs = [(job['a'],job['b']),job['update'],job['replacement']]
         slot = max(len(b)*min(job['size'],max(len(a),len(b[0]))) for a,b in jobs)
         bank_a,update_bytes,retry_bytes = (4*len(a)*len(b[0]) for a,b in jobs)
-        capacity = bank_a+max(update_bytes,retry_bytes)+job['cache']*slot+job['space']
+        storage = dict(bank_a=bank_a,bank_b=max(update_bytes,retry_bytes))
+        if banks:
+            storage.update(bank_b=update_bytes,bank_c=retry_bytes if banks==3 else 0)
+            if banks==2:
+                storage['bank_a'] = max(bank_a,retry_bytes)
+        capacity = sum(storage.values())+job['cache']*slot+job['space']
         peak = visible_bytes = 0
         snapshots = [[0,-1,[]]]
     elif 'snapshots' in got:
@@ -280,9 +314,14 @@ def check(job, got, *, sources=True, offers=True, routes=True):
                 if e['panel']=='K' and e['ready']:
                     snapshots.append([time,gen,c])
                     visible_bytes = size
-                demand = 0 if e['phase']=='reset' or visible==gen else cache[time]
-                reserved = 0 if e['phase']=='reset' or visible==gen else size
+                idle = e['phase'] in ('reset','bank_wait') or visible==gen
+                demand = 0 if idle else cache[time]
+                reserved = 0 if idle else size
                 live = demand+e['fill']+visible_bytes+pending
+                if banks:
+                    displaced = owner_bytes if visible>owner and time<release else 0
+                    live += displaced
+                    expected['held_bytes'] = displaced
                 peak = max(peak,live)
                 expected.update(cache_bytes=demand,visible_bytes=visible_bytes,
                                 reserved_bytes=reserved,live=live)
@@ -306,8 +345,7 @@ def check(job, got, *, sources=True, offers=True, routes=True):
                 if a!=b:
                     raise AssertionError(f'clock {min(a[0],b[0])} consumer snapshot mismatch')
             raise AssertionError('consumer snapshot count')
-        if peak>capacity or got['footprint']!=dict(bank_a=bank_a,bank_b=max(update_bytes,retry_bytes),
-                                                   slot=slot,capacity=capacity,peak_live=peak):
+        if peak>capacity or got['footprint']!=dict(storage,slot=slot,capacity=capacity,peak_live=peak):
             raise AssertionError('retained footprint')
     if next(states,missing) is not missing:
         raise AssertionError('extra pack state')

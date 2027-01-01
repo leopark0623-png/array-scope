@@ -56,6 +56,10 @@ Config options(int argc, char** argv) {
             else throw std::invalid_argument("expected reread or reuse");
             continue;
         }
+        if (key == "--producer-banks") {
+            c.producer_banks = number(s,2,3,key);
+            continue;
+        }
         if (key == "--reader-start") {
             c.reader_start = number(s,0,99999,key);
             continue;
@@ -419,7 +423,13 @@ Config options(int argc, char** argv) {
     } else if (seen.count("--read-bits") || seen.count("--update-split")) {
         throw std::invalid_argument("observation controls require --retry-table");
     }
-    if (c.replace && (!c.resume || (c.reset_at < 0 && !c.reset_after) || c.order == "custom"))
+    bool sequential = false;
+#ifdef ARRAYSCOPE_STREAM_PINS
+    sequential = c.producer_banks!=0;
+    if (sequential && (c.reader_start<0 || c.reset_at>=0 || c.reset_after))
+        throw std::invalid_argument("--producer-banks needs a reader and three uninterrupted jobs");
+#endif
+    if (c.replace && (!c.resume || (!sequential && c.reset_at < 0 && !c.reset_after) || c.order == "custom"))
         throw std::invalid_argument("--replace 1 requires --resume 1, a reset and a fixed order");
     if (!c.replace && seen.count("--commit-ready"))
         throw std::invalid_argument("--commit-ready requires --replace 1");
@@ -509,7 +519,7 @@ Config options(int argc, char** argv) {
 #endif
 #ifdef ARRAYSCOPE_STREAM_PINS
     const std::set<std::string> supported{
-        "--reader-start","--reader-width","--reader-ready",
+        "--producer-banks","--reader-start","--reader-width","--reader-ready",
         "--retain","--pack-ahead","--bank-timing","--pack-banks","--pack-ports","--replace","--commit-ready","--commit-mode","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
         "--read-ready","--write-ready","--size","--order","--stalls","--cache",
         "--bandwidth","--stage"

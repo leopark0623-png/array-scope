@@ -13,8 +13,8 @@ class OutputSink {
     };
     Bank published, pending;
 #ifdef ARRAYSCOPE_STREAM_PINS
-    // At most two occupied banks. After the swap, the pending slot is
-    // empty and the displaced bank can remain owned by one reader.
+    // Only one displaced bank can be pinned by the single reader.
+    // With three banks it can coexist with both published and pending.
     Bank retired;
     int owner = -1, read_offset = 0, read_rows = 0, read_cols = 0;
     bool finished = false;
@@ -49,10 +49,14 @@ public:
     int reserved_bytes() const { return int(pending.data.size()); }
     int buffered() const { return count; }
 
-    void begin(int generation, int rows, int cols, const std::vector<Tile>& tiles) {
 #ifdef ARRAYSCOPE_STREAM_PINS
-        if (retired.generation>=0)
+    int held_bytes() const { return int(retired.data.size()); }
+    void begin(int generation, int rows, int cols, const std::vector<Tile>& tiles,
+               bool spare = false) {
+        if (!spare && retired.generation>=0)
             throw std::logic_error("old output bank still in use");
+#else
+    void begin(int generation, int rows, int cols, const std::vector<Tile>& tiles) {
 #endif
         if (pending.generation >= 0 || generation <= last ||
             rows < 1 || rows > 128 || cols < 1 || cols > 128)
@@ -127,9 +131,10 @@ public:
             throw std::logic_error("premature output commit");
 #ifdef ARRAYSCOPE_STREAM_PINS
         if (owner>=0 && !finished) {
-            if (owner!=visible() || retired.generation>=0)
+            if (owner==visible() && retired.generation<0)
+                retired = std::move(published);
+            else if (owner!=retired.generation)
                 throw std::logic_error("invalid output bank handoff");
-            retired = std::move(published);
         }
 #endif
         published = std::exchange(pending,Bank{});

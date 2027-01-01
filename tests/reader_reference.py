@@ -6,9 +6,13 @@ def verify(cfg,run):
     # Validates all snapshots against fresh products and an independent
     # publication calendar, including the reset and the final clock.
     check(cfg,run)
-    _,old,new = run['snapshots']
-    first = max(cfg['reader_start'],old[0])
-    _,owner,matrix = old if first<new[0] else new
+    published = run['snapshots'][1:]
+
+    def latest(clock):
+        return next(row for row in reversed(published) if row[0]<=clock)
+
+    first = max(cfg['reader_start'],published[0][0])
+    _,owner,matrix = latest(first)
     width = cfg.get('reader_width',1)
     mask = cfg.get('reader_ready','1')
     words = sum(matrix,[])
@@ -23,7 +27,7 @@ def verify(cfg,run):
     for i,packet in enumerate(packets):
         end = next(slots)
         for t in range(begin,end+1):
-            visible = old[1] if t<new[0] else new[1]
+            visible = latest(t)[1]
             held = visible!=owner and (i+1<len(packets) or t!=end)
             expected = [t,owner,visible,i*width,t==end,4*len(words)*held,packet]
             got = next(observed,None)

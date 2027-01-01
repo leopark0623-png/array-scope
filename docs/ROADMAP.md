@@ -1069,7 +1069,11 @@ The [retained pin probe](RETAINED_PINS.md) checks every visible word while an up
 
 The [consumer port](BANK_READER.md) holds a bank from the first valid offer through the last accepted word. The [replay](../bank-reader.html) shows a stalled first offer and a read crossing publication. An isolated selector change breaks eight of 288 paired reads. Preserve the 9,180 allocation checks covering the exact edge when a bank becomes free.
 
-Next, drive successive writes while a reader still owns the displaced bank. Replace the allocation error with explicit producer backpressure for that workload. Compare the stall cost of two banks against the storage needed for a third. Keep the separate read path assumption visible.
+## Verified milestone — output bank reuse under backpressure
+
+[Three sequential jobs](PRODUCER_BANKS.md) run on one C++ clock with a pinned reader. In the [paired sweep](../producer-banks.html) a third bank adds 12 payload bytes and advances final publication by 8–24 clocks in 81 of 189 cases. The other 108 tie. The Python calendar independently derives release, launch and publication. The reader has a separate port.
+
+Next, isolate read/write contention. Compare an independent read path with one shared service slot, keeping the same requests. Check that a stalled offer retains its value, that only one client transfers per shared slot and that both make progress under recurring joint eligibility.
 
 ## Next experiment — hardware comparison and capture quality
 

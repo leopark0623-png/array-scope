@@ -283,9 +283,9 @@ class Stream {
     int accepted_a = 0, accepted_b = 0, lost_input = 0;
 #endif
     Matrix previous;
-    struct Usage { int cache, visible, reserved, live; };
+    struct Usage { int cache, visible, reserved, live, held; };
     std::vector<Usage> usage;
-    int cache_bytes = 0, slot_bytes = 0, bank_a = 0, bank_b = 0, peak_live = 0;
+    int cache_bytes = 0, slot_bytes = 0, bank_a = 0, bank_b = 0, bank_c = 0, peak_live = 0;
     using Split = std::pair<int,int>;
     int reset_clock, retry_delay, history = 0, decision = -1;
     int repeated = 0;
@@ -322,10 +322,20 @@ class Stream {
         // Admission includes every table entry, even if the trace never uses it.
         for (const auto& entry : cfg.retry_table)
             pool = std::max(pool,entry.slots*slot_bytes + entry.stage);
-        return bank_a + bank_b + pool;
+        return bank_a + bank_b + bank_c + pool;
     }
 
+#ifdef ARRAYSCOPE_STREAM_PINS
+    Matrix middle;
+#endif
     void retain_previous() const {
+#ifdef ARRAYSCOPE_STREAM_PINS
+        if (cfg.producer_banks && generation==2) {
+            if (sink.visible()!=1 || sink.snapshot()!=middle)
+                throw std::logic_error("second matrix changed before commit");
+            return;
+        }
+#endif
         if (cfg.retain && generation>0 && (sink.visible()!=0 || sink.snapshot()!=previous))
             throw std::logic_error("published matrix changed before commit");
     }
@@ -1554,12 +1564,18 @@ class Stream {
             if (s.cycles >= 100000 || payload > 2000000)
                 throw std::invalid_argument("stream trace limit exceeded");
             if (cfg.retain) {
-                int live = cache_bytes+staged.size()+sink.visible_bytes()+sink.buffered();
+                int held = 0;
+#ifdef ARRAYSCOPE_STREAM_PINS
+                if (cfg.reader_start>=0) sink.read_edge(s.cycles,cfg);
+                // Legacy traces report displaced storage in reader.beats only.
+                if (cfg.producer_banks) held = sink.held_bytes();
+#endif
+                int live = cache_bytes+staged.size()+sink.visible_bytes()+sink.buffered()+held;
                 if (cache_bytes>slot_bytes*split(generation).first || sink.buffered()>sink.reserved_bytes() ||
-                    sink.visible_bytes()+sink.reserved_bytes()>bank_a+bank_b || live>reserved)
+                    sink.visible_bytes()+sink.reserved_bytes()+held>bank_a+bank_b+bank_c || live>reserved)
                     throw std::logic_error("payload exceeds reserved capacity");
                 peak_live = std::max(peak_live,live);
-                usage.push_back({cache_bytes,sink.visible_bytes(),sink.reserved_bytes(),live});
+                usage.push_back({cache_bytes,sink.visible_bytes(),sink.reserved_bytes(),live,held});
             }
             log.push_back({phase,id,step,staged.size(),accepted,port,generation,
                            sink.buffered(),sink.visible()});
@@ -1601,7 +1617,6 @@ class Stream {
         if (observer) observer->tick(s.cycles,s.cycles==reset_clock,false);
 #ifdef ARRAYSCOPE_STREAM_PINS
         pin_trace.sample(s.cycles,generation);
-        if (cfg.reader_start>=0) sink.read_edge(s.cycles,cfg);
         if (cfg.retain) sample_output();
 #endif
         ++s.cycles;
@@ -1982,7 +1997,11 @@ class Stream {
 #endif
 
     Matrix attempt() {
+#ifdef ARRAYSCOPE_STREAM_PINS
+        sink.begin(generation,p.m,p.n,tiles,cfg.producer_banks==3);
+#else
         sink.begin(generation,p.m,p.n,tiles);
+#endif
         if (cfg.watch_address) address_watch.begin(generation,p.m,p.n);
         if (cfg.check_store) store_reference.begin();
 #ifdef ARRAYSCOPE_FLIGHT
@@ -2470,6 +2489,15 @@ public:
                 throw std::invalid_argument("reset byte count exceeds update size");
             bank_a = 4*p.m*p.n;
             bank_b = 4*std::max(update->m*update->n,replacement->m*replacement->n);
+#ifdef ARRAYSCOPE_STREAM_PINS
+            if (cfg.producer_banks) {
+                // With no abort B stays visible throughout job 2.
+                bank_b = 4*update->m*update->n;
+                int last = 4*replacement->m*replacement->n;
+                if (cfg.producer_banks==3) bank_c = last;
+                else bank_a = std::max(bank_a,last);
+            }
+#endif
             const Problem* jobs[] = {&p,update,replacement};
             for (const Problem* job : jobs)
                 slot_bytes = std::max(slot_bytes,job->k*std::min(cfg.size,std::max(job->m,job->n)));
@@ -2490,6 +2518,20 @@ public:
             previous = attempt();
             ++generation;
             select_job(*update);
+#ifdef ARRAYSCOPE_STREAM_PINS
+            if (cfg.producer_banks) {
+                middle = attempt();
+                ++generation;
+                select_job(*replacement);
+                // Allocation sees the previous edge's release. During a
+                // wait only the reader progresses on the absolute clock.
+                while (cfg.producer_banks==2 && sink.held_bytes()) {
+                    edge();
+                    record("bank_wait",-1,-1,false);
+                }
+                return attempt();
+            }
+#endif
         }
 #ifdef ARRAYSCOPE_FLIGHT
         if (cfg.check_inputs) input_watch.begin(cfg,p,replacement);
@@ -2750,10 +2792,14 @@ public:
               << R"(","commit_cycle":)" << s.cycles-1
               << R"(,"discarded_bytes":)" << discarded
               << R"(,"committed_bytes":)" << 4*p.m*p.n << '}';
-        if (cfg.retain)
-            o << R"(,"footprint":{"bank_a":)" << bank_a << R"(,"bank_b":)" << bank_b
-              << R"(,"slot":)" << slot_bytes << R"(,"capacity":)" << reserved
+        if (cfg.retain) {
+            o << R"(,"footprint":{"bank_a":)" << bank_a << R"(,"bank_b":)" << bank_b;
+#ifdef ARRAYSCOPE_STREAM_PINS
+            if (cfg.producer_banks) o << R"(,"bank_c":)" << bank_c;
+#endif
+            o << R"(,"slot":)" << slot_bytes << R"(,"capacity":)" << reserved
               << R"(,"peak_live":)" << peak_live << '}';
+        }
         if (cfg.retry_ports==2) o << R"(,"retry_ports":2)";
 #ifdef ARRAYSCOPE_STREAM_PINS
         if (cfg.fair_bus) o << R"(,"fair_bus":true)";
@@ -3011,6 +3057,9 @@ public:
                 const auto& u = usage.at(tick-1);
                 o << R"(,"cache_bytes":)" << u.cache << R"(,"visible_bytes":)" << u.visible
                   << R"(,"reserved_bytes":)" << u.reserved << R"(,"live":)" << u.live;
+#ifdef ARRAYSCOPE_STREAM_PINS
+                if (cfg.producer_banks) o << R"(,"held_bytes":)" << u.held;
+#endif
             }
 #ifdef ARRAYSCOPE_STREAM_PINS
             if (cfg.commit_probe) {

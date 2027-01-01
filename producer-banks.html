@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Is a third bank worth it?</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:32px 5%;max-width:1060px;background:#f5f6f1;color:#172d35;font:16px/1.5 system-ui,sans-serif}
+header,nav,.line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+header,small,label,footer{font-size:14px}header{border-bottom:1px solid #acbbb6;padding-bottom:12px}
+strong,output,b,.lane,button,select{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+strong{letter-spacing:.08em}h1{font-size:clamp(28px,4.4vw,46px);letter-spacing:-.045em;line-height:1.08;margin:26px 0 10px}
+p{max-width:78ch;margin:8px 0 18px}section{background:white;border:1px solid #c8d4d0;border-radius:15px;padding:clamp(14px,3vw,26px);margin:16px 0}
+button,select{cursor:pointer;background:white;border:1px solid #9eafae;border-radius:7px;padding:8px;color:inherit;font-size:14px}
+button:hover,button:focus-visible,select:focus-visible{outline:3px solid #007a6e;outline-offset:1px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#16343e;color:white;border-radius:12px;padding:18px;margin-top:18px}
+.metrics b{display:block;color:#87efcb;font-size:clamp(21px,4vw,34px)}
+.lane{display:grid;grid-template-columns:repeat(40,1fr);gap:1px;background:#f1f4f5;margin:4px 0 12px}
+.lane i{font:600 12px/32px monospace;text-align:center;min-width:0}
+.W{background:#ffd598}.L{background:#c5def5}.M{background:#a8e8ce}.S{background:#cccbf5}.K{background:#183943;color:white}
+.lane .selected{outline:2px solid #df4810;z-index:1}input{width:100%;accent-color:#16675c;margin:7px 0}
+#detail{display:block;min-height:3em;margin-top:5px;color:#165b55;font-weight:600}
+#grid{display:grid;grid-template-columns:repeat(9,1fr);gap:6px}#grid button{padding:6px 0;font-size:13px;border:2px solid transparent}
+#grid [aria-pressed=true]{border-color:#121e25;box-shadow:0 0 0 2px white,0 0 0 4px #121e25}
+.d0{background:#edf1f0}.d8{background:#b0e8d4}.d16{background:#287e77;color:white}.d24{background:#16343e;color:white}
+@media(max-width:690px){#grid{grid-template-columns:repeat(5,1fr)}.lane i{font-size:0}.lane{gap:0}.metrics{padding:10px;font-size:13px}.line{gap:4px}body{padding:16px 3%}}
+@media(max-width:405px){#grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header><strong>ARRAYSCOPE / 03</strong><span>Output storage · Synthetic C++ traces</span></header>
+<main>
+<h1>Is a third bank worth 12 bytes?</h1>
+<p>Job 1 publishes at clock 66. A reader may still need the four words from job 0. Compare waiting for its bank with giving job 2 its own space.</p>
+<nav aria-label="Trace controls">
+<label>Words per beat <select id="width"><option>1</option><option>2</option><option>4</option></select></label>
+<label>Reader ready <select id="mask"></select></label>
+<button id="slow">Longest delay</button><button id="tie">Hidden wait</button>
+</nav>
+<div class="metrics" aria-live="polite">
+<div>Reader release<b id="release"></b></div><div>2-bank wait<b id="wait"></b></div><div>Clocks saved<b id="delta"></b></div>
+</div>
+<section>
+<div class="line"><strong>JOB 2 / CLOCKS 67–106</strong><small>W wait · L load · M MAC · S store · K commit phase</small></div>
+<p id="explain"></p>
+<div class="line"><b>2 banks · 40 B</b><span id="a"></span></div>
+<div id="two" class="lane" aria-hidden="true"></div>
+<div class="line"><b>3 banks · 52 B</b><span id="b"></span></div>
+<div id="three" class="lane" aria-hidden="true"></div>
+<div class="line"><button id="prev">−1</button><label for="clock">Inspect clock <output id="tick"></output></label><button id="next">+1</button></div>
+<input id="clock" type="range" min="67" max="106" value="82">
+<output id="detail" aria-live="polite"></output>
+<small>Reader accepts at clocks <b id="grants"></b>. The last acceptance frees the bank for the next clock. Peak counts live payload across all three jobs.</small>
+</section>
+<section>
+<div class="line"><strong>SWEEP / CLOCKS SAVED</strong><span id="wins"></span></div>
+<p>Select a six-bit pattern. The first bit applies at clock 0 and the pattern repeats. Each tile shows the reader mask and the change in final publication time.</p>
+<div id="grid"></div>
+</section>
+</main>
+<footer>189 matched pairs · Single read request at clock 64 · Separate read path · Fixed job shapes and service masks. Output capacity excludes 28 B of cache and staging. Hardware timing and physical costs remain unmeasured.</footer>
+<script id="data" type="application/json">[[1,"000001",[65,71,77,83],[106,17,49,"WWWWWWWWWWWWWWWWWLLLMMSSSSSSSMSSSSKKKKKK"],[82,0,54,"LLLMMSSSSSMSSSKK"]],[1,"000010",[64,70,76,82],[98,16,49,"WWWWWWWWWWWWWWWWLLMMSSSSSMSSSSKK"],[82,0,54,"LLLMMSSSSSMSSSKK"]],[1,"000011",[64,65,70,71],[90,5,49,"WWWWWLLLMMSSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"000100",[69,75,81,87],[106,21,49,"WWWWWWWWWWWWWWWWWWWWWLLLMMSSSSSSSMSSSSKK"],[82,0,54,"LLLMMSSSSSMSSSKK"]],[1,"000101",[65,69,71,75],[98,9,49,"WWWWWWWWWLLLMMSSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"000110",[64,69,70,75],[98,9,49,"WWWWWWWWWLLLMMSSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"000111",[64,65,69,70],[90,4,49,"WWWWLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"001000",[68,74,80,86],[106,20,49,"WWWWWWWWWWWWWWWWWWWWLLLMMSSSSSMSSSKKKKKK"],[82,0,54,"LLLMMSSSSSMSSSKK"]],[1,"001001",[65,68,71,74],[90,8,49,"WWWWWWWWLLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"001010",[64,68,70,74],[90,8,49,"WWWWWWWWLLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"001011",[64,65,68,70],[90,4,49,"WWWWLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"001100",[68,69,74,75],[98,9,49,"WWWWWWWWWLLLMMSSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"001101",[65,68,69,71],[90,5,49,"WWWWWLLLMMSSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"001110",[64,68,69,70],[90,4,49,"WWWWLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"001111",[64,65,68,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"010000",[67,73,79,85],[106,19,49,"WWWWWWWWWWWWWWWWWWWLLMMSSSSSSMSSSSKKKKKK"],[82,0,54,"LLLMMSSSSSMSSSKK"]],[1,"010001",[65,67,71,73],[90,7,49,"WWWWWWWLLMMSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"010010",[64,67,70,73],[90,7,49,"WWWWWWWLLMMSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"010011",[64,65,67,70],[90,4,49,"WWWWLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"010100",[67,69,73,75],[98,9,49,"WWWWWWWWWLLLMMSSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"010101",[65,67,69,71],[90,5,49,"WWWWWLLLMMSSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"010110",[64,67,69,70],[90,4,49,"WWWWLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"010111",[64,65,67,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"011000",[67,68,73,74],[90,8,49,"WWWWWWWWLLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"011001",[65,67,68,71],[90,5,49,"WWWWWLLLMMSSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"011010",[64,67,68,70],[90,4,49,"WWWWLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"011011",[64,65,67,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"011100",[67,68,69,73],[90,7,49,"WWWWWWWLLMMSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"011101",[65,67,68,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"011110",[64,67,68,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"011111",[64,65,67,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"100000",[66,72,78,84],[106,18,49,"WWWWWWWWWWWWWWWWWWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,54,"LLLMMSSSSSMSSSKK"]],[1,"100001",[65,66,71,72],[90,6,49,"WWWWWWLLLMMSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"100010",[64,66,70,72],[90,6,49,"WWWWWWLLLMMSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"100011",[64,65,66,70],[90,4,49,"WWWWLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"100100",[66,69,72,75],[98,9,49,"WWWWWWWWWLLLMMSSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"100101",[65,66,69,71],[90,5,49,"WWWWWLLLMMSSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"100110",[64,66,69,70],[90,4,49,"WWWWLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"100111",[64,65,66,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"101000",[66,68,72,74],[90,8,49,"WWWWWWWWLLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"101001",[65,66,68,71],[90,5,49,"WWWWWLLLMMSSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"101010",[64,66,68,70],[90,4,49,"WWWWLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"101011",[64,65,66,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"101100",[66,68,69,72],[90,6,49,"WWWWWWLLLMMSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"101101",[65,66,68,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"101110",[64,66,68,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"101111",[64,65,66,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"110000",[66,67,72,73],[90,7,49,"WWWWWWWLLMMSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"110001",[65,66,67,71],[90,5,49,"WWWWWLLLMMSSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"110010",[64,66,67,70],[90,4,49,"WWWWLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"110011",[64,65,66,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"110100",[66,67,69,72],[90,6,49,"WWWWWWLLLMMSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"110101",[65,66,67,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"110110",[64,66,67,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"110111",[64,65,66,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"111000",[66,67,68,72],[90,6,49,"WWWWWWLLLMMSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"111001",[65,66,67,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"111010",[64,66,67,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"111011",[64,65,66,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"111100",[66,67,68,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"111101",[65,66,67,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"111110",[64,66,67,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[1,"111111",[64,65,66,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"000001",[65,71],[90,5,49,"WWWWWLLLMMSSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"000010",[64,70],[90,4,49,"WWWWLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"000011",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"000100",[69,75],[98,9,49,"WWWWWWWWWLLLMMSSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"000101",[65,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"000110",[64,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"000111",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"001000",[68,74],[90,8,49,"WWWWWWWWLLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"001001",[65,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"001010",[64,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"001011",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"001100",[68,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"001101",[65,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"001110",[64,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"001111",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"010000",[67,73],[90,7,49,"WWWWWWWLLMMSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"010001",[65,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"010010",[64,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"010011",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"010100",[67,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"010101",[65,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"010110",[64,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"010111",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"011000",[67,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"011001",[65,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"011010",[64,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"011011",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"011100",[67,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"011101",[65,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"011110",[64,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"011111",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"100000",[66,72],[90,6,49,"WWWWWWLLLMMSSSSSSMSSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"100001",[65,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"100010",[64,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"100011",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"100100",[66,69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"100101",[65,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"100110",[64,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"100111",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"101000",[66,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"101001",[65,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"101010",[64,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"101011",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"101100",[66,68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"101101",[65,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"101110",[64,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"101111",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"110000",[66,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"110001",[65,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"110010",[64,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"110011",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"110100",[66,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"110101",[65,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"110110",[64,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"110111",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"111000",[66,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"111001",[65,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"111010",[64,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"111011",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"111100",[66,67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"111101",[65,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"111110",[64,66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[2,"111111",[64,65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"000001",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"000010",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"000011",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"000100",[69],[90,3,49,"WWWLLLMMSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"000101",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"000110",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"000111",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"001000",[68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"001001",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"001010",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"001011",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"001100",[68],[90,2,49,"WWLLLMMSSSSSSMSSSSKKKKKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"001101",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"001110",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"001111",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"010000",[67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"010001",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"010010",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"010011",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"010100",[67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"010101",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"010110",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"010111",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"011000",[67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"011001",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"011010",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"011011",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"011100",[67],[82,1,49,"WLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"011101",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"011110",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"011111",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"100000",[66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"100001",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"100010",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"100011",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"100100",[66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"100101",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"100110",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"100111",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"101000",[66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"101001",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"101010",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"101011",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"101100",[66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"101101",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"101110",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"101111",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"110000",[66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"110001",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"110010",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"110011",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"110100",[66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"110101",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"110110",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"110111",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"111000",[66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"111001",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"111010",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"111011",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"111100",[66],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"111101",[65],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"111110",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]],[4,"111111",[64],[82,0,49,"LLLMMSSSSSMSSSKK"],[82,0,49,"LLLMMSSSSSMSSSKK"]]]</script>
+<script>
+'use strict'
+const el = id => document.getElementById(id)
+const traces = JSON.parse(el('data').textContent)
+const labels = {W:'bank wait',L:'load',M:'MAC',S:'store',K:'commit phase'}
+const masks = traces.slice(0,63).map(r=>r[1])
+for(const value of masks){
+  const opt=document.createElement('option')
+  opt.value=opt.textContent=value
+  el('mask').appendChild(opt)
+}
+const buttons=masks.map(mask=>{
+  const btn=document.createElement('button')
+  btn.onclick=()=>choose(el('width').value,mask)
+  el('grid').appendChild(btn)
+  return btn
+})
+let row
+function inspect(){
+  const t=Number(el('clock').value)
+  const [, ,grants,a,b]=row
+  el('tick').textContent=t
+  el('prev').disabled=t===67
+  el('next').disabled=t===106
+  function phase(id,run){
+    const lane=el(id)
+    lane.replaceChildren()
+    for(let i=0;i<40;i++){
+      const cell=document.createElement('i')
+      const code=run[3][i]||''
+      cell.className=code+(i+67===t?' selected':'')
+      cell.textContent=code
+      cell.title='Clock '+(67+i)+' · '+(labels[code]||'done')
+      lane.appendChild(cell)
+    }
+    return t===run[0]?'published':labels[run[3][t-67]]||'done'
+  }
+  const reader=t>grants.at(-1)?'complete':t===grants.at(-1)?'released':grants.includes(t)?'accepted':'blocked'
+  el('detail').textContent='Reader '+reader+' · 2 banks '+phase('two',a)+' · 3 banks '+phase('three',b)
+}
+function choose(width,mask){
+  el('width').value=String(width)
+  el('mask').value=mask
+  const rows=traces.filter(r=>r[0]===Number(width))
+  row=rows.find(r=>r[1]===mask)
+  const [,,grants,a,b]=row
+  el('release').textContent='t'+grants.at(-1)
+  el('wait').textContent=a[1]+' clk'
+  el('delta').textContent=a[0]-b[0]
+  el('grants').textContent=grants.join(', ')
+  el('explain').textContent=!a[1]?'Both designs start job 2 at clock 67. Bank A is already free.':
+    'Two banks postpone launch until clock '+(67+a[1])+'. '+(a[0]===b[0]?
+    'Both still catch the same commit slot.':'The commit port grants one slot every eight clocks. The delay costs '+((a[0]-b[0])/8)+' slot(s).')
+  const describe=r=>'Peak '+r[2]+' B · Published t'+r[0]
+  el('a').textContent=describe(a)
+  el('b').textContent=describe(b)
+  el('wins').textContent=rows.filter(r=>r[3][0]>r[4][0]).length+' of 63 finish earlier'
+  rows.forEach((r,i)=>{
+    const d=r[3][0]-r[4][0],btn=buttons[i]
+    btn.className='d'+d
+    btn.setAttribute('aria-pressed',String(r===row))
+    btn.replaceChildren()
+    btn.appendChild(document.createElement('div')).textContent=r[1]
+    btn.appendChild(document.createElement('b')).textContent=d+' clk'
+  })
+  inspect()
+}
+el('width').onchange=el('mask').onchange=()=>choose(el('width').value,el('mask').value)
+el('slow').onclick=()=>choose(1,'000001')
+el('tie').onclick=()=>choose(1,'110011')
+el('clock').oninput=inspect
+el('prev').onclick=()=>{el('clock').stepDown();inspect()}
+el('next').onclick=()=>{el('clock').stepUp();inspect()}
+el('slow').onclick()
+</script>
+</body>
+</html>
