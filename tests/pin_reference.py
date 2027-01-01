@@ -14,8 +14,20 @@ def calendar(job, start):
         bits = job[key]
         pos = start % len(bits)
         cfg[key] = bits[pos:]+bits[:pos]
+    layout = job.get('pack_banks')
+    side = cfg['size']
+    # Enumerate slots by walking the physical rows. Holes still take
+    # addresses. Only the list of logical words skips inactive columns.
+    slots = []
+    counts = [0,0]
+    for z in range(side**2):
+        row,col = divmod(z,side)
+        bank = (col%2 if row%2==0 else 1-col%2) if layout=='xor' else z%2
+        slots.append([bank,counts[bank],z])
+        counts[bank] += 1
     ports = job.get('ports')
-    c, origins, events, _ = oracle(**cfg,reset=-1,dual=True,priority=job['bus']=='priority',ports=ports)
+    c, origins, events, _ = oracle(**cfg,reset=-1,dual=True,priority=job['bus']=='priority',
+                                    ports=ports,pack_banks=layout)
     # Label the full calendar before truncation so that a cancelled
     # collection is still checked even if no output was ever offered.
     previous = set()
@@ -27,10 +39,25 @@ def calendar(job, start):
             carry = words & previous if ports=='reuse' and off else set()
             previous = words
             fresh = sorted(words-carry)
-            rounds = [fresh[k:k+2] for k in range(0,len(fresh),2)] or [[]]
+            pitch = min(side,len(c[0])-origins[row['tile']][1])
+            def slot(w):
+                cell = (w//pitch)*side+w%pitch
+                if layout=='stripe':
+                    return [w%2,cell//2,cell]
+                return slots[cell]
+            rounds = [[]]
+            for word in fresh:
+                group = rounds[-1]
+                if len(group)==2 or (layout and group and slot(group[0])[0]==slot(word)[0]):
+                    rounds.append([])
+                rounds[-1].append(word)
+            buffered = len(carry)
             for k,pair in enumerate(rounds):
                 at = n+1-len(rounds)+k
-                events[at]['collection'] = [off,len(carry)+2*k,*(pair+[-1,-1])[:2]]
+                events[at]['collection'] = [off,buffered,*(pair+[-1,-1])[:2]]
+                if layout:
+                    events[at]['reads'] = [[w,*slot(w)] for w in pair]
+                buffered += len(pair)
     mask = job['commit']
     while True:
         t = start+len(events)
@@ -53,6 +80,9 @@ def check(job, got, *, sources=True, offers=True, routes=True):
     limited = job.get('ports') is not None
     if limited!=('collections' in got):
         raise AssertionError('collection schema')
+    if (job.get('pack_banks') is not None)!=('bank_reads' in got):
+        raise AssertionError('bank schema')
+    reads = iter(got.get('bank_reads',[]))
     collections = iter(got.get('collections',[]))
     packed = iter(got.get('routes') or [])
     samples = iter(got.get('offers') or [])
@@ -71,6 +101,10 @@ def check(job, got, *, sources=True, offers=True, routes=True):
         size = 4*len(c)*cols
         for e in rows:
             visible = -1
+            for read in e.pop('reads',[]):
+                actual = next(reads,None)
+                if actual!=[time,*read]:
+                    raise AssertionError(f'clock {time} bank read expected {read} got {actual}')
             if 'collection' in e:
                 want = [time,gen,e['tile'],*e.pop('collection')]
                 actual = next(collections,None)
@@ -123,6 +157,8 @@ def check(job, got, *, sources=True, offers=True, routes=True):
             if time>=len(got['trace']) or got['trace'][time]!=expected:
                 raise AssertionError(f'clock {time} expected {expected} got {got["trace"][time:time+1]}')
             time += 1
+    if next(reads,missing) is not missing:
+        raise AssertionError('extra bank read')
     if next(collections,missing) is not missing:
         raise AssertionError('extra collection')
     if routes and next(packed,missing) is not missing:

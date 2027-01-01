@@ -1040,7 +1040,9 @@ Rotating packet latency takes the reused 4 × 4 graph to [652 clocks](LANE_WATCH
 
 [Two output read ports](TWO_PORTS.md) limit collection to two source words per clock. Keeping a split word reduces reads from 13 to 9 in the seven-byte example. Completion improves for 26 of 127 ready patterns. The other 101 tie.
 
-Next, test the assumption that both words can always be read together. Compare two single-read banks with unrestricted two-port access, including partial tiles and conflicts across row boundaries. Verify physical placement and arbitration independently. Prioritize external HDL comparison when available.
+[Output register banks](OUTPUT_BANKS.md) model two single-read banks. Fixed layouts trade wins at a row boundary. Stripe selects the row parity rule at retirement and matches the two-port reference across 762 combinations. A wrong read address is detectable at clock 8 even with equal sums.
+
+Next, challenge the same-edge read assumption. Model registered bank responses, account for outstanding words, and test reset during a return or a held offer. Compare issue and completion times separately. Prioritize external HDL comparison when available.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -26,6 +26,59 @@ public:
         int generation = -1, tile = -1, cell = -1, completed = -1;
     };
 
+    // Retirement snapshots the live PE registers in parallel. Each bank
+    // supplies one 32-bit word per clock during subsequent collection.
+    class OutputBanks {
+        struct Read { int clock, index, bank, address, cell; };
+        std::vector<Read> reads;
+        std::vector<Word> slots[2];
+        int side = 0, width = 0;
+        bool row_xor = false;
+
+        int physical(int index) const { return index/width*side + index%width; }
+        int bank(int cell) const {
+            const int row = cell/side, col = cell%side;
+            return (col ^ (row_xor ? row : 0)) & 1;
+        }
+    public:
+        void begin(int d, int w, const std::string& layout) {
+            side = d;
+            width = w;
+            // Stripe alternates banks in live word order. Linear uses
+            // physical order. Only the parity of the stride matters.
+            row_xor = layout=="xor" || (layout=="stripe" ? w%2 : d%2);
+            // Adjacent physical cells share an address. A pair that
+            // crosses a row is either full-width with opposing banks
+            // or contains at least one inactive cell.
+            for (int b=0; b<2; ++b) slots[b].assign((d*d+1-b)/2,Word{});
+        }
+        void put(int row, int col, const Word& word) {
+            const int cell = row*side+col;
+            auto& slot = slots[bank(cell)].at(cell/2);
+            if (slot.cell!=-1) throw std::logic_error("bank address collision");
+            slot = word;
+        }
+        bool conflict(int a, int b) const {
+            return bank(physical(a))==bank(physical(b));
+        }
+        const Word& read(int index, int clock) {
+            const int cell = physical(index), b = bank(cell), address = cell/2;
+            const auto& word = slots[b].at(address);
+            if (word.cell<0) throw std::logic_error("empty bank slot");
+            reads.push_back({clock,index,b,address,word.cell});
+            return word;
+        }
+        void report(std::ostream& out) const {
+            out << R"(,"bank_reads":[)";
+            for (const auto& r : reads) {
+                if (&r!=&reads.front()) out << ',';
+                out << '[' << r.clock << ',' << r.index << ',' << r.bank << ','
+                    << r.address << ',' << r.cell << ']';
+            }
+            out << ']';
+        }
+    } banks;
+
     struct Collection {
         int clock, generation, tile, offset, buffered, first = -1, second = -1;
     };
@@ -37,11 +90,14 @@ public:
         std::vector<Word> words;
     public:
         template<class Read>
-        bool collect(int begin, int end, Collection& sample, Read read) {
+        bool collect(int begin, int end, Collection& sample, Read read, const OutputBanks* banks) {
             sample.buffered = int(words.size());
             int next = begin/4 + sample.buffered;
             const int stop = (end+3)/4;
             for (int port=0; port<2 && next<stop; ++port,++next) {
+                // Keep strict word order. A blocked second request
+                // becomes the first request on the following clock.
+                if (port && banks && banks->conflict(sample.first,next)) break;
                 (port==0 ? sample.first : sample.second) = next;
                 words.push_back(read(4*next));
             }

@@ -31,6 +31,12 @@ Config options(int argc, char** argv) {
         if (i+1 == argc) throw std::invalid_argument("missing option value");
         std::string s(argv[i+1]);
 #ifdef ARRAYSCOPE_STREAM_PINS
+        if (key == "--pack-banks") {
+            if (s!="linear" && s!="xor" && s!="stripe")
+                throw std::invalid_argument("expected linear, xor or stripe");
+            c.pack_banks = s;
+            continue;
+        }
         if (key == "--pack-ports") {
             if (s == "reread") c.pack_ports = Config::PackPorts::Reread;
             else if (s == "reuse") c.pack_ports = Config::PackPorts::Reuse;
@@ -467,12 +473,14 @@ Config options(int argc, char** argv) {
 #endif
 #ifdef ARRAYSCOPE_STREAM_PINS
     const std::set<std::string> supported{
-        "--pack-ports","--replace","--commit-ready","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
+        "--pack-banks","--pack-ports","--replace","--commit-ready","--pin-bus","--stream-pins","--resume","--trace","--inspect","--tap","--reset-at",
         "--read-ready","--write-ready","--size","--order","--stalls","--cache",
         "--bandwidth","--stage"
     };
     for (const auto& key : seen)
         if (!supported.count(key)) throw std::invalid_argument("unsupported pin option "+key);
+    if (!c.pack_banks.empty() && !seen.count("--pack-ports"))
+        throw std::invalid_argument("--pack-banks needs --pack-ports");
     if (seen.count("--pack-ports") && !c.replace)
         throw std::invalid_argument("--pack-ports needs --replace 1");
     if (c.replace && !c.pin_bus)

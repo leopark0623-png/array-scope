@@ -1759,6 +1759,9 @@ class Stream {
         OutputOffer selected{};  // unwound on reset, retained across stalls
 #endif
         auto read_word = [&](int x) -> const OutputWord& {
+#ifdef ARRAYSCOPE_STREAM_PINS
+            if (!cfg.pack_banks.empty()) return pin_trace.banks.read(x/4,s.cycles);
+#endif
             const auto& word = sums[t.i+(x/4)/t.w][t.j+(x/4)%t.w];
             return word;
         };
@@ -1769,7 +1772,8 @@ class Stream {
 #ifdef ARRAYSCOPE_STREAM_PINS
             if (limited && !port.valid()) {
                 StreamPins::Collection sample{s.cycles,generation,id,sent,0};
-                gathering = !window.collect(sent,std::min(sent+cfg.bandwidth,length),sample,read_word);
+                gathering = !window.collect(sent,std::min(sent+cfg.bandwidth,length),sample,read_word,
+                                            cfg.pack_banks.empty() ? nullptr : &pin_trace.banks);
                 pin_trace.collections.push_back(sample);
             }
 #endif
@@ -1936,7 +1940,11 @@ class Stream {
                 record("wait",-1,-1,false);
             }
         }
-        OutputMatrix sums(p.m, std::vector<OutputWord>(p.n));
+        OutputMatrix sums;
+#ifdef ARRAYSCOPE_STREAM_PINS
+        if (cfg.pack_banks.empty())
+#endif
+            sums.assign(p.m, std::vector<OutputWord>(p.n));
 #ifdef ARRAYSCOPE_STREAM_PINS
         Mesh& mesh = pin_trace.mesh;
 #else
@@ -2012,8 +2020,12 @@ class Stream {
             }
             if (pending.valid() || !active.empty()) throw std::logic_error("unconsumed bank response");
 #ifdef ARRAYSCOPE_STREAM_PINS
+            if (!cfg.pack_banks.empty())
+                pin_trace.banks.begin(cfg.size,t.w,cfg.pack_banks);
             mesh.retire_to(t,p.k,[&](int i,int j,const PE& pe) {
-                sums[i][j] = pin_trace.retire(pe,generation,id);
+                const auto word = pin_trace.retire(pe,generation,id);
+                if (cfg.pack_banks.empty()) sums[i][j] = word;
+                else pin_trace.banks.put(i-t.i,j-t.j,word);
             });
 #else
             mesh.retire(t,sums,p.k);
@@ -2818,6 +2830,7 @@ public:
         pin_trace.report(o);
         if (cfg.replace) {
             pin_trace.report_routes(o);
+            if (!cfg.pack_banks.empty()) pin_trace.banks.report(o);
             if (cfg.pack_ports!=Config::PackPorts::Unlimited) pin_trace.report_collections(o);
             o << R"(,"offers":[)";
             for (const auto& a : offers) {

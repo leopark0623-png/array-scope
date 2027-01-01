@@ -15,7 +15,7 @@ def sample(clock, phase, tile=-1, step=-1, fill=0):
 
 def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, deny=None, caps=None, dual=False, priority=False, recycle=False,
            copy_width=0, copy_order="defer", banks=0, skew_a=0, skew_b=0, split_words=False, align_reads=False,
-           response=None, response_ready="1", link=None, ports=None):
+           response=None, response_ready="1", link=None, ports=None, pack_banks=None):
     """Schedule service intervals first, then overlay them on a mesh calendar."""
     c = matmul(a, b)
     tiles = list(layout(len(a), len(c[0]), size, order))
@@ -120,7 +120,26 @@ def oracle(a, b, size, order, cache, width, space, holds, read, write, reset, de
                         _,off,data = beat
                         reads = (off+len(data)-1)//4 - off//4 + 1
                         reads -= int(ports=='reuse' and off%4!=0)
-                        for _ in range(max(0, (reads-1)//2)):
+                        rounds = (reads+1)//2
+                        if pack_banks:
+                            # Minimum contiguous partition into single reads
+                            # or unlike-bank pairs. No simulated port state.
+                            pitch = tiles[tile][3]
+                            end = (off+len(data)+3)//4
+                            cost = [0]
+                            last = None
+                            for word in range(end-reads,end):
+                                rr,cc = divmod(word,pitch)
+                                color = (rr*(1 if pack_banks=='xor' else size)+cc)%2
+                                if pack_banks=='stripe':
+                                    color = word%2
+                                best = cost[-1]
+                                if last is not None and last!=color:
+                                    best = min(best,cost[-2])
+                                cost.append(1+best)
+                                last = color
+                            rounds = cost[-1]
+                        for _ in range(rounds-1):
                             trace.append(sample(start+len(trace),'gather',tile))
                     reserve(beat, 'store')
                 stores = trace[stop:]

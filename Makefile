@@ -1518,3 +1518,13 @@ pack-ports-check: build/stream-pins
 	$(PYTHON) -B examples/two_ports.py
 
 check: pack-ports-check
+
+.PHONY: output-banks-check
+output-banks-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_output_banks.py
+	$(PYTHON) -B tests/bank_sweep.py
+	node tests/output_banks.cjs
+	CXX="$(CXX)" $(PYTHON) -B tests/output_bank_fault.py
+	$(PYTHON) -B examples/output_banks.py
+
+check: output-banks-check
