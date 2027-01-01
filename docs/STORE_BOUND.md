@@ -98,3 +98,42 @@ The [tests](../tests/test_store_forecast.py) enumerate reachable arbitration his
 On the first sample the mask-only bound tightens 25,879 deadlines and matches 18,242 actual grants. The 68.6% decrease in aggregate slack measures prediction quality. The forecaster changes no scheduling decisions.
 
 The [temporary mutation](../tests/output_port_fault.py) erases reader priority during a closed slot. Grants at 196 and 1568 arrive earlier than predicted at 204 and 1632. Both satisfy the upper bound and preserve the checked products. The exact checker rejects both. These are software simulations with synthetic inputs. RTL comparison and physical timing remain open.
+
+## From a byte to a batch
+
+[Trace the stages](../store-bound.html#path) · [Try a different schedule](../store-bound.html#design) · [Scheduler](../examples/commit_schedule.py)
+
+A byte can arrive early and still miss the next opportunity to publish a result. We ran the same two reader starts for each gap from 1 through 32 and for gap 64. With the initial commit mask `00100000`, four of the 33 pairs finish eight clocks earlier when the reader starts one clock later.
+
+| Stage where the measured lead disappears, or outcome | Gaps | Pairs |
+|---|---|---:|
+| Same byte grant from the start | 64 | 1 |
+| Second publication | 2 | 1 |
+| First input transfer of job 3 | 6 and 8 through 32 | 26 |
+| Third publication | 3 | 1 |
+| Earlier batch completion | 1, 4, 5, 7 | 4 |
+
+The reader finishes before job 3 starts in these runs. Three banks avoid a reuse wait. The [independent calendar](../tests/pin_reference.py) checks the complete modeled execution. A separate calculation in `project` starts from the last store of job 2. With observed commit, a store at S permits publication at the first open commit slot at or after S + 2. Job 3 launches one clock after that publication. It must wait for an open input slot.
+
+At gap 32, job 3 launches at 2723 or 2691. Input opportunities occur every 64 clocks. Both launches miss 2688 and catch 2752. The remaining transfers line up. At gap 3, those first input clocks are 276 and 270. The six-clock lead survives through the last writes at 327 and 321. Both earliest publication clocks, 329 and 323, miss slot 322 and reach 330.
+
+The calculation uses the fixed final job, a one-by-one matrix times a one-by-three matrix, one byte per transfer and two tiles. Three initial operand transfers precede two compute clocks. The last B byte can overlap the first eight output bytes. If a write displaces that prefetch, the next input opportunity is reserved. The last tile uses one compute clock and four output bytes. The tests check both the prefetch and the tile boundary. This shortcut assumes the fixture's dimensions, cache, masks, bus policy and lack of remaining reader traffic.
+
+### Can the final wait be removed at a fixed slot budget?
+
+Keep gap 3. Preserve the first two publication times in each run and all three in the original run. Allow exactly one eighth of the slots to be open on average. Minimize the later run's final publication clock for each supported period. Break ties by minimizing the largest circular gap.
+
+| Period | Open positions from zero | Maximum gap | Original finish | Later finish |
+|---:|---|---:|---:|---:|
+| 8 | 2 | 8 | 330 | 330 |
+| 32 | 3, 10, 18, 26 | 9 | 330 | 323 |
+
+Period 32 is the shortest feasible improvement. For periods 8, 16 and 24, the required publications at 74, 274, 266 and 330 already occupy every available opening modulo the period. At period 32, clock 323 lands on position 3. Moving the opening from position 2 to 3 allows immediate publication at the earliest legal edge. The price is one more clock in the worst gap and a longer repeating pattern.
+
+The scheduler turns every required first service at F after arming at A into a mandatory one at F modulo the period and mandatory zeros over [A, F). It tests candidate final clocks in increasing order. A conflict makes the candidate infeasible. For each feasible candidate, cut the circle at a mandatory one and use dynamic programming over the last chosen position and remaining openings. Each step may reach but may never jump over the next required slot. Minimize the maximum of the new gap and the best remaining gap, including the return to the anchor.
+
+**Transfer check.** Applying this one 32-clock pattern unchanged to all 66 runs made three finish seven clocks earlier, 43 tie and 20 finish one clock later. These runs include the design pair and are synthetic. Other gaps can change earlier publication times. The default policy stays unchanged.
+
+### Reproduce
+
+Run `make commit-schedule-check store-bound-check`. The [tests](../tests/test_commit_schedule.py) compare the scheduler with direct subset enumeration on 48 problems through period 32 and check wraparound, impossible masks and invalid inputs. For periods 32 through 64 in steps of eight, a separate greedy check tries a one-clock tighter gap limit. Taking the farthest legal step toward each mandatory opening minimizes the number of openings needed. Each tighter limit exceeds the budget or makes a mandatory interval impassable. The [replay generator](../tests/commit_demo.py) runs all eight period winners on both gap-3 job sequences and checks every producer frame through the final store except the raw free-running commit slot bit. It also compares reader records and products. For other gaps it reruns both schedules and verifies each against its own reference. Regenerate the publication data with `python3 -B tests/commit_demo.py --write`. The byte timeline has a separate generator, `tests/store_bound_demo.py`.

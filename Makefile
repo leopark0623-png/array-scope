@@ -1672,4 +1672,9 @@ store-bound-check: build/stream-pins build/composed-states
 	$(PYTHON) -B tests/store_bound_demo.py
 	node tests/store_bound.cjs
 	$(PYTHON) -B examples/store_bound.py
-check: store-bound-check
+.PHONY: commit-schedule-check
+commit-schedule-check: build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_commit_schedule.py
+	$(PYTHON) -B examples/commit_schedule.py
+
+check: store-bound-check commit-schedule-check

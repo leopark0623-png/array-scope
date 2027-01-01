@@ -1085,7 +1085,11 @@ The [composed arbitration check](STORE_BOUND.md) explores 30 reachable states an
 
 The [phase and history forecast](STORE_BOUND.md#forecast-at-first-offer) matches 36,771 simulated grants across the short-mask sweep and seeded workloads. With only the masks, total slack falls from 84,200 to 26,400 clocks on the short sweep. The [paired replay](../store-bound.html) shows an earlier byte and later reader with unchanged batch completion. Preserve the two early-grant faults that pass the upper bound.
 
-Next, explain when a grant difference survives to publication. Trace the first differing transfer, reader release, tile drain and commit opportunities in matched runs. Separate local timing changes from end-to-end effects.
+## Verified milestone — publication under a fixed slot budget
+
+[Stage comparisons](STORE_BOUND.md#from-a-byte-to-a-batch) locate 26 ties at the next job’s first input. The [schedule explorer](../store-bound.html#design) moves a gap-3 publication from 330 to 323 while preserving five publication clocks across the pair. Keep the regression cases where the same pattern costs one clock.
+
+Next, bound the worst delay across a family of workloads before optimizing a single case. Separate unchanged publication constraints from tolerable delays, and evaluate held-out masks before considering a policy change.
 
 ## Next experiment — hardware comparison and capture quality
 

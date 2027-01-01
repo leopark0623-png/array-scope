@@ -12,6 +12,7 @@ for(const [,id] of html.matchAll(/ id="(\w+)"/g)){
   n[id]=new Element()
 }
 n.gap.value='4'
+n.policy.textContent=html.split('id="policy" type="application/json">')[1].split('</script>')[0]
 n.data.textContent=html.split('id="data" type="application/json">')[1].split('</script>')[0]
 const runs=JSON.parse(n.data.textContent)
 require('node:vm').runInNewContext(html.split('<script>')[1].split('</script>')[0],{
@@ -101,3 +102,39 @@ for(const [i,[start,offset,byte,cap,cases]] of runs.entries()){
   assert.equal(n.delay.textContent,cap-start-1)
 }
 console.log(count,'positions checked in a mock DOM')
+
+const {sweep,plan}=JSON.parse(n.policy.textContent)
+assert.equal(sweep.length,33)
+assert.equal(plan.length,8)
+for(const [i,pair] of sweep.entries()){
+  n.gap.value=String(i+1)
+  n.gap.oninput()
+  const rows=n.milestones.children
+  assert.equal(rows.length,8)
+  for(const [j,x] of pair.entries()){
+    const expected=[x.grant,x.reader,x.last[1],x.pubs[1],x.launch,x.first,x.last[2],x.finish]
+    assert.deepEqual(rows.map(r=>r.children[j+1].textContent),expected)
+    assert(n.transfer.textContent.includes(x.finish+' → '+x.changed))
+  }
+  for(const row of rows){
+    const [,a,b,d]=row.children.map(v=>v.textContent)
+    assert.equal(a-b,d)
+  }
+}
+n.three.onclick()
+assert.match(n.reason.textContent,/329 and 323/)
+n.thirty.onclick()
+assert.match(n.reason.textContent,/input at 2752/)
+n.seven.onclick()
+assert.match(n.reason.textContent,/8 clocks earlier/)
+for(const [finish,gap,mask] of plan){
+  n.length.value=String(mask.length)
+  n.length.onchange()
+  assert.equal(n.worstGap.textContent,gap)
+  assert.equal(n.budget.textContent,mask.length/8)
+  assert.equal(n.fitted.textContent,finish)
+  assert.equal(n.slots.children.map(c=>Number(Boolean(c.className))).join(''),mask)
+  assert.equal(n.slots.children[finish%mask.length].className,'hit')
+  assert.equal(n.slots.children.filter(c=>c.className==='hit').length,1)
+}
+console.log('33 stage comparisons and 8 publication masks checked')
