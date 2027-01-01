@@ -47,3 +47,56 @@ make slot-rom-check
 ~~~
 
 The [driver](../tests/tail_policy.py) calls the existing C++ stream in the dedicated slot-ROM build. It checks products using unbounded integer arithmetic and compares reader ownership, release, first reads, last stores and the first two publications against the fixed run. The [tests](../tests/test_tail_policy.py) reconstruct the fixed runs with the independent Python transfer calendar. A separate recursive search tries grant and idle continuations subject to the frame count and gap limits, with fixed service restored by clock 128. It checks earliest service over all 32 offsets, delays 0 through 8 and the disabled control. The UI replays captured gate traces. The Node test checks its handlers in a mock DOM. Browser layout and RTL remain unverified.
+
+## Two batches on one clock
+
+Open the [two-batch replay](../batch-recovery.html) and select **Lose 16 clocks**. These events come from six actual matrix products in the C++ model. Each batch starts with cold data and an eager reader. The publication gate carries its recovery state across the boundary. The probe advances it once on every clock, including idle clocks, and rotates the next stream's read and write masks to retain their absolute phases. Only batch A can advance its last publication. The reader must finish before the middle publication in each batch.
+
+### How four clocks saved become sixteen lost
+
+Batch A has write gap 2 and read phase 2 of 4. After two idle clocks, batch B starts with a scalar product. Its input is available every five clocks at phase zero. Its write port is always ready.
+
+| Absolute clock | Fixed | Early | Spacing guard |
+|---|---:|---:|---:|
+| A finishes | 242 | 238 | 240 |
+| B first input | 245 | 245 | 245 |
+| B first eligible publication | 257 | 257 | 257 |
+| B first publication | 258 | 265 | 258 |
+| B middle input | 260 | 270 | 260 |
+| B middle publication | 378 | 394 | 378 |
+| B final input | 380 | 395 | 380 |
+| B finishes | 410 | 426 | 410 |
+
+Early publication moves the next opportunities to 247, 256, 265 and 274. At 257 the scalar has just missed 256. That wait shifts the first input of the middle product by ten clocks. Two further waits leave the pair sixteen clocks behind. The spacing guard limits the advance to two clocks, restoring service at 258.
+
+### Choosing a limit before launch
+
+Let t be A's early finish, d the number of clocks borrowed, h the guaranteed idle clocks and s the minimum separation of B's input grants. B needs two operand bytes, one compute clock, four store bytes and the observed handshake. Its earliest eligibility is t + h + 8 + s. The last displaced fixed slot is at t + 9d − 8 for positive d. Requiring eligibility strictly after that slot gives the cap
+
+~~~text
+d ≤ min(5, floor((h + 15 + s) / 9)).
+~~~
+
+The idle guard sets s to one. The spacing guard uses the supplied minimum, which the probe checks across the mask wrap as well as within the period. The cap restricts the earlier frame rule. It does not predict B's phase. If the contract is unknown, leave borrowing disabled. The bound protects B from displaced publication slots. It does not establish that an earlier launch improves every workload.
+
+### Sweep and cost
+
+The [driver](../tests/batch_pair.py) sweeps A write gaps 1 through 8 with all phases of a read period twice the gap. B uses read periods 1 through 6 with all phases. Each of 1,512 pairs runs with 0, 1, 2, 10, 11, 20 and 29 idle clocks. Each policy uses the same 10,584 synthetic cases, zero selector delay and the fixed grid as reference. Savings sum the differences in B's absolute finish time across independent pairs.
+
+| Policy | Faster | Tied | Slower | Worst loss | Net clocks saved |
+|---|---:|---:|---:|---:|---:|
+| Early | 1,470 | 9,003 | 111 | 16 | 15,296 |
+| Idle guard | 1,047 | 9,537 | 0 | 0 | 11,784 |
+| Spacing guard | 1,150 | 9,434 | 0 | 0 | 12,920 |
+
+With no idle clocks the spacing guard saves 1,296 clocks across the sweep, versus 672 for the idle guard. Both avoid the 25 slower pairs seen with unrestricted borrowing. The result depends on a known scalar first job, disjoint batches, periodic grants and fresh stream state. There is no measured chip throughput or area result. The default policy is unchanged.
+
+Run the following from the project root.
+
+~~~sh
+make batch-recovery-check
+python3 -B tests/batch_pair.py
+python3 -B tests/batch_recovery_page.py --write
+~~~
+
+The [independent check](../tests/test_batch_pair.py) reconstructs transfers and reader timing in absolute time, searches feasible publications and enumerates displaced slots. It compares all six publication times, first reads, last stores, reader releases and integer products. It tests delayed decisions, spacing violations and malformed requests. The final command regenerates 147 offline captures for one A configuration. The Make target checks the page against the stream and tests the controls with Node in a mock DOM.

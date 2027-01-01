@@ -44,7 +44,8 @@ int main(int argc, char** argv) {
                 }
             return 0;
         }
-        const bool tail=argc==2 && std::string(argv[1])=="--tail";
+        const bool pair=argc==2 && std::string(argv[1])=="--pair";
+        const bool tail=pair || (argc==2 && std::string(argv[1])=="--tail");
         if (tail) edges=true;
 #endif
         if (argc!=1 && !edges) throw std::invalid_argument("expected --edges");
@@ -58,6 +59,9 @@ int main(int argc, char** argv) {
         if (!(std::cin >> count) || count<1 || count>50000)
             throw std::invalid_argument("count");
 #ifdef ARRAYSCOPE_SLOT_ROM
+        std::optional<TailGate> gate;
+        int pause=0, spacing=0;
+        if (pair) count*=2;
         int entries=0, bytes=0;
         std::vector<unsigned char> image;
         if (!tail) {
@@ -75,28 +79,62 @@ int main(int argc, char** argv) {
 #ifdef ARRAYSCOPE_SLOT_ROM
             int key=0, latency=0, mode=0, boundary=0, delay=-1;
             std::optional<SlotRom> rom;
-            if (tail) {
+            const bool second=pair && i%2;
+            int limit=5;
+            if (pair) {
+                boundary=1;
+                if (!second) {
+                    if (!(std::cin >> pause >> delay >> spacing) || pause<0 || pause>64 ||
+                        spacing<0 || spacing>64) throw std::invalid_argument("pair policy");
+                    if (spacing) limit=TailGate::scalar_limit(pause,spacing);
+                } else {
+                    for (int t=0;t<pause;++t) gate->slot(gate->ticks(),false);
+                }
+            } else if (tail) {
                 if (!(std::cin >> boundary >> delay)) throw std::invalid_argument("tail request");
             } else {
                 if (!(std::cin >> key >> latency >> mode))
                     throw std::invalid_argument("lookup request");
                 rom.emplace(image,entries,key,latency,mode);
             }
-            TailGate gate(delay);
+            if (tail && !second) gate.emplace(delay,limit);
 #endif
             if (!(std::cin >> c.read_ready >> c.write_ready >> c.reader_ready >> c.reader_start >> c.commit_ready)
                     || c.reader_start<0 || c.reader_start>=100000)
                 throw std::invalid_argument("job header");
             for (const auto* s : {&c.read_ready,&c.write_ready,&c.reader_ready,&c.commit_ready}) mask(*s);
+#ifdef ARRAYSCOPE_SLOT_ROM
+            if (pair) {
+                if (c.reader_start || c.reader_ready!="1")
+                    throw std::invalid_argument("pair expects an eager reader");
+                if (second && spacing) {
+                    int previous=-128;
+                    const int n=int(c.read_ready.size());
+                    for (int t=0;t<2*n;++t) {
+                        if (c.read_ready[t%n]!='1') continue;
+                        if (t-previous<spacing)
+                            throw std::invalid_argument("read spacing contract");
+                        previous=t;
+                    }
+                }
+                for (auto bits : {&c.read_ready,&c.write_ready})
+                    std::rotate(bits->begin(),bits->begin()+gate->ticks()%bits->size(),bits->end());
+            }
+#endif
             const auto first=read_job(), middle=read_job(), last=read_job();
+#ifdef ARRAYSCOPE_SLOT_ROM
+            if (second && (first.m!=1 || first.n!=1 || first.k!=1))
+                throw std::invalid_argument("second batch must start with a scalar");
+#endif
             Config base=c;
             base.stage=0; base.trace=false;
             auto plan=schedule(first,base);
             Stream stream(first,c,plan);
 #ifdef ARRAYSCOPE_SLOT_ROM
             std::string later;
-            if (!(std::cin >> later)) throw std::invalid_argument("missing successor mask");
-            if (tail) stream.attach_tail(gate,later,boundary);
+            if (pair) later=c.read_ready;
+            else if (!(std::cin >> later)) throw std::invalid_argument("missing successor mask");
+            if (tail) stream.attach_tail(*gate,later,boundary,!second);
             else stream.attach_schedule(*rom,later);
 #endif
             stream.run(&last,&middle);
@@ -106,6 +144,13 @@ int main(int argc, char** argv) {
             if (pubs.size()!=4 || beats.empty() || !beats.back().ready)
                 throw std::logic_error("incomplete sequence");
 #ifdef ARRAYSCOPE_SLOT_ROM
+            if (pair) {
+                const int origin=gate->ticks()-int(stream.samples().size());
+                if (beats.back().clock>=pubs[2].start ||
+                    pubs[3].start+1!=int(stream.samples().size()))
+                    throw std::logic_error("pair must drain its reader before the middle publication");
+                std::cout << origin << ' ';
+            }
             if (!tail) {
                 std::cout << rom->ready << ' ' << rom->decision << ' ' << rom->fallback << ' '
                           << rom->selected() << ' ' << rom->reads.size() << ' ';

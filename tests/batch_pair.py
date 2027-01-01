@@ -1,0 +1,68 @@
+"""Two cold three-product streams share a publication clock."""
+import subprocess
+
+from commit_sweep import fixtures
+from tail_policy import EXE, matmul, request
+
+
+def pulse(period, phase):
+    return '0'*phase+'1'+'0'*(period-phase-1)
+
+
+def cases():
+    seed = dict(next(fixtures())[1],reader_ready='1',reader_start=0)
+    for gap in range(1,9):
+        for phase in range(2*gap):
+            a = dict(seed,read=pulse(2*gap,phase),write=pulse(gap,0))
+            for period in range(1,7):
+                for offset in range(period):
+                    b = dict(seed,read=pulse(period,offset),write='1',a=[[-128]],b=[[127]])
+                    yield (gap,phase,period,offset),(a,b)
+
+
+def capture(pairs, pause, delay, guard):
+    blocks = [str(len(pairs))+'\n']
+    for a,b in pairs.values():
+        spacing = len(b['read']) if guard=='period' else guard
+        blocks.append(f'{pause} {delay} {spacing}\n'+request(a)+request(b))
+    lines = subprocess.check_output([EXE,'--pair'],input=''.join(blocks),text=True).splitlines()
+    if len(lines)!=2*len(pairs):
+        raise AssertionError('incomplete pair')
+    rows = {}
+    for i,(key,pair) in enumerate(pairs.items()):
+        events = []
+        for j,job in enumerate(pair):
+            start,*raw = map(int,lines[2*i+j].split())
+            inputs = [(job['a'],job['b']),job['update'],job['replacement']]
+            expected = [v for p in inputs+inputs[:1] for r in matmul(*p) for v in r]
+            if raw[11:]!=expected or raw[4]!=0:
+                raise AssertionError(('product or reader',key,j))
+            if start!=(events[0][2]+1+pause if j else 0):
+                raise AssertionError(('start',key,j,start))
+            events.append(tuple(start+x for x in raw[:4]+raw[5:11]))
+        rows[key] = tuple(events)
+    return rows
+
+
+def compare(pairs,pause,delay=0):
+    return [capture(pairs,pause,d,g) for d,g in [(-1,0),(delay,0),(delay,1),(delay,'period')]]
+
+
+def differences(base,rows):
+    gain = [a[2]-rows[k][0][2] for k,(a,b) in base.items()]
+    first = [rows[k][1][0]-b[0] for k,(a,b) in base.items()]
+    delta = [rows[k][1][2]-b[2] for k,(a,b) in base.items()]
+    return (sum(gain),sum(x>0 for x in first),sum(x<0 for x in delta),
+            delta.count(0),sum(x>0 for x in delta),max(delta),sum(delta))
+
+
+if __name__=='__main__':
+    pairs = dict(cases())
+    print('idle, A savings, B first later, B faster, tied, slower, worst, total change')
+    for pause in (0,1,2,10,11,20,29):
+        base,early,safe,period = compare(pairs,pause)
+        for name,rows in [('early',early),('guard',safe),('period',period)]:
+            print(name,pause,differences(base,rows),flush=True)
+        if not pause:
+            k = max(pairs,key=lambda k:early[k][1][2]-base[k][1][2])
+            print('Witness',k,base[k],early[k],safe[k],period[k],flush=True)

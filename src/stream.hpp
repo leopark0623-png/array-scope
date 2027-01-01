@@ -353,6 +353,8 @@ class Stream {
     SlotRom* slot_rom = nullptr;
     TailGate* tail_gate = nullptr;
     int change_at = 1;
+    int tail_origin = 0;
+    bool allow_advance = true;
     std::string later_reads;
     const std::string& slot_reads() const {
         return generation>=change_at && !later_reads.empty() ? later_reads : cfg.read_ready;
@@ -1543,7 +1545,8 @@ class Stream {
 #ifdef ARRAYSCOPE_SLOT_ROM
         if (slot_rom || tail_gate) {
             if (port.panel=='K') {
-                if (tail_gate) return tail_gate->slot(s.cycles,generation==2 && commit_gate.armed);
+                if (tail_gate) return tail_gate->slot(tail_origin+s.cycles,
+                    allow_advance && generation==2 && commit_gate.armed);
                 return slot_rom->slot(s.cycles,commit_gate.armed);
             }
             if (port.panel=='A' || port.panel=='B') {
@@ -1642,6 +1645,9 @@ class Stream {
         if (observer) observer->tick(s.cycles,s.cycles==reset_clock,false);
 #ifdef ARRAYSCOPE_STREAM_PINS
 #ifdef ARRAYSCOPE_SLOT_ROM
+        // The gate continues recovering even without a publication request.
+        // K clocks were already sampled in handshake().
+        if (tail_gate && port.panel!='K') tail_gate->slot(tail_origin+s.cycles,false);
         if (slot_rom) {
             const auto& bits=slot_reads();
             const bool reserved = bits[s.cycles%bits.size()]=='1' ||
@@ -2480,11 +2486,14 @@ public:
         configure_phase(later);
         slot_rom=&rom;
     }
-    void attach_tail(TailGate& gate, const std::string& later, int boundary) {
+    void attach_tail(TailGate& gate, const std::string& later, int boundary,
+                     bool advance=true) {
         if ((boundary!=1 && boundary!=2) || cfg.commit_ready!="00100000")
             throw std::invalid_argument("expected baseline and boundary 1 or 2");
         configure_phase(later);
         change_at=boundary;
+        tail_origin=gate.ticks();
+        allow_advance=advance;
         tail_gate=&gate;
     }
 #endif

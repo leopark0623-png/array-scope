@@ -1101,7 +1101,11 @@ The [byte-port model](STORE_BOUND.md#schedule-lookup-latency) and [lookup replay
 
 The [terminal gate](TAIL.md) preserves both earlier publications and needs no phase estimate. On the [610-clock example](../tail.html) it finishes at 608, 609 or 610 for zero through two clocks of decision delay. The gate checks cover 320 traces including recovery. An independent following request loses up to eight clocks in the recovery interval.
 
-Next, carry recovery state into another three-job batch. Measure the second completion and total time under back-to-back traffic. Test a guard that permits borrowing only with a guaranteed idle interval. Keep the 618 to 626 follow-on failure and the sliding-window counterexample.
+## Verified milestone — two batches on one clock
+
+The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery through a second cold batch. [Replay the 410 to 426 failure](../batch-recovery.html). Across 10,584 synthetic pairs, using the minimum input spacing prevented all 111 observed slowdowns at a cost of 2,376 clocks of aggregate savings. The guard assumes a scalar first product in batch B.
+
+Next, vary the first shape in B, include bursty input and shared write stalls, and track whether earlier launch can delay completion even when no displaced slot is used. Preserve the independent reader and sliding-window counterexamples.
 
 ## Next experiment — hardware comparison and capture quality
 

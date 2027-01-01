@@ -1713,3 +1713,10 @@ tail-check: build/slot-rom build/stream-pins
 	node tests/tail.cjs
 
 check: tail-check
+
+.PHONY: batch-recovery-check
+batch-recovery-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_batch_pair.py -v
+	node tests/batch_recovery.cjs
+
+check: batch-recovery-check
