@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Can a slower reply change a matrix launch? | [Decision deadline replay](clocked-pair.html) · [Method and test cases](docs/TAIL.md#clocked-pair-replay) | Compare three response patterns on 25,200 simulated pairs. Move the budget from 532 to 533 to recover 42 clocks on one example. Run `make clocked-pair-check`. |
 | What happens if a stalled grant is cancelled? | [Pulse port replay](pulse-port.html) · [Clock contract and tests](docs/TAIL.md#clocked-pulse-port) | Toggle edge 15 between acceptance and cancellation. The same retry returns 16 at edge 22 or 18. Run `make pulse-port-check` to verify every row. |
 | Can a controller reuse the last grant? | [Pulse timing lab](pulse-phase.html) · [Algorithm and checks](docs/TAIL.md#pulse-reduction) | Step through backward requests and long jumps. Compare two division-free pulse paths, then replay a 16-clock loss from storing state. |
 | Which grant operation changes the decision? | [Grant cost lab](hybrid-grant.html) · [Model and tests](docs/TAIL.md#separate-grant-costs) | Double only the single-pulse cost, then switch workloads. Replay two exact fits and a 24-clock loss from locking a table too early. |

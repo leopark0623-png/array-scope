@@ -86,7 +86,8 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool phase_mode=argc==2 && std::string(argv[1])=="--phase-pair";
+        const bool clocked=argc==2 && std::string(argv[1])=="--clocked-pair";
+        const bool phase_mode=clocked || (argc==2 && std::string(argv[1])=="--phase-pair");
         const bool priced=phase_mode || (argc==2 && std::string(argv[1])=="--priced-pair");
         const bool late=priced || (argc==2 && std::string(argv[1])=="--late-pair");
         const bool pool=late || (argc==2 && std::string(argv[1])=="--pool-pair");
@@ -180,7 +181,11 @@ int main(int argc, char** argv) {
                                 int lanes,reuse_anchor;
                                 if (!(std::cin >> lanes >> reuse_anchor))
                                     throw std::invalid_argument("phase descriptor");
-                                ahead=gate->prepare_phase(units,advance,bytes,kind,lanes,reuse_anchor);
+                                if (clocked) {
+                                    std::string ready;
+                                    if (!(std::cin >> ready)) throw std::invalid_argument("response pattern");
+                                    ahead=gate->prepare_clocked(units,advance,bytes,kind,lanes,reuse_anchor,ready);
+                                } else ahead=gate->prepare_phase(units,advance,bytes,kind,lanes,reuse_anchor);
                             } else if (priced) {
                                 std::array<int,3> prices{};
                                 for (int& p : prices)
@@ -331,7 +336,12 @@ int main(int argc, char** argv) {
                                         << ' ' << gate->shortcuts();
                     if (priced)
                         for (int n : gate->path_counts()) std::cout << ' ' << n;
-                    if (phase_mode)
+                    if (clocked) {
+                        for (const auto& q : gate->queries())
+                            std::cout << ' ' << q.begin << ' ' << q.channel << ' ' << q.start
+                                      << ' ' << q.count << ' ' << q.anchor << ' ' << q.offer
+                                      << ' ' << q.stop << ' ' << q.result << ' ' << q.cancelled_stage;
+                    } else if (phase_mode)
                         for (int n : gate->phase_counts()) std::cout << ' ' << n;
                 } else if (reuse || lazy)
                     std::cout << " / " << setup.comparisons << ' ' << setup.copies

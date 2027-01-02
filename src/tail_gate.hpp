@@ -2,6 +2,8 @@
 #include "grant_index.hpp"
 #include "grant_stage.hpp"
 #include "pulse_phase.hpp"
+#include "clocked_grants.hpp"
+#include <utility>
 #include <vector>
 #include <algorithm>
 #include <stdexcept>
@@ -40,6 +42,7 @@ private:
     mutable std::array<int,3> answers{};
     mutable std::array<PulsePhase,3> phases;
     mutable PulsePhase::Counts phase_stats{};
+    mutable std::optional<ClockedGrants> clocked;
     int phase_lanes=0;
     bool reuse_phase=false;
     mutable int decisions=0, hits=0, direct=0;
@@ -128,8 +131,11 @@ private:
                     // Width one, fully open, and single-pulse modulo paths.
                     const int path=period==1 ? 0 : population[ch]==period ? 1 : 2;
                     if (path==2 && phase_lanes) {
-                        const int end=phases[ch].nth(start,count,period,stage.first,phase_lanes,
-                                                     reuse_phase,phase_stats,[&](){ charge(); });
+                        const int end=clocked
+                            ? clocked->nth(ch,start,count,period,stage.first,phase_lanes,
+                                           reuse_phase,remaining,[&](){ charge(); })
+                            : phases[ch].nth(start,count,period,stage.first,phase_lanes,
+                                             reuse_phase,phase_stats,[&](){ charge(); });
                         ++answers[path];
                         ++direct;
                         return end;
@@ -545,6 +551,14 @@ public:
         reuse_phase=reuse!=0;
         return spent;
     }
+    int prepare_clocked(int units,int advance,int bytes,int policy,int lanes,int reuse,
+                        const std::string& ready) {
+        ClockedGrants driver(units,ready);
+        const int spent=prepare_phase(units,advance,bytes,policy,lanes,reuse);
+        clocked.emplace(std::move(driver));
+        return spent;
+    }
+    const std::vector<ClockedGrants::Query>& queries() const { return clocked.value().trace; }
     const PulsePhase::Counts& phase_counts() const { return phase_stats; }
     const std::array<int,3>& path_counts() const { return answers; }
     int placements() const { return decisions; }

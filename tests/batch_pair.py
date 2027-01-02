@@ -21,7 +21,10 @@ def cases():
 
 
 def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None, lazy=False,
-            advance=None, pool=None, late=False, prices=None, phase=None):
+            advance=None, pool=None, late=False, prices=None, phase=None, response=None):
+    if response is not None and (phase is None or not isinstance(response,str) or
+                                 not 1<=len(response)<=64 or '1' not in response or set(response)-set('01')):
+        raise ValueError('expected a live response pattern in phase mode')
     if phase is not None and (not late or prices is not None or len(phase)!=2 or
                               any(type(x)!=int for x in phase)):
         raise ValueError('phase mode requires two integers and no prices')
@@ -61,6 +64,8 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
                     spacing += ' '+str(pool[key] if isinstance(pool,dict) else pool)
                     if phase is not None:
                         spacing += ' '+' '.join(map(str,phase))
+                        if response is not None:
+                            spacing += ' '+response
                     if prices is not None:
                         spacing += ' '+' '.join(map(str,prices))
         blocks.append(f'{pause} {delay} {spacing}\n'+request(a)+request(b))
@@ -76,7 +81,7 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
                 if late:
                     option = '--late-pair' if prices is None else '--priced-pair'
                     if phase is not None:
-                        option = '--phase-pair'
+                        option = '--clocked-pair' if response is not None else '--phase-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')

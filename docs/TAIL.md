@@ -745,3 +745,36 @@ At eight bits per clock the nearby stream has one seven-clock miss followed by 6
 [Python](../tests/pulse_port.py) computes the answer by modulo arithmetic at acceptance, predicts a deadline and checks the reduced prefix with a direct remainder at each edge. The [C++ driver](../tests/pulse_port.cpp) checks every offer against a speculative copy of the existing functional implementation. [Regression cases](../tests/test_pulse_port.py) exercise all 2,079 period and phase pairs at eight settings, 312 flush traces, a 1,024-clock hold, signed limits, malformed input and 128 seeded random traces. The [viewer test](../tests/pulse_port.cjs) steps through all 90 displayed edges in a mock DOM.
 
 To drive a case manually, pipe whitespace-separated integers to `build/pulse-port`. Each group begins with `period phase lanes reuse clocks` followed by one row per clock in the order `reset cancel request_valid start count response_ready`. The output columns are `stage anchor bits_left remainder request_ready response_valid overflow grant`. Stages 0 through 3 mean idle, lookup, reduction and offer. An empty anchor reads as −1. Each group starts cold.
+
+## Clocked pair replay
+
+Can a correct forecast arrive too late to change a launch? The [offline replay](../clocked-pair.html) uses three synthetic pairs from the matrix scheduler. Start with case C and response pattern `1000`. Select **One short** and then **Exact fit**. Raising the decision budget from 532 to 533 lets the accelerator finish at edge 394 instead of 436. The matrix result is identical.
+
+### Two time domains
+
+[TailGate](../src/tail_gate.hpp) now sends its single-pulse forecast queries through [ClockedGrants](../src/clocked_grants.hpp). The controller serializes requests and keeps independent state for read, write and result-reader calendars. Other operations keep their previous costs. Each pulse occupies one request edge, the calculation edges and one or more response edges. A changed timestamp commits on transfer, saving the separate write in the [abstract budget](#pulse-reduction). With the consumer always ready, demand equals the earlier estimate plus twice the number of pulse queries minus the number of charged anchor writes.
+
+The repeating ready string is indexed by the total decision work since the first trial, including work between queries. It has 1 to 64 bits with at least one opportunity. Descriptor preparation has a separate allowance. A budget B pays for edges 0 through B − 1. A transfer on the last paid edge counts. An unfinished request is cancelled at the boundary before any further transfer. The cancellation consumes no additional decision budget and the gate stops trying to move the launch. In case A with `1000`, a request issued at 508 offers its result at 510. A budget of 512 cancels it just before the first ready edge at 512.
+
+The matrix stream still follows its own clock. A successful forecast enables the earlier launch, while exhaustion retains the fixed launch grid. This experiment assumes a separate decision window. It does not establish that this window is available on a physical controller. Response stalls here affect the forecast engine. Operand and result traffic retain their own calendars.
+
+### Controlled comparison
+
+The [workload generator](../tests/drain_sweep.py) supplies 8,400 pairs at pauses 0, 2 and 11. Every row uses locked placement, 57 bytes of distance storage, 16 advance units, a 512-unit decision limit, eight bits per reduction edge and timestamp reuse. Savings sum the differences in final completion edges relative to the fixed grid. A cutoff can occur on a pair with no potential savings.
+
+| Pulse accounting | Matrix clocks saved | Budget cutoffs | Paid work | Blocked reply edges | Cancelled in flight | Cancelled after a hold |
+|---|---:|---:|---:|---:|---:|---:|
+| Abstract | 40,205 | 666 | 1,738,391 | — | — | — |
+| Always ready | 37,043 | 1,077 | 1,915,453 | 0 | 273 | 0 |
+| Ready every second edge | 36,368 | 1,161 | 1,942,937 | 43,470 | 350 | 59 |
+| Ready every fourth edge | 35,266 | 1,282 | 1,988,856 | 111,635 | 675 | 161 |
+
+The handshake alone removes 3,162 clocks of projected savings. Waiting for every fourth response opportunity costs a further 1,777. These totals describe the chosen synthetic workload and budget. They do not predict clock frequency or measured hardware speed.
+
+### Checks and trace fields
+
+Run `make clocked-pair-check` with a C++17 compiler, Python 3 and Node.js. Run `python3 -B tests/clocked_pair.py --write` to regenerate the embedded dataset after building `build/slot-rom`. The viewer works offline.
+
+* [Python replay](../tests/clocked_pair.py) takes the query inputs and intervening work gaps from an unrestricted run. It recomputes each grant by direct modulo, tracks committed anchors and finds the next ready edge. This checks timing independently of the C++ state transitions while sharing the original request sequence.
+* [Tests](../tests/test_clocked_pair.py) compare the unrestricted schedule with the existing matrix reference and the bounded run with either that schedule or the fixed grid. The batch reader checks every output product. The three displayed workloads cover 4,716 budget settings across their nine traces. Additional checks exercise masks without pulse calls, malformed patterns, interrupted calculations and stalled offers.
+* The [batch driver](../tests/commit_batch.cpp) accepts `--clocked-pair` with the same fields as `--phase-pair` followed by a response pattern after the reuse flag. The first twelve setup counters are unchanged. Each pulse then adds nine integers before the trial log. They give issue edge, channel (0 read, 1 write, 2 reader), requested start, count, previous grant, first visible offer, exclusive stop edge, returned timestamp and cancellation stage. Missing values use −1. A cancelled stage of 1 means lookup, 2 reduction and 3 offer. Only a transferred response contributes to the pulse answer count.

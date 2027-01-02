@@ -1131,7 +1131,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 The [clocked pulse port](TAIL.md#clocked-pulse-port) models one outstanding query, stalled replies, cancellation and reset. [Replay edge 15](../pulse-port.html) to compare two commit decisions. A direct calendar oracle checks 1,993,824 edges across all phase settings plus separate interruption and randomized traces.
 
-Next, drive the port from the scheduler's actual pulse queries. Compare completion under backpressure and deadline cancellation against the earlier cost model. Distinguish handshake overhead from reduction work and test whether any placement decision changes.
+The [paired scheduler](TAIL.md#clocked-pair-replay) now issues real forecast queries to a clocked C++ port. The [deadline replay](../clocked-pair.html) separates controller edges from matrix finish times. Moving from always ready to one acceptance opportunity every four clocks reduces aggregate savings from 37,043 to 35,266 simulated clocks.
+
+Next, test whether the controller can start early enough to meet a launch in the same time domain as the datapath. Identify when each forecast input becomes available, prevent reads of future state and compare a late result against the untouched fixed schedule.
 
 ## Next experiment — hardware comparison and capture quality
 
