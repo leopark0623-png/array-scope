@@ -593,3 +593,56 @@ python3 -B tests/late_grant.py --write
 ~~~
 
 The last command refreshes the offline data. The mode 7 harness takes `--late-pair` with decision limit, policy (0 late or 1 late with arithmetic), advance limit and byte cap. The pool report appends placement events, table reads and direct answers. Tests compare unrestricted results with an independent Python transfer calendar, exercise all 2,080 single-pulse width and phase combinations through width 64, and interrupt both policies at every budget through completion on the 71-byte replay.
+
+## Separate grant costs
+
+[Offline lab](../hybrid-grant.html) · [C++ controller](../src/tail_gate.hpp) · [Synthetic inputs and report](../tests/hybrid_grant.py) · [Checks](../tests/test_hybrid_grant.py)
+
+The previous experiment doubled the price of every direct answer at once. That left an ambiguity. Is it the cost of finding a pulse phase, or simply the frequency of trivial requests, that moves decisions past the deadline?
+
+### What changes
+
+The controller charges three paths separately. A width-one mask always grants. A longer all-open mask also grants at every phase. A longer mask with exactly one grant per rotation needs the first phase and a modulo calculation. Mixed patterns retain the existing table and scan paths. The controller completes the count before using a formula. It charges each unit before publishing the answer, so a cutoff inside a multi-unit operation leaves the completed-answer counter unchanged.
+
+All three layouts use the same store, input, reader priority and skip known arithmetic paths. The reference is the earlier descriptor rule (pool policy 11) without arithmetic.
+
+- **Late** waits until the first single request, after all three counts are available. It pays one terminal event per channel.
+- **Hybrid** assigns space in advance if every count is complete, otherwise it follows Late.
+- **Locked** fixes the layout after the advance pass even when counts are incomplete. An unknown mask may occupy a slice. If counting later reveals a direct path, the reserved bytes stay unused. The layout never reads unseen phases to make its choice.
+
+As in the reference, the model excludes advance placement logic from terminal work. This is a scheduling assumption. A design that needs extra descriptor cycles, expensive arithmetic or additional control storage can have a different ranking.
+
+### Direct replays and projections
+
+Each pair gets 16 advance probes, 512 terminal units and 57 bytes of distance payload. Delay is zero. The following entries are aggregate clocks saved against fixed publication. The first three policy columns use one unit for every direct answer. The last column changes only the single-pulse price to two.
+
+| Synthetic suite | Pairs | Reference | Late | Hybrid | Locked | Locked with pulse at two |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original, pauses 0, 2 and 11 | 25,200 | 40,165 | 41,794 | 41,802 | 41,890 | 39,071 |
+| Width sweep, pause 3 | 1,200 | 897 | 1,161 | 1,161 | 1,169 | 961 |
+| Clustered, pause 5 | 1,200 | 478 | 645 | 645 | 672 | 632 |
+| Mixed, pause 7 | 1,200 | 636 | 1,135 | 1,135 | 1,175 | 892 |
+
+The mixed suite uses seed 317, widths 1, 3, 7, 11, 13, 21, 29, 37, 45, 53 and 61, with open, single-pulse and multi-grant patterns. The original suite has no longer all-open masks. Doubling only the width-one price lowers Locked savings to 39,800 there. Doubling only the longer open-mask price leaves that suite unchanged but cuts the clustered result from 672 to 502.
+
+On the original suite at unit prices, Locked improves 165 pairs over the reference and slows none. This costs space. Summing reserved bytes over unrestricted decisions gives 463,635 for Locked, 112,500 for Hybrid and 73,622 for Late. The lab divides these totals by the pair count. This is neither peak allocation nor hardware area.
+
+The C++ harness reports each path count for unrestricted decisions. For each price tuple, add the number of answers on each path times its extra price to unit demand. If demand exceeds 512, the decision falls back to the fixed trace and contributes zero savings. Charge at most 512 terminal units. This works because prices affect only the stopping point. The projection does not model parallel arithmetic or variable pipeline stalls.
+
+### Cases worth replaying
+
+1. With two 11000 buses and reader 1, the advance pass finishes all counts. Hybrid and Locked remove three placement checks, reducing demand from 515 to exactly 512 and moving finish from 618 to 610. Charging two units for each of the two width-one answers loses that advantage.
+2. With widths 9, 55 and 55, only the input count is complete in advance. Hybrid still needs 515 units. Locked fits in 512 and finishes at 370 instead of 386. None of the three arithmetic paths runs here.
+3. On the earlier 17-byte store example, Locked strands 17 bytes but still finishes at 431 with unit prices. Late and Hybrid reserve six bytes.
+4. In the clustered suite, producer (3, 4), B1 (1, 5, 1), successors (4, 4, 1) and (3, 2, 1), and a 16-byte cap expose a loss. The input and store each need 14 bytes. Locked picks the store before learning it is always open. Late keeps the input table. Demand rises from 371 to 684 and the pair finishes at 634 instead of 610. This case keeps the new policies experimental.
+
+### Reproduce
+
+~~~sh
+make hybrid-grant-check
+python3 -B tests/hybrid_grant.py --write
+~~~
+
+The mode 7 harness accepts `--priced-pair` followed in the input descriptor by the terminal budget, policy (0 Late, 1 Hybrid, 2 Locked), advance budget, byte cap and three integer prices from 1 through 16 in width-one, open, pulse order. Three completed-answer counts follow the late report. The offline lab displays prices 1 through 4.
+
+The sweep checks unrestricted schedules against a Python byte calendar, then compares the projected pulse-at-two decisions with direct capped C++ runs for all layouts and all 28,800 pairs. A smaller set exercises every displayed price tuple directly. Tests also interrupt a 16-unit pulse path, vary unseen bits and verify the four outcomes above.

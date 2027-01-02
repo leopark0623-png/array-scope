@@ -86,7 +86,8 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool late=argc==2 && std::string(argv[1])=="--late-pair";
+        const bool priced=argc==2 && std::string(argv[1])=="--priced-pair";
+        const bool late=priced || (argc==2 && std::string(argv[1])=="--late-pair");
         const bool pool=late || (argc==2 && std::string(argv[1])=="--pool-pair");
         const bool staged=pool || (argc==2 && std::string(argv[1])=="--staged-pair");
         int ahead=0;
@@ -174,7 +175,12 @@ int main(int argc, char** argv) {
                         if (pool) {
                             int bytes;
                             if (!(std::cin >> bytes)) throw std::invalid_argument("pool descriptor");
-                            ahead=late ? gate->prepare_late(units,advance,bytes,kind)
+                            if (priced) {
+                                std::array<int,3> prices{};
+                                for (int& p : prices)
+                                    if (!(std::cin >> p)) throw std::invalid_argument("grant price");
+                                ahead=gate->prepare_priced(units,advance,bytes,kind,prices);
+                            } else ahead=late ? gate->prepare_late(units,advance,bytes,kind)
                                        : gate->prepare_pool(units,advance,bytes,kind);
                         } else ahead=gate->prepare_staged(units,advance,kind);
                     } else if (lazy ? (kind!=1 && kind!=2) : (kind<0 || kind>(reuse ? 3 : 1)))
@@ -317,6 +323,8 @@ int main(int argc, char** argv) {
                     if (pool) std::cout << ' ' << gate->reserved_mask() << ' ' << gate->payload();
                     if (late) std::cout << ' ' << gate->placements() << ' ' << gate->lookups()
                                         << ' ' << gate->shortcuts();
+                    if (priced)
+                        for (int n : gate->path_counts()) std::cout << ' ' << n;
                 } else if (reuse || lazy)
                     std::cout << " / " << setup.comparisons << ' ' << setup.copies
                               << ' ' << setup.construction << ' ' << setup.rebuilt;

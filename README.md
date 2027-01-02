@@ -13,6 +13,7 @@ After extracting the ZIP, open the HTML files locally. Each demo works offline.
 | Follow one multiply | [Array inspector](index.html) | Select a cell, inject stalls and step through a held sum. |
 | See why one clock matters | [First divergence](divergence.html) | Find the first incorrect partial sum. |
 | Compare schedules | [Pause planner](phase-gaps.html#finite) | Switch from even spacing to minimax. |
+| Which grant operation changes the decision? | [Grant cost lab](hybrid-grant.html) · [Model and tests](docs/TAIL.md#separate-grant-costs) | Double only the single-pulse cost, then switch workloads. Replay two exact fits and a 24-clock loss from locking a table too early. |
 | Can a cheaper grant calculation miss a deadline? | [Grant replay](late-grant.html) · [Results and tests](docs/TAIL.md#late-placement) | Recover 48 simulated clocks on a 17-byte example. Then double the cost of arithmetic and see the aggregate advantage disappear. |
 | Can more table space hurt? | [Allocation lab](grant-pool.html) · [Replay and limits](docs/TAIL.md#shared-table-storage) | Increase the limit from 16 to 17 bytes on the new masks. See how a store table displaces a useful input table and costs one pair 48 clocks. |
 | When does indexing help? | [Grant scheduling lab](staged-grant.html) · [Design and tests](docs/TAIL.md#staged-grants) | Keep both budgets equal across policies. Replay a 41-clock saving and an 8-clock loss, then inspect the wait at each bus phase. |

@@ -1125,7 +1125,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [Late placement](TAIL.md#late-placement) recovers the 48 clocks, but its three control events can also turn an exact fit into a cutoff. The [grant replay](../late-grant.html) adds 1,200 clustered and irregular pairs. Charging two units instead of one per arithmetic answer reverses the aggregate comparison in all three suites.
 
-Next, separate width-one bypass, always-open service and single-pulse modulo costs. Test a hybrid that places tables early when the advance pass already knows all counts. Preserve the two 512-to-515 boundary cases and check new masks before selecting a default.
+[Separate grant costs](TAIL.md#separate-grant-costs) distinguish width-one, open and pulse requests. The [cost lab](../hybrid-grant.html) replays four cases across 64 price combinations. Locking the layout recovers both exact fits but loses 24 clocks on a 16-byte counterexample. Doubling only the pulse cost reverses the comparison on the original suite.
+
+Next, test a bounded alternative to modulo arithmetic for power-of-two and arbitrary periods. Count the cost of updating any stored phase, preserve the exact-fit and stranded-space cases, and keep hardware claims separate until external simulation is available.
 
 ## Next experiment — hardware comparison and capture quality
 

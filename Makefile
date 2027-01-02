@@ -1802,3 +1802,10 @@ late-grant-check: build/slot-rom build/stream-pins
 	node tests/late_grant.cjs
 
 check: late-grant-check
+
+.PHONY: hybrid-grant-check
+hybrid-grant-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_hybrid_grant.py -v
+	node tests/hybrid_grant.cjs
+
+check: hybrid-grant-check

@@ -35,18 +35,20 @@ private:
     mutable int reserved=-1;
     int late_bytes=-1;
     bool compact=false;
+    std::array<int,3> prices{1,1,1};
+    mutable std::array<int,3> answers{};
     mutable int decisions=0, hits=0, direct=0;
 
-    // B1 publication has counted both buses. The first single request
-    // from finite() finishes the reader count before any placement.
-    void bind_late() const {
-        if (deferred.rebuilt!=7) throw std::logic_error("incomplete calendars");
+    // Population zero is an unknown mask. Never infer service from a prefix.
+    void bind_layout() const {
         const std::array<int,3> width{int(next_reads.size()),int(writes.size()),int(reader.size())};
         int used=0;
         for (int c : {1,0,2}) {
-            charge(true);
-            ++decisions;
-            if (population[c]==width[c] || (compact && population[c]==1)) continue;
+            if (charging) {
+                charge(true);
+                ++decisions;
+            }
+            if (width[c]==1 || population[c]==width[c] || (compact && population[c]==1)) continue;
             if (c==0 && suffix[0].single() && suffix[1].single()) continue;
             if (c==2 && words==1) continue;
             if (width[c]>late_bytes-used) continue;
@@ -113,9 +115,15 @@ private:
                     population[ch]=stage.complete(bits,probe);
                     deferred.rebuilt|=1<<ch;
                 }
-                if (late_bytes>=0 && count==1 && !decisions) bind_late();
+                if (late_bytes>=0 && count==1 && !decisions) {
+                    if (deferred.rebuilt!=7) throw std::logic_error("incomplete calendars");
+                    bind_layout();
+                }
                 if (compact && (population[ch]==period || population[ch]==1)) {
-                    charge();
+                    // Width one, fully open, and single-pulse modulo paths.
+                    const int path=period==1 ? 0 : population[ch]==period ? 1 : 2;
+                    for (int i=0;i<prices[path];++i) charge();
+                    ++answers[path];
                     ++direct;
                     if (population[ch]==period) return start+count-1;
                     const int wait=(stage.first+period-start%period)%period;
@@ -501,6 +509,23 @@ public:
         compact=policy==1;
         return spent;
     }
+    // 0 always waits, 1 waits only for incomplete counts, 2 locks
+    // the layout now. Unknown masks remain eligible in a locked layout.
+    int prepare_priced(int units,int advance,int bytes,int policy,std::array<int,3> costs) {
+        if (policy<0 || policy>2) throw std::invalid_argument("placement policy");
+        for (int price : costs)
+            if (price<1 || price>16) throw std::invalid_argument("grant price");
+        const int spent=prepare_late(units,advance,bytes,1);
+        prices=costs;
+        if (loads && (policy==2 || (policy==1 && deferred.rebuilt==7))) {
+            // Same descriptor-time allocation convention as prepare_pool.
+            // Count terminal checks only when placement is deferred.
+            bind_layout();
+            late_bytes=-1;
+        }
+        return spent;
+    }
+    const std::array<int,3>& path_counts() const { return answers; }
     int placements() const { return decisions; }
     int lookups() const { return hits; }
     int shortcuts() const { return direct; }
