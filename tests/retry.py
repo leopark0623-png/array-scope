@@ -34,13 +34,13 @@ def fixture(line):
     return key,(sources()[context],job),int(pause),int(release),tuple(map(int,(arm,target,ready,pruned)))
 
 
-def drive(pairs,pause,releases,count,prune):
+def drive(pairs,pause,releases,count,prune,traces=None):
     windows = {key:(0,releases[key]) for key in pairs}
     logs,info = {},{}
     rows = capture(pairs,pause,0,7,matrix=True,drain=True,
                    work=(dict.fromkeys(pairs,CAP),2,logs),setup=info,advance=SETUP,
                    pool=57,late=True,phase=(8,1),response='1000',windows=windows,
-                   history=(1,1),search=(count,0,2),prune=prune)
+                   history=(1,1),search=(count,0,2),prune=prune,traces=traces)
     return rows,logs,info
 
 

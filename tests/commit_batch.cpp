@@ -89,7 +89,8 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool prune=argc==2 && std::string(argv[1])=="--pruned-pair";
+        const bool capture=argc==2 && std::string(argv[1])=="--capture-pair";
+        const bool prune=capture || (argc==2 && std::string(argv[1])=="--pruned-pair");
         const bool search=prune || (argc==2 && std::string(argv[1])=="--search-pair");
         const bool online=search || (argc==2 && std::string(argv[1])=="--history-pair");
         const bool timed=online || (argc==2 && std::string(argv[1])=="--window-pair");
@@ -321,6 +322,24 @@ int main(int argc, char** argv) {
                     if (done!=origin+beats.back().clock ||
                         std::any_of(samples.begin()+pos,samples.end(),accepted))
                         throw std::logic_error("tile forecast incomplete");
+                }
+                // Absolute clocks for the live second stream, including
+                // held requests and simultaneous output/input offers.
+                if (capture && second) {
+                    auto emit=[](const Beat& b,bool ready) {
+                        if (b.bytes.size()>1) throw std::logic_error("expected byte bus");
+                        std::cout << ',' << b.panel << ',' << b.tile << ',' << b.offset
+                                  << ',' << int(ready) << ','
+                                  << (b.bytes.empty() ? -1 : (b.bytes[0]&255));
+                    };
+                    int t=origin;
+                    for (const auto& e : stream.samples()) {
+                        std::cout << t++ << ',' << e.generation;
+                        emit(e.beat,e.ready);
+                        emit(e.concurrent,e.read_ready);
+                        std::cout << ';';
+                    }
+                    std::cout << '#';
                 }
                 std::cout << origin << ' ';
             }

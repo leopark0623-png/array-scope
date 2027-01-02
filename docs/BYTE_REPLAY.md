@@ -80,3 +80,45 @@ Each pair uses a clean executable and the temporary fault. The clean runs raised
 The report arrays in the JSON export contain counts in this order — value alarm, source-only alarm, no reuse, earlier source alarm among value alarms. Each replay's `reused` rows list destination clock and address followed by the four observed source fields. Regenerate the figure with `python3 -B examples/source_window.py > examples/source_window.svg` after updating the embedded traces.
 
 These synthetic C++ comparisons exercise one selector fault, one reset request and periodic masks. They do not establish general fault coverage. An upstream error can arrive with a valid new sink tag. The six-clock lead describes detection in one trace. Physical cost, RTL timing and hardware throughput remain unverified.
+
+## Controller replay
+
+Can a transfer change without moving the finish clock? [Open the comparison panel](../byte-replay.html#compare) in the extracted ZIP. Select the changed operand, jump to the first difference and step forward to clock 547. Then jump to the first accepted store. The byte on the held request changes five clocks before the receiver accepts it.
+
+This separate experiment uses one-byte transfers with three products per stream and no reset. It starts from [retry case 785345](TAIL.md#retry-pruning). After one warm-up pair the controller observes eligibility at 532. For the baseline the descriptor arrives at 532, leaving no time to forecast. Stream A publishes at 538. Three pause clocks put the first stream B request at 542. Panel A in the table means the left operand of a stream B product.
+
+| Synthetic run | First difference from baseline | First accepted read | First accepted C store | Pair finish |
+| --- | --- | ---: | ---: | ---: |
+| Baseline | None | 547 | 563, byte 0x01 | 674 |
+| Remove slot 8 of every 11 read clocks | Ready drops at 547 | 548 | 567, byte 0x01 | 674 |
+| Change the low bit of the first operand | Byte 0x80 becomes 0x81 at 542 | 547 | 563, byte 0x80 | 674 |
+
+All three runs use the same write and reader calendars. Changing the read mask from `10100000111` to `10100000011` shifts the first store four clocks. Waiting for publication absorbs the change. Changing the signed operand from −128 to −127 changes the first dot product from −16,383 to −16,256. Its low byte changes even though timing is identical. Each variation is a new C++ execution with a controlled input change. Comparing only the last publication misses both.
+
+Two additional presets vary descriptor arrival. At 147 the forecast rejects 535 and accepts 536. The decision registers at 532, A publishes at 536 and B runs from 540 through 658. At 148 the second trial runs out of time. The B trace matches the baseline exactly. The panel lists forecast candidates separately from the sampled B offers. A different start is reported as a coverage difference because there is no sample before launch to identify its cause.
+
+### Replay and compare
+
+Run from the project root with Make, C++17, Python 3.9+ and Node.js 18+. Choose a new export directory or unused filenames. Existing CSV files are protected.
+
+```sh
+make pair-trace-check
+python3 -B tests/pair_trace.py --export build/traces
+python3 -B tests/pair_trace.py --compare build/traces/late.csv
+python3 -B tests/pair_trace.py --compare build/traces/grant.csv
+```
+
+The last command deliberately returns 1 and prints `[547, "ready", 1, 0]`. Exit 0 means all samples match the baseline. Exit 2 signals an unreadable or malformed comparison input. The local CSV panel also accepts the text of a capture. Use **Fill with baseline** to edit a single field and compare it offline.
+
+```csv
+clock,generation,panel,tile,offset,ready,byte,input,input_tile,input_offset,input_ready,input_byte
+542,0,A,0,0,0,128,-,-1,0,0,-1
+```
+
+Use consecutive absolute clocks, one row per clock, in decimal without quotes or spaces. Generation counts products from 0 through 2. A, B and C carry a tile index, a tile-local byte offset, a 0 or 1 ready bit and an unsigned byte. K indicates publication. Idle channels use `-`. K and idle use tile −1, offset 0 and byte −1. The last five fields describe an overlapping operand request during a store. The primary and concurrent channels are always compared, including stalls. Invalid fields, repeated clocks, interior gaps and unknown logic values fail parsing. The first unequal field follows header order. Different start or end clocks count as unequal coverage.
+
+### Independent checks and limits
+
+The [batch driver](../tests/commit_batch.cpp) adds `--capture-pair` to the pruned search format. It prefixes the second stream summary with semicolon-terminated sample rows and a `#` separator. The [Python comparator](../tests/pair_trace.py) rebuilds each B product using an independent byte calendar, fixed publication slots and reader arbitration at the observed launch. The existing parser also checks the signed products. The [tests](../tests/test_pair_trace.py) regenerate all 1,134 retry cases and check 216,108 clock rows, including 3,713 simultaneous offers and 65,830 accepted data bytes across both channels. [Node tests](../tests/pair_trace.cjs) exercise all five presets and pasted CSV in a mock DOM.
+
+These traces end at the third B publication. Reader completion is checked separately and may be later. The comparator cannot identify internal causes, observe A before launch, or establish RTL equivalence. The synthetic retry cases are a selected stress set. Counts do not predict hardware throughput or failure rates.

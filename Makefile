@@ -1870,3 +1870,10 @@ retry-check: build/retry-probe build/stream-pins
 	node tests/retry.cjs
 
 check: retry-check
+
+.PHONY: pair-trace-check
+pair-trace-check: build/retry-probe build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_pair_trace.py -v
+	node tests/pair_trace.cjs
+
+check: pair-trace-check

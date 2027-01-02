@@ -1141,7 +1141,9 @@ The [shared timeline](TAIL.md#forecast-window) charges forecast work against ela
 
 [Retry pruning](TAIL.md#retry-pruning) preserves a 16-clock gain on each of two counterexamples to the one-trial policy. [Move the descriptor arrival](../bounded-search.html#retry) by one clock across the deadline. The pruned and full searches agree on the pair finish for all 1,134 replayed retries. The first stream can still publish later. No adaptive forecast missed an individual plan in this screen. Other response masks and stale contexts remain open.
 
-Next, connect the controller decision to the first differing transaction in the byte replay. Keep forecasts separate from observed transfers. Test a deliberately delayed grant and a corrupted payload, and check that the diagnostic identifies the correct edge and signal in each case.
+[Controller replay](BYTE_REPLAY.md#controller-replay) compares 216,108 stream B clocks across the 1,134 retry cases. [Inspect a held operand or a lost read slot](../byte-replay.html#compare) and compare a local CSV. The captures start at the observed launch. Only the B calendar is independently reconstructed in this comparison.
+
+Next, extend comparison across the A-to-B handoff. Track the last A publication, the pause and the reader after the last B commit. Distinguish a missing capture row from an actual delayed launch using a common capture origin and explicit idle rows. Retain a minimal failing prefix for each type of discrepancy.
 
 ## Next experiment — hardware comparison and capture quality
 
