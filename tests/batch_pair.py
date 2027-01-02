@@ -22,7 +22,9 @@ def cases():
 
 def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None, lazy=False,
             advance=None, pool=None, late=False, prices=None, phase=None, response=None, windows=None,
-            history=None, search=None):
+            history=None, search=None, prune=False):
+    if prune and search is None:
+        raise ValueError('pruning requires search settings')
     if search is not None and (history is None or len(search)!=3 or any(type(i)!=int for i in search)):
         raise ValueError('search requires history and integer limit, order and fill mode')
     if history is not None and (windows is None or len(history)!=2 or any(type(i)!=int for i in history)):
@@ -101,7 +103,7 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
                         if windows is not None:
                             option = '--history-pair' if history is not None else '--window-pair'
                             if search is not None:
-                                option = '--search-pair'
+                                option = '--pruned-pair' if prune else '--search-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')

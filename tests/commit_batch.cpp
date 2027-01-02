@@ -89,7 +89,8 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool search=argc==2 && std::string(argv[1])=="--search-pair";
+        const bool prune=argc==2 && std::string(argv[1])=="--pruned-pair";
+        const bool search=prune || (argc==2 && std::string(argv[1])=="--search-pair");
         const bool online=search || (argc==2 && std::string(argv[1])=="--history-pair");
         const bool timed=online || (argc==2 && std::string(argv[1])=="--window-pair");
         const bool clocked=timed || (argc==2 && std::string(argv[1])=="--clocked-pair");
@@ -213,7 +214,7 @@ int main(int argc, char** argv) {
                                         }
                                         ahead=gate->prepare_window(units,advance,bytes,kind,lanes,
                                                                    reuse_anchor,ready,hint,release,
-                                                                   candidates,reverse,fold);
+                                                                   candidates,reverse,fold,prune);
                                     } else ahead=gate->prepare_clocked(units,advance,bytes,kind,lanes,reuse_anchor,ready);
                                 } else ahead=gate->prepare_phase(units,advance,bytes,kind,lanes,reuse_anchor);
                             } else if (priced) {

@@ -897,3 +897,36 @@ Run `make bounded-search-check` with C++17, Python 3 and Node.js. After building
 The [tests](../tests/test_bounded_search.py) replay every completed trial against an independent Python calendar, check legal order using a recovery search, compare actual launches and reader conflicts, and verify exhaustion and cutoff behavior. The batch parser checks signed results. Extra tests cover stale hints, malformed descriptors and a reduced four-pair reproducer. [Node checks](../tests/bounded_search.cjs) exercise the controls in a mock DOM.
 
 The [driver](../tests/commit_batch.cpp) accepts `--search-pair` with the history format. Between the history header and the first pair, insert three integers. The trial limit is 1 through 5, the order flag is 0 for earliest or 1 for latest and fill mode is 0 for individual, 1 for grouped or 2 for adaptive. The old history mode retains `5 0 0`. Trace fields are unchanged. No external RTL, measured throughput or power result is implied.
+
+## Retry pruning
+
+A short search looked sufficient on the earlier grids. Can a rejected candidate hide a useful later one? [Move the descriptor arrival](../bounded-search.html#retry) to see two cases where the second trial matters. All three policies here use adaptive fill forecasts and search earliest first. A trial considers publishing the last result of stream A early so that stream B can start sooner.
+
+### Two deadline crossings
+
+| Screen ID | Arm | Rejected target | Next target | One trial finish | Full and pruned finish | Last arrival with a gain |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 785345 | 532 | 535 | 536 | 674 | 658 | 147 |
+| 956042 | 723 | 727 | 728 | 946 | 930 | 432 |
+
+For 785345 the first decision consumes 200 probes and 41 events. The second takes 87 probes and 39 events. At arrival 147, the history probe, 16 setup clocks, 367 decision steps and one register edge put the answer at 532, exactly on time. At 148 the controller falls back to the fixed slot at 538. In the viewer, the slider changes the finish comparison. The table retains the original search record for reference.
+
+### Why stop after some rejections?
+
+Use the first **publication of B** as the boundary. The opening product fits one tile. Delaying A cannot advance the last input grant for that tile. The compute wave has constant length, so the last store and the next publication slot are also nondecreasing. Publication slots lie eight clocks apart. Suppose a completed trial fails the downstream publication or reader-release check and its first B publication is exactly eight clocks earlier than on the fixed path.
+
+Every later candidate up to the fixed slot must now produce one of two first B publication times. The reader starts at that publication and the remaining shapes and absolute calendars are identical. The earlier time repeats the rejected suffix. The later time gives the fixed suffix. Neither can improve the legal pair finish. A budget cutoff supplies no such evidence. The rule requires forward order, a single-tile opening product and full suffix forecasting. Larger gains leave intermediate slots open, so the search continues. The live gate still checks the predicted target against actual eligibility and the fixed slot.
+
+This trades away some early A publications. In case 1, the full search rejects 535 and 536 and accepts 537. Pruning stops after 535, reducing work from 459 to 239 steps. A publishes at 538 and the pair still finishes at 714. Keep the full search when an earlier A result has value independently of B.
+
+### Evidence and limits
+
+The [C++ screen](../tests/retry_probe.cpp) draws one million synthetic descriptors with MT19937 seed 324 and zero-based IDs. It uses ten arm times, pauses from 0 to 23, descriptor arrivals from 0 to 3, a single history probe, a 512-step ceiling, 16 setup clocks, 57 bytes, eight lanes, anchor reuse and response mask `1000`. This is a gate search. Of 900,700 plans found with individual input grants, adaptive forecasting changed no target and made none ready later in this sample.
+
+Pruning shortened 2,782 searches and reduced total prospective work from 129,355,564 to 129,033,433 probes plus events. The model compares the existing publication difference to eight within the same step. These counts do not measure circuit area, clock frequency or elapsed matrix clocks.
+
+The [matrix replay](../tests/retry.py) runs every case in which the full adaptive search accepted a retry. Each scored pair follows an identical warm-up pair in a one-entry history. Of 1,134 retries, pruning kept 39 and skipped 1,095. All pruned finishes matched the full search. Only the two cases above finished earlier than with one trial. This selected sample does not estimate real workload frequency.
+
+Run `make retry-check` with C++17, Python 3 and Node.js. Then `python3 -B tests/retry.py --json` regenerates the embedded data. The batch driver accepts `--pruned-pair` with the same input as `--search-pair` and search header `5 0 2` for this comparison. The existing modes keep their previous behavior.
+
+[Independent byte-calendar tests](../tests/test_retry.py) check the fixed schedule, completed trials, remaining edges after the stopping condition, actual launches, reader release and signed results. The three viewer cases cover all 1,790 arrivals from zero through the respective arm edges. Separate tests exercise stale hints and unsupported configurations. [Node tests](../tests/retry.cjs) exercise both panels in a mock DOM. These results cover software simulation only.

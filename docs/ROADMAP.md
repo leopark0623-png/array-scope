@@ -1139,7 +1139,9 @@ The [shared timeline](TAIL.md#forecast-window) charges forecast work against ela
 
 [Bounded search](TAIL.md#bounded-search) separates candidate order and count from the cost of forecasting a tile fill. [Replay shifted pair 2,872](../bounded-search.html) to see how one grouped grant query misses a deadline. An adaptive rule recovers that case. Across 13,200 synthetic pairs it improves 109 finishes over the byte-wise baseline, including two on a separate 1,200-pair set.
 
-Next, vary first-stream eligibility and descriptor release independently. Search for a case where removing a second trial delays the pair, and a case where the adaptive choice loses to individual grants. Check whether a bound based on current table construction and the response phase can prevent either loss. Preserve the first counterexample and compare against both prior schedules.
+[Retry pruning](TAIL.md#retry-pruning) preserves a 16-clock gain on each of two counterexamples to the one-trial policy. [Move the descriptor arrival](../bounded-search.html#retry) by one clock across the deadline. The pruned and full searches agree on the pair finish for all 1,134 replayed retries. The first stream can still publish later. No adaptive forecast missed an individual plan in this screen. Other response masks and stale contexts remain open.
+
+Next, connect the controller decision to the first differing transaction in the byte replay. Keep forecasts separate from observed transfers. Test a deliberately delayed grant and a corrupted payload, and check that the diagnostic identifies the correct edge and signal in each case.
 
 ## Next experiment — hardware comparison and capture quality
 

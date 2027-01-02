@@ -119,6 +119,7 @@ private:
     int loads=0,wave=0,words=0;
     bool allow_drain=false, forecast_tiles=false;
     int fill_mode=0;
+    mutable bool adjacent=false;
 
     // Find the count-th grant at or after start. Skip complete periods,
     // then inspect at most one rotation, including the wrap.
@@ -356,6 +357,7 @@ private:
         const int early_pub=publication(end);
         const int normal_pub=publication(end+advance);
         const int gain=normal_pub-early_pub;
+        adjacent=gain==8;
         if (!gain) return true;
         if (gain<0) return false;
         const bool buses=repeats(next_reads,gain) && repeats(writes,gain);
@@ -587,7 +589,9 @@ public:
     // from the first stream is a hint supplied before that stream runs.
     int prepare_window(int units,int advance,int bytes,int policy,int lanes,int reuse,
                        std::string ready,int hint,int release,
-                       int candidates=5,int reverse=0,int fold=0) {
+                       int candidates=5,int reverse=0,int fold=0,bool prune=false) {
+        if (prune && (reverse || !forecast_tiles || !loads))
+            throw std::invalid_argument("pruning requires forward tile forecast");
         if (candidates<1 || candidates>5 || reverse<0 || reverse>1 || fold<0 || fold>2)
             throw std::invalid_argument("search configuration");
         fill_mode=fold;
@@ -613,6 +617,11 @@ public:
                 window->ready=start+(allowance-remaining)+1;
                 break;
             }
+            // First-product publication is nondecreasing in launch time.
+            // After a rejection one grid slot ahead, later trials either
+            // repeat the rejected suffix or match the fixed-grid finish.
+            // This optimizes pair finish only. A itself may publish later.
+            if (prune && !stopped && adjacent) break;
         }
         return spent;
     }

@@ -1860,3 +1860,13 @@ bounded-search-check: build/slot-rom build/stream-pins
 	node tests/bounded_search.cjs
 
 check: bounded-search-check
+
+build/retry-probe: tests/retry_probe.cpp build/slot-rom
+	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_ISOLATION -DARRAYSCOPE_STREAM_PINS -DARRAYSCOPE_SLOT_ROM $< -o $@
+
+.PHONY: retry-check
+retry-check: build/retry-probe build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_retry.py -v
+	node tests/retry.cjs
+
+check: retry-check
