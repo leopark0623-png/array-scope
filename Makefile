@@ -1877,3 +1877,10 @@ pair-trace-check: build/retry-probe build/stream-pins
 	node tests/pair_trace.cjs
 
 check: pair-trace-check
+
+.PHONY: reader-tail-check
+reader-tail-check: build/retry-probe build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_reader_tail.py -v
+	node tests/reader_tail.cjs
+
+check: reader-tail-check

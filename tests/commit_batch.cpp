@@ -89,7 +89,8 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool capture=argc==2 && std::string(argv[1])=="--capture-pair";
+        const bool handoff=argc==2 && std::string(argv[1])=="--handoff-pair";
+        const bool capture=handoff || (argc==2 && std::string(argv[1])=="--capture-pair");
         const bool prune=capture || (argc==2 && std::string(argv[1])=="--pruned-pair");
         const bool search=prune || (argc==2 && std::string(argv[1])=="--search-pair");
         const bool online=search || (argc==2 && std::string(argv[1])=="--history-pair");
@@ -166,7 +167,10 @@ int main(int argc, char** argv) {
                         if (spacing) limit=TailGate::scalar_limit(pause,spacing);
                     }
                 } else {
-                    for (int t=0;t<pause;++t) gate->slot(gate->ticks(),false);
+                    for (int t=0;t<pause;++t) {
+                        if (handoff) std::cout << gate->ticks() << ",pause,-1,-,-1,0,0,-1,-,-1,0,0,-1,-1,-1,-1,0,0,0;";
+                        gate->slot(gate->ticks(),false);
+                    }
                 }
             } else if (tail) {
                 if (!(std::cin >> boundary >> delay)) throw std::invalid_argument("tail request");
@@ -325,20 +329,45 @@ int main(int argc, char** argv) {
                 }
                 // Absolute clocks for the live second stream, including
                 // held requests and simultaneous output/input offers.
-                if (capture && second) {
+                if (capture && (second || handoff)) {
                     auto emit=[](const Beat& b,bool ready) {
                         if (b.bytes.size()>1) throw std::logic_error("expected byte bus");
                         std::cout << ',' << b.panel << ',' << b.tile << ',' << b.offset
                                   << ',' << int(ready) << ','
                                   << (b.bytes.empty() ? -1 : (b.bytes[0]&255));
                     };
-                    int t=origin;
-                    for (const auto& e : stream.samples()) {
-                        std::cout << t++ << ',' << e.generation;
-                        emit(e.beat,e.ready);
-                        emit(e.concurrent,e.read_ready);
+                    const auto& samples=stream.samples();
+                    int first=0, end=int(samples.size());
+                    if (handoff && !second) {
+                        first=end;
+                        while (first && samples[first-1].beat.panel=='K') --first;
+                    }
+                    if (handoff && second) end=std::max(end,beats.back().clock+1);
+                    auto reader=beats.begin();
+                    for (int t=first;t<end;++t) {
+                        const bool drain_only=t>=int(samples.size());
+                        std::cout << origin+t << ',';
+                        if (handoff) std::cout << (!second?"A":drain_only?"drain":"B") << ',';
+                        if (drain_only) {
+                            std::cout << "-1,-,-1,0,0,-1,-,-1,0,0,-1";
+                        } else {
+                            const auto& e=samples[t];
+                            std::cout << e.generation;
+                            emit(e.beat,e.ready);
+                            emit(e.concurrent,e.read_ready);
+                        }
+                        if (handoff) {
+                            if (second && reader!=beats.end() && reader->clock==t) {
+                                const auto& r=*reader++;
+                                if (r.words.size()!=1) throw std::logic_error("expected one word");
+                                std::cout << ',' << r.source << ',' << r.visible << ',' << r.offset
+                                          << ',' << r.words[0] << ',' << int(r.ready) << ',' << r.held_bytes;
+                            } else std::cout << ",-1,-1,-1,0,0,0";
+                        }
                         std::cout << ';';
                     }
+                    if (handoff && second && reader!=beats.end())
+                        throw std::logic_error("unconsumed reader samples");
                     std::cout << '#';
                 }
                 std::cout << origin << ' ';

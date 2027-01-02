@@ -122,3 +122,39 @@ Use consecutive absolute clocks, one row per clock, in decimal without quotes or
 The [batch driver](../tests/commit_batch.cpp) adds `--capture-pair` to the pruned search format. It prefixes the second stream summary with semicolon-terminated sample rows and a `#` separator. The [Python comparator](../tests/pair_trace.py) rebuilds each B product using an independent byte calendar, fixed publication slots and reader arbitration at the observed launch. The existing parser also checks the signed products. The [tests](../tests/test_pair_trace.py) regenerate all 1,134 retry cases and check 216,108 clock rows, including 3,713 simultaneous offers and 65,830 accepted data bytes across both channels. [Node tests](../tests/pair_trace.cjs) exercise all five presets and pasted CSV in a mock DOM.
 
 These traces end at the third B publication. Reader completion is checked separately and may be later. The comparator cannot identify internal causes, observe A before launch, or establish RTL equivalence. The synthetic retry cases are a selected stress set. Counts do not predict hardware throughput or failure rates.
+
+## Handoff and reader release
+
+[Move the reader phase](../byte-replay.html#handoff) in the offline demo. A producer publishes a result when it accepts a K transfer. A consumer may still be reading an older generation. The pair finishes on the later of the last B publication and the final accepted read of the first B result. All times below are absolute, zero-based clock indices.
+
+### Two lost opportunities
+
+Case 861456 uses three result banks and a fair shared output port. A publishes at 390. Twelve idle clocks put the first B request at 403. A reader takes one signed word at a time from a four-word matrix. At phase p it may read only when the clock modulo 30 equals p. The phase changes the placement of opportunities while keeping their frequency fixed.
+
+| Reader phase | Read opportunities lost to stores | Accepted reads | Last B publication | Pair finish |
+| ---: | --- | --- | ---: | ---: |
+| 8 | 488, 548 | 458, 518, 578, 608 | 554 | 608 |
+| 9 | None | 459, 489, 519, 549 | 554 | 554 |
+
+At 458 phase 8 takes the first word one clock earlier. At 488 a store wins the port. Fairness protects the next eligible read at 518. The reader loses again at 548. The two conflicts cost two full periods. The reader finishes 59 clocks later, but five of those clocks overlap production. The net difference in pair finish is 54 clocks.
+
+The two runs have identical captured producer fields through 554. At 554 generation 2 becomes visible. The phase 8 reader still owns generation 0, so the model retains 16 bytes. The last read at 608 releases that bank. Phase 9 needs no retention after 549. Among all 30 phases, 9 and 11 tie for earliest finish. The controller runs again for every phase and may choose a different A publication in other runs. This synthetic example was selected for its long delay. It gives no general speedup estimate.
+
+### Reproduce a difference
+
+Run these commands from the project root in a clean output directory. The last command intentionally exits with status 1.
+
+```sh
+make reader-tail-check
+python3 -B tests/reader_tail.py --export build/handoff
+python3 -B tests/reader_tail.py --compare build/handoff/phase-8.csv
+python3 -B tests/reader_tail.py --compare build/handoff/phase-9.csv --prefix build/handoff/first.json
+```
+
+The comparison always uses phase 8 as its reference. It prints `[69, 458, "accepted", 1, 0]` for phase 9. Row 69 is the first unequal row. The optional JSON contains both prefixes through that row and their column names. The first 69 rows agree. A prefix preserves the evidence needed for comparison and does not contain a restartable simulator state. Output files use exclusive creation. A match returns 0 and malformed comparison input returns 2.
+
+The [C++ driver](../tests/commit_batch.cpp) uses `--handoff-pair` with the pruned descriptor format. The [exporter](../tests/reader_tail.py) inserts a stage after the clock in the earlier CSV schema and appends reader owner, visible generation, word index, signed word, acceptance and retained bytes after the edge. Owner −1 means no reader sample. Stages A, pause, B and drain cover the last A commit offers, explicit idle clocks, B production and any remaining reads. Use the command line for this extended format. The older CSV panel continues to accept the original 12 columns.
+
+The [tests](../tests/test_reader_tail.py) use the selected target as a stimulus. Python derives A eligibility from the input jobs, checks when the target can fire, and schedules B from that prediction. It reconstructs reader grants from the output calendar and signed words from matrix multiplication. It checks 238,116 clocks from 1,134 retry pairs, including 13,336 pause clocks and 500 clocks after final publication. In 30 pairs the reader finishes later, in two it ties and in 1,102 it finishes earlier. The 30-phase sweep is a separate experiment.
+
+In case 785345 with a late descriptor, adding a fourth pause clock changes stage B to pause at 542. Deleting row 542 instead leaves 543 as the next timestamp, which the comparator reports as missing coverage. The first divergence identifies an observable difference. It cannot determine why a sample was lost or independently prove the choice of forecast target. The results are from software models.

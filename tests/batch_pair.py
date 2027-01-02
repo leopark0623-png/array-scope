@@ -22,7 +22,7 @@ def cases():
 
 def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None, lazy=False,
             advance=None, pool=None, late=False, prices=None, phase=None, response=None, windows=None,
-            history=None, search=None, prune=False, traces=None):
+            history=None, search=None, prune=False, traces=None, handoff=False):
     if prune and search is None:
         raise ValueError('pruning requires search settings')
     if search is not None and (history is None or len(search)!=3 or any(type(i)!=int for i in search)):
@@ -104,10 +104,12 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
                             option = '--history-pair' if history is not None else '--window-pair'
                             if search is not None:
                                 option = '--pruned-pair' if prune else '--search-pair'
+    if handoff and traces is None:
+        raise ValueError('handoff requires a trace destination')
     if traces is not None:
         if option!='--pruned-pair':
             raise ValueError('capture requires pruned search')
-        option = '--capture-pair'
+        option = '--handoff-pair' if handoff else '--capture-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')
@@ -116,11 +118,15 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
         events = []
         for j,job in enumerate(pair):
             line,sep,trace = lines[2*i+j].partition('|')
-            if traces is not None and j:
+            if traces is not None and (handoff or j):
                 samples,line = line.split('#')
                 if not samples.endswith(';'):
                     raise AssertionError('partial capture')
-                traces[key] = samples[:-1].split(';')
+                segment = samples[:-1].split(';')
+                if handoff and j:
+                    traces[key].extend(segment)
+                else:
+                    traces[key] = segment
             if bool(sep)!=drain:
                 raise AssertionError('reader trace format')
             if work is not None and j:

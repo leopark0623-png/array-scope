@@ -1143,7 +1143,9 @@ The [shared timeline](TAIL.md#forecast-window) charges forecast work against ela
 
 [Controller replay](BYTE_REPLAY.md#controller-replay) compares 216,108 stream B clocks across the 1,134 retry cases. [Inspect a held operand or a lost read slot](../byte-replay.html#compare) and compare a local CSV. The captures start at the observed launch. Only the B calendar is independently reconstructed in this comparison.
 
-Next, extend comparison across the A-to-B handoff. Track the last A publication, the pause and the reader after the last B commit. Distinguish a missing capture row from an actual delayed launch using a common capture origin and explicit idle rows. Retain a minimal failing prefix for each type of discrepancy.
+[Handoff and reader release](BYTE_REPLAY.md#handoff-and-reader-release) traces the final A offer through the last reader transfer or B commit, whichever comes later. Of 1,134 selected pairs, 30 still have a live reader after the producer stops. [Move the reader phase](../byte-replay.html#handoff) to study two lost opportunities on a shared output port. The capture checker takes the chosen controller target as an input.
+
+Next, compare a shared port with a dedicated reader using identical calendars and a fixed launch. Count when the extra port shortens completion, when it only changes buffering time and when it has no effect. Report retention in byte-clocks alongside completion and include a case where removing contention changes producer timing. Keep these model costs separate from synthesis results.
 
 ## Next experiment — hardware comparison and capture quality
 
