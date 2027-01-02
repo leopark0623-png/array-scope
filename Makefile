@@ -1734,3 +1734,10 @@ drain-check: build/slot-rom build/stream-pins
 	node tests/batch_recovery.cjs
 
 check: drain-check
+
+.PHONY: lookahead-check
+lookahead-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_lookahead.py -v
+	node tests/lookahead.cjs
+
+check: lookahead-check

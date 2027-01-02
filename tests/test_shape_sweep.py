@@ -133,7 +133,7 @@ class Shapes(unittest.TestCase):
     def test_descriptor(self):
         a,b = next(iter(self.pairs.values()))
         for invalid in ('3 1 1 1 10 1','3 1 1 1 1 01','3 2 1 1 1 1',
-                        '6 1 1 1 1 1','3 1 0 1 1 1','3 1 1 6 1 1',
+                        '7 1 1 1 1 1','3 1 0 1 1 1','3 1 1 6 1 1',
                         '3 1 1 1 00 1','3 1 1 1 1 x'):
             data = f'1\n0 0 {invalid}\n'+request(a)+request(b)
             res = subprocess.run([EXE,'--shape-pair'],input=data,text=True,capture_output=True)

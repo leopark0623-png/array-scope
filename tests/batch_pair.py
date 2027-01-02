@@ -28,6 +28,9 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False):
             spacing = ' '.join(map(str,(guard,*shape,b['read'],b['write'])))
             if guard>=4:
                 spacing += ' '+b['reader_ready']
+            if guard==6:
+                for x,y in (b['update'],b['replacement']):
+                    spacing += f' {len(x)} {len(y)} {len(y[0])}'
         else:
             spacing = len(b['read']) if guard=='period' else guard
         blocks.append(f'{pause} {delay} {spacing}\n'+request(a)+request(b))

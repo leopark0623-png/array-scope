@@ -8,6 +8,14 @@ namespace arrayscope {
 // One terminal job. Never revoke a slot already offered. A shifted
 // opportunity returns to the 8-clock grid one clock per following grant.
 class TailGate {
+public:
+    struct Shape {
+        int m=0,k=0,n=0;
+        bool single() const { return m<=2 && n<=2; }
+        bool valid() const { return m>=1 && m<=4 && k>=1 && k<=5 && n>=1 && n<=5; }
+    };
+private:
+    Shape suffix[2];
     int cap, elapsed=0;
     std::string next_reads;
     int pause=0;
@@ -40,12 +48,78 @@ class TailGate {
         return true;
     }
 
+    // Only the B1 reader survives across products. Jump directly to
+    // eligible requests, retaining the fair arbiter debt between stores.
+    struct Cursor {
+        int pub,next,remaining;
+        bool owed=false;
+    };
+
+    int first_store(const Cursor& c,Shape s) const {
+        const int span=std::min(2,s.m)+std::min(2,s.n);
+        const int load=nth(next_reads,c.pub+1,s.k*span);
+        return nth(writes,load+s.k+span-1,1);
+    }
+
+    int release(const Cursor& c) const {
+        return c.remaining ? nth(reader,c.next,c.remaining) : c.next;
+    }
+
+    void step(Cursor& c,Shape s) const {
+        int store=first_store(c,s);
+        int bytes=4*s.m*s.n;
+        while (bytes) {
+            if (!c.remaining) {
+                store=nth(writes,store,bytes);
+                break;
+            }
+            const bool at_store=c.next>=store;
+            const bool request=c.next<=store;
+            const bool accepted=request && (c.next<store || c.owed);
+            const bool written=c.next>store || (c.next==store && !c.owed);
+            if (request) {
+                c.owed=!accepted;
+                if (accepted) --c.remaining;
+                if (c.remaining) c.next=nth(reader,c.next+1,1);
+            }
+            // A protected reader consumes this grant even though no
+            // byte was written. Never reuse the occupied clock.
+            if (written) --bytes;
+            if (at_store && bytes) store=nth(writes,store+1,1);
+        }
+        c.pub=store+2;
+        c.pub+=(10-c.pub%8)%8;
+    }
+
+    bool finite(int early,int normal) const {
+        Cursor a{early,nth(reader,early,1),words};
+        Cursor b{normal,nth(reader,normal,1),words};
+        for (Shape s : suffix) {
+            if (!s.single()) {
+                // Stop before overlapping tile traffic. Require the same
+                // first load (up to a whole calendar shift) and no reader
+                // by the earliest possible store in either execution.
+                const int delta=nth(next_reads,b.pub+1,1)-nth(next_reads,a.pub+1,1);
+                return delta>=0 && delta%8==0 && repeats(next_reads,delta) &&
+                       repeats(writes,delta) && release(a)<=release(b) &&
+                       release(a)<first_store(a,s) && release(b)<first_store(b,s);
+            }
+            step(a,s);
+            step(b,s);
+        }
+        return a.pub<=b.pub && release(a)<=release(b);
+    }
+
     bool aligned(int end,int advance) const {
         const int early_pub=publication(end);
         const int normal_pub=publication(end+advance);
         const int gain=normal_pub-early_pub;
         if (!gain) return true;
-        if (gain<0 || !repeats(next_reads,gain) || !repeats(writes,gain)) return false;
+        if (gain<0) return false;
+        const bool buses=repeats(next_reads,gain) && repeats(writes,gain);
+        if (suffix[0].m && !(buses && repeats(reader,gain)))
+            return finite(early_pub,normal_pub);
+        if (!buses) return false;
         if (repeats(reader,gain)) return true;
         // Even a scalar successor needs two input bytes and one wave
         // before its first store. Both readers must finish before then.
@@ -107,6 +181,13 @@ public:
         writes=w;
         reader=u;
         allow_drain=drain;
+    }
+
+    void look_ahead(Shape middle,Shape last) {
+        if (elapsed || !loads || !middle.valid() || !last.valid())
+            throw std::invalid_argument("suffix descriptor");
+        suffix[0]=middle;
+        suffix[1]=last;
     }
 
     int ticks() const { return elapsed; }

@@ -30,6 +30,7 @@ static void mask(const std::string& m) {
 struct Contract {
     int m=0,k=0,n=0,mode=0;
     std::string reads,writes,reader;
+    TailGate::Shape suffix[2];
 
     static int gap(const std::string& bits) {
         mask(bits);
@@ -44,11 +45,16 @@ struct Contract {
     }
 
     int load(int idle) {
-        if (!(std::cin >> mode >> m >> k >> n >> reads >> writes) || mode<0 || mode>5)
+        if (!(std::cin >> mode >> m >> k >> n >> reads >> writes) || mode<0 || mode>6)
             throw std::invalid_argument("matrix descriptor");
         if (mode>=4) {
             if (!(std::cin >> reader)) throw std::invalid_argument("reader descriptor");
             mask(reader);
+        }
+        if (mode==6) {
+            for (auto& s : suffix)
+                if (!(std::cin >> s.m >> s.k >> s.n) || !s.valid())
+                    throw std::invalid_argument("suffix descriptor");
         }
         const int r=gap(reads), w=gap(writes);
         const int cap=TailGate::matrix_limit(idle,m,k,n,r,w);
@@ -143,9 +149,12 @@ int main(int argc, char** argv) {
                 gate.emplace(delay,limit);
                 if (matrix && contract.mode>=3 && (contract.m>2 || contract.n>2))
                     gate->preserve_launch(pause,contract.reads);
-                else if (matrix && contract.mode>=4)
+                else if (matrix && contract.mode>=4) {
                     gate->align_suffix(pause,contract.m,contract.k,contract.n,contract.reads,
-                                       contract.writes,contract.reader,contract.mode==5);
+                                       contract.writes,contract.reader,contract.mode>=5);
+                    if (contract.mode==6)
+                        gate->look_ahead(contract.suffix[0],contract.suffix[1]);
+                }
             }
 #endif
             if (!(std::cin >> c.read_ready >> c.write_ready >> c.reader_ready >> c.reader_start >> c.commit_ready)
@@ -179,6 +188,13 @@ int main(int argc, char** argv) {
             if (second && matrix &&
                 (first.m!=contract.m || first.k!=contract.k || first.n!=contract.n))
                 throw std::invalid_argument("shape mismatch");
+            if (second && matrix && contract.mode==6) {
+                auto matches=[](const Problem& p,TailGate::Shape s) {
+                    return p.m==s.m && p.k==s.k && p.n==s.n;
+                };
+                if (!matches(middle,contract.suffix[0]) || !matches(last,contract.suffix[1]))
+                    throw std::invalid_argument("suffix mismatch");
+            }
             if (second && !matrix && (first.m!=1 || first.n!=1 || first.k!=1))
                 throw std::invalid_argument("second batch must start with a scalar");
 #endif

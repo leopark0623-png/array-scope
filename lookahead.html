@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Reader and producer timing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f3;color:#162c3d;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1010px,100%);margin:auto;padding:clamp(12px,3vw,32px)}
+header,section{padding:clamp(16px,3vw,30px);border-radius:18px;margin-bottom:16px}
+header{background:#102938;color:white}section{background:white}
+small{font:bold 12px ui-monospace,monospace;letter-spacing:.1em;color:#11675b}
+header small,header strong{color:#97eed4}
+h1,h2,p{margin:6px 0 12px}h1{font-size:clamp(27px,4vw,43px);line-height:1.15}
+h2{font-size:21px}p{max-width:78ch}
+.totals,.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.totals{border-top:1px solid #40606d;margin-top:20px;padding-top:14px}
+strong{display:block;font-size:29px;line-height:1.2}
+label{display:grid;gap:6px;font-weight:600;font-size:14px}
+select,button{padding:10px 12px;background:#f1f7f6;border-radius:8px;border:1px solid #b0c7c6;color:#123b42;font:inherit;cursor:pointer}
+button{margin:0 6px 6px 0;font-weight:600}
+button[aria-pressed=true]{background:#11675b;color:white}
+button:hover,select:hover{border-color:#11675b}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:clamp(12px,2vw,16px);margin:14px 0}
+th,td{text-align:right;padding:10px 4px;border-bottom:1px solid #dbe5e7}
+th:first-child{text-align:left}
+tr:last-child{font-weight:700}
+.good{background:#e2f6ed;color:#0c624c}.bad{background:#ffebe3;color:#963f24}
+.bar{height:7px;border-radius:3px;background:#1d8073;margin-top:5px;margin-left:auto}
+.bar.risk{background:#c95b2c}
+.note,footer{font-size:14px;color:#465f6c}
+#settings{font:14px/1.7 monospace;overflow-wrap:anywhere}
+#detail{padding:14px;background:#edf5f7;border-radius:10px}
+#requests{display:grid;gap:6px}
+#requests div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+b{width:102px;font-size:14px}span{font:14px monospace;padding:5px;border-radius:5px}
+a{color:#0c6555}
+@media(max-width:520px){th,td{padding:8px 2px}b{width:100%}.controls{grid-template-columns:1fr}}
+</style>
+<main>
+<header>
+<small>ARRAYSCOPE / OUTPUT PORT</small>
+<h1>When does the last word arrive?</h1>
+<p>A faster producer can leave a reader waiting. Explore 25,200 synthetic pairs of three-product batches on a 2 × 2 mesh. Each pair finishes when both the last result and the first result’s reader are done.</p>
+<div class="totals">
+<div><strong id="previous"></strong>Phase + drain savings</div>
+<div><strong id="current"></strong>Lookahead savings</div>
+<div><strong id="slower"></strong>Slower with lookahead</div>
+</div>
+<p class="note" style="color:#c5dae2">Totals across all pairs, in simulated clocks relative to fixed publication. No hardware measurements.</p>
+</header>
+<section>
+<small>01 / COMPARE POLICIES</small>
+<h2>Choose the two later products in batch B</h2>
+<div class="controls">
+<label>B2 and B3 shapes (M × K × N)<select id="shapes"></select></label>
+<label>Idle clocks between batches<select id="idle"></select></label>
+</div>
+<p class="note">Each row covers the same 1,680 pairs. Bars show net clocks saved within this group. Orange marks a policy that slows some pairs.</p>
+<table><thead><tr><th>Policy</th><th>Faster</th><th>Slower</th><th>Worst<br>loss</th><th>Net saved</th></tr></thead><tbody id="metrics"></tbody></table>
+<p class="note">The launch guard protects the first multi-tile read. Phase + drain checks repeating bus patterns. Lookahead follows individual transfers until it reaches a multi-tile product or the end.</p>
+</section>
+<section>
+<small>02 / REPLAY ONE PAIR</small>
+<h2>Inspect the reader requests</h2>
+<button id="gain">Largest gain over phase + drain</button>
+<button id="loss">Worst launch delay</button>
+<div aria-live="polite">
+<p id="settings"></p>
+<table><thead><tr><th>Clock</th><th>Fixed</th><th>Launch</th><th>Phase<br>+ drain</th><th>Lookahead</th></tr></thead><tbody id="events"></tbody></table>
+<p id="detail"></p>
+<p class="note">Each chip shows a reader request at its absolute clock. ✓ received one word. × lost the port to a store. The next eligible request has priority.</p>
+<div id="requests"></div>
+</div>
+</section>
+<footer>Captured from the C++ stream model. Input, write and reader masks repeat from clock zero. The selector assumes known schedules and zero decision delay. <a href="docs/TAIL.md#finite-lookahead">Reproduce and review limits</a></footer>
+</main>
+<script id="dataset" type="application/json">[{"pause":0,"shapes":[[1,1,1],[3,2,3]],"count":1680,"metrics":[[0,0,0,0,0,0,0,128],[2884,0,263,10,10,27,2497,137],[2298,0,15,0,0,0,120,128],[2353,0,30,0,0,0,240,128]],"gain":{"gap":3,"phase":4,"first":[1,1,1],"read":"1","write":"1","reader":"0000001","rows":[[314,330,346,410,342,410,[[335,0],[342,1]]],[313,322,338,402,335,402,[[328,0],[335,1]]],[314,330,346,410,342,410,[[335,0],[342,1]]],[313,322,338,402,335,402,[[328,0],[335,1]]]]},"loss":{"gap":3,"phase":4,"first":[2,3,2],"read":"1","write":"1","reader":"000000000000000000000000000000000000000011","rows":[[314,354,370,434,419,434,[[376,1],[377,1],[418,1],[419,1]]],[311,346,362,426,461,461,[[376,0],[377,1],[418,0],[419,1],[460,1],[461,1]]],[312,354,370,434,419,434,[[376,1],[377,1],[418,1],[419,1]]],[312,354,370,434,419,434,[[376,1],[377,1],[418,1],[419,1]]]]}},{"pause":0,"shapes":[[3,2,3],[1,1,1]],"count":1680,"metrics":[[0,0,0,0,0,0,0,124],[2884,0,248,8,8,38,2667,123],[2298,0,15,0,0,0,120,124],[2310,0,21,0,0,0,168,124]],"gain":{"gap":3,"phase":4,"first":[1,1,1],"read":"1","write":"1","reader":"0000001","rows":[[314,330,394,410,335,410,[[335,1]]],[313,322,386,402,328,402,[[328,1]]],[314,330,394,410,335,410,[[335,1]]],[313,322,386,402,328,402,[[328,1]]]]},"loss":{"gap":3,"phase":4,"first":[2,3,2],"read":"0100011","write":"10","reader":"000000000000000000000000000000000000000011","rows":[[314,386,490,506,503,506,[[418,0],[419,1],[460,1],[461,1],[502,0],[503,1]]],[311,378,490,506,544,544,[[418,0],[419,1],[460,0],[461,1],[502,0],[503,1],[544,1]]],[313,386,490,506,503,506,[[418,0],[419,1],[460,1],[461,1],[502,0],[503,1]]],[313,386,490,506,503,506,[[418,0],[419,1],[460,1],[461,1],[502,0],[503,1]]]]}},{"pause":0,"shapes":[[3,2,3],[3,2,3]],"count":1680,"metrics":[[0,0,0,0,0,0,0,9],[2884,0,288,2,2,28,2739,8],[2298,0,15,0,0,0,120,9],[2310,0,21,0,0,0,168,9]],"gain":{"gap":3,"phase":4,"first":[1,1,1],"read":"1","write":"1","reader":"0000001","rows":[[314,330,394,458,335,458,[[335,1]]],[313,322,386,450,328,450,[[328,1]]],[314,330,394,458,335,458,[[335,1]]],[313,322,386,450,328,450,[[328,1]]]]},"loss":{"gap":3,"phase":4,"first":[2,1,2],"read":"1","write":"1","reader":"000000000000000000000000000000000000000011","rows":[[314,346,410,474,419,474,[[376,1],[377,1],[418,1],[419,1]]],[311,338,402,466,502,502,[[376,0],[377,1],[418,0],[419,1],[460,0],[461,1],[502,1]]],[314,346,410,474,419,474,[[376,1],[377,1],[418,1],[419,1]]],[314,346,410,474,419,474,[[376,1],[377,1],[418,1],[419,1]]]]}},{"pause":0,"shapes":[[1,1,1],[1,1,1]],"count":1680,"metrics":[[0,0,0,0,0,0,0,640],[2884,0,231,23,23,41,2775,642],[2298,0,15,0,0,0,120,640],[2826,0,225,0,0,0,3467,629]],"gain":{"gap":2,"phase":2,"first":[2,1,2],"read":"10000","write":"11000","reader":"00000000000000000000001","rows":[[242,306,330,354,413,413,[[321,0],[344,1],[367,1],[390,1],[413,1]]],[238,298,322,346,367,367,[[298,1],[321,1],[344,1],[367,1]]],[240,306,330,354,413,413,[[321,0],[344,1],[367,1],[390,1],[413,1]]],[238,298,322,346,367,367,[[298,1],[321,1],[344,1],[367,1]]]]},"loss":{"gap":2,"phase":2,"first":[2,1,2],"read":"10","write":"10","reader":"000000000000000000000000000000000000000011","rows":[[242,290,306,322,335,335,[[292,1],[293,1],[334,1],[335,1]]],[238,282,298,314,376,376,[[292,0],[293,1],[334,1],[335,1],[376,1]]],[240,290,306,322,335,335,[[292,1],[293,1],[334,1],[335,1]]],[240,290,306,322,335,335,[[292,1],[293,1],[334,1],[335,1]]]]}},{"pause":0,"shapes":[[2,2,3],[1,1,2]],"count":1680,"metrics":[[0,0,0,0,0,0,0,219],[2884,0,259,16,16,41,2709,223],[2298,0,15,0,0,0,120,219],[2310,0,21,0,0,0,168,219]],"gain":{"gap":3,"phase":4,"first":[1,1,1],"read":"1","write":"1","reader":"0000001","rows":[[314,330,378,394,335,394,[[335,1]]],[313,322,370,386,328,386,[[328,1]]],[314,330,378,394,335,394,[[335,1]]],[313,322,370,386,328,386,[[328,1]]]]},"loss":{"gap":3,"phase":4,"first":[2,1,2],"read":"1","write":"1","reader":"000000000000000000000000000000000000000011","rows":[[314,346,394,410,419,419,[[376,1],[377,1],[418,1],[419,1]]],[311,338,386,402,460,460,[[376,0],[377,1],[418,1],[419,1],[460,1]]],[314,346,394,410,419,419,[[376,1],[377,1],[418,1],[419,1]]],[314,346,394,410,419,419,[[376,1],[377,1],[418,1],[419,1]]]]}},{"pause":2,"shapes":[[1,1,1],[3,2,3]],"count":1680,"metrics":[[0,0,0,0,0,0,0,127],[3092,0,221,10,10,32,2052,128],[2493,0,11,0,0,0,88,127],[2583,0,20,0,0,0,160,127]],"gain":{"gap":2,"phase":2,"first":[1,1,2],"read":"1","write":"1","reader":"0000001","rows":[[242,266,282,346,286,346,[[272,0],[279,1],[286,1]]],[240,258,274,338,272,338,[[258,1],[265,0],[272,1]]],[242,266,282,346,286,346,[[272,0],[279,1],[286,1]]],[240,258,274,338,272,338,[[258,1],[265,0],[272,1]]]]},"loss":{"gap":3,"phase":4,"first":[2,1,2],"read":"0100011","write":"1","reader":"00000000000000000000001","rows":[[314,354,370,450,436,450,[[367,1],[390,1],[413,1],[436,1]]],[311,346,362,442,482,482,[[367,1],[390,0],[413,1],[436,0],[459,1],[482,1]]],[314,354,370,450,436,450,[[367,1],[390,1],[413,1],[436,1]]],[314,354,370,450,436,450,[[367,1],[390,1],[413,1],[436,1]]]]}},{"pause":2,"shapes":[[3,2,3],[1,1,1]],"count":1680,"metrics":[[0,0,0,0,0,0,0,127],[3092,0,211,12,12,34,2079,129],[2493,0,11,0,0,0,88,127],[2497,0,14,0,0,0,112,127]],"gain":{"gap":3,"phase":4,"first":[1,1,2],"read":"1","write":"1","reader":"0000001","rows":[[314,338,402,418,349,418,[[342,1],[349,1]]],[312,330,394,410,342,410,[[335,1],[342,1]]],[314,338,402,418,349,418,[[342,1],[349,1]]],[312,330,394,410,342,410,[[335,1],[342,1]]]]},"loss":{"gap":3,"phase":4,"first":[2,1,2],"read":"1","write":"1","reader":"000000000000000000000000000000000000000011","rows":[[314,346,410,426,419,426,[[376,1],[377,1],[418,1],[419,1]]],[311,338,402,418,460,460,[[376,0],[377,1],[418,1],[419,1],[460,1]]],[312,346,410,426,419,426,[[376,1],[377,1],[418,1],[419,1]]],[312,346,410,426,419,426,[[376,1],[377,1],[418,1],[419,1]]]]}},{"pause":2,"shapes":[[3,2,3],[3,2,3]],"count":1680,"metrics":[[0,0,0,0,0,0,0,9],[3092,12,239,13,1,28,2076,8],[2493,0,11,0,0,0,88,9],[2497,0,14,0,0,0,112,9]],"gain":{"gap":3,"phase":4,"first":[1,1,2],"read":"1","write":"1","reader":"0000001","rows":[[314,338,402,466,349,466,[[342,1],[349,1]]],[312,330,394,458,342,458,[[335,1],[342,1]]],[314,338,402,466,349,466,[[342,1],[349,1]]],[312,330,394,458,342,458,[[335,1],[342,1]]]]},"loss":{"gap":3,"phase":4,"first":[2,1,2],"read":"1","write":"1","reader":"000000000000000000000000000000000000000011","rows":[[314,346,410,474,419,474,[[376,1],[377,1],[418,1],[419,1]]],[311,338,402,466,502,502,[[376,0],[377,1],[418,0],[419,1],[460,0],[461,1],[502,1]]],[312,346,410,474,419,474,[[376,1],[377,1],[418,1],[419,1]]],[312,346,410,474,419,474,[[376,1],[377,1],[418,1],[419,1]]]]}},{"pause":2,"shapes":[[1,1,1],[1,1,1]],"count":1680,"metrics":[[0,0,0,0,0,0,0,638],[3092,0,211,17,17,41,2426,642],[2493,0,11,0,0,0,88,638],[3046,0,207,0,0,0,2937,634]],"gain":{"gap":3,"phase":4,"first":[2,1,2],"read":"10000","write":"10","reader":"000000000000000000000000000000000000000011","rows":[[314,378,402,426,502,502,[[418,0],[419,1],[460,1],[461,1],[502,1]]],[311,370,394,410,419,419,[[376,1],[377,1],[418,1],[419,1]]],[313,378,402,426,502,502,[[418,0],[419,1],[460,1],[461,1],[502,1]]],[311,370,394,410,419,419,[[376,1],[377,1],[418,1],[419,1]]]]},"loss":{"gap":2,"phase":2,"first":[2,1,2],"read":"1","write":"10","reader":"000000000000000000000000000000000000000011","rows":[[242,290,306,322,335,335,[[292,1],[293,1],[334,1],[335,1]]],[238,282,298,314,376,376,[[292,0],[293,1],[334,1],[335,1],[376,1]]],[241,290,306,322,335,335,[[292,1],[293,1],[334,1],[335,1]]],[241,290,306,322,335,335,[[292,1],[293,1],[334,1],[335,1]]]]}},{"pause":2,"shapes":[[2,2,3],[1,1,2]],"count":1680,"metrics":[[0,0,0,0,0,0,0,219],[3092,0,232,11,11,41,2516,218],[2493,0,11,0,0,0,88,219],[2497,0,14,0,0,0,112,219]],"gain":{"gap":3,"phase":4,"first":[1,1,2],"read":"1","write":"1","reader":"0000001","rows":[[314,338,386,402,349,402,[[342,1],[349,1]]],[312,330,378,394,342,394,[[335,1],[342,1]]],[314,338,386,402,349,402,[[342,1],[349,1]]],[312,330,378,394,342,394,[[335,1],[342,1]]]]},"loss":{"gap":3,"phase":4,"first":[2,1,2],"read":"1","write":"1","reader":"000000000000000000000000000000000000000011","rows":[[314,346,394,410,419,419,[[376,1],[377,1],[418,1],[419,1]]],[311,338,386,402,460,460,[[376,0],[377,1],[418,1],[419,1],[460,1]]],[312,346,394,410,419,419,[[376,1],[377,1],[418,1],[419,1]]],[312,346,394,410,419,419,[[376,1],[377,1],[418,1],[419,1]]]]}},{"pause":11,"shapes":[[1,1,1],[3,2,3]],"count":1680,"metrics":[[0,0,0,0,0,0,0,146],[3684,0,337,12,12,26,3474,139],[2813,0,10,0,0,0,80,146],[2854,0,19,0,0,0,152,146]],"gain":{"gap":2,"phase":2,"first":[1,1,2],"read":"1","write":"1","reader":"0000001","rows":[[242,274,290,354,293,354,[[279,0],[286,1],[293,1]]],[239,266,282,346,286,346,[[272,0],[279,1],[286,1]]],[241,274,290,354,293,354,[[279,0],[286,1],[293,1]]],[239,266,282,346,286,346,[[272,0],[279,1],[286,1]]]]},"loss":{"gap":2,"phase":2,"first":[2,1,2],"read":"10111","write":"10","reader":"00000000000000000000001","rows":[[242,298,314,410,390,410,[[298,1],[321,1],[344,0],[367,1],[390,1]]],[238,290,306,402,436,436,[[298,0],[321,1],[344,0],[367,1],[390,0],[413,1],[436,1]]],[239,298,314,410,390,410,[[298,1],[321,1],[344,0],[367,1],[390,1]]],[239,298,314,410,390,410,[[298,1],[321,1],[344,0],[367,1],[390,1]]]]}},{"pause":11,"shapes":[[3,2,3],[1,1,1]],"count":1680,"metrics":[[0,0,0,0,0,0,0,118],[3684,0,333,8,8,19,3657,112],[2813,0,10,0,0,0,80,118],[2824,0,15,0,0,0,120,118]],"gain":{"gap":3,"phase":4,"first":[1,1,2],"read":"1","write":"1","reader":"0000001","rows":[[314,346,410,426,356,426,[[349,1],[356,1]]],[311,338,402,418,349,418,[[342,1],[349,1]]],[313,346,410,426,356,426,[[349,1],[356,1]]],[311,338,402,418,349,418,[[342,1],[349,1]]]]},"loss":{"gap":2,"phase":2,"first":[2,3,2],"read":"10","write":"1","reader":"00000000000000000000001","rows":[[242,306,378,394,390,394,[[321,1],[344,1],[367,1],[390,1]]],[238,298,378,394,413,413,[[298,1],[321,0],[344,1],[367,0],[390,1],[413,1]]],[241,306,378,394,390,394,[[321,1],[344,1],[367,1],[390,1]]],[241,306,378,394,390,394,[[321,1],[344,1],[367,1],[390,1]]]]}},{"pause":11,"shapes":[[3,2,3],[3,2,3]],"count":1680,"metrics":[[0,0,0,0,0,0,0,7],[3684,0,333,1,1,4,3600,5],[2813,0,10,0,0,0,80,7],[2824,0,15,0,0,0,120,7]],"gain":{"gap":3,"phase":4,"first":[1,1,2],"read":"1","write":"1","reader":"0000001","rows":[[314,346,410,474,356,474,[[349,1],[356,1]]],[311,338,402,466,349,466,[[342,1],[349,1]]],[313,346,410,474,356,474,[[349,1],[356,1]]],[311,338,402,466,349,466,[[342,1],[349,1]]]]},"loss":{"gap":3,"phase":4,"first":[2,3,2],"read":"10111","write":"1","reader":"000000000000000000000000000000000000000011","rows":[[314,370,434,498,460,498,[[376,1],[377,1],[418,1],[419,0],[460,1]]],[311,362,426,490,502,502,[[376,1],[377,0],[418,1],[419,0],[460,1],[461,0],[502,1]]],[314,370,434,498,460,498,[[376,1],[377,1],[418,1],[419,0],[460,1]]],[314,370,434,498,460,498,[[376,1],[377,1],[418,1],[419,0],[460,1]]]]}},{"pause":11,"shapes":[[1,1,1],[1,1,1]],"count":1680,"metrics":[[0,0,0,0,0,0,0,633],[3684,0,308,22,22,41,3746,627],[2813,0,10,0,0,0,80,633],[3592,0,288,0,0,0,4252,616]],"gain":{"gap":3,"phase":4,"first":[2,1,2],"read":"1","write":"10","reader":"00000000000000000000001","rows":[[314,370,386,402,482,482,[[390,0],[413,1],[436,1],[459,1],[482,1]]],[311,362,378,394,436,436,[[367,1],[390,1],[413,1],[436,1]]],[312,370,386,402,482,482,[[390,0],[413,1],[436,1],[459,1],[482,1]]],[311,362,378,394,436,436,[[367,1],[390,1],[413,1],[436,1]]]]},"loss":{"gap":3,"phase":4,"first":[2,1,2],"read":"10000","write":"10","reader":"000000000000000000000000000000000000000011","rows":[[314,386,410,434,461,461,[[418,1],[419,1],[460,1],[461,1]]],[311,378,402,426,502,502,[[418,0],[419,1],[460,1],[461,1],[502,1]]],[314,386,410,434,461,461,[[418,1],[419,1],[460,1],[461,1]]],[314,386,410,434,461,461,[[418,1],[419,1],[460,1],[461,1]]]]}},{"pause":11,"shapes":[[2,2,3],[1,1,2]],"count":1680,"metrics":[[0,0,0,0,0,0,0,215],[3684,0,331,12,12,31,3542,222],[2813,0,10,0,0,0,80,215],[2824,0,15,0,0,0,120,215]],"gain":{"gap":3,"phase":4,"first":[1,1,2],"read":"1","write":"1","reader":"0000001","rows":[[314,346,394,410,356,410,[[349,1],[356,1]]],[311,338,386,402,349,402,[[342,1],[349,1]]],[313,346,394,410,356,410,[[349,1],[356,1]]],[311,338,386,402,349,402,[[342,1],[349,1]]]]},"loss":{"gap":2,"phase":2,"first":[2,1,2],"read":"1","write":"1","reader":"000000000000000000000000000000000000000011","rows":[[242,282,330,346,335,346,[[292,1],[293,1],[334,1],[335,1]]],[238,274,322,338,377,377,[[292,0],[293,1],[334,0],[335,1],[376,1],[377,1]]],[239,282,330,346,335,346,[[292,1],[293,1],[334,1],[335,1]]],[239,282,330,346,335,346,[[292,1],[293,1],[334,1],[335,1]]]]}}]</script>
+<script>
+const el=id=>document.getElementById(id)
+const data=JSON.parse(el('dataset').textContent)
+const names=['Fixed','Launch','Phase + drain','Lookahead']
+const labels=['A ends','B1 ready','B2 ready','B3 ready','Reader ends','Pair ends']
+const fmt=value=>value.toLocaleString('en-US')
+const total=(policy,field)=>data.reduce((s,g)=>s+g.metrics[policy][field],0)
+el('previous').textContent=fmt(total(2,6))
+el('current').textContent=fmt(total(3,6))
+el('slower').textContent=fmt(total(3,3))
+function add(parent,tag,text,style=''){
+  const node=document.createElement(tag)
+  node.textContent=text
+  node.className=style
+  parent.append(node)
+  return node
+}
+const shape=s=>s.join(' × ')
+const pair=g=>g.shapes.map(shape).join('  /  ')
+for(const group of data.filter(g=>g.pause===0))add(el('shapes'),'option',pair(group)).value=pair(group)
+for(const idle of new Set(data.map(g=>g.pause)))add(el('idle'),'option',String(idle))
+let view='gain'
+function paint(){
+  const group=data.find(g=>pair(g)===el('shapes').value && g.pause===+el('idle').value)
+  el('metrics').replaceChildren()
+  const peak=Math.max(1,...group.metrics.map(m=>m[6]))
+  group.metrics.forEach((m,i)=>{
+    const tr=add(el('metrics'),'tr','')
+    add(tr,'th',names[i])
+    add(tr,'td',fmt(m[2]))
+    add(tr,'td',fmt(m[3]),m[3]?'bad':'')
+    add(tr,'td',m[5])
+    const cell=add(tr,'td',fmt(m[6]))
+    add(cell,'div','',m[3]?'bar risk':'bar').style.width=(100*m[6]/peak)+'%'
+  })
+  for(const id of ['gain','loss'])el(id).setAttribute('aria-pressed',String(id===view))
+  const example=group[view],rows=example.rows
+  el('settings').textContent='A gap '+example.gap+' · phase '+example.phase+' / '+2*example.gap+
+    ' · B1 '+shape(example.first)+' · input '+example.read+' · write '+example.write+' · reader '+example.reader
+  el('events').replaceChildren()
+  labels.forEach((label,j)=>{
+    const tr=add(el('events'),'tr','')
+    add(tr,'th',label)
+    for(const row of rows)add(tr,'td',row[j],row[j]<rows[0][j]?'good':row[j]>rows[0][j]?'bad':'')
+  })
+  el('requests').replaceChildren()
+  rows.forEach((row,i)=>{
+    const line=add(el('requests'),'div','')
+    add(line,'b',names[i])
+    for(const [t,ok] of row[6])add(line,'span',t+(ok?' ✓':' ×'),ok?'good':'bad')
+  })
+  const [base,launch,phase,next]=rows
+  el('detail').textContent=(view==='gain'?'Lookahead saves '+(phase[5]-next[5])+' clocks over phase + drain.':
+    'The launch guard loses '+(launch[5]-base[5])+' clocks against fixed service.')+
+    ' With lookahead the producer ends at '+next[3]+' and the reader ends at '+next[4]+'. The pair finishes at '+next[5]+'.'
+}
+el('shapes').value=pair(data[8])
+el('idle').value='2'
+el('shapes').onchange=el('idle').onchange=paint
+el('gain').onclick=()=>{view='gain';paint()}
+el('loss').onclick=()=>{view='loss';paint()}
+paint()
+</script>
+</html>

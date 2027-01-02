@@ -1109,7 +1109,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [Reader completion](TAIL.md#when-the-reader-finishes-last) exposes 165 end-to-end regressions hidden from a producer-only check in 25,200 pairs. Keep the [clock 344 conflict](../batch-recovery.html#drain) and `make drain-check`. The conservative phase and drain check keeps only 1,440 of 42,555 net clocks saved.
 
-Next, recover safe advances without requiring identical phases forever. Bound the number of contested reader grants, then compare a finite lookahead with the exact trace. Preserve both producer and reader clocks, the sliding-window examples and the multi-tile fallback.
+[Finite lookahead](TAIL.md#finite-lookahead) recovers 10,968 more simulated clocks than phase + drain without delaying the producer or reader relative to fixed slots in the 25,200-pair sweep. Preserve the [83-clock example](../lookahead.html), clock 336 protected grant and `make lookahead-check`.
+
+Next, tackle the multi-tile boundary. Compare a bounded forecast of the first prefetch against accepted loads and stores. Count cases where the first load differs but both schedules converge before output contention. Charge for decision time and keep the earlier sliding-window failures.
 
 ## Next experiment — hardware comparison and capture quality
 

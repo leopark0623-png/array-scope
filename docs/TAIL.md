@@ -192,3 +192,55 @@ python3 -B tests/drain_page.py --write
 ~~~
 
 The [test](../tests/test_drain_sweep.py) uses the full transfer calendar for B1 and searches rotational periods independently. It checks all six publication times, first reads, final stores, signed products and both reader traces. In the [C++ harness](../tests/commit_batch.cpp), `--drain-pair` adds a bar followed by local clock and acceptance pairs for every eligible reader request, including losses. Modes 4 and 5 require B's unrotated reader mask after the two bus masks. The harness rejects a mismatch. Other checks cover 64-bit patterns, delayed decisions, multi-tile fallback and 528 offline captures, one per reader phase for periods 1 through 32. Node exercises the controls with a mock DOM. The last command refreshes only the reader data in the offline page.
+
+## Finite lookahead
+
+[Open the comparison](../lookahead.html). The phase and drain check can reject an advance because of a grant that occurs after the reader has finished. A bounded forecast can decide using the actual work left. We keep two separate deadlines, B3 publication and B1 reader completion. Improving one cannot excuse missing the other.
+
+### An 83-clock gain and a 41-clock loss
+
+Choose two scalar successors with two idle clocks. In the gain example B1 has shape 2 × 1 × 2. The reader can accept two words every 42 clocks. The launch guard moves A from 314 to 311. B1 becomes visible at 370 instead of 378. The reader catches clocks 376 and 377, then finishes at 419. With fixed publication a store wins at 418 and the fourth word arrives at 502. The previous phase check finishes the pair at 502 too. Lookahead accepts the advance and saves 83 clocks, even though B3 publication improves by only 16.
+
+Switch to the worst launch delay in the same group. A store takes clock 292. The last word slips from 335 to 376, despite B3 finishing at 314 instead of 322. Lookahead rejects that advance. Both examples use the same reader pattern.
+
+### What the selector knows
+
+The [C++ driver](../tests/commit_batch.cpp) passes two more M, K, N triples after the reader mask in mode 6 of `--drain-pair`. Both shapes must match the actual jobs. These six dimensions are known before A starts. No operand values or future handshakes are read from a completed simulation.
+
+* The [gate](../src/tail_gate.hpp) retains the original grid recovery bound. A multi-tile B1 still preserves its first read. For a single-tile B1, compute the fixed and candidate publication clocks. Equal clocks or a shift that preserves all three calendars let us reuse the earlier phase argument.
+* Otherwise, follow B2 and B3 while each fits on one tile. Jump to the next read or write opportunity using the periodic masks. The reader has at most four words. When a store wins a collision the reader owns its next eligible opportunity, even across products. A protected reader consumes that clock. The store must request again.
+* Each single-tile product writes up to 16 bytes. Across both products the merge processes at most 32 writes and eight eligible reader requests per schedule. Every lost reader request is followed by a protected grant. These event counts exclude the cost of scanning masks, computing grant positions and retrying later candidates.
+* Stop at a multi-tile product. Require both readers to finish before the earliest possible store, with the candidate reader no later than the reference. The first input must occur at the same clock or earlier by a multiple of eight that preserves both bus masks. The first tile must load its operands and execute its wave before storing. Ignoring competing prefetches gives a lower bound on that store time. Subsequent traffic can then follow the same shifted schedule. If these conditions fail, decline the candidate.
+* If both later products fit on one tile, check their predicted final publication and reader release directly against fixed service.
+
+### Same inputs and deadlines
+
+The [sweep](../tests/lookahead.py) uses the same 25,200 synthetic pairs as the reader experiment above. Each comparison starts with fresh batch state. Savings are summed differences from fixed publication at zero selector delay.
+
+| Policy | Faster pairs | Slower pairs | Worst loss | Net clocks saved |
+|---|---:|---:|---:|---:|
+| Launch guard | 4,045 | 177 | 41 | 42,555 |
+| Phase + drain | 180 | 0 | 0 | 1,440 |
+| Finite lookahead | 939 | 0 | 0 | 12,408 |
+
+Of the 12,408 clocks, 10,656 come from the one group of successor shapes where both later products are scalars. This workload dependence matters. The approach remains conservative for overlapping tiles. Aggregate savings do not predict hardware speedup.
+
+~~~sh
+make lookahead-check
+python3 -B tests/lookahead.py --write
+python3 -B tests/lookahead.py --delays
+~~~
+
+The [independent test](../tests/test_lookahead.py) searches eligible A clocks and scores them with a full Python transfer calendar. It checks the selected clock, six signed matrix products, first reads, last stores, publications and every eligible reader request against C++. A separate seeded sample varies 384 inputs across four idle and delay combinations. A regression forces a store win at 335, a protected read at 336 and the next write at 342. Reusing 336 would incorrectly reject clock 238 for A. The dashboard contains 15 comparisons and 30 captured replays. Node checks the controls in a mock DOM. The second command regenerates the embedded data.
+
+### Decision latency
+
+The last command delays selection after A becomes eligible and reruns every pair against fixed service. These are imposed budgets for the selector, with the periodic service masks unchanged.
+
+| Decision delay (clocks) | Faster pairs | Slower pairs | Net clocks saved |
+|---|---:|---:|---:|
+| 0, 1 or 2 (each) | 939 | 0 | 12,408 |
+| 4 | 626 | 0 | 7,858 |
+| 8 | 0 | 0 | 0 |
+
+By eight clocks the fixed grant has already arrived. The model has no synthesis result showing that the predictor can run within the useful window. The policy remains optional.
