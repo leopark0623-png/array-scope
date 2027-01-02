@@ -12,13 +12,13 @@ ORDERS = ('Cyclic', 'Grouped', 'Mixed', 'Aliased', 'Bursts')
 CONFIGS = ((2,0), (2,1), (3,1), (3,2))
 
 
-def run(pairs,pause,tags,slots,policy,pattern='1',release=0):
+def run(pairs,pause,tags,slots,policy,pattern='1',release=0,search=None):
     logs,info = {},{}
     windows = {k:(tags[k],release) for k in pairs}
     rows = capture(pairs,pause,0,7,matrix=True,drain=True,
                    work=(dict.fromkeys(pairs,CAP),2,logs),setup=info,advance=SETUP,
                    pool=57,late=True,phase=(8,1),response=pattern,
-                   windows=windows,history=(slots,policy))
+                   windows=windows,history=(slots,policy),search=search)
     return rows,logs,info
 
 

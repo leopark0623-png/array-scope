@@ -89,7 +89,8 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool online=argc==2 && std::string(argv[1])=="--history-pair";
+        const bool search=argc==2 && std::string(argv[1])=="--search-pair";
+        const bool online=search || (argc==2 && std::string(argv[1])=="--history-pair");
         const bool timed=online || (argc==2 && std::string(argv[1])=="--window-pair");
         const bool clocked=timed || (argc==2 && std::string(argv[1])=="--clocked-pair");
         const bool phase_mode=clocked || (argc==2 && std::string(argv[1])=="--phase-pair");
@@ -122,10 +123,13 @@ int main(int argc, char** argv) {
         std::optional<TailGate> gate;
         std::optional<ArmHistory> history;
         ArmHistory::Lookup prediction;
+        int candidates=5, reverse=0, fold=0;
         if (online) {
             int slots,policy;
             if (!(std::cin >> slots >> policy)) throw std::invalid_argument("history header");
             history.emplace(slots,policy);
+            if (search && !(std::cin >> candidates >> reverse >> fold))
+                throw std::invalid_argument("search header");
         }
         int pause=0, spacing=0;
         if (pair) count*=2;
@@ -208,7 +212,8 @@ int main(int argc, char** argv) {
                                             release+=prediction.probes;
                                         }
                                         ahead=gate->prepare_window(units,advance,bytes,kind,lanes,
-                                                                   reuse_anchor,ready,hint,release);
+                                                                   reuse_anchor,ready,hint,release,
+                                                                   candidates,reverse,fold);
                                     } else ahead=gate->prepare_clocked(units,advance,bytes,kind,lanes,reuse_anchor,ready);
                                 } else ahead=gate->prepare_phase(units,advance,bytes,kind,lanes,reuse_anchor);
                             } else if (priced) {

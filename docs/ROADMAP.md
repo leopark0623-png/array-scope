@@ -1137,7 +1137,9 @@ The [shared timeline](TAIL.md#forecast-window) charges forecast work against ela
 
 [Online history](TAIL.md#online-arm-history) replaces calibration with observations from earlier pairs. [Replay a tag conflict](../arm-history.html) and compare replacement and confirmation policies. Two matching observations suppress all stale searches in the alternating case. In four-pair bursts the same rule loses 878 saved clocks and leaves all 2,099 transition errors.
 
-Next, test a shorter, bounded search on these cold sequences. Separate the effect of choosing fewer candidates from the effect of reducing forecast latency. Compare against the fixed grid and full search on held-out shapes, including regressions and the first failing trace.
+[Bounded search](TAIL.md#bounded-search) separates candidate order and count from the cost of forecasting a tile fill. [Replay shifted pair 2,872](../bounded-search.html) to see how one grouped grant query misses a deadline. An adaptive rule recovers that case. Across 13,200 synthetic pairs it improves 109 finishes over the byte-wise baseline, including two on a separate 1,200-pair set.
+
+Next, vary first-stream eligibility and descriptor release independently. Search for a case where removing a second trial delays the pair, and a case where the adaptive choice loses to individual grants. Check whether a bound based on current table construction and the response phase can prevent either loss. Preserve the first counterexample and compare against both prior schedules.
 
 ## Next experiment — hardware comparison and capture quality
 

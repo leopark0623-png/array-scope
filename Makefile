@@ -1853,3 +1853,10 @@ arm-history-check: build/slot-rom build/stream-pins
 	node tests/arm_history.cjs
 
 check: arm-history-check
+
+.PHONY: bounded-search-check
+bounded-search-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_bounded_search.py -v
+	node tests/bounded_search.cjs
+
+check: bounded-search-check

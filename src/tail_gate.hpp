@@ -118,6 +118,7 @@ private:
     std::string writes,reader;
     int loads=0,wave=0,words=0;
     bool allow_drain=false, forecast_tiles=false;
+    int fill_mode=0;
 
     // Find the count-th grant at or after start. Skip complete periods,
     // then inspect at most one rotation, including the wrap.
@@ -272,7 +273,19 @@ private:
             return std::min(2,s.n-2*col);
         };
         int end=c.pub;
-        for (int n=s.k*(height(0)+width(0));n>0;--n) {
+        // During initial fill there are no writes to contend with reads.
+        // Only the forecast may skip intermediate grants. replay_tiles()
+        // must still visit every byte for the independent stream check.
+        const int fill=s.k*(height(0)+width(0));
+        // For mixed masks one rank query scans at most one period.
+        // Compare that plus one visit to fill single grants and visits.
+        // Open and single-pulse calendars use dedicated query paths.
+        const int period=int(next_reads.size());
+        const bool direct=population[0]==1 || population[0]==period;
+        if (charging && (fill_mode==1 || (fill_mode==2 && (direct || period+1<=2*fill)))) {
+            end=nth(next_reads,end+1,fill);
+            charge(true);
+        } else for (int n=fill;n>0;--n) {
             end=nth(next_reads,end+1,1);
             charge(true);
             visit(end,false);
@@ -573,7 +586,11 @@ public:
     // Event simulation of an independent controller. Its only timing input
     // from the first stream is a hint supplied before that stream runs.
     int prepare_window(int units,int advance,int bytes,int policy,int lanes,int reuse,
-                       std::string ready,int hint,int release) {
+                       std::string ready,int hint,int release,
+                       int candidates=5,int reverse=0,int fold=0) {
+        if (candidates<1 || candidates>5 || reverse<0 || reverse>1 || fold<0 || fold>2)
+            throw std::invalid_argument("search configuration");
+        fill_mode=fold;
         if (delay!=0 || hint < -1 || hint>1000000 || release<0 || release>1000000 ||
             units<0 || advance<0 || advance>192 || ready.empty())
             throw std::invalid_argument("forecast window");
@@ -585,9 +602,13 @@ public:
         const int spent=prepare_clocked(allowance,advance,bytes,policy,lanes,reuse,ready);
         window.emplace(Window{hint,start,allowance});
         if (allowance==0) return spent;
-        for (int t=hint;t%8!=2 && !stopped;++t) {
-            const int advance_by=(10-t%8)%8;
-            if (legal(t,advance_by) && attempt(t,advance_by)) {
+        const int fixed=hint+(10-hint%8)%8;
+        for (int i=0;i<fixed-hint && candidates && !stopped;++i) {
+            const int t=reverse ? fixed-1-i : hint+i;
+            const int advance_by=fixed-t;
+            if (!legal(t,advance_by)) continue;
+            --candidates;
+            if (attempt(t,advance_by)) {
                 window->target=t;
                 window->ready=start+(allowance-remaining)+1;
                 break;

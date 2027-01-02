@@ -855,3 +855,45 @@ Run `make arm-history-check` with C++17, Python 3 and Node.js. After building, `
 The [Python audit](../tests/arm_history.py) maintains an oldest-first ordered dictionary, deriving updates from a separate fixed-grid run. The [tests](../tests/test_arm_history.py) check all 20 runs against an independent byte calendar including reader conflicts and matrix values. They also replay 240 seeded pairs across three timing conditions, four capacities and three policies against explicit windows, including every pulse trace and work log. Prefix, eviction, invalid input and timestamp boundaries have direct tests.
 
 Use `build/slot-rom --history-pair` with the window format. After the pair count supply capacity (1 through 4) and policy (0 FIFO, 1 LRU, 2 confirmed LRU). Replace each hint with the 0 through 255 tag. Release must be nonnegative and release plus probes cannot exceed 1,000,000. The timing report adds probe count and victim tag (−1 for none) after the use flag. A withheld hint is −1. All other fields retain their window meanings.
+
+## Bounded search
+
+[Open the replay](../bounded-search.html) and compare three decisions. How many early publication slots should the controller consider? In what order? Can it finish checking a slot sooner by predicting the last input grant directly?
+
+### Model
+
+Each run starts with the same empty three-entry LRU [history](#online-arm-history), a separate tag per context and the cyclic ABC sequence. Pause is two edges, descriptor release is zero and response readiness is `1000`. Setup reserves 16 edges after serial lookup. The remaining search uses the existing 512-step ceiling, 57-byte pool, eight lanes and anchor reuse. These are sums over separately timed pairs. Only history persists.
+
+* **Limit.** Inspect up to five legal slots or stop after one. The count excludes opportunities already forbidden by recovery and successor spacing. A rejection spends work. A cutoff ends the entire search. A completed, safe prediction still needs the live eligibility check.
+* **Order.** Test earliest or latest first, stopping on the first safe slot. A slot that changes no successor traffic can be very cheap to check and save zero finish clocks.
+* **Individual or grouped reads.** At the start of a multi-tile suffix product, the mesh must load F = K × (first tile height + first tile width) bytes before computing. No writes can conflict with those input transfers. The reader can run concurrently. During this interval, repeatedly asking for the next read grant F times reaches the same edge as asking once for grant F. Grouping charges that query and one visit. It leaves later prefetch, arbitration and the actual matrix transfers unchanged. The post-run C++ audit visits every byte even when prediction uses grouping.
+* **Adaptive rule.** For fully open and single-pulse masks use the direct grouped path. For a mixed mask of period P, an F-th grant lookup can scan up to P positions after skipping whole rotations. Group when P + 1 ≤ 2F. Individual lookups cost at least one probe and one visit per byte. This local rule ignores changes to downstream table construction, pulse anchors and the reply phase. The model assumes the comparison and candidate selection fit existing control logic, with no extra modeled cycle. There is no hardware timing proof.
+
+### Evidence
+
+The [generator](../tests/bounded_search.py) runs the eight combinations of count, order and individual/grouped reads, then evaluates adaptive reads at both counts in earliest order. Original contains 8,400 pairs. Shifted crosses four new opening shapes, five suffix pairs, five read masks, four write masks, three reader masks and three contexts. The Shifted results informed the adaptive rule. Held out uses 400 further descriptors with new read periods and seed 323, repeated across the same three contexts. It tests generalization to new successor traffic only.
+
+| Policy | Original saved | Shifted saved | Held out saved | Decision steps | Faster / slower pairs vs baseline |
+|---|---:|---:|---:|---:|---:|
+| Five, earliest, individual (baseline) | 4,308 | 1,922 | 184 | 774,216 | 0 / 0 |
+| One, earliest, individual | 4,308 | 1,922 | 184 | 772,891 | 0 / 0 |
+| Five, latest, individual | 1,686 | 310 | 48 | 362,352 | 0 / 388 |
+| Five, earliest, grouped | 4,920 | 2,423 | 200 | 765,838 | 109 / 1 |
+| Five, earliest, adaptive | 4,920 | 2,431 | 200 | 765,886 | 109 / 0 |
+| One, earliest, adaptive | 4,920 | 2,431 | 200 | 764,421 | 109 / 0 |
+
+Savings are simulated clocks against the fixed grid. Finish is the later of final publication and reader release. Counting edge zero, fixed execution totals 6,110,654 clocks. Baseline takes 6,104,240 and the last row takes 6,103,103. The additional 1,137 clocks represent **0.0186%** of baseline time. Only two held-out pairs improve, each by eight clocks. The work column counts prospective decision steps, independent of matrix execution. Fewer steps do not translate directly to lower elapsed time.
+
+### Three counterexamples
+
+1. **Grouping can cost more.** Shifted pair 2,872 uses read mask `10110001`, write mask `01011` and a continuously ready reader. The first multi-tile suffix needs four initial bytes. Individual forecasting spends 148 probes and 68 events. It registers at edge 19 + 216 + 1 = 236, exactly the deadline. Grouping uses 155 probes and 61 events before running out of time. Publication falls back from 238 to 242 and finish slips from 386 to 394. The mixed-mask test compares 9 with 8 and keeps individual reads here.
+2. **A cheap decision can miss the gain.** Original pair 5,603 takes 26 steps in latest-first mode and selects 313. Earliest-first spends 284 steps to select 311. The difference in completion is 502 versus 419 because the two launches interact differently with periodic service.
+3. **An equal finish can hide a later launch.** With adaptive reads, one trial delays the first stream's publication in ten original pairs compared with five trials. On pair 1,388 publication moves from 313 to 314 and both finish at 370. A system that also values first-stream latency may prefer a longer search.
+
+### Reproduce
+
+Run `make bounded-search-check` with C++17, Python 3 and Node.js. After building, `python3 -B tests/bounded_search.py` prints the totals. Append `--json` to regenerate the embedded replay records. The viewer includes the first and largest finish changes in each direction for each policy when present, plus the first publication delay under the one-trial adaptive policy.
+
+The [tests](../tests/test_bounded_search.py) replay every completed trial against an independent Python calendar, check legal order using a recovery search, compare actual launches and reader conflicts, and verify exhaustion and cutoff behavior. The batch parser checks signed results. Extra tests cover stale hints, malformed descriptors and a reduced four-pair reproducer. [Node checks](../tests/bounded_search.cjs) exercise the controls in a mock DOM.
+
+The [driver](../tests/commit_batch.cpp) accepts `--search-pair` with the history format. Between the history header and the first pair, insert three integers. The trial limit is 1 through 5, the order flag is 0 for earliest or 1 for latest and fill mode is 0 for individual, 1 for grouped or 2 for adaptive. The old history mode retains `5 0 0`. Trace fields are unchanged. No external RTL, measured throughput or power result is implied.
