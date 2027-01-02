@@ -24,9 +24,26 @@ private:
     mutable std::vector<Trial> log;
     mutable int remaining=-1;
     bool charging=false, indexed=false, stopped=false;
-    std::array<std::shared_ptr<const GrantIndex>,3> tables;
-    std::array<int,3> population{};
-    bool counted=false;
+    mutable std::array<std::shared_ptr<const GrantIndex>,3> tables;
+    mutable std::array<int,3> population{};
+    bool counted=false, lazy=false;
+    mutable GrantCache::Setup deferred;
+
+    void setup_probe() const {
+        charge();
+        ++deferred.construction;
+    }
+
+    const GrantIndex& index_for(const std::string& bits) const {
+        const int ch=channel_for(bits);
+        if (!tables[ch]) {
+            auto table=std::make_shared<GrantIndex>();
+            table->populate(bits,[&](){ setup_probe(); });
+            tables[ch]=table;
+            deferred.rebuilt|=1<<ch;
+        }
+        return *tables[ch];
+    }
 
     void charge(bool event=false) const {
         if (!charging) return;
@@ -55,11 +72,22 @@ private:
     // then inspect at most one rotation, including the wrap.
     int nth(const std::string& bits, int start, int count) const {
         if (indexed && charging)
-            return tables[channel_for(bits)]->nth(start,count,[&](){ charge(); });
+            return index_for(bits).nth(start,count,[&](){ charge(); });
         const int period=int(bits.size());
         int grants=0;
         if (counted && charging) {
-            grants=population[channel_for(bits)];
+            const int ch=channel_for(bits);
+            // Every valid calendar grants at least once. Zero means cold.
+            if (lazy && !population[ch]) {
+                int total=0;
+                for (char const& bit : bits) {
+                    setup_probe();
+                    total+=bit=='1';
+                }
+                population[ch]=total;
+                deferred.rebuilt|=1<<ch;
+            }
+            grants=population[ch];
         } else {
             for (int i=0;i<period;++i) {
                 charge();
@@ -84,8 +112,9 @@ private:
 
     bool repeats(const std::string& bits,int shift) const {
         if (indexed && charging) {
+            const auto& table=index_for(bits);
             charge();
-            return tables[channel_for(bits)]->repeats(shift);
+            return table.repeats(shift);
         }
         for (int i=0;i<int(bits.size());++i) {
             charge();
@@ -340,16 +369,17 @@ public:
         return release(c);
     }
 
-    enum class Search { Scan, Population, Fresh, Reuse };
+    enum class Search { Scan, Population, Fresh, Reuse, LazyPopulation, LazyIndex };
     GrantCache::Setup prepare(int units,Search method,GrantCache* cache=nullptr) {
         if (method==Search::Reuse && !cache) throw std::invalid_argument("missing grant cache");
         if (elapsed || units<0 || remaining>=0 || next_reads.empty() || (loads && !forecast_tiles))
             throw std::invalid_argument("decision budget");
-        indexed=method==Search::Fresh || method==Search::Reuse;
-        counted=method==Search::Population;
+        lazy=method==Search::LazyPopulation || method==Search::LazyIndex;
+        indexed=method==Search::Fresh || method==Search::Reuse || method==Search::LazyIndex;
+        counted=method==Search::Population || method==Search::LazyPopulation;
         remaining=units;
         GrantCache::Setup setup;
-        if (!loads) return setup;
+        if (!loads || lazy) return setup;
         int ch=0;
         for (const auto* mask : {&next_reads,&writes,&reader}) {
             if (counted) {
@@ -363,6 +393,9 @@ public:
         }
         return setup;
     }
+
+    // Construction is a subset of trial probes, including interrupted builds.
+    GrantCache::Setup lazy_setup() const { return deferred; }
 
     void limit_work(int units,bool use_index) {
         prepare(units,use_index ? Search::Fresh : Search::Scan);

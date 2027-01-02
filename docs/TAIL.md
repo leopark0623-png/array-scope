@@ -387,3 +387,42 @@ python3 -B tests/grant_reuse.py --write
 The second command regenerates the embedded data after an intentional change. The `--reuse-pair` harness uses the work-pair format with methods 0 through 3 for Scan, Population, Fresh and Reuse. Before the trial log, a slash introduces comparison reads, key copy traffic, construction work and a rebuild bitmap (input 1, store 2, reader 4). The original `--work-pair` codes are unchanged.
 
 Tests compare the sweep with the independent transfer calendar. They also run one example per threshold on both sides of the crossover, check invalid replacements and exercise equal-population changes, width changes, 64-bit masks and budget exhaustion. A mock DOM checks the offline controls. No hardware timing, power or area measurement is implied.
+
+## First use
+
+[Open the offline comparison](../lazy-grant.html) to vary the terminal limit for the same 25,200 synthetic pairs. How much preparation can the gate skip if it waits until a channel is queried?
+
+The eager count and fresh index prepare all three masks before the decision. Each first-use method starts cold for every pair. A population count is needed only to find the nth grant. A rotation test alone scans the mask directly. The indexed method needs its table for either operation. All later trials in the same pair can use a completed result, even if the first trial was rejected.
+
+Each setup probe spends one unit **before** the corresponding mask read or table write. The gate builds into a local variable. Only the final successful probe allows the completed count or table to become visible. On exhaustion, the gate keeps all charges, abandons the attempt and returns to the fixed schedule. The post-run audit scans the raw masks with accounting disabled. It cannot warm a channel for a later decision.
+
+### Cost versus finish
+
+Total work includes setup once. The decision limit applies per pair, across all candidate clocks. For eager methods it excludes advance setup. For first use it includes setup. This comparison assumes that eager preparation has enough lead time. The two policies have different advance work allowances.
+
+| Delay | Method | Setup at full search | Full total | Total at 512 | Cutoffs at 512 | Clocks saved at 512 |
+|---:|---|---:|---:|---:|---:|---:|
+| 0 | Eager count | 666,540 | 3,269,669 | 2,738,640 | 1,869 | 30,497 |
+| 0 | First-use count | 234,310 | 2,837,439 | 2,241,582 | 2,082 | 28,564 |
+| 0 | Eager index | 4,887,900 | 6,962,439 | 6,655,560 | 1,178 | 36,277 |
+| 0 | First-use index | 1,323,725 | 3,398,264 | 2,500,160 | 2,242 | 26,017 |
+| 4 | Eager count | 666,540 | 2,281,833 | 2,040,133 | 1,108 | 19,299 |
+| 4 | First-use count | 199,335 | 1,814,628 | 1,534,657 | 1,239 | 18,039 |
+| 4 | Eager index | 4,887,900 | 6,191,127 | 6,050,798 | 722 | 22,325 |
+| 4 | First-use index | 1,000,685 | 2,303,912 | 1,794,051 | 1,399 | 16,179 |
+
+Without a binding limit all four methods match the unmetered calendar, saving 44,012 clocks at delay 0 and 26,974 at delay 4. At zero delay, 8,400 pairs never try an early slot. Just 5,300 pairs build the reader index and 5,125 need the reader count. That explains why waiting can help. With a limit of 512 and zero delay, the first-use count saves 2,547 more clocks than first-use indexing while spending 258,578 fewer units.
+
+### Replay the last gain
+
+Use pause 0, delay 0 and producer key (2, 2). B1 has shape (2, 1, 2), B2 and B3 both have shape (3, 2, 3), in M, K, N order. Input and store masks are both 11000. The reader has 40 zeros followed by two ones. The candidate at clock 239 costs 584 setup probes, 547 other probes and 216 event visits. At 1,346 units it misses the last event. Publication stays at 242 and the pair finishes at 570. At 1,347 the gate accepts 239 and finishes at 562. This one pair moves aggregate savings from 44,004 to 44,012. Some other pairs still exhaust the limit without affecting aggregate finish.
+
+~~~sh
+make lazy-grant-check
+PYTHONPATH=tests python3 -B -m unittest test_lazy_grant.FirstUse.test_last_gain
+python3 -B tests/lazy_grant.py --write
+~~~
+
+The last command regenerates the embedded histograms. The harness accepts the same mode 7 descriptor as the reuse experiment with `--lazy-pair`, method 1 for count or 2 for index. The four setup fields are zero comparisons, zero copies, construction probes including partial work, and a completion bitmap (input 1, store 2, reader 4). These probes already appear in the trial log. The existing work and reuse commands retain their original codes.
+
+The explorer clips each full decision cost to the selected limit and assigns zero savings to every interrupted pair. Tests check every pair against direct C++ runs at 512 and an independent Python transfer calendar at full search. Additional tests interrupt every setup position on selected 64-bit inputs, exercise multiple rejected trials and check the launch guard on multi-tile B1. The workload and access weights are synthetic. Allocation, common validation and scalar bookkeeping remain excluded. The experiment supplies no hardware timing or area estimate.

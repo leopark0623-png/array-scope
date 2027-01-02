@@ -1770,3 +1770,10 @@ grant-reuse-check: build/grant-cache build/slot-rom build/stream-pins
 	node tests/grant_reuse.cjs
 
 check: grant-reuse-check
+
+.PHONY: lazy-grant-check
+lazy-grant-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_lazy_grant.py -v
+	node tests/lazy_grant.cjs
+
+check: lazy-grant-check

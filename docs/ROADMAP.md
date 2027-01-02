@@ -1117,7 +1117,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [Grant reuse](TAIL.md#grant-reuse) charges construction, key copies and comparisons. The [reuse explorer](../grant-reuse.html) compares three orders and two decision delays. Counting grants once per descriptor uses 45.9% less total modeled work than scanning at zero delay. Building fresh indexes raises total work by 15.1% even though it lowers decision work. These are logical access counts.
 
-Next, test lazy per-channel preparation. The eager variants still pay for masks that the gate never queries. Charge the first use inside the decision budget and preserve the exact fixed-service fallback if preparation runs out of time. Compare total work and finish gains against eager population counts and indexed search. Retain the independent calendar and counterexamples.
+[First use](TAIL.md#first-use) brings construction inside the decision limit and checks interrupted builds. The [budget explorer](../lazy-grant.html) shows the tradeoff at zero delay. Deferring fresh indexes reduces unrestricted total work by 51.2%, yet a 512-unit window saves 10,260 fewer clocks. A first-use population count beats first-use indexing on both metrics at that limit.
+
+Next, test whether preparing only a population count before the decision and deferring expensive indexes can recover lost gains. Separate the advance preparation allowance from the terminal limit. Compare at equal allowances, charge partial work and retain the exact transfer calendar and the 1,346/1,347 boundary.
 
 ## Next experiment — hardware comparison and capture quality
 

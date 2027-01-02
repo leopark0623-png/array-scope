@@ -20,7 +20,9 @@ def cases():
                     yield (gap,phase,period,offset),(a,b)
 
 
-def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None):
+def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None, lazy=False):
+    if lazy and setup is None:
+        raise ValueError('lazy preparation requires setup reporting')
     blocks = [str(len(pairs))+'\n']
     if setup is not None and work is None:
         raise ValueError('setup requires work accounting')
@@ -48,7 +50,7 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
             raise ValueError('reader trace needs a matrix pair')
         option = '--work-pair' if work is not None else '--drain-pair'
         if setup is not None:
-            option = '--reuse-pair'
+            option = '--lazy-pair' if lazy else '--reuse-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')

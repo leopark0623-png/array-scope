@@ -7,32 +7,46 @@
 namespace arrayscope {
 
 // Rank before each phase and select by zero-based grant ordinal.
-// Build before the terminal decision. Return logical mask reads and table writes.
+// Charge each logical mask read and table write before issuing it.
 class GrantIndex {
     std::array<unsigned char,64> rank{}, select{};
     int width=0, grants=0, period=0;
+    friend class TailGate;
+    // The gate has already validated the descriptor. Construction may
+    // throw on any charge, so it must target an unpublished table.
+    template<class Charge>
+    void populate(const std::string& bits,Charge charge) {
+        width=int(bits.size());
+        grants=0;
+        for (int i=0;i<width;++i) {
+            charge();
+            rank[i]=static_cast<unsigned char>(grants);
+            charge();
+            if (bits[i]=='1') {
+                charge();
+                select[grants++]=static_cast<unsigned char>(i);
+            }
+        }
+        for (period=1;period<width;++period) {
+            if (width%period) continue;
+            int i=period;
+            while (i<width) {
+                charge();
+                const char bit=bits[i];
+                charge();
+                if (bit!=bits[i%period]) break;
+                ++i;
+            }
+            if (i==width) break;
+        }
+    }
 public:
     int build(const std::string& bits) {
         if (bits.empty() || bits.size()>64 || bits.find_first_not_of("01")!=std::string::npos ||
             bits.find('1')==std::string::npos)
             throw std::invalid_argument("invalid grant index");
-        width=int(bits.size());
-        grants=0;
-        for (int i=0;i<width;++i) {
-            rank[i]=static_cast<unsigned char>(grants);
-            if (bits[i]=='1') select[grants++]=static_cast<unsigned char>(i);
-        }
-        int work=2*width+grants;
-        for (period=1;period<width;++period) {
-            if (width%period) continue;
-            int i=period;
-            while (i<width) {
-                work+=2;
-                if (bits[i]!=bits[i%period]) break;
-                ++i;
-            }
-            if (i==width) break;
-        }
+        int work=0;
+        populate(bits,[&](){ ++work; });
         return work;
     }
 

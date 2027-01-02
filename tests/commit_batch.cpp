@@ -85,7 +85,8 @@ int main(int argc, char** argv) {
             return 0;
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
-        const bool work=reuse || (argc==2 && std::string(argv[1])=="--work-pair");
+        const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
+        const bool work=lazy || reuse || (argc==2 && std::string(argv[1])=="--work-pair");
         GrantCache cache;
         GrantCache::Setup setup;
         const bool drain=work || (argc==2 && std::string(argv[1])=="--drain-pair");
@@ -161,9 +162,13 @@ int main(int argc, char** argv) {
                 }
                 if (work) {
                     int units,kind;
-                    if (contract.mode!=7 || !(std::cin >> units >> kind) || kind<0 || kind>(reuse ? 3 : 1))
+                    if (contract.mode!=7 || !(std::cin >> units >> kind) || (lazy ? (kind!=1 && kind!=2)
+                                                                               : (kind<0 || kind>(reuse ? 3 : 1))))
                         throw std::invalid_argument("decision descriptor");
-                    if (reuse)
+                    if (lazy)
+                        gate->prepare(units,kind==1 ? TailGate::Search::LazyPopulation
+                                                    : TailGate::Search::LazyIndex);
+                    else if (reuse)
                         setup=gate->prepare(units,static_cast<TailGate::Search>(kind),&cache);
                     else gate->limit_work(units,kind==1);
                 }
@@ -290,7 +295,8 @@ int main(int argc, char** argv) {
                     for (int v : beat.words) std::cout << ' ' << v;
 #ifdef ARRAYSCOPE_SLOT_ROM
             if (work && second) {
-                if (reuse)
+                if (lazy) setup=gate->lazy_setup();
+                if (reuse || lazy)
                     std::cout << " / " << setup.comparisons << ' ' << setup.copies
                               << ' ' << setup.construction << ' ' << setup.rebuilt;
                 std::cout << " :";
