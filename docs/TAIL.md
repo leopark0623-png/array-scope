@@ -290,3 +290,45 @@ python3 -B tests/tile_forecast.py --write
 ~~~
 
 For a single-tile B1 the C++ harness replays the selected suffix against the stream trace, comparing the clock and direction of every accepted data beat, both publications and reader completion. Publication handshakes are excluded from the byte stream. The Python reference reserves output slots and overlays prefetch independently. It searches legal advances in order through the first safe choice and compares all six publications, first loads, final stores, signed results and reader opportunities. A 400-case seeded set covers all 100 supported shapes in each suffix position across four idle/delay settings. The dashboard uses Python B2 slots and C++ reader events. The test regenerates the data in memory and checks for drift. Node tests interactions with a mock DOM. The final command refreshes the embedded data after intentional changes.
+
+## Decision work
+
+[Explore the budget](../decision-work.html) · [Grant index](../src/grant_index.hpp) · [Sweep](../tests/decision_work.py) · [Boundary tests](../tests/test_decision_work.py)
+
+The tile forecast has only a few clocks to act. A decision can still involve thousands of mask probes. This experiment keeps the same candidate order and limits the work spent deciding whether to advance A. If the next operation would exceed the budget, the gate drops the entire advance. It makes no further attempts for that pair. Only a completed, accepted trial can modify the publication grid.
+
+### Two searches
+
+The scan counts the grants in one period on every query, skips whole periods, then walks to the requested grant. For phase equivalence it compares pairs of bits until a mismatch or a complete rotation.
+
+The index stores the count of grants strictly before each phase (rank), the position of each grant (select), and the shortest repeating period. If the mask has width W and G grants, the nth grant at or after t has zero-based ordinal `q = rank[t % W] + n - 1` relative to the start of the current period. Its clock is `(floor(t/W) + floor(q/G)) * W + select[q % G]`. This includes the current slot when ready. A shift preserves the mask if divisible by the shortest period. The three masks occupy six 64-byte arrays plus nine integer metadata fields in the index objects. Both test modes reserve this capacity. Only the indexed mode builds the tables.
+
+A work unit is one bit probe, one rank/select or period lookup, or one visit to the forecast's event loop, including initial multi-tile loads. A single-tile skip over remaining writes counts as one loop visit. Two reads in a mask comparison cost two probes. Candidate filters, configuration, index construction, arithmetic, logging and post-run replay are outside the budget. The metric weights unlike operations equally. It cannot predict circuit delay, area, power or host runtime. The scan is a specific baseline that recounts grants on every query. Frequently changing masks could erase the advantage of precomputation.
+
+### Results
+
+The same 25,200 synthetic pairs as the tile forecast use a shared limit per pair. Savings compare the later of B3 publication and the final B1 read against fixed service. The gate also checks each endpoint separately. No endpoint regression occurred in the tested schedules. The imposed delay is independent of the work limit.
+
+| Decision delay | Work limit | Scan savings | Indexed savings | Scan cutoffs | Indexed cutoffs |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 512 | 11,242 | 36,277 | 4,103 | 1,178 |
+| 0 | Full | 44,012 | 44,012 | 0 | 0 |
+| 4 | 512 | 7,206 | 22,325 | 2,584 | 722 |
+| 4 | Full | 26,974 | 26,974 | 0 | 0 |
+
+At zero delay, full search takes 5,450,112 mask probes versus 1,478,214 indexed probes. Both visit 596,325 events. Of 2,074,539 total indexed units, 319,916 go to rejected candidates. The largest per-pair cost drops from 10,038 to 2,756. With a limit of 512, scanning uses 2,747,226 units across the sample and indexing uses 1,767,660. Savings are aggregate simulated clocks, not a speedup factor.
+
+* **Last gain.** The smallest tested integer limits retaining all finish-time savings are 2,977 for scanning and 767 for indexing. At 766 the indexed forecast runs out on the last of 216 event visits after 551 probes. The affected pair finishes at 578 instead of 570. At 767 there are still 173 cutoffs. Equal aggregate savings do not imply identical publication times.
+* **Rejected work.** In a different pair, clocks 311 and 312 each consume 380 indexed units and fail the deadline check. The successful candidate at 313 requires eight more. A limit of 767 forces publication at 314. Only 768 permits 313. This pair has no finish-time gain from advancing A.
+
+### Reproduce
+
+~~~sh
+make decision-work-check
+python3 -B tests/decision_work.py --delay4
+python3 -B tests/decision_work.py --write
+~~~
+
+The last command refreshes the embedded plot after intentional changes. The CLI uses `build/slot-rom --work-pair` with mode 7 descriptors and two extra integers after the suffix shapes, a nonnegative limit and an index flag (0 or 1). The second result line adds trial records between the colon and the reader trace separator. Each record contains the candidate clock, probes, event visits and outcome (−1 exhausted, 0 rejected, 1 accepted).
+
+The chart groups full traces by cost and finish gain. For each limit, a trace exceeding it spends exactly that limit and contributes zero savings. Otherwise it follows full search. The sweep reruns both methods at 512 and compares transfer schedules and partial logs with that rule. Tests cover the last useful unit, mixed shapes, malformed descriptors and a direct walking reference for grant selection, including every nonempty mask up to ten bits and single-grant masks of length 64. Node exercises chart controls using a mock DOM. The thresholds describe these fixtures only.

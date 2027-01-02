@@ -1,4 +1,6 @@
 #pragma once
+#include "grant_index.hpp"
+#include <vector>
 #include <algorithm>
 #include <stdexcept>
 #include <string>
@@ -14,7 +16,31 @@ public:
         bool single() const { return m<=2 && n<=2; }
         bool valid() const { return m>=1 && m<=4 && k>=1 && k<=5 && n>=1 && n<=5; }
     };
+    struct Trial {
+        int clock, probes=0, events=0, result=0; // -1 exhausted, 0 rejected, 1 accepted
+    };
 private:
+    struct Exhausted {};
+    mutable std::vector<Trial> log;
+    mutable int remaining=-1;
+    bool charging=false, indexed=false, stopped=false;
+    GrantIndex input_index,store_index,reader_index;
+
+    void charge(bool event=false) const {
+        if (!charging) return;
+        if (!remaining) throw Exhausted{};
+        --remaining;
+        if (event) ++log.back().events;
+        else ++log.back().probes;
+    }
+
+    const GrantIndex& index_for(const std::string& bits) const {
+        if (&bits==&next_reads) return input_index;
+        if (&bits==&writes) return store_index;
+        if (&bits==&reader) return reader_index;
+        throw std::logic_error("unknown service mask");
+    }
+
     Shape suffix[2];
     int cap, elapsed=0;
     std::string next_reads;
@@ -25,13 +51,21 @@ private:
 
     // Find the count-th grant at or after start. Skip complete periods,
     // then inspect at most one rotation, including the wrap.
-    static int nth(const std::string& bits, int start, int count) {
+    int nth(const std::string& bits, int start, int count) const {
+        if (indexed && charging)
+            return index_for(bits).nth(start,count,[&](){ charge(); });
         const int period=int(bits.size());
-        const int grants=int(std::count(bits.begin(),bits.end(),'1'));
+        int grants=0;
+        for (int i=0;i<period;++i) {
+            charge();
+            grants+=bits[i]=='1';
+        }
         start+=(count-1)/grants*period;
         count=(count-1)%grants+1;
-        for (int t=start;t<start+period;++t)
+        for (int t=start;t<start+period;++t) {
+            charge();
             if (bits[t%period]=='1' && !--count) return t;
+        }
         throw std::logic_error("missing grant");
     }
 
@@ -42,9 +76,17 @@ private:
         return arm+(10-arm%8)%8;
     }
 
-    static bool repeats(const std::string& bits,int shift) {
-        for (int i=0;i<int(bits.size());++i)
-            if (bits[i]!=bits[(i+shift)%bits.size()]) return false;
+    bool repeats(const std::string& bits,int shift) const {
+        if (indexed && charging) {
+            charge();
+            return index_for(bits).repeats(shift);
+        }
+        for (int i=0;i<int(bits.size());++i) {
+            charge();
+            const char original=bits[i];
+            charge();
+            if (original!=bits[(i+shift)%bits.size()]) return false;
+        }
         return true;
     }
 
@@ -69,6 +111,7 @@ private:
         int store=first_store(c,s);
         int bytes=4*s.m*s.n;
         while (bytes) {
+            charge(true);
             if (!c.remaining) {
                 store=nth(writes,store,bytes);
                 break;
@@ -105,6 +148,7 @@ private:
         int end=c.pub;
         for (int n=s.k*(height(0)+width(0));n>0;--n) {
             end=nth(next_reads,end+1,1);
+            charge(true);
             visit(end,false);
         }
         for (int i=0;i<tiles;++i) {
@@ -116,6 +160,7 @@ private:
             int store=nth(writes,start+s.k+h+w-2,1);
             bool reserved=false;
             while (stores || need) {
+                charge(true);
                 const int t=std::min({load,store,c.remaining ? c.next : idle});
                 const bool input=t==load, output=c.remaining && t==c.next;
                 // A write must win both arbiters. Either protected read
@@ -185,6 +230,32 @@ private:
                nth(reader,normal_pub,words)<normal_pub+4;
     }
 
+    bool safe(int clock,int advance) const {
+        if (loads) return aligned(clock,advance);
+        if (!next_reads.empty()) {
+            for (int j=1;j<=advance;++j) {
+                charge();
+                if (next_reads[(clock+pause+j)%next_reads.size()]=='1') return false;
+            }
+        }
+        return true;
+    }
+
+    bool attempt(int clock,int advance) {
+        if (remaining<0) return safe(clock,advance);
+        if (stopped) return false;
+        log.push_back({clock});
+        charging=true;
+        try {
+            log.back().result=int(safe(clock,advance));
+        } catch (const Exhausted&) {
+            log.back().result=-1;
+            stopped=true;
+        }
+        charging=false;
+        return log.back().result==1;
+    }
+
     int delay, armed_at=-1, recovery=-1, early=0;
 public:
     explicit TailGate(int clocks, int limit=5) : cap(limit), delay(clocks) {
@@ -215,7 +286,7 @@ public:
     }
 
     void preserve_launch(int idle, const std::string& bits) {
-        if (elapsed || idle<0 || idle>64 || bits.empty() || bits.size()>64 ||
+        if (elapsed || remaining>=0 || idle<0 || idle>64 || bits.empty() || bits.size()>64 ||
             bits.find_first_not_of("01")!=std::string::npos || bits.find('1')==std::string::npos)
             throw std::invalid_argument("invalid read calendar");
         pause=idle;
@@ -242,7 +313,7 @@ public:
     }
 
     void look_ahead(Shape middle,Shape last,bool tiles=false) {
-        if (elapsed || !loads || !middle.valid() || !last.valid())
+        if (elapsed || remaining>=0 || !loads || !middle.valid() || !last.valid())
             throw std::invalid_argument("suffix descriptor");
         forecast_tiles=tiles;
         suffix[0]=middle;
@@ -262,6 +333,19 @@ public:
         }
         return release(c);
     }
+
+    void limit_work(int units,bool use_index) {
+        if (elapsed || units<0 || remaining>=0 || next_reads.empty() || (loads && !forecast_tiles))
+            throw std::invalid_argument("decision budget");
+        indexed=use_index;
+        remaining=units;
+        if (indexed && loads) {
+            input_index.build(next_reads);
+            store_index.build(writes);
+            reader_index.build(reader);
+        }
+    }
+    const std::vector<Trial>& trials() const { return log; }
 
     int ticks() const { return elapsed; }
     bool slot(int clock, bool terminal_armed) {
@@ -283,12 +367,7 @@ public:
         if (advance>cap || advance>offset || advance>6-offset/8) return false;
         // An advance exposes these extra clocks before the baseline launch.
         // A cold stream cannot make progress there without an input grant.
-        if (loads) {
-            if (!aligned(clock,advance)) return false;
-        } else if (!next_reads.empty()) {
-            for (int j=1;j<=advance;++j)
-                if (next_reads[(clock+pause+j)%next_reads.size()]=='1') return false;
-        }
+        if (!attempt(clock,advance)) return false;
         early=advance;
         recovery=clock+9;
         return true;

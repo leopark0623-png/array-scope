@@ -1113,7 +1113,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [Tile forecast](TAIL.md#tile-forecast) models prefetch and output arbitration through both successor products. C++ checks every predicted data transfer against the selected execution for a single-tile B1. The independent calendar also scores alternative publication clocks. Net savings rise from 12,408 to 44,012 clocks across the same pairs and fall to 26,974 with four clocks of decision delay. [Replay](../tile-forecast.html) a shared denial at 418 and concurrent reads at 419. A separate sparse-write control finds 60 convergences before the first eligible store.
 
-Next, measure the work required per decision. Count mask probes and event visits on accepted and rejected trials. Compare an explicit work budget with conservative fallback against the idealized delay sweep. Retain the multi-tile B1 launch guard, independent transfer checks, sparse control and sliding-window counterexamples.
+[Decision work](TAIL.md#decision-work) counts grant probes and event visits across all candidates, including rejections. The [budget explorer](../decision-work.html) compares scanning with a precomputed grant index. A cap of 767 indexed units retains every finish-time gain on this sample, although 173 searches still run out of budget. The scan needs 2,977 for the same savings.
+
+Next, include index construction and changing service masks. Determine how many reuses pay for building a table and test invalidation when only one mask changes. Compare with a mask population count cached once per descriptor. Keep both latency and operation counts visible, along with the multi-tile B1 launch guard and sliding-window counterexamples.
 
 ## Next experiment — hardware comparison and capture quality
 

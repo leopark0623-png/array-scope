@@ -84,7 +84,8 @@ int main(int argc, char** argv) {
                 }
             return 0;
         }
-        const bool drain=argc==2 && std::string(argv[1])=="--drain-pair";
+        const bool work=argc==2 && std::string(argv[1])=="--work-pair";
+        const bool drain=work || (argc==2 && std::string(argv[1])=="--drain-pair");
         const bool matrix=drain || (argc==2 && std::string(argv[1])=="--shape-pair");
         const bool pair=matrix || (argc==2 && std::string(argv[1])=="--pair");
         Contract contract;
@@ -154,6 +155,12 @@ int main(int argc, char** argv) {
                                        contract.writes,contract.reader,contract.mode>=5);
                     if (contract.mode>=6)
                         gate->look_ahead(contract.suffix[0],contract.suffix[1],contract.mode==7);
+                }
+                if (work) {
+                    int units,kind;
+                    if (contract.mode!=7 || !(std::cin >> units >> kind) || kind<0 || kind>1)
+                        throw std::invalid_argument("decision descriptor");
+                    gate->limit_work(units,kind==1);
                 }
             }
 #endif
@@ -277,6 +284,12 @@ int main(int argc, char** argv) {
                 if (beat.ready)
                     for (int v : beat.words) std::cout << ' ' << v;
 #ifdef ARRAYSCOPE_SLOT_ROM
+            if (work && second) {
+                std::cout << " :";
+                for (const auto& trial : gate->trials())
+                    std::cout << ' ' << trial.clock << ' ' << trial.probes << ' '
+                              << trial.events << ' ' << trial.result;
+            }
             if (drain) {
                 std::cout << " |";
                 for (const auto& beat : beats) {

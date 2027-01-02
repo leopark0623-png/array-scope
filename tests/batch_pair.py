@@ -20,9 +20,13 @@ def cases():
                     yield (gap,phase,period,offset),(a,b)
 
 
-def capture(pairs, pause, delay, guard, *, matrix=False, drain=False):
+def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None):
     blocks = [str(len(pairs))+'\n']
-    for a,b in pairs.values():
+    if work is not None:
+        if guard!=7 or not matrix or not drain:
+            raise ValueError('work requires tile forecast')
+        limits,indexed,report = work
+    for key,(a,b) in pairs.items():
         if matrix:
             shape = (len(b['a']),len(b['b']),len(b['b'][0]))
             spacing = ' '.join(map(str,(guard,*shape,b['read'],b['write'])))
@@ -33,12 +37,14 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False):
                     spacing += f' {len(x)} {len(y)} {len(y[0])}'
         else:
             spacing = len(b['read']) if guard=='period' else guard
+        if work is not None:
+            spacing += f' {limits[key]} {int(indexed)}'
         blocks.append(f'{pause} {delay} {spacing}\n'+request(a)+request(b))
     option = '--shape-pair' if matrix else '--pair'
     if drain:
         if not matrix:
             raise ValueError('reader trace needs a matrix pair')
-        option = '--drain-pair'
+        option = '--work-pair' if work is not None else '--drain-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')
@@ -49,6 +55,12 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False):
             line,sep,trace = lines[2*i+j].partition('|')
             if bool(sep)!=drain:
                 raise AssertionError('reader trace format')
+            if work is not None and j:
+                line,log = line.split(':')
+                fields = list(map(int,log.split()))
+                if len(fields)%4:
+                    raise AssertionError('partial work log')
+                report[key] = [tuple(fields[n:n+4]) for n in range(0,len(fields),4)]
             start,*raw = map(int,line.split())
             inputs = [(job['a'],job['b']),job['update'],job['replacement']]
             expected = [v for p in inputs+inputs[:1] for r in matmul(*p) for v in r]
