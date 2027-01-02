@@ -24,7 +24,9 @@ private:
     mutable std::vector<Trial> log;
     mutable int remaining=-1;
     bool charging=false, indexed=false, stopped=false;
-    GrantIndex input_index,store_index,reader_index;
+    std::array<std::shared_ptr<const GrantIndex>,3> tables;
+    std::array<int,3> population{};
+    bool counted=false;
 
     void charge(bool event=false) const {
         if (!charging) return;
@@ -34,10 +36,10 @@ private:
         else ++log.back().probes;
     }
 
-    const GrantIndex& index_for(const std::string& bits) const {
-        if (&bits==&next_reads) return input_index;
-        if (&bits==&writes) return store_index;
-        if (&bits==&reader) return reader_index;
+    int channel_for(const std::string& bits) const {
+        if (&bits==&next_reads) return 0;
+        if (&bits==&writes) return 1;
+        if (&bits==&reader) return 2;
         throw std::logic_error("unknown service mask");
     }
 
@@ -53,12 +55,16 @@ private:
     // then inspect at most one rotation, including the wrap.
     int nth(const std::string& bits, int start, int count) const {
         if (indexed && charging)
-            return index_for(bits).nth(start,count,[&](){ charge(); });
+            return tables[channel_for(bits)]->nth(start,count,[&](){ charge(); });
         const int period=int(bits.size());
         int grants=0;
-        for (int i=0;i<period;++i) {
-            charge();
-            grants+=bits[i]=='1';
+        if (counted && charging) {
+            grants=population[channel_for(bits)];
+        } else {
+            for (int i=0;i<period;++i) {
+                charge();
+                grants+=bits[i]=='1';
+            }
         }
         start+=(count-1)/grants*period;
         count=(count-1)%grants+1;
@@ -79,7 +85,7 @@ private:
     bool repeats(const std::string& bits,int shift) const {
         if (indexed && charging) {
             charge();
-            return index_for(bits).repeats(shift);
+            return tables[channel_for(bits)]->repeats(shift);
         }
         for (int i=0;i<int(bits.size());++i) {
             charge();
@@ -334,16 +340,32 @@ public:
         return release(c);
     }
 
-    void limit_work(int units,bool use_index) {
+    enum class Search { Scan, Population, Fresh, Reuse };
+    GrantCache::Setup prepare(int units,Search method,GrantCache* cache=nullptr) {
+        if (method==Search::Reuse && !cache) throw std::invalid_argument("missing grant cache");
         if (elapsed || units<0 || remaining>=0 || next_reads.empty() || (loads && !forecast_tiles))
             throw std::invalid_argument("decision budget");
-        indexed=use_index;
+        indexed=method==Search::Fresh || method==Search::Reuse;
+        counted=method==Search::Population;
         remaining=units;
-        if (indexed && loads) {
-            input_index.build(next_reads);
-            store_index.build(writes);
-            reader_index.build(reader);
+        GrantCache::Setup setup;
+        if (!loads) return setup;
+        int ch=0;
+        for (const auto* mask : {&next_reads,&writes,&reader}) {
+            if (counted) {
+                population[ch]=int(std::count(mask->begin(),mask->end(),'1'));
+                setup.construction+=int(mask->size());
+            } else if (indexed) {
+                tables[ch]=method==Search::Reuse ? cache->acquire(*mask,ch,setup)
+                                                 : GrantCache::fresh(*mask,ch,setup);
+            }
+            ++ch;
         }
+        return setup;
+    }
+
+    void limit_work(int units,bool use_index) {
+        prepare(units,use_index ? Search::Fresh : Search::Scan);
     }
     const std::vector<Trial>& trials() const { return log; }
 

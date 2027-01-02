@@ -332,3 +332,58 @@ python3 -B tests/decision_work.py --write
 The last command refreshes the embedded plot after intentional changes. The CLI uses `build/slot-rom --work-pair` with mode 7 descriptors and two extra integers after the suffix shapes, a nonnegative limit and an index flag (0 or 1). The second result line adds trial records between the colon and the reader trace separator. Each record contains the candidate clock, probes, event visits and outcome (−1 exhausted, 0 rejected, 1 accepted).
 
 The chart groups full traces by cost and finish gain. For each limit, a trace exceeding it spends exactly that limit and contributes zero savings. Otherwise it follows full search. The sweep reruns both methods at 512 and compares transfer schedules and partial logs with that rule. Tests cover the last useful unit, mixed shapes, malformed descriptors and a direct walking reference for grant selection, including every nonempty mask up to ten bits and single-grant masks of length 64. Node exercises chart controls using a mock DOM. The thresholds describe these fixtures only.
+
+## Grant reuse
+
+[Compare arrival orders and repeated fixtures](../grant-reuse.html) · [C++ index and cache](../src/grant_index.hpp) · [Experiment](../tests/grant_reuse.py) · [Checks](../tests/test_grant_reuse.py)
+
+The earlier 65.7% reduction covers **decision work only**. Once construction is included, the cheapest decision can be the most expensive part of a larger strategy. A simple alternative counts the grants in each mask once per pair, then walks the residual period on each query.
+
+### What survives between pairs
+
+Each matrix pair still starts cold. Only the reuse method keeps state between pairs, one immutable table and one exact key for each of the input, store and output-reader channels. A length change misses immediately. Equal lengths require comparing the actual bits. For example, changing `1010` to `1001` preserves the number of grants but moves the second grant from clock 2 to 3 and changes the minimum period. Only the affected channel is replaced. An older gate holding that table can still use its snapshot.
+
+A separate process starts at each idle interval of 0, 2 and 11 clocks. Original order follows the existing fixture generator. Grouped order is a stable sort by the three masks. Shuffled order uses Python's random generator with seed 312. These are synthetic locality controls. No time or storage is charged to reorder a live stream.
+
+### Accounting
+
+Keep the previous decision units. Add logical mask and table traffic before the decision window. For a mask of width W containing G grants:
+
+* Scan has no setup. Population reads W bits once. Both walk a mask to locate grants and to test phase equivalence.
+* Fresh builds rank and select with W mask reads, W rank writes and G select writes. Each bit comparison in the period search adds two reads.
+* Reuse adds two reads per compared key position. A miss builds the same table as Fresh and adds W reads and W writes to copy its key. A hit skips construction. The three retained keys require up to 192 characters in addition to the tables.
+* All three masks are prepared eagerly for a single-tile B1, even when no candidate is tried. A multi-tile B1 keeps the original launch guard and leaves the cache untouched.
+
+Common validation, scalar metadata, allocation, initialization of unused storage, reference counting and arithmetic are excluded. A logical access has unit weight regardless of implementation. Setup is counted in the total and occurs outside the terminal search limit. The two imposed delays are sensitivity checks, with no conversion between work and clocks.
+
+### Same finish times, different work
+
+Each delay uses the same 25,200 pairs and an effectively unlimited search cap. No trial exhausted it. All variants matched the unmetered tile forecast for each pair, including publication times, transfer endpoints, signed products and reader outcomes. Aggregate savings remain 44,012 simulated clocks at zero delay and 26,974 at four clocks.
+
+| Method | Search at delay 0 | Setup at either delay | Total at delay 0 | Total at delay 4 | Tables built |
+|---|---:|---:|---:|---:|---:|
+| Scan | 6,046,437 | 0 | 6,046,437 | 3,747,556 | 0 |
+| Population | 2,603,129 | 666,540 | 3,269,669 | 2,281,833 | 0 |
+| Fresh | 2,074,539 | 4,887,900 | 6,962,439 | 6,191,127 | 75,600 |
+| Reuse, original | 2,074,539 | 2,775,900 | 4,850,439 | 4,079,127 | 10,920 |
+| Reuse, grouped | 2,074,539 | 1,405,155 | 3,479,694 | 2,708,382 | 546 |
+| Reuse, shuffled | 2,074,539 | 5,063,439 | 7,137,978 | 6,366,666 | 60,585 |
+
+Grouping nearly eliminates rebuilds, yet comparing exact keys costs 1,316,898 reads. Population still wins in aggregate. A hardware tag comparison or different costs for writes and reads could change this result.
+
+### When repeated use wins
+
+This second experiment starts each fixture with an empty cache and repeats that identical pair N times. Let B be the three table construction costs, H the indexed decision work plus twice the sum of mask widths, and U the lowest per-run cost among Scan, Population and Fresh. A cold copy and a complete key match both cost two accesses per position. Reuse therefore costs B + NH. It strictly wins when N exceeds B/(U−H), provided U is greater than H. Otherwise it cannot win under these assumptions.
+
+At zero delay, 2,052 fixtures win by their third execution, 3,208 by their eighth and 4,028 eventually. The other 21,172 never beat their cheapest uncached method. For the three-execution example, B = 48, H = 378 and U = 398. Two runs cost 804 versus 796. Three cost 1,182 versus 1,194. The winning threshold is fixture-specific and assumes unchanged masks, inputs and timing.
+
+### Run locally
+
+~~~sh
+make grant-reuse-check
+python3 -B tests/grant_reuse.py --write
+~~~
+
+The second command regenerates the embedded data after an intentional change. The `--reuse-pair` harness uses the work-pair format with methods 0 through 3 for Scan, Population, Fresh and Reuse. Before the trial log, a slash introduces comparison reads, key copy traffic, construction work and a rebuild bitmap (input 1, store 2, reader 4). The original `--work-pair` codes are unchanged.
+
+Tests compare the sweep with the independent transfer calendar. They also run one example per threshold on both sides of the crossover, check invalid replacements and exercise equal-population changes, width changes, 64-bit masks and budget exhaustion. A mock DOM checks the offline controls. No hardware timing, power or area measurement is implied.

@@ -1115,7 +1115,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [Decision work](TAIL.md#decision-work) counts grant probes and event visits across all candidates, including rejections. The [budget explorer](../decision-work.html) compares scanning with a precomputed grant index. A cap of 767 indexed units retains every finish-time gain on this sample, although 173 searches still run out of budget. The scan needs 2,977 for the same savings.
 
-Next, include index construction and changing service masks. Determine how many reuses pay for building a table and test invalidation when only one mask changes. Compare with a mask population count cached once per descriptor. Keep both latency and operation counts visible, along with the multi-tile B1 launch guard and sliding-window counterexamples.
+[Grant reuse](TAIL.md#grant-reuse) charges construction, key copies and comparisons. The [reuse explorer](../grant-reuse.html) compares three orders and two decision delays. Counting grants once per descriptor uses 45.9% less total modeled work than scanning at zero delay. Building fresh indexes raises total work by 15.1% even though it lowers decision work. These are logical access counts.
+
+Next, test lazy per-channel preparation. The eager variants still pay for masks that the gate never queries. Charge the first use inside the decision budget and preserve the exact fixed-service fallback if preparation runs out of time. Compare total work and finish gains against eager population counts and indexed search. Retain the independent calendar and counterexamples.
 
 ## Next experiment — hardware comparison and capture quality
 

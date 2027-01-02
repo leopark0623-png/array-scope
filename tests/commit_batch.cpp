@@ -84,7 +84,10 @@ int main(int argc, char** argv) {
                 }
             return 0;
         }
-        const bool work=argc==2 && std::string(argv[1])=="--work-pair";
+        const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
+        const bool work=reuse || (argc==2 && std::string(argv[1])=="--work-pair");
+        GrantCache cache;
+        GrantCache::Setup setup;
         const bool drain=work || (argc==2 && std::string(argv[1])=="--drain-pair");
         const bool matrix=drain || (argc==2 && std::string(argv[1])=="--shape-pair");
         const bool pair=matrix || (argc==2 && std::string(argv[1])=="--pair");
@@ -158,9 +161,11 @@ int main(int argc, char** argv) {
                 }
                 if (work) {
                     int units,kind;
-                    if (contract.mode!=7 || !(std::cin >> units >> kind) || kind<0 || kind>1)
+                    if (contract.mode!=7 || !(std::cin >> units >> kind) || kind<0 || kind>(reuse ? 3 : 1))
                         throw std::invalid_argument("decision descriptor");
-                    gate->limit_work(units,kind==1);
+                    if (reuse)
+                        setup=gate->prepare(units,static_cast<TailGate::Search>(kind),&cache);
+                    else gate->limit_work(units,kind==1);
                 }
             }
 #endif
@@ -285,6 +290,9 @@ int main(int argc, char** argv) {
                     for (int v : beat.words) std::cout << ' ' << v;
 #ifdef ARRAYSCOPE_SLOT_ROM
             if (work && second) {
+                if (reuse)
+                    std::cout << " / " << setup.comparisons << ' ' << setup.copies
+                              << ' ' << setup.construction << ' ' << setup.rebuilt;
                 std::cout << " :";
                 for (const auto& trial : gate->trials())
                     std::cout << ' ' << trial.clock << ' ' << trial.probes << ' '

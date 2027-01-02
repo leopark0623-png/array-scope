@@ -20,8 +20,10 @@ def cases():
                     yield (gap,phase,period,offset),(a,b)
 
 
-def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None):
+def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None):
     blocks = [str(len(pairs))+'\n']
+    if setup is not None and work is None:
+        raise ValueError('setup requires work accounting')
     if work is not None:
         if guard!=7 or not matrix or not drain:
             raise ValueError('work requires tile forecast')
@@ -45,6 +47,8 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None)
         if not matrix:
             raise ValueError('reader trace needs a matrix pair')
         option = '--work-pair' if work is not None else '--drain-pair'
+        if setup is not None:
+            option = '--reuse-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')
@@ -57,6 +61,9 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None)
                 raise AssertionError('reader trace format')
             if work is not None and j:
                 line,log = line.split(':')
+                if setup is not None:
+                    line,charges = line.split('/')
+                    setup[key] = tuple(map(int,charges.split()))
                 fields = list(map(int,log.split()))
                 if len(fields)%4:
                     raise AssertionError('partial work log')

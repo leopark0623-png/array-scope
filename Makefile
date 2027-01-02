@@ -1759,3 +1759,14 @@ decision-work-check: build/grant-index build/slot-rom build/stream-pins
 	node tests/decision_work.cjs
 
 check: decision-work-check
+
+.PHONY: grant-reuse-check
+build/grant-cache: tests/grant_cache.cpp src/grant_index.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
+grant-reuse-check: build/grant-cache build/slot-rom build/stream-pins
+	./build/grant-cache
+	$(PYTHON) -B -m unittest discover -s tests -p test_grant_reuse.py -v
+	node tests/grant_reuse.cjs
+
+check: grant-reuse-check
