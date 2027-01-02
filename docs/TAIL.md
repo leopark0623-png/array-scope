@@ -646,3 +646,54 @@ python3 -B tests/hybrid_grant.py --write
 The mode 7 harness accepts `--priced-pair` followed in the input descriptor by the terminal budget, policy (0 Late, 1 Hybrid, 2 Locked), advance budget, byte cap and three integer prices from 1 through 16 in width-one, open, pulse order. Three completed-answer counts follow the late report. The offline lab displays prices 1 through 4.
 
 The sweep checks unrestricted schedules against a Python byte calendar, then compares the projected pulse-at-two decisions with direct capped C++ runs for all layouts and all 28,800 pairs. A smaller set exercises every displayed price tuple directly. Tests also interrupt a 16-unit pulse path, vary unseen bits and verify the four outcomes above.
+
+## Pulse reduction
+
+[Try the timing lab](../pulse-phase.html) · [Pulse unit](../src/pulse_phase.hpp) · [C++ tests](../tests/pulse_phase.cpp) · [Generator](../tests/pulse_phase.py) · [Schedule checks](../tests/test_pulse_phase.py)
+
+The previous cost study assigned a flat price to a single-pulse answer. Here a C++ unit computes the answer without division or remainder on that path. A bus with period P grants only at phase F. Given a starting clock T, find the nth available grant, including T if it qualifies. Only a completed population count of one and a period of 2 through 64 select this path. Other service patterns keep their previous implementation.
+
+### Two ways to find the first grant
+
+For a power of two, the low bits of the unsigned difference give the exact wait, `(F - T) & (P - 1)`. This costs one unit and bypasses the timestamp register.
+
+For any other period, start with a remainder of zero. Process all 32 bits of T from high to low. Shift the remainder left and insert the next bit. Subtract P once if the intermediate value reaches P. The old remainder is below P, so the intermediate value is at most 2P − 1 and one subtraction suffices. The result is the remainder of the prefix seen so far. After the final bit, subtract the remainder from F and add P once if negative.
+
+The unit groups 1, 2, 4 or 8 successive bit operations per modeled step. Eight bits per step means four steps, with a longer dependent chain inside each step. The model includes the wait correction and final timestamp arithmetic in the answer path. It does not establish that this chain meets a clock target.
+
+### A register for nearby requests
+
+The optional register A holds the last returned grant on this channel. The earlier and normal forecasts can alternate, so the next request can move backward.
+
+- If A − P < T ≤ A, the first grant is A.
+- If A < T ≤ A + P, the first grant is A + P.
+- Otherwise recompute from T. In particular, T = A − P is already a grant. Returning A would skip it.
+
+Add (n − 1)P to the first grant in every case. Use a wide intermediate and reject a result beyond the signed 32-bit clock range. A successful request stores the final grant only if it changed. Count one unit per register lookup, including a miss, and one per write. A cutoff before the write leaves the previous timestamp intact. Each pair starts cold. Each of three immutable channels can use one 32-bit timestamp with −1 as the empty value, or 12 bytes total in addition to the table budget. The software also keeps diagnostic counters and checks the calendar identity. No synthesized resource count is implied.
+
+### Results on paired schedules
+
+The layout is Locked with 57 bytes for tables, 16 advance probes, 512 terminal units and zero delay. Width-one and fully open answers cost one unit. Both columns use the same mask shortcut. Savings compare each finish clock to fixed publication. Cutoffs count decisions that exhaust the terminal allowance.
+
+| Suite at eight bits per step | Pairs | Recompute savings | Reuse savings | Recompute cutoffs | Reuse cutoffs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 25,200 | 39,493 | 40,205 | 766 | 666 |
+| Width sweep | 1,200 | 913 | 1,057 | 126 | 121 |
+| Clustered | 1,200 | 592 | 624 | 119 | 117 |
+| Mixed | 1,200 | 724 | 796 | 124 | 120 |
+| Pulse only | 1,200 | 536 | 840 | 104 | 81 |
+
+The first four suites retain the [previous workloads](#separate-grant-costs). Seed 318 replaces all masks in the mixed suite with single pulses at powers of two and neighboring periods. It uses a four-clock pause. In unrestricted original runs both paths use 127,350 masks. Reuse replaces 50,321 of 65,202 full reductions with local answers and makes 59,616 writes. At eight bits per step 78 original pairs finish earlier with reuse and none finish later. Clustered traffic still spends 137,046 capped terminal units with reuse versus 136,579 without it. Work and finish time can move in opposite directions.
+
+**An exact fit that fails.** At four bits per step use producer (2, 2), pause zero, scalar B1, both successors (3, 2, 3), input 1110000001, store 101 and reader 0000001. Recomputing costs 512 units and finishes at clock 442. Reuse costs 516 units and falls back to clock 458. The lab's loss preset selects this case. A wider step or more state is an architectural choice, with no measured frequency or hardware speedup here.
+
+### Reproduction
+
+~~~sh
+make pulse-phase-check
+python3 -B tests/pulse_phase.py --write
+~~~
+
+The second command refreshes the offline data. Mode 7 accepts `--phase-pair` with terminal budget, placement policy, advance allowance, distance bytes, bits per step and reuse (0 or 1). The priced report appends counts for mask answers, full reductions, local answers and timestamp writes. Counts cover completed answers. Trial work includes any probes spent on an interrupted answer.
+
+The C++ unit test enumerates 3,644,088 queries across all supported phases and step widths, including backward jumps and high timestamps, then checks invalid inputs, overflow and interrupted writes. The Python sweep compares unrestricted C++ schedules to an independent transfer calendar. For each complete run the report replaces the unit pulse charge with the selected reduction, lookup and write costs. A higher cost can only move the cutoff. The test directly checks capped runs at eight bits per step across all 30,000 pairs and replays all 21 saved examples at their selected widths. The single-bus browser calculator accepts one-grant requests and starts cold on each run. These are software simulations. A clocked request interface and external RTL comparison remain open.

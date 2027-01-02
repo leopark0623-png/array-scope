@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope | Pulse timing</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ee;color:#182f39;font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header{max-width:1050px;margin:auto;padding:22px 4%}header,.row{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #bdccc5}header strong,small{letter-spacing:.1em;text-transform:uppercase;font-size:13px;font-weight:700}
+a{color:#00625c}h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(32px,5vw,54px);line-height:1.08;letter-spacing:-.04em}
+h2{font-size:23px}p{max-width:82ch;color:#42575f}section{background:white;border:1px solid #d7ded7;border-radius:16px;padding:clamp(14px,3vw,26px);margin:18px 0}
+label{display:grid;gap:4px;font-size:14px;font-weight:650}select,button,input{font:inherit;background:white;color:#12373d;border:1px solid #7b9592;padding:9px 12px;border-radius:7px;max-width:100%}
+button,select{cursor:pointer}button:hover,button:focus-visible{background:#e3f7f2}button{font-weight:600}
+.wrap{overflow:auto}table{border-collapse:collapse;white-space:nowrap;text-align:right;width:100%;margin:12px 0 18px;font-size:15px}
+td,th{padding:9px 8px;border-bottom:1px solid #dbe5e1}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:white}th{font-size:13px;color:#42575f}
+.panel{background:#15353f;color:white;padding:18px;margin:18px 0;border-radius:12px}
+.panel p{color:#cae3df;margin:10px 0 0}.bar{background:#2b525a;height:12px;border-radius:5px;margin-bottom:9px}
+.fill{background:#80e0c8;height:100%;border-radius:5px}.plain{background:#d7e1e1}
+.controls{display:grid;grid-template-columns:110px 110px 1fr;gap:10px;margin:16px 0}.controls input{width:100%;min-width:0}
+.good{color:#016156}.bad{color:#a23a15}code{overflow-wrap:anywhere;white-space:normal}
+#detail{background:#f0f5f3;border-radius:9px;padding:14px;margin:12px 0;overflow-wrap:anywhere}
+footer{font-size:14px;color:#435b66}@media(max-width:620px){.controls{grid-template-columns:1fr 1fr}.wide{grid-column:1/3}label{max-width:100%}button{font-size:14px}}
+</style>
+<header><strong>ArrayScope / Pulse timing</strong><a href="docs/TAIL.md#pulse-reduction">Method and tests ↗</a></header>
+<main>
+<h1>Is the last grant worth keeping?</h1>
+<p>A bus grants access once per period. A controller can calculate the next slot from scratch or remember the last one. Explore when the extra lookup and write pay off.</p>
+<section>
+<h2>01 &nbsp; Compare complete schedules</h2>
+<div class="row">
+<label>Workload<select id="suite"><option value="0">Original · 25,200 pairs</option><option value="1">Width sweep · 1,200</option><option value="2">Clustered · 1,200</option><option value="3">Mixed · 1,200</option><option value="4">Pulse only · 1,200</option></select></label>
+<label>Bits processed per step<select id="bits"><option>1</option><option>2</option><option>4</option><option selected>8</option></select></label>
+<button id="loss">Replay the 16-clock loss</button>
+</div>
+<div class="panel" aria-live="polite">
+<small>Clocks saved against fixed publication</small>
+<div class="row"><strong>Recompute</strong><span id="cold"></span></div>
+<div class="bar"><div id="plain" class="fill plain"></div></div>
+<div class="row"><strong>Reuse</strong><span id="warm"></span></div>
+<div class="bar"><div id="cached" class="fill"></div></div>
+<p id="gain"></p>
+</div>
+<div class="wrap"><table><thead><tr><th>Policy</th><th>Work at 512</th><th>Cutoffs</th><th>Faster pairs</th><th>Full folds*</th><th>Local hits*</th><th>Writes*</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>Each pair has 512 decision units and a fixed 57-byte table limit. Faster pairs compare the two policies directly. *Traffic counts come from unrestricted runs, including work that the deadline would stop.</p>
+<div class="row"><h3>Largest finish change</h3><select id="direction" aria-label="Direction"><option value="0">Reuse helps</option><option value="1">Reuse hurts</option></select></div>
+<div id="detail"></div>
+<p>Each replay shows the demand before the cutoff. At exactly 512 units the decision succeeds. Above it the pair returns to fixed publication.</p>
+</section>
+<section>
+<h2>02 &nbsp; Trace a single bus</h2>
+<p>Enter up to 32 starting clocks in any order. Each query asks for one grant. Try moving backward or jumping across a period. This local calculator uses the bit setting above and starts with an empty register.</p>
+<div class="controls">
+<label>Period<input type="number" min="2" max="64" id="period" value="7"></label>
+<label>Grant phase<input type="number" min="0" max="63" id="phase" value="2"></label>
+<label class="wide">Starting clocks<input id="starts" value="0, 2, 3, 9, 8, 2, 100, 97" maxlength="400"></label>
+</div>
+<div class="row"><button id="jump">Backward jumps</button><button id="mask">Power of two</button><button id="run">Run trace</button></div>
+<p id="status" aria-live="polite"></p>
+<div class="wrap"><table><thead><tr><th>Start</th><th>Previous</th><th>Path</th><th>Grant</th><th>Wait</th><th>Write</th><th>Units</th></tr></thead><tbody id="trace"></tbody></table></div>
+<p>Power-of-two periods use a bit mask. For other periods, a nearby request can reuse the last timestamp. A miss processes the 32-bit start in groups of bits, comparing and subtracting the period at each bit. A changed timestamp costs one write.</p>
+</section>
+<footer>Synthetic C++17 schedules · Offline projections checked against direct runs · Work units are model assumptions. Hardware latency, area and frequency remain unmeasured.</footer>
+</main>
+<script id="dataset" type="application/json">[{"pairs":25200,"stats":[[[26999,2280987,2265,0,3770949],[35831,2017594,1256,718,2285495]],[[33727,2066112,1524,0,2727717],[38413,1871985,908,425,2047399]],[[35767,1908481,1255,1,2206101],[39797,1784502,719,370,1928351]],[[39493,1782324,766,0,1945293],[40205,1738391,666,78,1868827]]],"traffic":[[127350,65202,0,0],[127350,14881,50321,59616]],"cases":[[[50,0,[2,2,[2,3,2],"1110000001","101","00000000000000000000001",[[2,2,3],[1,1,2]]],570,333,386,436],null],[[24,0,[2,2,[2,3,2],"10000","1","1",[[3,2,3],[1,1,1]]],910,374,450,474],null],[[24,0,[2,2,[2,3,2],"10000","1","1",[[3,2,3],[1,1,1]]],558,334,450,474],[16,0,[2,2,[1,1,1],"1110000001","101","0000001",[[3,2,3],[3,2,3]]],512,516,442,458]],[[24,11,[2,2,[2,1,2],"0100011","10","00000000000000000000001",[[3,2,3],[3,2,3]]],524,507,506,530],null]]},{"pairs":1200,"stats":[[[728,141228,142,0,256061],[865,140660,132,7,177231]],[[744,135192,139,0,203837],[1025,134155,125,11,167567]],[[817,131910,135,0,177725],[1057,130698,122,10,162735]],[[913,129432,126,0,164669],[1057,128944,121,4,160319]]],"traffic":[[2279,3264,0,0],[2279,604,2660,3026]],"cases":[[[33,3,[2,2,[2,1,2],"10111111","1101","000000000000010000000000000000000",[[1,2,4],[4,3,2]]],775,506,409,442],null],[[64,3,[2,2,[1,1,1],"000001000000","0000001000000000000000000000000000000000000000000000000000000000","101001011100",[[2,1,4],[1,4,4]]],1191,499,3658,3722],null],[[64,3,[2,2,[1,1,1],"000001000000","0000001000000000000000000000000000000000000000000000000000000000","101001011100",[[2,1,4],[1,4,4]]],759,467,3658,3722],null],[[64,3,[2,2,[1,1,1],"000001000000","0000001000000000000000000000000000000000000000000000000000000000","101001011100",[[2,1,4],[1,4,4]]],543,451,3658,3722],null]]},{"pairs":1200,"stats":[[[342,152462,130,0,306847],[446,152572,125,4,220282]],[[342,143805,129,0,247807],[568,143795,121,7,208058]],[[480,139296,123,0,218287],[600,139326,118,4,201946]],[[592,136579,119,0,203527],[624,137046,117,2,198890]]],"traffic":[[0,3690,0,0],[0,764,2926,3377]],"cases":[[[32,5,[3,4,[1,4,2],"00000000000100","111011111","00000000001000101101000000000011000000000101111100011101010101",[[1,4,4],[2,4,2]]],1703,481,1034,1066],null],[[56,5,[2,2,[2,4,2],"0000000000000000000000000111111111111111111000000000000","000000100000000000000000000","0000000011000000000",[[3,2,1],[1,1,2]]],813,489,1226,1282],null],[[56,5,[2,2,[2,4,2],"0000000000000000000000000111111111111111111000000000000","000000100000000000000000000","0000000011000000000",[[3,2,1],[1,1,2]]],573,441,1226,1282],null],[[24,5,[3,4,[1,2,2],"001000000","1010000000001110001000000110010010101100101000001010100","000010110",[[2,2,1],[2,3,3]]],558,504,658,682],null]]},{"pairs":1200,"stats":[[[332,150363,149,0,525402],[588,149817,130,13,217068]],[[436,133713,141,0,328602],[724,132527,124,13,186460]],[[516,124536,132,0,230202],[788,123684,121,9,171156]],[[724,118852,124,0,181002],[796,119178,120,3,163504]]],"traffic":[[0,12300,0,0],[0,1913,10387,11750]],"cases":[[[64,7,[2,2,[1,5,1],"10011101010110011110001001000","00000000000100000000000000000","11111111111111111111111111111111111111111111111111111",[[1,3,3],[1,4,2]]],1260,486,970,1034],null],[[64,7,[2,2,[1,5,1],"10011101010110011110001001000","00000000000100000000000000000","11111111111111111111111111111111111111111111111111111",[[1,3,3],[1,4,2]]],780,422,970,1034],null],[[64,7,[2,2,[1,5,1],"10011101010110011110001001000","00000000000100000000000000000","11111111111111111111111111111111111111111111111111111",[[1,3,3],[1,4,2]]],540,390,970,1034],null],[[40,7,[2,2,[1,2,2],"00000010000","100000000000000000000","111111111111111111111",[[1,3,3],[1,2,4]]],575,413,1202,1242],null]]},{"pairs":1200,"stats":[[[96,144062,132,0,753370],[328,145077,119,13,219390]],[[184,116272,126,0,408730],[504,115934,105,17,162894]],[[384,101096,117,0,236410],[696,100050,88,22,134646]],[[536,91742,104,0,150250],[840,91448,81,18,120522]]],"traffic":[[9489,21540,0,0],[9489,3531,18009,20768]],"cases":[[[64,4,[2,2,[1,3,1],"000100000","0000000000000000000000000000000000000000000010000000000000000000","10000",[[4,3,1],[1,1,2]]],1324,500,2098,2162],null],[[64,4,[2,2,[1,3,1],"000100000","0000000000000000000000000000000000000000000010000000000000000000","10000",[[4,3,1],[1,1,2]]],748,372,2098,2162],null],[[40,4,[3,4,[2,3,2],"00000000000000000000000000000010","0000100","000000100000000",[[1,4,5],[1,5,2]]],686,466,2106,2146],null],[[32,4,[2,2,[1,2,2],"0000000000000000000000000000010","010","0000000000000000000000000000000000000000000000000000000000001000",[[1,3,3],[1,2,4]]],664,511,1146,1178],null]]}]</script>
+<script>
+const el=id=>document.getElementById(id)
+const groups=JSON.parse(el('dataset').textContent)
+const fmt=x=>x.toLocaleString('en-US')
+function row(id,values){
+  const tr=document.createElement('tr')
+  for(const v of values){
+    const td=document.createElement('td')
+    td.textContent=typeof v==='number'?fmt(v):v
+    tr.append(td)
+  }
+  el(id).append(tr)
+}
+function compare(){
+  const g=groups[el('suite').value],j=Math.log2(Number(el('bits').value))
+  const [a,b]=g.stats[j],high=Math.max(1,a[0],b[0])
+  el('cold').textContent=fmt(a[0])
+  el('warm').textContent=fmt(b[0])
+  el('plain').style.width=100*a[0]/high+'%'
+  el('cached').style.width=100*b[0]/high+'%'
+  const d=b[0]-a[0]
+  el('gain').textContent='Reuse saves '+fmt(Math.abs(d))+(d<0?' fewer':' more')+' clocks. '+fmt(g.traffic[0][0])+' power-of-two queries use a mask in each unrestricted run.'
+  el('rows').replaceChildren()
+  g.stats[j].forEach((v,i)=>row('rows',[i?'Reuse':'Recompute',v[1],v[2],v[3],...g.traffic[i].slice(1)]))
+  const c=g.cases[j][el('direction').value]
+  if(!c){el('detail').textContent='No pair changed finish in this direction.';return}
+  const [gain,pause,k,x,y,end,fixed]=c
+  const f=n=>n>512?fixed:end
+  el('detail').textContent='Recompute needs '+x+' units and finishes at '+f(x)+'. Reuse needs '+y+' and finishes at '+f(y)+'. Difference of '+gain+' clocks. Producer ('+k[0]+', '+k[1]+'), pause '+pause+', shapes '+[k[2],...k[6]].map(s=>s.join('×')).join(' → ')+'. Input / store / reader masks '+k.slice(3,6).join(' / ')+'.'
+}
+function trace(){
+  const period=Number(el('period').value),phase=Number(el('phase').value),bits=Number(el('bits').value)
+  const tokens=el('starts').value.split(',').map(x=>x.trim())
+  el('trace').replaceChildren()
+  if(!Number.isInteger(period)||period<2||period>64||!el('phase').value.trim()||!Number.isInteger(phase)||phase<0||phase>=period||tokens.length>32||tokens.some(x=>!/^\d+$/.test(x)||Number(x)>2147483584)){
+    el('status').textContent='Use a period of 2–64, a phase from 0 to period minus one and 1–32 comma-separated clocks from 0 to 2147483584.'
+    return
+  }
+  let last=null,total=0
+  const power=(period&(period-1))===0
+  for(const start of tokens.map(Number)){
+    let due=1,grant,path
+    if(power){
+      path='Mask'
+      grant=start+((phase-start)&(period-1))
+    }else if(last!==null&&start>last-period&&start<=last+period){
+      path='Local'
+      grant=start<=last?last:last+period
+    }else{
+      path='Fold'
+      due+=32/bits
+      let rem=0
+      for(let i=31;i>=0;i--){
+        rem=2*rem+((start>>>i)&1)
+        if(rem>=period)rem-=period
+      }
+      grant=start+phase-rem+(rem>phase?period:0)
+    }
+    const write=!power&&grant!==last
+    if(write)due++
+    row('trace',[start,last===null?'—':last,path,grant,grant-start,write?'Yes':'No',due])
+    if(write)last=grant
+    total+=due
+  }
+  el('status').textContent='Reuse uses '+total+' units. Recomputing uses '+tokens.length*(power?1:32/bits)+'.'
+}
+function example(p){el('period').value=String(p);el('phase').value='2';el('starts').value='0, 2, 3, 9, 8, 2, 100, 97';trace()}
+el('suite').onchange=el('direction').onchange=compare
+el('bits').onchange=()=>{compare();trace()}
+el('loss').onclick=()=>{el('suite').value='0';el('bits').value='4';el('direction').value='1';compare();trace()}
+el('run').onclick=trace
+el('jump').onclick=()=>example(7)
+el('mask').onclick=()=>example(8)
+compare()
+trace()
+</script>
+</html>

@@ -86,7 +86,8 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool priced=argc==2 && std::string(argv[1])=="--priced-pair";
+        const bool phase_mode=argc==2 && std::string(argv[1])=="--phase-pair";
+        const bool priced=phase_mode || (argc==2 && std::string(argv[1])=="--priced-pair");
         const bool late=priced || (argc==2 && std::string(argv[1])=="--late-pair");
         const bool pool=late || (argc==2 && std::string(argv[1])=="--pool-pair");
         const bool staged=pool || (argc==2 && std::string(argv[1])=="--staged-pair");
@@ -175,7 +176,12 @@ int main(int argc, char** argv) {
                         if (pool) {
                             int bytes;
                             if (!(std::cin >> bytes)) throw std::invalid_argument("pool descriptor");
-                            if (priced) {
+                            if (phase_mode) {
+                                int lanes,reuse_anchor;
+                                if (!(std::cin >> lanes >> reuse_anchor))
+                                    throw std::invalid_argument("phase descriptor");
+                                ahead=gate->prepare_phase(units,advance,bytes,kind,lanes,reuse_anchor);
+                            } else if (priced) {
                                 std::array<int,3> prices{};
                                 for (int& p : prices)
                                     if (!(std::cin >> p)) throw std::invalid_argument("grant price");
@@ -325,6 +331,8 @@ int main(int argc, char** argv) {
                                         << ' ' << gate->shortcuts();
                     if (priced)
                         for (int n : gate->path_counts()) std::cout << ' ' << n;
+                    if (phase_mode)
+                        for (int n : gate->phase_counts()) std::cout << ' ' << n;
                 } else if (reuse || lazy)
                     std::cout << " / " << setup.comparisons << ' ' << setup.copies
                               << ' ' << setup.construction << ' ' << setup.rebuilt;

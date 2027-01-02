@@ -1127,7 +1127,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [Separate grant costs](TAIL.md#separate-grant-costs) distinguish width-one, open and pulse requests. The [cost lab](../hybrid-grant.html) replays four cases across 64 price combinations. Locking the layout recovers both exact fits but loses 24 clocks on a 16-byte counterexample. Doubling only the pulse cost reverses the comparison on the original suite.
 
-Next, test a bounded alternative to modulo arithmetic for power-of-two and arbitrary periods. Count the cost of updating any stored phase, preserve the exact-fit and stranded-space cases, and keep hardware claims separate until external simulation is available.
+[Pulse reduction](TAIL.md#pulse-reduction) compares bit masking and bounded shift/subtract reduction with optional reuse of a grant timestamp. The [timing lab](../pulse-phase.html) accepts out-of-order requests and replays 21 finish changes. Eight bits per step with reuse saves 712 additional clocks on 25,200 original pairs. At four bits per step one exact fit becomes a 16-clock loss.
+
+Next, replace the abstract cost of a pulse query with an explicit request/response state machine. Verify stalls, cancellation during reduction, reset and held outputs against the mathematical schedule before attempting external HDL comparison. Retain both stateless and reuse paths.
 
 ## Next experiment — hardware comparison and capture quality
 

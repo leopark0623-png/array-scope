@@ -1,6 +1,7 @@
 #pragma once
 #include "grant_index.hpp"
 #include "grant_stage.hpp"
+#include "pulse_phase.hpp"
 #include <vector>
 #include <algorithm>
 #include <stdexcept>
@@ -37,6 +38,10 @@ private:
     bool compact=false;
     std::array<int,3> prices{1,1,1};
     mutable std::array<int,3> answers{};
+    mutable std::array<PulsePhase,3> phases;
+    mutable PulsePhase::Counts phase_stats{};
+    int phase_lanes=0;
+    bool reuse_phase=false;
     mutable int decisions=0, hits=0, direct=0;
 
     // Population zero is an unknown mask. Never infer service from a prefix.
@@ -122,6 +127,13 @@ private:
                 if (compact && (population[ch]==period || population[ch]==1)) {
                     // Width one, fully open, and single-pulse modulo paths.
                     const int path=period==1 ? 0 : population[ch]==period ? 1 : 2;
+                    if (path==2 && phase_lanes) {
+                        const int end=phases[ch].nth(start,count,period,stage.first,phase_lanes,
+                                                     reuse_phase,phase_stats,[&](){ charge(); });
+                        ++answers[path];
+                        ++direct;
+                        return end;
+                    }
                     for (int i=0;i<prices[path];++i) charge();
                     ++answers[path];
                     ++direct;
@@ -525,6 +537,15 @@ public:
         }
         return spent;
     }
+    int prepare_phase(int units,int advance,int bytes,int policy,int lanes,int reuse) {
+        if ((lanes!=1 && lanes!=2 && lanes!=4 && lanes!=8) || (reuse!=0 && reuse!=1))
+            throw std::invalid_argument("phase descriptor");
+        const int spent=prepare_priced(units,advance,bytes,policy,{1,1,1});
+        phase_lanes=lanes;
+        reuse_phase=reuse!=0;
+        return spent;
+    }
+    const PulsePhase::Counts& phase_counts() const { return phase_stats; }
     const std::array<int,3>& path_counts() const { return answers; }
     int placements() const { return decisions; }
     int lookups() const { return hits; }

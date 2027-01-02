@@ -21,7 +21,10 @@ def cases():
 
 
 def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None, lazy=False,
-            advance=None, pool=None, late=False, prices=None):
+            advance=None, pool=None, late=False, prices=None, phase=None):
+    if phase is not None and (not late or prices is not None or len(phase)!=2 or
+                              any(type(x)!=int for x in phase)):
+        raise ValueError('phase mode requires two integers and no prices')
     if prices is not None and (not late or len(prices)!=3 or any(type(p)!=int for p in prices)):
         raise ValueError('expected three integer prices in late mode')
     if late and pool is None:
@@ -56,6 +59,8 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
                 spacing += f' {advance}'
                 if pool is not None:
                     spacing += ' '+str(pool[key] if isinstance(pool,dict) else pool)
+                    if phase is not None:
+                        spacing += ' '+' '.join(map(str,phase))
                     if prices is not None:
                         spacing += ' '+' '.join(map(str,prices))
         blocks.append(f'{pause} {delay} {spacing}\n'+request(a)+request(b))
@@ -70,6 +75,8 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
                 option = '--pool-pair' if pool is not None else '--staged-pair'
                 if late:
                     option = '--late-pair' if prices is None else '--priced-pair'
+                    if phase is not None:
+                        option = '--phase-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')
