@@ -1821,3 +1821,14 @@ pulse-phase-check: build/slot-rom build/stream-pins build/pulse-phase
 	node tests/pulse_phase.cjs
 
 check: pulse-phase-check
+
+build/pulse-port: tests/pulse_port.cpp src/pulse_port.hpp src/pulse_phase.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+.PHONY: pulse-port-check
+pulse-port-check: build/pulse-port
+	$(PYTHON) -B -m unittest discover -s tests -p test_pulse_port.py -v
+	node tests/pulse_port.cjs
+
+check: pulse-port-check

@@ -697,3 +697,51 @@ python3 -B tests/pulse_phase.py --write
 The second command refreshes the offline data. Mode 7 accepts `--phase-pair` with terminal budget, placement policy, advance allowance, distance bytes, bits per step and reuse (0 or 1). The priced report appends counts for mask answers, full reductions, local answers and timestamp writes. Counts cover completed answers. Trial work includes any probes spent on an interrupted answer.
 
 The C++ unit test enumerates 3,644,088 queries across all supported phases and step widths, including backward jumps and high timestamps, then checks invalid inputs, overflow and interrupted writes. The Python sweep compares unrestricted C++ schedules to an independent transfer calendar. For each complete run the report replaces the unit pulse charge with the selected reduction, lookup and write costs. A higher cost can only move the cutoff. The test directly checks capped runs at eight bits per step across all 30,000 pairs and replays all 21 saved examples at their selected widths. The single-bus browser calculator accepts one-grant requests and starts cold on each run. These are software simulations. A clocked request interface and external RTL comparison remain open.
+
+## Clocked pulse port
+
+When the consumer stalls, the pulse unit may have a correct answer for a request that will be cancelled. Reusing this speculative result would change the next query's timing. [PulsePort](../src/pulse_port.hpp) keeps one committed grant per fixed calendar and updates it only when a successful response transfers. [Open the offline replay](../pulse-port.html) and use **Compare edge 15** to switch between the two outcomes.
+
+### Interface and timing
+
+The C++17 model represents one isolated port. A pulse occurs at every nonnegative timestamp congruent to the phase modulo the period. A request names a start timestamp and a one-based count. For example, with period 7 and phase 2, the second eligible grant starting at 30 is 37. Requested timestamps are independent of the clock driving the port.
+
+Each call to `tick` returns signals sampled at that edge. Register changes appear one row later. A request transfers on input valid and request ready. A response transfers on output valid and response ready. Only an idle port accepts a request, so a response cannot be replaced on its transfer edge. Keep a waiting request stable until accepted or withdrawn on a flush. The model ignores unaccepted request data.
+
+| Path | First valid response for acceptance at edge t |
+|---|---|
+| Power-of-two period or reuse hit | t + 2 |
+| Stateless reduction | t + 1 + 32 / lanes |
+| Reuse miss | t + 2 + 32 / lanes |
+
+Periods range from 2 through 64. Phase is in [0, period). Lanes specify 1, 2, 4 or 8 bits processed per clock. The mask path always bypasses storage. Otherwise, a lookup checks whether the first eligible grant is the saved timestamp or its immediate successor. A miss costs one probe before reduction. Each reduction edge shifts in a group of bits from the most significant end. A reduced prefix is below the period, so appending a bit needs at most one subtraction per bit.
+
+* Reset suppresses both transfers, abandons work and clears the anchor. It takes priority over cancel.
+* Cancel suppresses both transfers and abandons work while retaining the previous anchor. Either control can interrupt a blocked response.
+* During ordinary backpressure the offer, error and committed timestamp stay stable. A successful response commits on its transfer edge. Out-of-range results report overflow with data zero, and cannot change the anchor. A valid grant of zero has its error flag clear.
+* Start must be nonnegative and count positive, both signed 32-bit. Invalid accepted requests or calendar settings throw. A 64-bit intermediate handles the largest count and period before checking the timestamp limit.
+
+### Reproduce the counterexample
+
+Run `make pulse-port-check` from the project root with a C++17 compiler, Python 3 and Node.js. To print the synthetic traces and comparison data, run `python3 -B tests/pulse_port.py` after the build. The test compares the embedded JSON with a fresh run.
+
+For period 7, phase 2 and eight bits per clock, commit 9 and offer 37. Block the reply on edges 13 and 14. At edge 15, cancel with ready high or allow the transfer. Request the first pulse starting at 10 on edge 16. Both paths return 16. Cancellation retains 9 and the retry hits at edge 18. Acceptance stores 37 and the backward jump forces a reduction, delaying the reply to edge 22. A test of final values alone would miss an early write.
+
+### Cost of a probe
+
+The synthetic streams issue 64 first-grant requests starting at zero, with step 1 or 100 in timestamp space, on the same period-7 calendar. The source presents the next query as soon as possible. The sink is always ready. Counts include the first acceptance and final response transfer. Both modes must return identical sequences.
+
+| Bits per clock | Stateless clocks, either step | Reuse clocks, step 1 | Reuse clocks, step 100 |
+|---:|---:|---:|---:|
+| 1 | 2176 | 224 | 2240 |
+| 2 | 1152 | 208 | 1216 |
+| 4 | 640 | 200 | 704 |
+| 8 | 384 | 196 | 448 |
+
+At eight bits per clock the nearby stream has one seven-clock miss followed by 63 three-clock hits. The distant stream misses every time, spending 64 extra clocks on lookups. Reuse requires a committed timestamp and validity state. The final multiply and add are assumed to fit in the last computation edge, and the anchor write shares the transfer edge. The earlier [operation budget](#pulse-reduction) prices a changed anchor separately. These isolated clock counts cannot be substituted directly into the accelerator schedule. Hardware frequency, area and RTL equivalence remain unverified.
+
+### Independent checks
+
+[Python](../tests/pulse_port.py) computes the answer by modulo arithmetic at acceptance, predicts a deadline and checks the reduced prefix with a direct remainder at each edge. The [C++ driver](../tests/pulse_port.cpp) checks every offer against a speculative copy of the existing functional implementation. [Regression cases](../tests/test_pulse_port.py) exercise all 2,079 period and phase pairs at eight settings, 312 flush traces, a 1,024-clock hold, signed limits, malformed input and 128 seeded random traces. The [viewer test](../tests/pulse_port.cjs) steps through all 90 displayed edges in a mock DOM.
+
+To drive a case manually, pipe whitespace-separated integers to `build/pulse-port`. Each group begins with `period phase lanes reuse clocks` followed by one row per clock in the order `reset cancel request_valid start count response_ready`. The output columns are `stage anchor bits_left remainder request_ready response_valid overflow grant`. Stages 0 through 3 mean idle, lookup, reduction and offer. An empty anchor reads as −1. Each group starts cold.

@@ -1129,7 +1129,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [Pulse reduction](TAIL.md#pulse-reduction) compares bit masking and bounded shift/subtract reduction with optional reuse of a grant timestamp. The [timing lab](../pulse-phase.html) accepts out-of-order requests and replays 21 finish changes. Eight bits per step with reuse saves 712 additional clocks on 25,200 original pairs. At four bits per step one exact fit becomes a 16-clock loss.
 
-Next, replace the abstract cost of a pulse query with an explicit request/response state machine. Verify stalls, cancellation during reduction, reset and held outputs against the mathematical schedule before attempting external HDL comparison. Retain both stateless and reuse paths.
+The [clocked pulse port](TAIL.md#clocked-pulse-port) models one outstanding query, stalled replies, cancellation and reset. [Replay edge 15](../pulse-port.html) to compare two commit decisions. A direct calendar oracle checks 1,993,824 edges across all phase settings plus separate interruption and randomized traces.
+
+Next, drive the port from the scheduler's actual pulse queries. Compare completion under backpressure and deadline cancellation against the earlier cost model. Distinguish handshake overhead from reduction work and test whether any placement decision changes.
 
 ## Next experiment — hardware comparison and capture quality
 

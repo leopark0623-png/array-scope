@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArrayScope · Pulse port replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#172e34;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1020px;margin:auto;padding:32px 5%}header,.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid #c9d1ca;padding-bottom:14px}a{color:#126253}
+small,header b,h3{letter-spacing:.1em;font: bold 12px/1.5 ui-monospace,monospace;text-transform:uppercase}
+h1{font-size:clamp(30px,5vw,49px);line-height:1.12;letter-spacing:-.04em;margin:30px 0 12px}h2{letter-spacing:-.03em;margin:34px 0 5px}p{margin:8px 0 20px;max-width:74ch}
+select,button{font:inherit;color:inherit;background:#fff;border:1px solid #adbdb6;border-radius:7px;padding:8px 11px;max-width:100%;cursor:pointer}
+button:hover{background:#d8ece2}button:disabled{opacity:.45;cursor:default}
+input{width:100%;accent-color:#176652;margin:16px 0}article{margin:18px 0;background:#132f37;color:white;padding:22px;border-radius:14px}
+article small{color:#b9cdc9}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0 8px}
+strong{display:block;font: bold clamp(18px,3vw,26px)/1.45 ui-monospace,monospace;word-break:break-word}
+#action{font-weight:bold;color:#aae9c4}#note{min-height:3.2em}#edge{font-family:monospace}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;font:14px/1.4 ui-monospace,monospace;white-space:nowrap}
+td,th{padding:8px;border-bottom:1px solid #d5ddd7}th{font-size:12px}td:first-child,th:first-child{text-align:left}
+.active{background:#c1e9da;color:#163f38;font-weight:bold}.loss{color:#96351e}.gain{color:#116149}
+#detail{font:14px/1.6 ui-monospace,monospace;color:#c7ded6;overflow-wrap:anywhere}
+footer{margin:28px 0;font-size:14px}
+@media(max-width:660px){.grid{grid-template-columns:1fr 1fr}main{padding:18px 4%}article{padding:16px}#note{min-height:0}}
+</style>
+<main>
+<header><b>ArrayScope / Pulse port</b><a href="docs/TAIL.md#clocked-pulse-port">Model and checks ↗</a></header>
+<h1>When does a result count?</h1>
+<p>Follow a memory grant from request to acceptance. Compare two traces at edge 15 to see why a stalled answer must stay separate from the last committed grant.</p>
+<div class="bar"><label for="scenario">Replay a synthetic C++ trace</label><select id="scenario"></select></div>
+<p id="note"></p>
+<article>
+<div class="bar"><small id="calendar"></small><span id="edge"></span></div>
+<div class="grid" aria-live="polite">
+<div><small>Stage</small><strong id="stage"></strong></div>
+<div><small>Committed grant</small><strong id="anchor"></strong></div>
+<div><small>Offered grant</small><strong id="grant"></strong></div>
+<div><small>Output ready</small><strong id="ready"></strong></div>
+</div>
+<div id="detail"></div>
+<div id="action"></div>
+</article>
+<div class="bar"><button id="prev">← Back</button><button id="fork">Compare edge 15</button><button id="next">Next →</button></div>
+<input id="clock" aria-label="Selected clock edge" type="range" min="0" step="1">
+<div class="scroll"><table aria-label="Neighbouring clock edges">
+<thead><tr><th>Edge</th><th>Stage</th><th>Request V/R</th><th>Reply V/R</th><th>Offered</th><th>Committed</th><th>Event</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<p>V/R means valid and ready. Both must be 1 to transfer. Read registers just before the edge. Changes appear on the next row. Reset and cancel suppress both transfers.</p>
+<h2>What does reuse cost?</h2>
+<p>64 consecutive requests from timestamp zero, always ready to receive. The step changes the requested timestamps. Each extra probe costs one clock on a miss.</p>
+<div class="bar"><label for="step">Timestamp step</label><select id="step"><option value="1">1 · Nearby</option><option value="100">100 · Far apart</option></select></div>
+<div class="scroll"><table aria-label="Total simulated clocks">
+<thead><tr><th>Bits / clock</th><th>Stateless</th><th>Reuse</th><th>Clocks saved</th></tr></thead><tbody id="stats"></tbody></table></div>
+<footer>One C++ port · period 7, phase 2 for the comparison · simulated clocks only. The final multiply and add fit in the last calculation step by assumption. Hardware timing and end-to-end accelerator performance remain open.</footer>
+</main>
+<script id="dataset" type="application/json">{"cases":[{"title":"Cancel a blocked result","note":"Grant 37 waits for two clocks. Cancel wins over ready. Retrying at 10 still hits the committed 9 and returns 16.","cfg":[7,2,8,1],"rows":[[0,0,1,9,1,1,0,-1,0,0,1,0,0,0],[0,0,0,0,0,1,1,-1,0,0,0,0,0,0],[0,0,0,0,0,1,2,-1,32,0,0,0,0,0],[0,0,0,0,0,1,2,-1,24,0,0,0,0,0],[0,0,0,0,0,1,2,-1,16,0,0,0,0,0],[0,0,0,0,0,1,2,-1,8,0,0,0,0,0],[0,0,0,0,0,1,3,-1,0,2,0,1,0,9],[0,0,1,30,2,1,0,9,0,0,1,0,0,0],[0,0,0,0,0,1,1,9,0,0,0,0,0,0],[0,0,0,0,0,1,2,9,32,0,0,0,0,0],[0,0,0,0,0,1,2,9,24,0,0,0,0,0],[0,0,0,0,0,1,2,9,16,0,0,0,0,0],[0,0,0,0,0,1,2,9,8,0,0,0,0,0],[0,0,0,0,0,0,3,9,0,2,0,1,0,37],[0,0,0,0,0,0,3,9,0,2,0,1,0,37],[0,1,1,1,1,1,3,9,0,2,0,0,0,0],[0,0,1,10,1,1,0,9,0,0,1,0,0,0],[0,0,0,0,0,1,1,9,0,0,0,0,0,0],[0,0,0,0,0,1,3,9,0,0,0,1,0,16],[0,0,0,0,0,1,0,16,0,0,1,0,0,0]]},{"title":"Accept the same result","note":"Accepting 37 replaces 9. The same retry at 10 now needs four reduction clocks to return 16.","cfg":[7,2,8,1],"rows":[[0,0,1,9,1,1,0,-1,0,0,1,0,0,0],[0,0,0,0,0,1,1,-1,0,0,0,0,0,0],[0,0,0,0,0,1,2,-1,32,0,0,0,0,0],[0,0,0,0,0,1,2,-1,24,0,0,0,0,0],[0,0,0,0,0,1,2,-1,16,0,0,0,0,0],[0,0,0,0,0,1,2,-1,8,0,0,0,0,0],[0,0,0,0,0,1,3,-1,0,2,0,1,0,9],[0,0,1,30,2,1,0,9,0,0,1,0,0,0],[0,0,0,0,0,1,1,9,0,0,0,0,0,0],[0,0,0,0,0,1,2,9,32,0,0,0,0,0],[0,0,0,0,0,1,2,9,24,0,0,0,0,0],[0,0,0,0,0,1,2,9,16,0,0,0,0,0],[0,0,0,0,0,1,2,9,8,0,0,0,0,0],[0,0,0,0,0,0,3,9,0,2,0,1,0,37],[0,0,0,0,0,0,3,9,0,2,0,1,0,37],[0,0,0,0,0,1,3,9,0,2,0,1,0,37],[0,0,1,10,1,1,0,37,0,0,1,0,0,0],[0,0,0,0,0,1,1,37,0,0,0,0,0,0],[0,0,0,0,0,1,2,37,32,0,0,0,0,0],[0,0,0,0,0,1,2,37,24,0,0,0,0,0],[0,0,0,0,0,1,2,37,16,0,0,0,0,0],[0,0,0,0,0,1,2,37,8,0,0,0,0,0],[0,0,0,0,0,1,3,37,0,3,0,1,0,16],[0,0,0,0,0,1,0,16,0,0,1,0,0,0]]},{"title":"Reset during reduction","note":"Reset and cancel coincide. The next edge has no anchor. The interrupted request never reaches the output.","cfg":[7,2,8,1],"rows":[[0,0,1,9,1,1,0,-1,0,0,1,0,0,0],[0,0,0,0,0,1,1,-1,0,0,0,0,0,0],[0,0,0,0,0,1,2,-1,32,0,0,0,0,0],[0,0,0,0,0,1,2,-1,24,0,0,0,0,0],[0,0,0,0,0,1,2,-1,16,0,0,0,0,0],[0,0,0,0,0,1,2,-1,8,0,0,0,0,0],[0,0,0,0,0,1,3,-1,0,2,0,1,0,9],[0,0,1,30,2,1,0,9,0,0,1,0,0,0],[0,0,0,0,0,1,1,9,0,0,0,0,0,0],[0,0,0,0,0,1,2,9,32,0,0,0,0,0],[0,0,0,0,0,1,2,9,24,0,0,0,0,0],[1,1,1,1,1,1,2,9,16,0,0,0,0,0],[0,0,1,10,1,1,0,-1,0,0,1,0,0,0],[0,0,0,0,0,1,1,-1,0,0,0,0,0,0],[0,0,0,0,0,1,2,-1,32,0,0,0,0,0],[0,0,0,0,0,1,2,-1,24,0,0,0,0,0],[0,0,0,0,0,1,2,-1,16,0,0,0,0,0],[0,0,0,0,0,1,2,-1,8,0,0,0,0,0],[0,0,0,0,0,1,3,-1,0,3,0,1,0,16],[0,0,0,0,0,1,0,16,0,0,1,0,0,0]]},{"title":"Overflow and recovery","note":"An out-of-range timestamp holds the error flag until ready. The previous grant survives the error.","cfg":[7,2,8,1],"rows":[[0,0,1,9,1,1,0,-1,0,0,1,0,0,0],[0,0,0,0,0,1,1,-1,0,0,0,0,0,0],[0,0,0,0,0,1,2,-1,32,0,0,0,0,0],[0,0,0,0,0,1,2,-1,24,0,0,0,0,0],[0,0,0,0,0,1,2,-1,16,0,0,0,0,0],[0,0,0,0,0,1,2,-1,8,0,0,0,0,0],[0,0,0,0,0,1,3,-1,0,2,0,1,0,9],[0,0,1,2147483647,2,1,0,9,0,0,1,0,0,0],[0,0,0,0,0,1,1,9,0,0,0,0,0,0],[0,0,0,0,0,1,2,9,32,0,0,0,0,0],[0,0,0,0,0,1,2,9,24,1,0,0,0,0],[0,0,0,0,0,1,2,9,16,0,0,0,0,0],[0,0,0,0,0,1,2,9,8,3,0,0,0,0],[0,0,0,0,0,0,3,9,0,1,0,1,1,0],[0,0,0,0,0,1,3,9,0,1,0,1,1,0],[0,0,1,10,1,1,0,9,0,0,1,0,0,0],[0,0,0,0,0,1,1,9,0,0,0,0,0,0],[0,0,0,0,0,1,3,9,0,0,0,1,0,16],[0,0,0,0,0,1,0,16,0,0,1,0,0,0]]},{"title":"Power-of-two calendar","note":"A mask bypasses reduction. The next request waits through the first response. A mask never stores an anchor.","cfg":[8,0,4,1],"rows":[[0,0,1,0,1,1,0,-1,0,0,1,0,0,0],[0,0,1,7,2,1,1,-1,0,0,0,0,0,0],[0,0,1,7,2,1,3,-1,0,0,0,1,0,0],[0,0,1,7,2,1,0,-1,0,0,1,0,0,0],[0,0,0,0,0,1,1,-1,0,0,0,0,0,0],[0,0,0,0,0,1,3,-1,0,0,0,1,0,16],[0,0,0,0,0,1,0,-1,0,0,1,0,0,0]]}],"stats":[[1,1,2176,224],[1,2,1152,208],[1,4,640,200],[1,8,384,196],[100,1,2176,2240],[100,2,1152,1216],[100,4,640,704],[100,8,384,448]]}</script>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+const {cases,stats}=JSON.parse(el('dataset').textContent)
+const stages=['Idle','Lookup','Reduce','Offer']
+for(const [i,c] of cases.entries()){
+  const o=document.createElement('option')
+  o.value=String(i)
+  o.textContent=c.title
+  el('scenario').append(o)
+}
+function row(parent,values,style=''){
+  const r=document.createElement('tr')
+  r.className=style
+  for(const v of values){
+    const cell=document.createElement('td')
+    cell.textContent=String(v)
+    r.append(cell)
+  }
+  el(parent).append(r)
+}
+function eventOf(r){
+  if(r[0])return 'Reset'
+  if(r[1])return 'Cancel'
+  if(r[2]&&r[10])return 'Accept request'
+  if(r[11])return r[5]?(r[12]?'Accept error':'Accept grant'):'Hold reply'
+  return ['Wait','Check phase','Reduce prefix',''][r[6]]
+}
+const offered=r=>r[12]?'Overflow':r[11]?String(r[13]):'—'
+const committed=r=>r[7]<0?'—':String(r[7])
+function show(i,t){
+  const c=cases[i], n=c.rows.length
+  const [p,f,w,reuse]=c.cfg
+  t=Math.max(0,Math.min(n-1,t))
+  el('scenario').value=String(i)
+  el('clock').max=String(n-1)
+  el('clock').value=String(t)
+  el('prev').disabled=t===0
+  el('next').disabled=t===n-1
+  const r=c.rows[t]
+  el('note').textContent=c.note
+  el('calendar').textContent='Period '+p+' · phase '+f+' · '+w+' bits per clock'
+  el('edge').textContent='Edge '+t+' / '+(n-1)
+  el('stage').textContent=stages[r[6]]
+  el('anchor').textContent=committed(r)
+  el('grant').textContent=offered(r)
+  el('ready').textContent=r[5]?'Yes':'No'
+  el('action').textContent=eventOf(r)
+  el('detail').textContent=r[6]===2?r[8]+' bits left · prefix remainder '+r[9]:
+    r[2]?'Request pins · start '+r[3]+' · count '+r[4]:'Request valid is low'
+  el('rows').replaceChildren()
+  for(let j=Math.max(0,t-2);j<Math.min(n,t+3);j++){
+    const q=c.rows[j]
+    row('rows',[j,stages[q[6]],q[2]+'/'+q[10],q[11]+'/'+q[5],offered(q),committed(q),eventOf(q)],j===t?'active':'')
+  }
+}
+function compare(){
+  el('stats').replaceChildren()
+  for(const [step,w,a,b] of stats)if(step===Number(el('step').value))
+    row('stats',[w,a,b,a-b],a<b?'loss':'gain')
+}
+const index=()=>Number(el('scenario').value)
+const time=()=>Number(el('clock').value)
+el('prev').onclick=()=>show(index(),time()-1)
+el('next').onclick=()=>show(index(),time()+1)
+el('fork').onclick=()=>show(index()===0?1:0,15)
+el('scenario').onchange=()=>show(index(),0)
+el('clock').oninput=()=>show(index(),time())
+el('step').onchange=compare
+show(0,14)
+compare()
+</script>
+</html>
