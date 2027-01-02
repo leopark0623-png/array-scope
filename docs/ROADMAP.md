@@ -1123,7 +1123,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [Shared table storage](TAIL.md#shared-table-storage) replaces three fixed arrays with a bounded pool. The [allocation lab](../grant-pool.html) compares three fixed priorities, a descriptor rule and a hindsight bound at 193 capacities. On the original sweep, a 57-byte limit with the descriptor rule saves 40,165 clocks. On new widths the rule can allocate a table for an always-open store and lose 48 clocks on one pair.
 
-Next, test late binding after the count completes. Avoid redundant tables without reading unknown bits early. Track stranded space, incomplete builds and lookup traffic. Keep the same budgets and replay the 16 to 17 byte case before evaluating additional widths.
+[Late placement](TAIL.md#late-placement) recovers the 48 clocks, but its three control events can also turn an exact fit into a cutoff. The [grant replay](../late-grant.html) adds 1,200 clustered and irregular pairs. Charging two units instead of one per arithmetic answer reverses the aggregate comparison in all three suites.
+
+Next, separate width-one bypass, always-open service and single-pulse modulo costs. Test a hybrid that places tables early when the advance pass already knows all counts. Preserve the two 512-to-515 boundary cases and check new masks before selecting a default.
 
 ## Next experiment — hardware comparison and capture quality
 

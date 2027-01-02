@@ -31,8 +31,31 @@ private:
     mutable GrantCache::Setup deferred;
     mutable std::array<GrantPrefix,3> stages;
     mutable std::vector<unsigned char> distances;
-    std::array<int,3> offset{};
-    int reserved=-1;
+    mutable std::array<int,3> offset{};
+    mutable int reserved=-1;
+    int late_bytes=-1;
+    bool compact=false;
+    mutable int decisions=0, hits=0, direct=0;
+
+    // B1 publication has counted both buses. The first single request
+    // from finite() finishes the reader count before any placement.
+    void bind_late() const {
+        if (deferred.rebuilt!=7) throw std::logic_error("incomplete calendars");
+        const std::array<int,3> width{int(next_reads.size()),int(writes.size()),int(reader.size())};
+        int used=0;
+        for (int c : {1,0,2}) {
+            charge(true);
+            ++decisions;
+            if (population[c]==width[c] || (compact && population[c]==1)) continue;
+            if (c==0 && suffix[0].single() && suffix[1].single()) continue;
+            if (c==2 && words==1) continue;
+            if (width[c]>late_bytes-used) continue;
+            offset[c]=used;
+            used+=width[c];
+            reserved|=1<<c;
+            distances.resize(used);
+        }
+    }
     mutable int built_mask=0;
 
     void setup_probe() const {
@@ -90,11 +113,20 @@ private:
                     population[ch]=stage.complete(bits,probe);
                     deferred.rebuilt|=1<<ch;
                 }
+                if (late_bytes>=0 && count==1 && !decisions) bind_late();
+                if (compact && (population[ch]==period || population[ch]==1)) {
+                    charge();
+                    ++direct;
+                    if (population[ch]==period) return start+count-1;
+                    const int wait=(stage.first+period-start%period)%period;
+                    return start+wait+(count-1)*period;
+                }
                 if (count==1 && (reserved & (1<<ch))) {
                     auto* slice=distances.data()+offset[ch];
                     stage.populate(bits,slice,probe);
                     built_mask|=1<<ch;
                     charge();
+                    ++hits;
                     return stage.query(start,slice);
                 }
             }
@@ -462,6 +494,16 @@ public:
         distances.resize(used);
         return spent;
     }
+    int prepare_late(int units,int advance,int bytes,int policy) {
+        if (policy<0 || policy>1) throw std::invalid_argument("late descriptor");
+        const int spent=prepare_pool(units,advance,bytes,0);
+        late_bytes=bytes;
+        compact=policy==1;
+        return spent;
+    }
+    int placements() const { return decisions; }
+    int lookups() const { return hits; }
+    int shortcuts() const { return direct; }
     int reserved_mask() const { return reserved; }
     int payload() const { return int(distances.size()); }
     int successor_mask() const { return built_mask; }

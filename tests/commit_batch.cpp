@@ -86,7 +86,8 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool pool=argc==2 && std::string(argv[1])=="--pool-pair";
+        const bool late=argc==2 && std::string(argv[1])=="--late-pair";
+        const bool pool=late || (argc==2 && std::string(argv[1])=="--pool-pair");
         const bool staged=pool || (argc==2 && std::string(argv[1])=="--staged-pair");
         int ahead=0;
         const bool work=staged || lazy || reuse || (argc==2 && std::string(argv[1])=="--work-pair");
@@ -173,7 +174,8 @@ int main(int argc, char** argv) {
                         if (pool) {
                             int bytes;
                             if (!(std::cin >> bytes)) throw std::invalid_argument("pool descriptor");
-                            ahead=gate->prepare_pool(units,advance,bytes,kind);
+                            ahead=late ? gate->prepare_late(units,advance,bytes,kind)
+                                       : gate->prepare_pool(units,advance,bytes,kind);
                         } else ahead=gate->prepare_staged(units,advance,kind);
                     } else if (lazy ? (kind!=1 && kind!=2) : (kind<0 || kind>(reuse ? 3 : 1)))
                         throw std::invalid_argument("decision descriptor");
@@ -313,6 +315,8 @@ int main(int argc, char** argv) {
                     std::cout << " / " << ahead << ' ' << info.construction << ' '
                               << info.rebuilt << ' ' << gate->successor_mask();
                     if (pool) std::cout << ' ' << gate->reserved_mask() << ' ' << gate->payload();
+                    if (late) std::cout << ' ' << gate->placements() << ' ' << gate->lookups()
+                                        << ' ' << gate->shortcuts();
                 } else if (reuse || lazy)
                     std::cout << " / " << setup.comparisons << ' ' << setup.copies
                               << ' ' << setup.construction << ' ' << setup.rebuilt;

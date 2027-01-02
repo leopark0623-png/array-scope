@@ -21,7 +21,9 @@ def cases():
 
 
 def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None, lazy=False,
-            advance=None, pool=None):
+            advance=None, pool=None, late=False):
+    if late and pool is None:
+        raise ValueError('late placement requires storage budget')
     if pool is not None and advance is None:
         raise ValueError('pool requires advance budget')
     if advance is not None and (lazy or setup is None):
@@ -62,6 +64,8 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
             option = '--lazy-pair' if lazy else '--reuse-pair'
             if advance is not None:
                 option = '--pool-pair' if pool is not None else '--staged-pair'
+                if late:
+                    option = '--late-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')

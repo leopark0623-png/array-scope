@@ -1795,3 +1795,10 @@ grant-pool-check: build/slot-rom build/stream-pins
 	node tests/grant_pool.cjs
 
 check: grant-pool-check
+
+.PHONY: late-grant-check
+late-grant-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_late_grant.py -v
+	node tests/late_grant.cjs
+
+check: late-grant-check

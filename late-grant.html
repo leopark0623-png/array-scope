@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArrayScope · Grant table replay</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f3ee;color:#172e36;margin:0;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main,header{max-width:1060px;margin:auto;padding:22px 4%}header,.row{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}header{border-bottom:1px solid #b7c4c1}a{color:#006557}b,small{letter-spacing:.09em;font-size:13px;text-transform:uppercase}h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.04em}h2{font-size:23px;line-height:1.2}p{max-width:79ch;color:#435962}section{background:white;border:1px solid #d4ded9;border-radius:15px;padding:clamp(15px,3vw,28px);margin:22px 0}select{background:white;color:inherit;font:inherit;padding:7px;border:1px solid #71928d;border-radius:6px}input{width:min(320px,63vw);accent-color:#007264}label{display:grid;gap:5px;font-size:15px}output{font-weight:700;color:#006456}article{background:#102e37;color:white;border-radius:12px;padding:18px;margin-top:20px}article p{color:#bfd5d7;margin:0;font-size:14px}.lanes{display:grid;gap:18px;margin:24px 0 14px}.lane{display:grid;grid-template-columns:125px 1fr 112px;gap:14px;align-items:center}.track{position:relative;background:#f0f3f2;border-radius:4px}.track:after{content:"";position:absolute;inset:-5px auto -5px var(--limit);border-left:2px dashed #152f38}.bar{background:#006d61;border-radius:4px;color:white;padding:5px 8px;text-align:right;font-weight:600}.miss{background:#a4411c}.details{overflow:auto;margin:12px 0}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-size:15px}th,td{border-bottom:1px solid #d4ded9;padding:10px 8px}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:white}th{color:#435962;font-size:13px}tr:last-child td{color:#006456;font-weight:650}footer{font-size:14px;padding-bottom:30px}code{background:#edf1ef;padding:3px} @media(max-width:620px){.lane{grid-template-columns:1fr auto;gap:5px}.track{grid-row:2;grid-column:1/3}.row{gap:9px}select{max-width:73vw}}
+</style>
+<header><b>ArrayScope / Timing lab</b><a href="docs/TAIL.md#late-placement">Method &amp; source ↗</a></header>
+<main>
+<h1>When one more byte costs 48 clocks</h1>
+<p>A matrix accelerator can publish a result early if it checks the next three products in time. Explore how a small table of bus wait times can make that check cheaper or push it past its deadline.</p>
+<section>
+<h2>01 &nbsp; Replay one decision</h2>
+<p>Switch from 16 to 17 bytes. The early policy spends all 17 bytes on a store bus that is always open. Waiting for the full count leaves room for a six-byte input table.</p>
+<div class="row">
+<label>Table capacity<select id="capacity"></select></label>
+<label><span>Decision limit &nbsp; <output id="units"></output> units</span><input type="range" id="budget" min="240" max="600" value="512"></label>
+</div>
+<div class="lanes" id="lanes"></div>
+<p>Bars show the work needed. The dashed line marks the limit. Orange means the gate falls back to the fixed schedule. The right column shows the resulting finish clock.</p>
+<div class="details"><table><thead><tr><th>Policy</th><th>Reserved at 512</th><th>Built at 512</th><th>Bytes at 512</th></tr></thead><tbody id="tables"></tbody></table></div>
+<article aria-live="polite"><h3 id="outcome"></h3><p>Finish is projected from complete demand and the two recorded endpoints. The allocation snapshot stays at 512 units. Both runs compute the same signed matrix products.</p></article>
+</section>
+<section>
+<h2>02 &nbsp; Compare direct simulations</h2>
+<p>The early policy uses the first 16 probes. Late placement waits for all three counts and pays three control events. The arithmetic variant also computes grants directly for fully open and single-pulse masks.</p>
+<div class="row">
+<label>Workload<select id="group"><option value="0">Original · 25,200 pairs</option><option value="1">Width sweep · 1,200 pairs</option><option value="2">Clustered mix · 1,200 pairs</option></select></label>
+<label>Table capacity<select id="space"></select></label>
+</div>
+<div class="details"><table><thead><tr><th>Policy</th><th>Clocks saved</th><th>Work</th><th>Cutoffs</th><th>Faster pairs</th><th>Slower pairs</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p id="delta" aria-live="polite"></p>
+<details><summary>Storage and traffic totals</summary>
+<div class="details"><table><thead><tr><th>Policy</th><th>Reserved B</th><th>Unbuilt B</th><th>Setup</th><th>Control</th><th>Table reads</th><th>Arithmetic</th></tr></thead><tbody id="traffic"></tbody></table></div>
+<p>Byte counts sum reservations across pairs. Unbuilt bytes belong to reserved tables that never completed. Setup counts terminal construction probes. The early harness does not report table reads.</p></details>
+<article><h3>What can still fail?</h3><p>On the original suite at 57 bytes, one pair needs exactly 512 units. Three placement events raise demand to 515. Its finish moves from 610 to 618. A lower total can hide individual losses.</p></article>
+</section>
+<section>
+<h2>03 &nbsp; How cheap must the formula be?</h2>
+<p>Hold capacity at 57 bytes across all three suites. Raise the price per arithmetic answer from one to two units. A calculation that looked attractive can now miss the same 512-unit deadline.</p>
+<label><span>Units per arithmetic answer &nbsp; <output id="priceLabel"></output></span>
+<input id="price" type="range" min="1" max="4" value="2"></label>
+<div class="details"><table><thead><tr><th>Suite</th><th>Early savings</th><th>Arithmetic savings</th><th>Difference</th></tr></thead><tbody id="prices"></tbody></table></div>
+<p>All values are simulated clocks saved against fixed publication. This sensitivity estimate reuses the counted queries. Every extra unit consumes decision budget, including on width-one masks.</p>
+</section>
+<footer>Synthetic C++17 replay · 16 advance probes · 512 terminal units in the comparison · Savings relative to fixed publication · No hardware measurements</footer>
+</main>
+<script id="dataset" type="application/json">{"groups":[{"count":25200,"spaces":[57],"rows":[[40165,2092769,680,513720,400464,0,0,0,0,0,291982],[40077,2106082,692,113256,0,15375,475620,0,0,9,291982],[41794,2010720,472,73622,0,15375,327846,304247,156,1,212714]]},{"count":1200,"spaces":[16,17,57,71,192],"rows":[[768,157420,138,8464,6946,0,0,0,0,0,32966],[768,157517,138,1474,60,591,10586,0,0,0,32769],[1025,145538,123,1234,8,591,9680,10925,9,0,32385],[736,156959,138,11014,9157,0,0,0,0,0,33644],[800,156855,136,1755,60,591,11759,0,2,0,33331],[1041,145028,122,1558,8,591,11048,11103,10,0,33033],[897,157239,129,39588,33100,0,0,0,0,0,42906],[937,156612,125,5742,57,591,18359,0,4,1,41362],[1161,145407,116,4777,0,591,16328,11091,9,0,39473],[913,157611,133,51042,42732,0,0,0,0,0,46621],[929,156879,129,7426,109,591,18804,0,2,0,44618],[1081,145829,122,6449,0,591,16913,10851,6,0,42817],[881,158090,134,73155,61878,0,0,0,0,0,53239],[897,157365,131,9553,239,591,18940,0,2,0,48888],[1057,146233,124,7797,64,591,16753,10782,7,0,45493]]},{"count":1200,"spaces":[0,17,57,71,192],"rows":[[246,168095,138,0,0,0,0,0,0,0,45399],[246,168149,138,0,0,465,0,0,0,0,45399],[560,153513,122,0,0,465,0,8250,12,0,45399],[366,167295,131,6699,5750,0,0,0,0,0,47324],[390,167211,130,847,23,465,3938,0,1,0,47071],[640,153118,116,697,0,465,3516,8545,10,0,46793],[478,167380,129,48644,42656,0,0,0,0,0,57534],[470,167055,128,5537,306,465,10114,0,2,2,56028],[645,153556,116,4787,110,465,9838,8621,9,1,54814],[422,167537,133,63338,55854,0,0,0,0,0,60507],[494,167110,127,6849,449,465,10675,0,6,1,58366],[645,153780,116,6043,172,465,10362,8555,12,0,57202],[342,167963,137,108189,96435,0,0,0,0,0,70366],[438,167417,128,9856,645,465,10798,0,8,0,64450],[621,153898,117,8248,485,465,10246,8417,15,0,61372]]}],"prices":[[41794,37162,34012,29860],[1161,889,857,745],[645,422,342,216]],"example":{"0":[[518,479,0,0,0],[521,479,0,0,0],[300,431,0,0,0]],"16":[[496,431,1,1,6],[499,431,1,1,6],[278,431,1,1,6]],"17":[[552,479,2,2,17],[499,431,1,1,6],[278,431,1,1,6]],"23":[[530,479,3,3,23],[499,431,1,1,6],[278,431,1,1,6]],"57":[[530,479,3,3,23],[404,431,5,5,54],[278,431,1,1,6]],"71":[[435,431,7,7,71],[404,431,5,5,54],[278,431,1,1,6]],"192":[[435,431,7,7,71],[404,431,5,5,54],[278,431,1,1,6]]}}</script>
+<script>
+const get=id=>document.getElementById(id)
+const data=JSON.parse(get('dataset').textContent)
+const names=['Early','Late','Late + math']
+const num=n=>n.toLocaleString('en-US')
+function node(tag,txt='',cls=''){
+  const el=document.createElement(tag)
+  el.textContent=txt
+  el.className=cls
+  return el
+}
+function options(id,values,value){
+  const el=get(id)
+  el.replaceChildren()
+  for(const n of values){
+    const opt=node('option',n+' bytes')
+    opt.value=String(n)
+    el.append(opt)
+  }
+  el.value=String(value)
+}
+function row(id,cells){
+  const tr=node('tr')
+  for(const v of cells)tr.append(node('td',typeof v==='number'?num(v):v))
+  get(id).append(tr)
+}
+function mask(n){
+  return ['Input','Store','Reader'].filter((_,i)=>n&(1<<i)).join(' + ')||'None'
+}
+function replay(){
+  const cap=Number(get('budget').value)
+  get('units').textContent=String(cap)
+  get('tables').replaceChildren()
+  get('lanes').replaceChildren()
+  const ends=data.example[get('capacity').value].map(([work,end,built,assigned,size],i)=>{
+    const pass=work<=cap
+    const finish=pass?431:479
+    const lane=node('div','','lane'),track=node('div','','track')
+    const bar=node('div',String(work),pass?'bar':'bar miss')
+    bar.style.width=100*work/600+'%'
+    track.style.setProperty('--limit',100*cap/600+'%')
+    track.append(bar)
+    lane.append(node('strong',names[i]),track,node('span',finish+' clocks'))
+    get('lanes').append(lane)
+    row('tables',[names[i],mask(assigned),mask(built),size])
+    return finish
+  })
+  get('outcome').textContent=ends[0]===ends[2]?'Early and arithmetic finish at clock '+ends[0]:'Arithmetic finishes '+(ends[0]-ends[2])+' clocks earlier than early placement'
+}
+function compare(){
+  const g=data.groups[get('group').value],idx=g.spaces.indexOf(Number(get('space').value))*3
+  get('summary').replaceChildren()
+  get('traffic').replaceChildren()
+  g.rows.slice(idx,idx+3).forEach(([saved,work,cut,bytes,idle,control,hits,direct,faster,slower,setup],i)=>{
+    row('summary',[names[i],saved,work,cut,i?faster:'—',i?slower:'—'])
+    row('traffic',[names[i],bytes,idle,setup,control,i?hits:'—',direct])
+  })
+  const diff=g.rows[idx+2][0]-g.rows[idx][0]
+  get('delta').textContent='Arithmetic saves '+num(Math.abs(diff))+(diff>=0?' more':' fewer')+' clocks than early placement. Faster and slower pairs use the early policy as reference.'
+}
+function group(){
+  options('space',data.groups[get('group').value].spaces,57)
+  compare()
+}
+function price(){
+  const p=Number(get('price').value)
+  get('priceLabel').textContent=String(p)
+  get('prices').replaceChildren()
+  data.groups.forEach((g,i)=>{
+    const early=g.rows[g.spaces.indexOf(57)*3][0]
+    const saved=data.prices[i][p-1]
+    row('prices',[['Original','Width sweep','Clustered mix'][i],early,saved,saved-early])
+  })
+}
+get('price').oninput=price
+price()
+options('capacity',Object.keys(data.example),17)
+get('capacity').onchange=get('budget').oninput=replay
+get('group').onchange=group
+get('space').onchange=compare
+replay()
+group()
+</script>
+</html>

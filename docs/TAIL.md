@@ -537,3 +537,59 @@ python3 -B tests/grant_pool.py --write
 The last command regenerates the explorer. The mode 7 harness accepts `--pool-pair` with decision limit, policy, advance limit and payload limit (0 through 192). Policies 0 through 7 are explicit subsets with bits 1 for input, 2 for store and 4 for reader, tried in that order. Policies 8 through 11 select input first, store first, reader first and the descriptor rule. The staged report gains the reserved bitmap and reserved bytes after the completed bitmap.
 
 For each pair the experiment runs all eight subsets to completion and checks their outputs against the unmetered forecast. The test also checks that forecast against an independent Python transfer calendar. At each capacity the explorer selects the corresponding subset and clips work to the deadline. A cutoff contributes zero gain. Allocation can change only when another subset fits. Direct capped runs at selected limits check the projection, storage bounds and transfer results. Hindsight minimizes demand among feasible subsets, breaking ties by smaller payload. It sees future trial costs and serves only as a bound. None of these results measure silicon area or elapsed hardware time.
+
+## Late placement
+
+[Open the grant replay](../late-grant.html) · [C++ gate](../src/tail_gate.hpp) · [Generator](../tests/late_grant.py) · [Regression tests](../tests/test_late_grant.py)
+
+A store mask can look sparse or dense until the last bit arrives. The previous descriptor rule had to reserve space after 16 probes. The new policies defer the decision to the first single-grant request. Publication already counted both input and store masks to locate multiple bytes. The first reader query completes the third count. Only then can the gate inspect all three populations. A phase shortcut can avoid placement entirely.
+
+**Late** tries store, input and reader in that order, with the same shape filters as the descriptor rule. It skips every fully open mask. Each placement check costs one terminal event, including a skip. At most three checks run per pair. Incomplete reservations and unfinished builds can consume space but cannot answer queries. Each build still charges one read and one write per phase. A successful lookup costs one probe.
+
+**Late + math** also skips single-pulse tables. Once a channel's own count is complete, two cases allow a direct answer for the nth grant at or after clock t.
+
+- Every phase grants. Return `t + n - 1`.
+- One phase f grants in a period P. Return `t + (f + P - t % P) % P + (n - 1) * P`. Counting already recorded f. A request at f waits zero clocks.
+
+These paths cost one probe per answer in the primary model, even at width one. They can accelerate the initial multi-byte queries before placement. Both policies keep the original scan for other unindexed requests. The limits cover distance bytes and abstract operations. Vector allocation, control area, modulo latency and physical clock frequency remain unmeasured.
+
+### Where the choice matters
+
+For the [17-byte example](#when-an-extra-byte-hurts), early placement needs 552 units. Late placement needs 499 including three control events, with six bytes for input. Arithmetic reduces demand to 278. At a 512-unit deadline both finish at 431 instead of 479. The first panel projects a slider change by comparing complete demand with the selected budget. Allocation snapshots always come from direct runs at 512.
+
+The table below uses a 57-byte cap per pair, 16 advance probes, 512 terminal units and zero delay. Savings sum the reductions in finish clock relative to fixed publication. Work includes advance and capped terminal charges. Unbuilt bytes count the full width of reserved tables that never finished, summed across pairs. These totals do not represent peak memory.
+
+| Synthetic suite | Policy | Saved clocks | Work | Cutoffs | Reserved bytes | Unbuilt bytes | Faster / slower vs early |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original, 25,200 | Early | 40,165 | 2,092,769 | 680 | 513,720 | 400,464 | — |
+| Original | Late | 40,077 | 2,106,082 | 692 | 113,256 | 0 | 0 / 9 |
+| Original | Late + math | 41,794 | 2,010,720 | 472 | 73,622 | 0 | 156 / 1 |
+| Width sweep, 1,200 | Early | 897 | 157,239 | 129 | 39,588 | 33,100 | — |
+| Width sweep | Late + math | 1,161 | 145,407 | 116 | 4,777 | 0 | 9 / 0 |
+| Clustered mix, 1,200 | Early | 478 | 167,380 | 129 | 48,644 | 42,656 | — |
+| Clustered mix | Late + math | 645 | 153,556 | 116 | 4,787 | 110 | 9 / 1 |
+
+The new mix uses seed 316, pause 5, widths 9, 14, 19, 27, 34, 43, 55 and 62, and both contiguous and scattered grants. The original suite uses pauses 0, 2 and 11. The width sweep uses pause 3. Every capped run must produce the fixed trace on exhaustion or the unrestricted trace otherwise.
+
+**Two counterexamples.** With producer (3, 4), pause 11, scalar B1, two (3, 2, 3) successors, both bus masks 11000 and reader 1, the early rule needs exactly 512 units. The placement checks raise this to 515 and finish slips from 610 to 618. The new mix also has a 512 to 515 case, moving from 370 to 386. Both recover at 515. These options remain experimental.
+
+### Arithmetic cost sensitivity
+
+At 57 bytes, increasing the assumed cost per direct answer reverses the comparison. Each extra unit is charged on every direct answer, even a trivial width-one case. The model assigns all arithmetic paths the same price.
+
+| Units per answer | Original savings | Width sweep | Clustered mix |
+| ---: | ---: | ---: | ---: |
+| 1 | 41,794 | 1,161 | 645 |
+| 2 | 37,162 | 889 | 422 |
+| 3 | 34,012 | 857 | 342 |
+| 4 | 29,860 | 745 | 216 |
+
+For a completed decision, add the extra price times the observed answer count. A total above 512 gives zero savings. A previously exhausted run already has zero savings and cannot finish sooner under higher charges. This projection assumes the price changes only the cutoff. The model does not schedule a pipelined arithmetic unit.
+
+~~~sh
+make late-grant-check
+python3 -B tests/late_grant.py --price
+python3 -B tests/late_grant.py --write
+~~~
+
+The last command refreshes the offline data. The mode 7 harness takes `--late-pair` with decision limit, policy (0 late or 1 late with arithmetic), advance limit and byte cap. The pool report appends placement events, table reads and direct answers. Tests compare unrestricted results with an independent Python transfer calendar, exercise all 2,080 single-pulse width and phase combinations through width 64, and interrupt both policies at every budget through completion on the 71-byte replay.
