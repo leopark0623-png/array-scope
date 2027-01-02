@@ -244,3 +244,49 @@ The last command delays selection after A becomes eligible and reruns every pair
 | 8 | 0 | 0 | 0 |
 
 By eight clocks the fixed grant has already arrived. The model has no synthesis result showing that the predictor can run within the useful window. The policy remains optional.
+
+## Tile forecast
+
+[Step through four captured cases](../tile-forecast.html) · [C++ gate](../src/tail_gate.hpp) · [Independent tests](../tests/test_tile_forecast.py)
+
+A write from the current tile needs two ports. It competes with the next tile's operands on the data bus and with the B1 reader on the output port. At clock 418 in **Two protected reads**, the write wins both. Each denied read has priority at its next eligible slot. At 419 either read can veto the write, and both can proceed together. Treating this as a single queue would serialize them.
+
+### What the gate knows
+
+Mode 7 of `build/slot-rom --drain-pair` takes the same two suffix descriptors as mode 6. For a single-tile B1, it retains the recovery cap and phase shortcuts. For a changed phase it compares early and fixed service through B2 and B3, allowing an advance only if neither B3 publication nor B1 reader release moves later. A multi-tile B1 still uses the first-read guard. This policy protects the two endpoints for this finite workload. Intermediate B2 publication has no separate deadline.
+
+* A cold 2 × 2 mesh with two cached panels loads K(h+w) bytes for the first tile of height h and width w. It starts prefetch on the first compute clock. A horizontal step replaces B, a row turn replaces A. The last column may be only one lane wide.
+* After K+h+w−2 compute clocks, each tile writes 4hw bytes. The event loop jumps to the next eligible input, store or reader clock. Denied transfers consume a slot. Only the reader's priority can carry between products. A tile waits for both stores and prefetch before the next wave.
+* At most six tiles per product give a loose bound of 20 initial bytes, 50 more input bytes and 80 writes. Every visited arbitration clock advances at least one request. The reader needs at most four words across both products. This bounds transfer work, but each grant search can still inspect a mask of up to 64 bits. The predictor assumes all three periodic masks are known and stable.
+
+### Same 25,200 synthetic pairs
+
+Finish is the later of B3 publication and the final read of B1. Savings sum fixed finish minus policy finish in simulated clocks. Every row uses the same matrices, masks and idle intervals of 0, 2 and 11 clocks.
+
+| Policy | Faster | Slower | Net clocks saved |
+|---|---:|---:|---:|
+| Launch only | 4,045 | 177 | 42,555 |
+| One-tile forecast (mode 6) | 939 | 0 | 12,408 |
+| Tile forecast (mode 7) | 3,816 | 0 | 44,012 |
+
+The launch-only rule sometimes sacrifices the reader to finish the producer sooner. In **41 clocks at risk**, B3 moves from 410 to 402 but the last read slips from 419 to 460. Mode 7 declines the advance. In **50 clocks saved**, the final read moves from 436 to 367 and B3 becomes the bottleneck at 386.
+
+An earlier load can also buy nothing. In 8,523 of 13,377 pairs with different first B1 loads, B1 still publishes on the same clock. For a stricter check, compare the first eligible B2 store time and counts of accepted operands and reader words immediately before it. At that point no B2 write has created arbiter debt. Of 15,120 multi-tile B2 cases, 2,938 start loading at a different clock and **none** converge by this test. A separate 3,924-pair control uses full read masks and one write slot every 10, 11, 12, 15, 17, 21 or 23 clocks at every offset. Here 60 of 588 changed starts converge. In **No net gain**, first reads at 283 and 291 lead to identical B2 transfers from clock 303 onward. Both finish at 698.
+
+| Imposed decision delay | Faster | Slower | Net clocks saved |
+|---|---:|---:|---:|
+| 0, 1 or 2 clocks each | 3,816 | 0 | 44,012 |
+| 4 clocks | 2,423 | 0 | 26,974 |
+| 8 clocks | 0 | 0 | 0 |
+
+These experiments impose a delay after A becomes eligible. They give no evidence that a circuit could execute this search in that time. Savings are aggregate cycle differences, with no measured hardware speedup, synthesized area or guarantee for untested masks or longer streams.
+
+### Reproduction
+
+~~~sh
+make tile-forecast-check
+python3 -B tests/tile_forecast.py --delays
+python3 -B tests/tile_forecast.py --write
+~~~
+
+For a single-tile B1 the C++ harness replays the selected suffix against the stream trace, comparing the clock and direction of every accepted data beat, both publications and reader completion. Publication handshakes are excluded from the byte stream. The Python reference reserves output slots and overlays prefetch independently. It searches legal advances in order through the first safe choice and compares all six publications, first loads, final stores, signed results and reader opportunities. A 400-case seeded set covers all 100 supported shapes in each suffix position across four idle/delay settings. The dashboard uses Python B2 slots and C++ reader events. The test regenerates the data in memory and checks for drift. Node tests interactions with a mock DOM. The final command refreshes the embedded data after intentional changes.

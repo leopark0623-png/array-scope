@@ -45,13 +45,13 @@ struct Contract {
     }
 
     int load(int idle) {
-        if (!(std::cin >> mode >> m >> k >> n >> reads >> writes) || mode<0 || mode>6)
+        if (!(std::cin >> mode >> m >> k >> n >> reads >> writes) || mode<0 || mode>7)
             throw std::invalid_argument("matrix descriptor");
         if (mode>=4) {
             if (!(std::cin >> reader)) throw std::invalid_argument("reader descriptor");
             mask(reader);
         }
-        if (mode==6) {
+        if (mode>=6) {
             for (auto& s : suffix)
                 if (!(std::cin >> s.m >> s.k >> s.n) || !s.valid())
                     throw std::invalid_argument("suffix descriptor");
@@ -152,8 +152,8 @@ int main(int argc, char** argv) {
                 else if (matrix && contract.mode>=4) {
                     gate->align_suffix(pause,contract.m,contract.k,contract.n,contract.reads,
                                        contract.writes,contract.reader,contract.mode>=5);
-                    if (contract.mode==6)
-                        gate->look_ahead(contract.suffix[0],contract.suffix[1]);
+                    if (contract.mode>=6)
+                        gate->look_ahead(contract.suffix[0],contract.suffix[1],contract.mode==7);
                 }
             }
 #endif
@@ -188,7 +188,7 @@ int main(int argc, char** argv) {
             if (second && matrix &&
                 (first.m!=contract.m || first.k!=contract.k || first.n!=contract.n))
                 throw std::invalid_argument("shape mismatch");
-            if (second && matrix && contract.mode==6) {
+            if (second && matrix && contract.mode>=6) {
                 auto matches=[](const Problem& p,TailGate::Shape s) {
                     return p.m==s.m && p.k==s.k && p.n==s.n;
                 };
@@ -221,6 +221,27 @@ int main(int argc, char** argv) {
                 if ((!(matrix && second) && beats.back().clock>=pubs[2].start) ||
                     pubs[3].start+1!=int(stream.samples().size()))
                     throw std::logic_error("pair must drain its reader before the middle publication");
+                if (second && matrix && contract.mode==7 && contract.m<=2 && contract.n<=2) {
+                    const auto& samples=stream.samples();
+                    auto accepted=[](const Sample& e) {
+                        const char p=e.beat.panel;
+                        return (e.ready && (p=='A' || p=='B' || p=='C')) ||
+                               (e.read_ready && e.concurrent.valid());
+                    };
+                    int pos=pubs[1].start+1;
+                    auto check=[&](int t,bool store) {
+                        while (pos<int(samples.size()) && !accepted(samples[pos])) ++pos;
+                        if (pos>=int(samples.size()) || origin+pos!=t ||
+                            store!=(samples[pos].ready && samples[pos].beat.panel=='C'))
+                            throw std::logic_error("tile transfer mismatch at "+std::to_string(t));
+                        ++pos;
+                    };
+                    const int done=gate->replay_tiles(origin+pubs[1].start,origin+pubs[2].start,
+                                                      origin+pubs[3].start,check);
+                    if (done!=origin+beats.back().clock ||
+                        std::any_of(samples.begin()+pos,samples.end(),accepted))
+                        throw std::logic_error("tile forecast incomplete");
+                }
                 std::cout << origin << ' ';
             }
             if (!tail) {

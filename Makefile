@@ -1741,3 +1741,10 @@ lookahead-check: build/slot-rom build/stream-pins
 	node tests/lookahead.cjs
 
 check: lookahead-check
+
+.PHONY: tile-forecast-check
+tile-forecast-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_tile_forecast.py -v
+	node tests/tile_forecast.cjs
+
+check: tile-forecast-check

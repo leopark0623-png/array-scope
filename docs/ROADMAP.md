@@ -1111,7 +1111,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [Finite lookahead](TAIL.md#finite-lookahead) recovers 10,968 more simulated clocks than phase + drain without delaying the producer or reader relative to fixed slots in the 25,200-pair sweep. Preserve the [83-clock example](../lookahead.html), clock 336 protected grant and `make lookahead-check`.
 
-Next, tackle the multi-tile boundary. Compare a bounded forecast of the first prefetch against accepted loads and stores. Count cases where the first load differs but both schedules converge before output contention. Charge for decision time and keep the earlier sliding-window failures.
+[Tile forecast](TAIL.md#tile-forecast) models prefetch and output arbitration through both successor products. C++ checks every predicted data transfer against the selected execution for a single-tile B1. The independent calendar also scores alternative publication clocks. Net savings rise from 12,408 to 44,012 clocks across the same pairs and fall to 26,974 with four clocks of decision delay. [Replay](../tile-forecast.html) a shared denial at 418 and concurrent reads at 419. A separate sparse-write control finds 60 convergences before the first eligible store.
+
+Next, measure the work required per decision. Count mask probes and event visits on accepted and rejected trials. Compare an explicit work budget with conservative fallback against the idealized delay sweep. Retain the multi-tile B1 launch guard, independent transfer checks, sparse control and sliding-window counterexamples.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -21,7 +21,7 @@ private:
     int pause=0;
     std::string writes,reader;
     int loads=0,wave=0,words=0;
-    bool allow_drain=false;
+    bool allow_drain=false, forecast_tiles=false;
 
     // Find the count-th grant at or after start. Skip complete periods,
     // then inspect at most one rotation, including the wrap.
@@ -91,10 +91,68 @@ private:
         c.pub+=(10-c.pub%8)%8;
     }
 
+    // Cold 2x2 snake, byte-wide data paths. Retain the unchanged panel
+    // at each step. A turn replaces A and a horizontal step replaces B.
+    template<class Visit>
+    void step_tiles(Cursor& c,Shape s,Visit visit) const {
+        constexpr int idle=1<<29;
+        const int cols=(s.n+1)/2, tiles=cols*((s.m+1)/2);
+        auto height=[&](int i){ return std::min(2,s.m-2*(i/cols)); };
+        auto width=[&](int i){
+            const int col=(i/cols)%2 ? cols-1-i%cols : i%cols;
+            return std::min(2,s.n-2*col);
+        };
+        int end=c.pub;
+        for (int n=s.k*(height(0)+width(0));n>0;--n) {
+            end=nth(next_reads,end+1,1);
+            visit(end,false);
+        }
+        for (int i=0;i<tiles;++i) {
+            const int h=height(i), w=width(i), start=end+1;
+            int stores=4*h*w, need=0;
+            if (i+1<tiles)
+                need=s.k*((i+1)%cols ? width(i+1) : height(i+1));
+            int load=need ? nth(next_reads,start,1) : idle;
+            int store=nth(writes,start+s.k+h+w-2,1);
+            bool reserved=false;
+            while (stores || need) {
+                const int t=std::min({load,store,c.remaining ? c.next : idle});
+                const bool input=t==load, output=c.remaining && t==c.next;
+                // A write must win both arbiters. Either protected read
+                // can block it, in which case both reads may transfer.
+                const bool fire=t==store && !(input && reserved) && !(output && c.owed);
+                if (fire || input) visit(t,fire);
+                if (input) {
+                    reserved=fire;
+                    if (!fire) --need;
+                    load=need ? nth(next_reads,t+1,1) : idle;
+                }
+                if (output) {
+                    c.owed=fire;
+                    if (!fire) --c.remaining;
+                    if (c.remaining) c.next=nth(reader,t+1,1);
+                }
+                if (t==store) {
+                    if (fire) --stores;
+                    store=stores ? nth(writes,t+1,1) : idle;
+                }
+                end=t;
+            }
+        }
+        c.pub=end+2;
+        c.pub+=(10-c.pub%8)%8;
+    }
+
     bool finite(int early,int normal) const {
         Cursor a{early,nth(reader,early,1),words};
         Cursor b{normal,nth(reader,normal,1),words};
         for (Shape s : suffix) {
+            if (forecast_tiles && !s.single()) {
+                auto skip=[](int,bool){};
+                step_tiles(a,s,skip);
+                step_tiles(b,s,skip);
+                continue;
+            }
             if (!s.single()) {
                 // Stop before overlapping tile traffic. Require the same
                 // first load (up to a whole calendar shift) and no reader
@@ -183,11 +241,26 @@ public:
         allow_drain=drain;
     }
 
-    void look_ahead(Shape middle,Shape last) {
+    void look_ahead(Shape middle,Shape last,bool tiles=false) {
         if (elapsed || !loads || !middle.valid() || !last.valid())
             throw std::invalid_argument("suffix descriptor");
+        forecast_tiles=tiles;
         suffix[0]=middle;
         suffix[1]=last;
+    }
+
+    // Post-run audit including cases that took the phase shortcut.
+    // The visitor receives every accepted operand byte and store in order.
+    template<class Visit>
+    int replay_tiles(int first,int middle,int last,Visit visit) const {
+        if (!forecast_tiles) throw std::logic_error("tile forecast disabled");
+        Cursor c{first,nth(reader,first,1),words};
+        for (int i=0;i<2;++i) {
+            step_tiles(c,suffix[i],visit);
+            if (c.pub!=(i ? last : middle))
+                throw std::logic_error("tile publication mismatch");
+        }
+        return release(c);
     }
 
     int ticks() const { return elapsed; }
