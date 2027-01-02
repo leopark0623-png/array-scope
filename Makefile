@@ -1698,7 +1698,7 @@ phase-guard-check: build/stream-pins build/commit-batch
 check: phase-guard-check
 
 .PHONY: slot-rom-check
-build/slot-rom: tests/commit_batch.cpp src/model.hpp src/stream.hpp src/stream_pins.hpp src/operand_isolation.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp src/slot_rom.hpp src/tail_gate.hpp src/grant_index.hpp
+build/slot-rom: tests/commit_batch.cpp src/model.hpp src/stream.hpp src/stream_pins.hpp src/operand_isolation.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp src/slot_rom.hpp src/tail_gate.hpp src/grant_index.hpp src/grant_stage.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_ISOLATION -DARRAYSCOPE_STREAM_PINS -DARRAYSCOPE_SLOT_ROM $< -o $@
 slot-rom-check: build/slot-rom build/commit-batch build/stream-pins
@@ -1777,3 +1777,14 @@ lazy-grant-check: build/slot-rom build/stream-pins
 	node tests/lazy_grant.cjs
 
 check: lazy-grant-check
+
+.PHONY: staged-grant-check
+build/grant-stage: tests/grant_stage.cpp src/grant_stage.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
+staged-grant-check: build/grant-stage build/slot-rom build/stream-pins
+	./build/grant-stage
+	$(PYTHON) -B -m unittest discover -s tests -p test_staged_grant.py -v
+	node tests/staged_grant.cjs
+
+check: staged-grant-check

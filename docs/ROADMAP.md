@@ -1119,7 +1119,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [First use](TAIL.md#first-use) brings construction inside the decision limit and checks interrupted builds. The [budget explorer](../lazy-grant.html) shows the tradeoff at zero delay. Deferring fresh indexes reduces unrestricted total work by 51.2%, yet a 512-unit window saves 10,260 fewer clocks. A first-use population count beats first-use indexing on both metrics at that limit.
 
-Next, test whether preparing only a population count before the decision and deferring expensive indexes can recover lost gains. Separate the advance preparation allowance from the terminal limit. Compare at equal allowances, charge partial work and retain the exact transfer calendar and the 1,346/1,347 boundary.
+[Staged grants](TAIL.md#staged-grants) split advance counting from terminal work. The [scheduling lab](../staged-grant.html) compares equal allowances, including resumable prefixes and on-demand successor tables. At 16 advance units, 512 decision units and zero delay, indexing all three channels lowers work by 14.3% versus counts alone. An extra reader table can still forfeit eight clocks.
+
+Next, bound successor storage explicitly. Use only descriptor information to select which channels fit, compare against static choices under the same byte limit, and test unseen masks and scalar readers. Preserve the two opposite reader outcomes and the independent reservation calendar.
 
 ## Next experiment — hardware comparison and capture quality
 

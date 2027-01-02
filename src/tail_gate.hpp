@@ -1,5 +1,6 @@
 #pragma once
 #include "grant_index.hpp"
+#include "grant_stage.hpp"
 #include <vector>
 #include <algorithm>
 #include <stdexcept>
@@ -28,6 +29,9 @@ private:
     mutable std::array<int,3> population{};
     bool counted=false, lazy=false;
     mutable GrantCache::Setup deferred;
+    mutable std::array<GrantStage,3> stages;
+    int staged_channels=-1;
+    mutable int built_mask=0;
 
     void setup_probe() const {
         charge();
@@ -77,6 +81,20 @@ private:
         int grants=0;
         if (counted && charging) {
             const int ch=channel_for(bits);
+            if (staged_channels>=0) {
+                auto& stage=stages[ch];
+                auto probe=[&](){ setup_probe(); };
+                if (!population[ch]) {
+                    population[ch]=stage.complete(bits,probe);
+                    deferred.rebuilt|=1<<ch;
+                }
+                if (count==1 && ch<staged_channels && period>1) {
+                    stage.build(bits,probe);
+                    built_mask|=1<<ch;
+                    charge();
+                    return stage.next_grant(start);
+                }
+            }
             // Every valid calendar grants at least once. Zero means cold.
             if (lazy && !population[ch]) {
                 int total=0;
@@ -393,6 +411,28 @@ public:
         }
         return setup;
     }
+
+    // Advance and terminal allowances never borrow from each other.
+    // A multi-tile first product uses only the launch guard.
+    int prepare_staged(int units,int advance,int channels) {
+        if (advance<0 || (channels!=0 && channels!=2 && channels!=3))
+            throw std::invalid_argument("staged descriptor");
+        prepare(units,Search::LazyPopulation);
+        staged_channels=channels;
+        if (!loads) return 0;
+        int spent=0,ch=0;
+        for (const auto* bits : {&next_reads,&writes,&reader}) {
+            const int n=stages[ch].prime(*bits,advance-spent);
+            spent+=n;
+            if (n==int(bits->size())) {
+                population[ch]=stages[ch].complete(*bits,[](){ throw std::logic_error("prefix mismatch"); });
+                deferred.rebuilt|=1<<ch;
+            }
+            ++ch;
+        }
+        return spent;
+    }
+    int successor_mask() const { return built_mask; }
 
     // Construction is a subset of trial probes, including interrupted builds.
     GrantCache::Setup lazy_setup() const { return deferred; }

@@ -86,7 +86,9 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool work=lazy || reuse || (argc==2 && std::string(argv[1])=="--work-pair");
+        const bool staged=argc==2 && std::string(argv[1])=="--staged-pair";
+        int ahead=0;
+        const bool work=staged || lazy || reuse || (argc==2 && std::string(argv[1])=="--work-pair");
         GrantCache cache;
         GrantCache::Setup setup;
         const bool drain=work || (argc==2 && std::string(argv[1])=="--drain-pair");
@@ -162,10 +164,15 @@ int main(int argc, char** argv) {
                 }
                 if (work) {
                     int units,kind;
-                    if (contract.mode!=7 || !(std::cin >> units >> kind) || (lazy ? (kind!=1 && kind!=2)
-                                                                               : (kind<0 || kind>(reuse ? 3 : 1))))
+                    if (contract.mode!=7 || !(std::cin >> units >> kind))
                         throw std::invalid_argument("decision descriptor");
-                    if (lazy)
+                    if (staged) {
+                        int advance;
+                        if (!(std::cin >> advance)) throw std::invalid_argument("staged descriptor");
+                        ahead=gate->prepare_staged(units,advance,kind);
+                    } else if (lazy ? (kind!=1 && kind!=2) : (kind<0 || kind>(reuse ? 3 : 1)))
+                        throw std::invalid_argument("decision descriptor");
+                    else if (lazy)
                         gate->prepare(units,kind==1 ? TailGate::Search::LazyPopulation
                                                     : TailGate::Search::LazyIndex);
                     else if (reuse)
@@ -296,7 +303,11 @@ int main(int argc, char** argv) {
 #ifdef ARRAYSCOPE_SLOT_ROM
             if (work && second) {
                 if (lazy) setup=gate->lazy_setup();
-                if (reuse || lazy)
+                if (staged) {
+                    auto info=gate->lazy_setup();
+                    std::cout << " / " << ahead << ' ' << info.construction << ' '
+                              << info.rebuilt << ' ' << gate->successor_mask();
+                } else if (reuse || lazy)
                     std::cout << " / " << setup.comparisons << ' ' << setup.copies
                               << ' ' << setup.construction << ' ' << setup.rebuilt;
                 std::cout << " :";

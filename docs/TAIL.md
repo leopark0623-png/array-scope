@@ -426,3 +426,59 @@ python3 -B tests/lazy_grant.py --write
 The last command regenerates the embedded histograms. The harness accepts the same mode 7 descriptor as the reuse experiment with `--lazy-pair`, method 1 for count or 2 for index. The four setup fields are zero comparisons, zero copies, construction probes including partial work, and a completion bitmap (input 1, store 2, reader 4). These probes already appear in the trial log. The existing work and reuse commands retain their original codes.
 
 The explorer clips each full decision cost to the selected limit and assigns zero savings to every interrupted pair. Tests check every pair against direct C++ runs at 512 and an independent Python transfer calendar at full search. Additional tests interrupt every setup position on selected 64-bit inputs, exercise multiple rejected trials and check the launch guard on multi-tile B1. The workload and access weights are synthetic. Allocation, common validation and scalar bookkeeping remain excluded. The experiment supplies no hardware timing or area estimate.
+
+## Staged grants
+
+[Grant scheduling lab](../staged-grant.html) · [C++ table](../src/grant_stage.hpp) · [Test cases](../tests/test_staged_grant.py)
+
+The first-use experiment gave eager methods unlimited advance preparation. Here every policy gets the same two limits per pair. The first covers counting grants before a decision. The second covers all remaining work across candidate publication clocks. Neither limit can borrow from the other.
+
+### Resume the count and specialize the common query
+
+Read mask bits in input, store, reader order. Remember how many positions have been seen, how many granted and the first granting phase. Stop at the advance limit. When a query needs a count, finish that channel from its saved position. A partial count never enters the arithmetic. A multi-tile B1 retains its original launch guard and spends no advance units.
+
+Most transfers in the tile forecast ask for the **next** grant. For enabled channels wider than one phase, the first such query builds a distance table. Start with the first grant of the next rotation. Walk backwards, replacing the next grant whenever a set bit appears. At phase i, store the distance to that grant. The wrap is already included. For example, mask 10001 gives waits 0, 3, 2, 1, 0. Clock 7 starts at phase 2 and reaches clock 9.
+
+For width W, construction costs W mask reads and W writes after counting. A lookup costs one read. Higher ordinals still skip complete rotations and scan a residual period. Rotation comparisons use raw bits. A table becomes visible only after the last write. A cutoff retains charges and returns to fixed service. The post-run audit never prepares a table.
+
+The C++ gate reserves three arrays of 64 unsigned bytes even when tables are disabled. This is 192 bytes of distance payload plus metadata and existing gate state. Logical traffic counts only accesses made by the policy. Initialization, allocation, arithmetic, scalar metadata and input validation are excluded. There is no claim about FPGA area, power, CPU speed or clock frequency.
+
+### Equal limits on 25,200 synthetic pairs
+
+Each pair has 16 advance units and 512 decision units. All three policies spend the same aggregate 349,200 advance units, included in total work. Savings are relative to fixed publication and use the later of the last product publication and reader completion.
+
+| Delay | Eligible tables | Total work | Cutoffs | Faster pairs | Clocks saved |
+|---:|---|---:|---:|---:|---:|
+| 0 | None | 2,452,553 | 1,987 | 2,536 | 29,504 |
+| 0 | Input and store | 2,243,524 | 1,124 | 3,170 | 36,779 |
+| 0 | All three | 2,103,059 | 706 | 3,436 | 40,005 |
+| 4 | None | 1,744,110 | 1,178 | 1,679 | 18,668 |
+| 4 | Input and store | 1,612,164 | 646 | 2,054 | 22,958 |
+| 4 | All three | 1,531,186 | 411 | 2,195 | 24,589 |
+
+At zero delay, all three tables cut total work by 14.25% and increase saved clocks by 35.59% relative to counting alone. These percentages have different denominators. With full search the three policies reproduce the same 44,012 saved clocks at zero delay and 26,974 at four clocks. Advance preparation has a cost of its own. At zero delay and 512 decision units, going from no advance to 16 units with all tables adds 192,016 accesses and events for 424 additional clocks saved.
+
+### Two opposite reader outcomes
+
+Both examples use pause and delay zero. Keys follow the synthetic fixture order in [drain_sweep.py](../tests/drain_sweep.py). Shapes are M, K, N. The reader masks below use leading zeros.
+
+| Producer key | B1, B2, B3 | Input, store, reader | Decision work at 16 advance units, none / two / three | Finish at 512, none / two / three |
+|---|---|---|---|---|
+| (2, 2) | (2,3,2), (2,2,3), (1,1,2) | 1, 10, 40 zeros then 11 | 551 / 495 / 381 | 419 / 378 / 378 |
+| (3, 4) | (1,1,1), (3,2,3), (3,2,3) | 10, 10001, 22 zeros then 1 | 741 / 495 / 521 | 578 / 570 / 578 |
+
+In the first case, the reader table saves another 114 decision units over the two-channel policy. Both already fit, so the finish stays at 378. In the second case, building the reader table adds 46 probes and saves only 20 in lookups. The resulting 521 units miss the limit by nine. Raise it to 521 to recover the eight clocks.
+
+### Reproduce
+
+~~~sh
+make staged-grant-check
+PYTHONPATH=tests python3 -B -m unittest test_staged_grant.Staged.test_reader_tradeoff
+python3 -B tests/staged_grant.py --write
+~~~
+
+The last command regenerates the embedded histograms. The mode 7 harness accepts `--staged-pair` with decision limit, enabled channel count (0, 2 or 3) and advance limit following the shapes and masks. Its slash fields report advance reads, construction inside the decision, completed count bits and completed table bits. Bit weights are 1 for input, 2 for store and 4 for reader. Only the first field is added to the trial log for total cost.
+
+The explorer stores full decision work with no advance, the width of the queried count prefix, and finish gain. The suite always needs either no counts, the first two, or all three. Subtract the smaller of advance allowance and queried prefix width from cold work. Clip to the decision limit, retaining the gain only when the decision fits. Separately add the advance reads across all masks, including unused prefixes. The test rejects a non-prefix query pattern.
+
+Tests check direct C++ runs at 16 / 512 for every pair and compare full decisions with an independent Python transfer calendar. Both replay thresholds are checked on either side for all 65 advance settings. The standalone table test covers every nonzero mask through width 10, 64-phase single grants, wraparound and interrupted builds. A mock DOM exercises both budgets, the replays and the phase inspector.

@@ -20,7 +20,10 @@ def cases():
                     yield (gap,phase,period,offset),(a,b)
 
 
-def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None, lazy=False):
+def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None, lazy=False,
+            advance=None):
+    if advance is not None and (lazy or setup is None):
+        raise ValueError('staged preparation requires a separate setup report')
     if lazy and setup is None:
         raise ValueError('lazy preparation requires setup reporting')
     blocks = [str(len(pairs))+'\n']
@@ -43,6 +46,8 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
             spacing = len(b['read']) if guard=='period' else guard
         if work is not None:
             spacing += f' {limits[key]} {int(indexed)}'
+            if advance is not None:
+                spacing += f' {advance}'
         blocks.append(f'{pause} {delay} {spacing}\n'+request(a)+request(b))
     option = '--shape-pair' if matrix else '--pair'
     if drain:
@@ -51,6 +56,8 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
         option = '--work-pair' if work is not None else '--drain-pair'
         if setup is not None:
             option = '--lazy-pair' if lazy else '--reuse-pair'
+            if advance is not None:
+                option = '--staged-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')
