@@ -1788,3 +1788,10 @@ staged-grant-check: build/grant-stage build/slot-rom build/stream-pins
 	node tests/staged_grant.cjs
 
 check: staged-grant-check
+
+.PHONY: grant-pool-check
+grant-pool-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_grant_pool.py -v
+	node tests/grant_pool.cjs
+
+check: grant-pool-check

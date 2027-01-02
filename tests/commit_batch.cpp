@@ -86,7 +86,8 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool staged=argc==2 && std::string(argv[1])=="--staged-pair";
+        const bool pool=argc==2 && std::string(argv[1])=="--pool-pair";
+        const bool staged=pool || (argc==2 && std::string(argv[1])=="--staged-pair");
         int ahead=0;
         const bool work=staged || lazy || reuse || (argc==2 && std::string(argv[1])=="--work-pair");
         GrantCache cache;
@@ -169,7 +170,11 @@ int main(int argc, char** argv) {
                     if (staged) {
                         int advance;
                         if (!(std::cin >> advance)) throw std::invalid_argument("staged descriptor");
-                        ahead=gate->prepare_staged(units,advance,kind);
+                        if (pool) {
+                            int bytes;
+                            if (!(std::cin >> bytes)) throw std::invalid_argument("pool descriptor");
+                            ahead=gate->prepare_pool(units,advance,bytes,kind);
+                        } else ahead=gate->prepare_staged(units,advance,kind);
                     } else if (lazy ? (kind!=1 && kind!=2) : (kind<0 || kind>(reuse ? 3 : 1)))
                         throw std::invalid_argument("decision descriptor");
                     else if (lazy)
@@ -307,6 +312,7 @@ int main(int argc, char** argv) {
                     auto info=gate->lazy_setup();
                     std::cout << " / " << ahead << ' ' << info.construction << ' '
                               << info.rebuilt << ' ' << gate->successor_mask();
+                    if (pool) std::cout << ' ' << gate->reserved_mask() << ' ' << gate->payload();
                 } else if (reuse || lazy)
                     std::cout << " / " << setup.comparisons << ' ' << setup.copies
                               << ' ' << setup.construction << ' ' << setup.rebuilt;

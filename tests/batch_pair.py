@@ -21,7 +21,9 @@ def cases():
 
 
 def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None, lazy=False,
-            advance=None):
+            advance=None, pool=None):
+    if pool is not None and advance is None:
+        raise ValueError('pool requires advance budget')
     if advance is not None and (lazy or setup is None):
         raise ValueError('staged preparation requires a separate setup report')
     if lazy and setup is None:
@@ -48,6 +50,8 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
             spacing += f' {limits[key]} {int(indexed)}'
             if advance is not None:
                 spacing += f' {advance}'
+                if pool is not None:
+                    spacing += ' '+str(pool[key] if isinstance(pool,dict) else pool)
         blocks.append(f'{pause} {delay} {spacing}\n'+request(a)+request(b))
     option = '--shape-pair' if matrix else '--pair'
     if drain:
@@ -57,7 +61,7 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
         if setup is not None:
             option = '--lazy-pair' if lazy else '--reuse-pair'
             if advance is not None:
-                option = '--staged-pair'
+                option = '--pool-pair' if pool is not None else '--staged-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')

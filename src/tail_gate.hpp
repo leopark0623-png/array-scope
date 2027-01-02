@@ -29,8 +29,10 @@ private:
     mutable std::array<int,3> population{};
     bool counted=false, lazy=false;
     mutable GrantCache::Setup deferred;
-    mutable std::array<GrantStage,3> stages;
-    int staged_channels=-1;
+    mutable std::array<GrantPrefix,3> stages;
+    mutable std::vector<unsigned char> distances;
+    std::array<int,3> offset{};
+    int reserved=-1;
     mutable int built_mask=0;
 
     void setup_probe() const {
@@ -81,18 +83,19 @@ private:
         int grants=0;
         if (counted && charging) {
             const int ch=channel_for(bits);
-            if (staged_channels>=0) {
+            if (reserved>=0) {
                 auto& stage=stages[ch];
                 auto probe=[&](){ setup_probe(); };
                 if (!population[ch]) {
                     population[ch]=stage.complete(bits,probe);
                     deferred.rebuilt|=1<<ch;
                 }
-                if (count==1 && ch<staged_channels && period>1) {
-                    stage.build(bits,probe);
+                if (count==1 && (reserved & (1<<ch))) {
+                    auto* slice=distances.data()+offset[ch];
+                    stage.populate(bits,slice,probe);
                     built_mask|=1<<ch;
                     charge();
-                    return stage.next_grant(start);
+                    return stage.query(start,slice);
                 }
             }
             // Every valid calendar grants at least once. Zero means cold.
@@ -417,8 +420,16 @@ public:
     int prepare_staged(int units,int advance,int channels) {
         if (advance<0 || (channels!=0 && channels!=2 && channels!=3))
             throw std::invalid_argument("staged descriptor");
+        return prepare_pool(units,advance,192,(1<<channels)-1);
+    }
+
+    // Policies 0..7 request specific tables, 8..10 use a fixed order,
+    // and 11 skips known low-use channels using only advance information.
+    int prepare_pool(int units,int advance,int bytes,int policy) {
+        if (advance<0 || bytes<0 || bytes>192 || policy<0 || policy>11)
+            throw std::invalid_argument("pool descriptor");
         prepare(units,Search::LazyPopulation);
-        staged_channels=channels;
+        reserved=0;
         if (!loads) return 0;
         int spent=0,ch=0;
         for (const auto* bits : {&next_reads,&writes,&reader}) {
@@ -430,8 +441,29 @@ public:
             }
             ++ch;
         }
+        const std::array<int,3> widths{int(next_reads.size()),int(writes.size()),int(reader.size())};
+        std::array<int,3> order{0,1,2};
+        if (policy==9 || policy==11) order={1,0,2};
+        if (policy==10) order={2,1,0};
+        int used=0;
+        for (int c : order) {
+            const int width=widths[c];
+            if (width==1 || (policy<8 && !(policy & (1<<c)))) continue;
+            if (policy==11) {
+                if (population[c]==width) continue;
+                if (c==0 && suffix[0].single() && suffix[1].single()) continue;
+                if (c==2 && words==1) continue;
+            }
+            if (width>bytes-used) continue;
+            offset[c]=used;
+            used+=width;
+            reserved|=1<<c;
+        }
+        distances.resize(used);
         return spent;
     }
+    int reserved_mask() const { return reserved; }
+    int payload() const { return int(distances.size()); }
     int successor_mask() const { return built_mask; }
 
     // Construction is a subset of trial probes, including interrupted builds.

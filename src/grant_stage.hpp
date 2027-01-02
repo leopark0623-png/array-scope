@@ -7,13 +7,13 @@ namespace arrayscope {
 
 // One validated, immutable, nonempty service mask per channel, width 1..64.
 // Keep an unfinished prefix private until the last position is counted.
-class GrantStage {
+class GrantPrefix {
     int seen=0, ones=0, first=-1;
     bool ready=false;
-    std::array<unsigned char,64> distance{};
+    friend class TailGate;
 
     void check_width(const std::string& bits) const {
-        if (bits.empty() || bits.size()>distance.size() || int(bits.size())<seen)
+        if (bits.empty() || bits.size()>64 || int(bits.size())<seen)
             throw std::invalid_argument("grant stage width");
     }
 
@@ -45,10 +45,11 @@ public:
 
     bool built() const { return ready; }
 
+protected:
     // Walk backwards from the first grant in the following rotation.
     // A failed construction never exposes a partially written table.
     template<class Probe>
-    void build(const std::string& bits,Probe probe) {
+    void populate(const std::string& bits,unsigned char* distance,Probe probe) {
         if (seen!=int(bits.size()) || first<0) throw std::logic_error("unfinished grant count");
         if (ready) return;
         int next=seen+first;
@@ -61,9 +62,20 @@ public:
         ready=true;
     }
 
-    int next_grant(int start) const {
+    int query(int start,const unsigned char* distance) const {
         if (!ready || start<0) throw std::logic_error("invalid successor query");
         return start+distance[start%seen];
     }
+};
+
+// Standalone single-channel interface. The gate uses external slices.
+class GrantStage : public GrantPrefix {
+    std::array<unsigned char,64> distance{};
+public:
+    template<class Probe>
+    void build(const std::string& bits,Probe probe) {
+        populate(bits,distance.data(),probe);
+    }
+    int next_grant(int start) const { return query(start,distance.data()); }
 };
 }

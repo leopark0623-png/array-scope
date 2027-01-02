@@ -441,7 +441,7 @@ Most transfers in the tile forecast ask for the **next** grant. For enabled chan
 
 For width W, construction costs W mask reads and W writes after counting. A lookup costs one read. Higher ordinals still skip complete rotations and scan a residual period. Rotation comparisons use raw bits. A table becomes visible only after the last write. A cutoff retains charges and returns to fixed service. The post-run audit never prepares a table.
 
-The C++ gate reserves three arrays of 64 unsigned bytes even when tables are disabled. This is 192 bytes of distance payload plus metadata and existing gate state. Logical traffic counts only accesses made by the policy. Initialization, allocation, arithmetic, scalar metadata and input validation are excluded. There is no claim about FPGA area, power, CPU speed or clock frequency.
+The original implementation reserved three arrays of 64 unsigned bytes even when tables were disabled. This was 192 bytes of distance payload plus metadata and existing gate state. The [shared pool](#shared-table-storage) now provides the same staged behavior with a 192-byte ceiling. Logical traffic counts only accesses made by the policy. Initialization, allocation, arithmetic, scalar metadata and input validation are excluded. There is no claim about FPGA area, power, CPU speed or clock frequency.
 
 ### Equal limits on 25,200 synthetic pairs
 
@@ -482,3 +482,58 @@ The last command regenerates the embedded histograms. The mode 7 harness accepts
 The explorer stores full decision work with no advance, the width of the queried count prefix, and finish gain. The suite always needs either no counts, the first two, or all three. Subtract the smaller of advance allowance and queried prefix width from cold work. Clip to the decision limit, retaining the gain only when the decision fits. Separately add the advance reads across all masks, including unused prefixes. The test rejects a non-prefix query pattern.
 
 Tests check direct C++ runs at 16 / 512 for every pair and compare full decisions with an independent Python transfer calendar. Both replay thresholds are checked on either side for all 65 advance settings. The standalone table test covers every nonzero mask through width 10, 64-phase single grants, wraparound and interrupted builds. A mock DOM exercises both budgets, the replays and the phase inspector.
+
+## Shared table storage
+
+[Open the allocation lab](../grant-pool.html) · [Scheduler](../src/tail_gate.hpp) · [Experiment](../tests/grant_pool.py) · [Tests](../tests/test_grant_pool.py)
+
+Each channel has at most 64 phases. Reserving 64 wait values for every channel wastes space when masks are short. The C++ gate now owns one vector of unsigned bytes. It reserves one contiguous slice per selected mask, with disjoint offsets and one byte per phase. Width one needs no table. A table that does not fit is skipped and the next channel can still use the space. Only a completed table can answer a query. Counts and the fallback scan still work with zero bytes.
+
+### What is known before the decision?
+
+All policies get 16 advance reads and 512 terminal units per pair. They keep the staged counting and first-use rules. Input first tries input, store, reader. Store first tries store, input, reader. Reader first tries reader, store, input.
+
+The descriptor rule starts with store first and omits three kinds of tables.
+
+- A completed count equal to the width means every phase grants. A direct single-grant scan already takes one read.
+- With two single-tile successors there are no single input transfers in the forecast. Each initial panel needs at least two bytes.
+- A one-word B1 result usually gives the reader too few queries to justify construction. This is a heuristic. Multiple rejected candidates can change the payoff.
+
+Allocation occurs once, after the advance pass. A partially counted mask gets no credit for unseen bits. A reservation can stay unused. The byte budget covers only distance payload. Vector capacity overhead, counters, offsets, control logic, validation and allocation costs are outside the model. A multi-tile B1 keeps the launch guard and reserves nothing.
+
+### Measurements in the model
+
+All results use zero imposed delay. Saved clocks compare the later of final publication and reader completion with fixed service. The first suite uses 8,400 matrix pairs at pauses 0, 2 and 11. The second uses seed 315, 1,200 new pairs at pause 3, and mask widths disjoint from the original suite. It includes scalar readers and dense or sparse masks. Totals are comparable within a suite.
+
+| Pairs | Limit in bytes | Policy | Total work | Cutoffs | Saved clocks |
+|---:|---:|---|---:|---:|---:|
+| 25,200 | 0 | Any | 2,452,553 | 1,987 | 29,504 |
+| 25,200 | 8 | Input first | 2,314,092 | 1,405 | 34,474 |
+| 25,200 | 8 | Descriptor | 2,279,990 | 1,318 | 35,205 |
+| 25,200 | 57 | Any fixed order | 2,103,059 | 706 | 40,005 |
+| 25,200 | 57 | Descriptor | 2,092,769 | 680 | 40,165 |
+| 25,200 | 57 | Hindsight | 2,084,522 | 679 | 40,173 |
+| 1,200 | 57 | Store first | 157,514 | 130 | 889 |
+| 1,200 | 57 | Descriptor | 157,239 | 129 | 897 |
+| 1,200 | 71 | Descriptor | 157,611 | 133 | 913 |
+| 1,200 | 192 | Descriptor | 158,090 | 134 | 881 |
+
+In the original suite the widest combination is 10 + 5 + 42 = 57 phases. Increasing the limit beyond 57 cannot admit another table. The descriptor rule reserves 20.39 bytes per pair on average at 57. The gain over fixed ordering comes from skipping work. On the new masks, 71 is the smallest limit achieving the descriptor rule's highest aggregate savings. It is specific to this fixture set.
+
+### When an extra byte hurts
+
+With reader first on the original suite, raising the limit from 41 to 42 admits a long reader table ahead of competing transfers. Savings fall from 38,735 to 38,435 clocks. The change helps 61 pairs by 764 clocks combined and hurts 88 by 1,064.
+
+The new suite exposes a failure of the descriptor rule itself. Use producer (2, 2), B1 shape (2, 2, 2), successors (1, 3, 1) and (2, 3, 3), input mask 100011, 17 store ones and 47 reader zeros followed by a one. The advance pass sees only ten store positions. A 16-byte limit admits the input table and the pair finishes at 431. A 17-byte limit admits the store first. The store always grants, so building its table is wasteful. Decision demand rises from 496 to 552. The gate stops at 512 and the pair finishes at 479. At 71 bytes the reader also fits and demand falls to 435. One other pair gains 16 clocks at the 16 to 17 transition, leaving a net loss of 32.
+
+### Reproduction and checks
+
+~~~sh
+make grant-pool-check
+PYTHONPATH=tests python3 -B -m unittest test_grant_pool.Pool.test_unseen_store
+python3 -B tests/grant_pool.py --write
+~~~
+
+The last command regenerates the explorer. The mode 7 harness accepts `--pool-pair` with decision limit, policy, advance limit and payload limit (0 through 192). Policies 0 through 7 are explicit subsets with bits 1 for input, 2 for store and 4 for reader, tried in that order. Policies 8 through 11 select input first, store first, reader first and the descriptor rule. The staged report gains the reserved bitmap and reserved bytes after the completed bitmap.
+
+For each pair the experiment runs all eight subsets to completion and checks their outputs against the unmetered forecast. The test also checks that forecast against an independent Python transfer calendar. At each capacity the explorer selects the corresponding subset and clips work to the deadline. A cutoff contributes zero gain. Allocation can change only when another subset fits. Direct capped runs at selected limits check the projection, storage bounds and transfer results. Hindsight minimizes demand among feasible subsets, breaking ties by smaller payload. It sees future trial costs and serves only as a bound. None of these results measure silicon area or elapsed hardware time.

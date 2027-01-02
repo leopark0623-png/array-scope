@@ -1121,7 +1121,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [Staged grants](TAIL.md#staged-grants) split advance counting from terminal work. The [scheduling lab](../staged-grant.html) compares equal allowances, including resumable prefixes and on-demand successor tables. At 16 advance units, 512 decision units and zero delay, indexing all three channels lowers work by 14.3% versus counts alone. An extra reader table can still forfeit eight clocks.
 
-Next, bound successor storage explicitly. Use only descriptor information to select which channels fit, compare against static choices under the same byte limit, and test unseen masks and scalar readers. Preserve the two opposite reader outcomes and the independent reservation calendar.
+[Shared table storage](TAIL.md#shared-table-storage) replaces three fixed arrays with a bounded pool. The [allocation lab](../grant-pool.html) compares three fixed priorities, a descriptor rule and a hindsight bound at 193 capacities. On the original sweep, a 57-byte limit with the descriptor rule saves 40,165 clocks. On new widths the rule can allocate a table for an always-open store and lose 48 clocks on one pair.
+
+Next, test late binding after the count completes. Avoid redundant tables without reading unknown bits early. Track stranded space, incomplete builds and lookup traffic. Keep the same budgets and replay the 16 to 17 byte case before evaluating additional widths.
 
 ## Next experiment — hardware comparison and capture quality
 
