@@ -1698,7 +1698,7 @@ phase-guard-check: build/stream-pins build/commit-batch
 check: phase-guard-check
 
 .PHONY: slot-rom-check
-build/slot-rom: tests/commit_batch.cpp src/model.hpp src/stream.hpp src/stream_pins.hpp src/operand_isolation.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp src/slot_rom.hpp src/tail_gate.hpp src/grant_index.hpp src/grant_stage.hpp src/pulse_phase.hpp src/clocked_grants.hpp src/pulse_port.hpp
+build/slot-rom: tests/commit_batch.cpp src/model.hpp src/stream.hpp src/stream_pins.hpp src/operand_isolation.hpp src/store_reference.hpp src/return_monitor.hpp src/flight_range.hpp src/sink.hpp src/address_watch.hpp src/wire.hpp src/slot_rom.hpp src/tail_gate.hpp src/grant_index.hpp src/grant_stage.hpp src/pulse_phase.hpp src/clocked_grants.hpp src/pulse_port.hpp src/arm_history.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -DARRAYSCOPE_ISOLATION -DARRAYSCOPE_STREAM_PINS -DARRAYSCOPE_SLOT_ROM $< -o $@
 slot-rom-check: build/slot-rom build/commit-batch build/stream-pins
@@ -1846,3 +1846,10 @@ forecast-window-check: build/slot-rom build/stream-pins
 	node tests/forecast_window.cjs
 
 check: forecast-window-check
+
+.PHONY: arm-history-check
+arm-history-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_arm_history.py -v
+	node tests/arm_history.cjs
+
+check: arm-history-check

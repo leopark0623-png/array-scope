@@ -1135,7 +1135,9 @@ The [paired scheduler](TAIL.md#clocked-pair-replay) now issues real forecast que
 
 The [shared timeline](TAIL.md#forecast-window) charges forecast work against elapsed matrix clocks. The [release replay](../forecast-window.html) shows that 15,693 of 37,043 projected clocks survive with a calibrated hint, immediate release and an always-ready response channel. The model checks actual eligibility before applying a forecast.
 
-Next, remove the repeated-stream calibration assumption. Compare a small online history with a cold fixed grid under abrupt phase changes. Include training cost, prediction misses and wasted work, then test whether a shorter forecast can retain more of the gain.
+[Online history](TAIL.md#online-arm-history) replaces calibration with observations from earlier pairs. [Replay a tag conflict](../arm-history.html) and compare replacement and confirmation policies. Two matching observations suppress all stale searches in the alternating case. In four-pair bursts the same rule loses 878 saved clocks and leaves all 2,099 transition errors.
+
+Next, test a shorter, bounded search on these cold sequences. Separate the effect of choosing fewer candidates from the effect of reducing forecast latency. Compare against the fixed grid and full search on held-out shapes, including regressions and the first failing trace.
 
 ## Next experiment — hardware comparison and capture quality
 

@@ -816,3 +816,42 @@ Run `make forecast-window-check` with C++17, Python 3 and Node.js. After buildin
 * [Window replay](../tests/forecast_window.py) uses the unrestricted query sequence and non-pulse work gaps. Python derives pulse grants and response edges by direct arithmetic. The C++ model runs all 25,200 pairs at release zero for both response modes during the sweep test. The slider groups later releases by response phase, then applies the available-work inequality to each group. The 321 positions represent timing projections. The first example also runs directly in C++ for every release under both patterns.
 * [Tests](../tests/test_forecast_window.py) compare the full matrix calendar, result values and fallback schedule. The stale-hint sweep covers 48 inputs with offsets −10 through +10, including 48 exact matches. An independent replay computes the successor's transfers from the actual launch. The [viewer checks](../tests/forecast_window.cjs) cover both examples and both response modes in a mock DOM.
 * The [batch driver](../tests/commit_batch.cpp) accepts `--window-pair` with the clocked pair format and two additional integers after the response pattern, hint and release. Use −1 for missing history. Both timestamps otherwise range from 0 to 1,000,000. Use delay zero and 0 to 192 setup edges. After the first twelve setup counters the driver writes hint, decision start, allowance, registered ready edge, proposed target, observed arm and a use flag, followed by the existing nine-field pulse records. Absent events read −1.
+
+## Online arm history
+
+A controller needs a forecast before the last store completes. Can it learn the arm edge from earlier streams without a calibration run? Open the [history replay](../arm-history.html), choose Aliased and compare three-slot LRU with Confirmed at pair 2. Then switch to Bursts and inspect pairs 5 and 6.
+
+### What crosses the boundary
+
+Each pair starts at local edge zero with fresh matrix state. Only the [history table](../src/arm_history.hpp) persists across pairs in one invocation. An external 8-bit tag identifies the first stream's scheduling context. Callers can reuse a tag across contexts. The controller gets the tag and successor descriptor before reading the live matrices. Its lookup uses no current completion data.
+
+* The table starts empty. Scan newest to oldest, charging one edge per comparison, including the first invalid slot on a partial miss. A full miss scans every slot. With release R and P probes, the decision search starts at R + P + 16 under the [shared deadline](#forecast-window). The response phase also shifts. A missing or withheld hint keeps the fixed grid and costs zero decision steps. Lookup and the setup reservation still count.
+* After the first stream finishes, record its actual first eligible edge, including on a miss, a failed search or an unused plan. Model one parallel table update edge overlapping the second stream. No next lookup occurs until the pair completes. FIFO refreshes an existing timestamp in place. LRU also promotes the entry. Both insert at the front and evict the last entry when full.
+* Confirmed adds one bit per LRU entry. Permit a hint only when the two latest observations for that resident tag agree. Clear the bit on insertion or disagreement. All policies keep the existing live guard. A proposal must be ready and fall between the actual arm edge inclusive and its first fixed slot exclusive.
+* Each entry needs a valid bit, eight tag bits and a 20-bit local timestamp up to 1,000,000. Two and three slots imply 58 and 87 logical bits, or 90 for three confirmed entries. These counts assume physical ordering and exclude comparison logic, update wiring and the separate 57-byte grant pool. The C++ object layout differs. Parallel movement and the one-edge update are modeling assumptions.
+
+### Same pairs, different histories
+
+Each row uses all 8,400 [synthetic pairs](../tests/drain_sweep.py) once, including the first observation. The pause is two edges, release is zero, the ceiling is 512 operations and the reply pattern is `1000` with eight lanes and anchor reuse. A, B and C label the first stream's (gap, phase) settings (2,2), (3,4) and (2,0). Their observed arm edges are 236, 308 and 226. The other inputs vary over 2,800 successor descriptors. Cyclic repeats ABC, Grouped uses three runs of 2,800 and Mixed repeats ABACBC. Aliased repeats ABC with one tag. Bursts repeats AAAABBBBCCCC with one tag.
+
+| Sequence | 2 FIFO | 2 LRU | 3 LRU | 3 confirmed LRU |
+|---|---:|---:|---:|---:|
+| Cyclic | 0 | 0 | 4,308 | 4,308 |
+| Grouped | 4,389 | 4,389 | 4,389 | 4,389 |
+| Mixed | 1,787 | 575 | 4,308 | 4,308 |
+| Aliased | 0 | 0 | 0 | 0 |
+| Bursts | 2,853 | 2,853 | 2,853 | 1,975 |
+
+Numbers are sums of simulated clocks saved against fixed publication, using the later of final publication and reader release for each pair. The experiment excludes any cost of reordering independent jobs. It makes no claim about wall time, power, synthesis or measured hardware speed.
+
+* **Capacity and recency.** Two slots miss on all 8,400 cyclic accesses. In Mixed, the third access promotes A only under LRU. On the fourth access FIFO drops A while LRU drops B, which is needed next. The two-slot policies miss 4,200 and 5,600 times respectively.
+* **False confidence.** In Aliased, three-slot LRU makes 8,400 probes and 8,400 updates. All 8,399 hits supply stale hints. On pair 2 the previous arm of 236 proposes 240, before the actual 308. The guard rejects it and both schedules finish at 410. Confirmation withholds every hit and eliminates all 415,318 prospective decision steps. It still pays for lookup and training.
+* **A counterexample.** In Bursts, both three-slot policies issue 2,099 incorrect hints at transitions. Confirmation suppresses the next correct hint in each run. Total decision steps fall from 415,318 to 310,210, yet both spend 88,939 on unused stale plans. Confirmation loses 878 saved clocks. Work counts prospective controller steps, including computation that a physical cancellation might avoid.
+
+### Reproduce the replay
+
+Run `make arm-history-check` with C++17, Python 3 and Node.js. After building, `python3 -B tests/arm_history.py` prints the totals. Add `--json` for the embedded records. The [viewer](../arm-history.html) samples the first twelve pairs, two group boundaries and a largest gain from each configuration. [Node tests](../tests/arm_history.cjs) exercise the controls in a mock DOM.
+
+The [Python audit](../tests/arm_history.py) maintains an oldest-first ordered dictionary, deriving updates from a separate fixed-grid run. The [tests](../tests/test_arm_history.py) check all 20 runs against an independent byte calendar including reader conflicts and matrix values. They also replay 240 seeded pairs across three timing conditions, four capacities and three policies against explicit windows, including every pulse trace and work log. Prefix, eviction, invalid input and timestamp boundaries have direct tests.
+
+Use `build/slot-rom --history-pair` with the window format. After the pair count supply capacity (1 through 4) and policy (0 FIFO, 1 LRU, 2 confirmed LRU). Replace each hint with the 0 through 255 tag. Release must be nonnegative and release plus probes cannot exceed 1,000,000. The timing report adds probe count and victim tag (−1 for none) after the use flag. A withheld hint is −1. All other fields retain their window meanings.

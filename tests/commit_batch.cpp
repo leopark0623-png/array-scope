@@ -2,6 +2,9 @@
 #include "../src/stream.hpp"
 #include <iostream>
 #include <optional>
+#ifdef ARRAYSCOPE_SLOT_ROM
+#include "../src/arm_history.hpp"
+#endif
 using namespace arrayscope;
 
 static Problem read_job() {
@@ -86,7 +89,8 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool timed=argc==2 && std::string(argv[1])=="--window-pair";
+        const bool online=argc==2 && std::string(argv[1])=="--history-pair";
+        const bool timed=online || (argc==2 && std::string(argv[1])=="--window-pair");
         const bool clocked=timed || (argc==2 && std::string(argv[1])=="--clocked-pair");
         const bool phase_mode=clocked || (argc==2 && std::string(argv[1])=="--phase-pair");
         const bool priced=phase_mode || (argc==2 && std::string(argv[1])=="--priced-pair");
@@ -116,6 +120,13 @@ int main(int argc, char** argv) {
             throw std::invalid_argument("count");
 #ifdef ARRAYSCOPE_SLOT_ROM
         std::optional<TailGate> gate;
+        std::optional<ArmHistory> history;
+        ArmHistory::Lookup prediction;
+        if (online) {
+            int slots,policy;
+            if (!(std::cin >> slots >> policy)) throw std::invalid_argument("history header");
+            history.emplace(slots,policy);
+        }
         int pause=0, spacing=0;
         if (pair) count*=2;
         int entries=0, bytes=0;
@@ -189,6 +200,13 @@ int main(int argc, char** argv) {
                                         int hint,release;
                                         if (!(std::cin >> hint >> release))
                                             throw std::invalid_argument("forecast window");
+                                        if (online) {
+                                            prediction=history->predict(hint); // wire field carries the tag
+                                            if (release<0 || release>1000000-prediction.probes)
+                                                throw std::invalid_argument("history release");
+                                            hint=prediction.hint;
+                                            release+=prediction.probes;
+                                        }
                                         ahead=gate->prepare_window(units,advance,bytes,kind,lanes,
                                                                    reuse_anchor,ready,hint,release);
                                     } else ahead=gate->prepare_clocked(units,advance,bytes,kind,lanes,reuse_anchor,ready);
@@ -272,6 +290,7 @@ int main(int argc, char** argv) {
                 throw std::logic_error("incomplete sequence");
 #ifdef ARRAYSCOPE_SLOT_ROM
             if (pair) {
+                if (online && !second) history->observe(gate->timing().observed);
                 const int origin=gate->ticks()-int(stream.samples().size());
                 if ((!(matrix && second) && beats.back().clock>=pubs[2].start) ||
                     pubs[3].start+1!=int(stream.samples().size()))
@@ -348,6 +367,7 @@ int main(int argc, char** argv) {
                             const auto& w=gate->timing();
                             std::cout << ' ' << w.hint << ' ' << w.start << ' ' << w.allowance
                                       << ' ' << w.ready << ' ' << w.target << ' ' << w.observed << ' ' << w.used;
+                            if (online) std::cout << ' ' << prediction.probes << ' ' << prediction.victim;
                         }
                         for (const auto& q : gate->queries())
                             std::cout << ' ' << q.begin << ' ' << q.channel << ' ' << q.start

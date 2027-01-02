@@ -21,7 +21,10 @@ def cases():
 
 
 def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None, lazy=False,
-            advance=None, pool=None, late=False, prices=None, phase=None, response=None, windows=None):
+            advance=None, pool=None, late=False, prices=None, phase=None, response=None, windows=None,
+            history=None):
+    if history is not None and (windows is None or len(history)!=2 or any(type(i)!=int for i in history)):
+        raise ValueError('history requires tagged windows and integer capacity and policy')
     if windows is not None and response is None:
         raise ValueError('windows require clocked responses')
     if response is not None and (phase is None or not isinstance(response,str) or
@@ -41,6 +44,8 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
     if lazy and setup is None:
         raise ValueError('lazy preparation requires setup reporting')
     blocks = [str(len(pairs))+'\n']
+    if history is not None:
+        blocks.append(f'{history[0]} {history[1]}\n')
     if setup is not None and work is None:
         raise ValueError('setup requires work accounting')
     if work is not None:
@@ -90,7 +95,7 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
                     if phase is not None:
                         option = '--clocked-pair' if response is not None else '--phase-pair'
                         if windows is not None:
-                            option = '--window-pair'
+                            option = '--history-pair' if history is not None else '--window-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')
