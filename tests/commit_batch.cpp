@@ -86,7 +86,8 @@ int main(int argc, char** argv) {
         }
         const bool reuse=argc==2 && std::string(argv[1])=="--reuse-pair";
         const bool lazy=argc==2 && std::string(argv[1])=="--lazy-pair";
-        const bool clocked=argc==2 && std::string(argv[1])=="--clocked-pair";
+        const bool timed=argc==2 && std::string(argv[1])=="--window-pair";
+        const bool clocked=timed || (argc==2 && std::string(argv[1])=="--clocked-pair");
         const bool phase_mode=clocked || (argc==2 && std::string(argv[1])=="--phase-pair");
         const bool priced=phase_mode || (argc==2 && std::string(argv[1])=="--priced-pair");
         const bool late=priced || (argc==2 && std::string(argv[1])=="--late-pair");
@@ -184,7 +185,13 @@ int main(int argc, char** argv) {
                                 if (clocked) {
                                     std::string ready;
                                     if (!(std::cin >> ready)) throw std::invalid_argument("response pattern");
-                                    ahead=gate->prepare_clocked(units,advance,bytes,kind,lanes,reuse_anchor,ready);
+                                    if (timed) {
+                                        int hint,release;
+                                        if (!(std::cin >> hint >> release))
+                                            throw std::invalid_argument("forecast window");
+                                        ahead=gate->prepare_window(units,advance,bytes,kind,lanes,
+                                                                   reuse_anchor,ready,hint,release);
+                                    } else ahead=gate->prepare_clocked(units,advance,bytes,kind,lanes,reuse_anchor,ready);
                                 } else ahead=gate->prepare_phase(units,advance,bytes,kind,lanes,reuse_anchor);
                             } else if (priced) {
                                 std::array<int,3> prices{};
@@ -337,6 +344,11 @@ int main(int argc, char** argv) {
                     if (priced)
                         for (int n : gate->path_counts()) std::cout << ' ' << n;
                     if (clocked) {
+                        if (timed) {
+                            const auto& w=gate->timing();
+                            std::cout << ' ' << w.hint << ' ' << w.start << ' ' << w.allowance
+                                      << ' ' << w.ready << ' ' << w.target << ' ' << w.observed << ' ' << w.used;
+                        }
                         for (const auto& q : gate->queries())
                             std::cout << ' ' << q.begin << ' ' << q.channel << ' ' << q.start
                                       << ' ' << q.count << ' ' << q.anchor << ' ' << q.offer

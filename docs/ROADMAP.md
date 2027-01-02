@@ -1133,7 +1133,9 @@ The [clocked pulse port](TAIL.md#clocked-pulse-port) models one outstanding quer
 
 The [paired scheduler](TAIL.md#clocked-pair-replay) now issues real forecast queries to a clocked C++ port. The [deadline replay](../clocked-pair.html) separates controller edges from matrix finish times. Moving from always ready to one acceptance opportunity every four clocks reduces aggregate savings from 37,043 to 35,266 simulated clocks.
 
-Next, test whether the controller can start early enough to meet a launch in the same time domain as the datapath. Identify when each forecast input becomes available, prevent reads of future state and compare a late result against the untouched fixed schedule.
+The [shared timeline](TAIL.md#forecast-window) charges forecast work against elapsed matrix clocks. The [release replay](../forecast-window.html) shows that 15,693 of 37,043 projected clocks survive with a calibrated hint, immediate release and an always-ready response channel. The model checks actual eligibility before applying a forecast.
+
+Next, remove the repeated-stream calibration assumption. Compare a small online history with a cold fixed grid under abrupt phase changes. Include training cost, prediction misses and wasted work, then test whether a shorter forecast can retain more of the gain.
 
 ## Next experiment — hardware comparison and capture quality
 

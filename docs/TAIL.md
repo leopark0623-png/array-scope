@@ -778,3 +778,41 @@ Run `make clocked-pair-check` with a C++17 compiler, Python 3 and Node.js. Run `
 * [Python replay](../tests/clocked_pair.py) takes the query inputs and intervening work gaps from an unrestricted run. It recomputes each grant by direct modulo, tracks committed anchors and finds the next ready edge. This checks timing independently of the C++ state transitions while sharing the original request sequence.
 * [Tests](../tests/test_clocked_pair.py) compare the unrestricted schedule with the existing matrix reference and the bounded run with either that schedule or the fixed grid. The batch reader checks every output product. The three displayed workloads cover 4,716 budget settings across their nine traces. Additional checks exercise masks without pulse calls, malformed patterns, interrupted calculations and stalled offers.
 * The [batch driver](../tests/commit_batch.cpp) accepts `--clocked-pair` with the same fields as `--phase-pair` followed by a response pattern after the reuse flag. The first twelve setup counters are unchanged. Each pulse then adds nine integers before the trial log. They give issue edge, channel (0 read, 1 write, 2 reader), requested start, count, previous grant, first visible offer, exclusive stop edge, returned timestamp and cancellation stage. Missing values use −1. A cancelled stage of 1 means lookup, 2 reduction and 3 offer. Only a transferred response contributes to the pulse answer count.
+
+## Forecast window
+
+Does the controller have time to finish? [Move the descriptor release edge](../forecast-window.html) to see how the answer changes. The earlier [separate decision budget](#clocked-pair-replay) permits up to 512 operations regardless of the time available before publication. This experiment puts controller work and matrix execution on one absolute clock. It uses event simulation with one charged operation per edge.
+
+### When the inputs are available
+
+1. A separate fixed-grid calibration runs one first stream for each of the three input calendar settings. The last accepted output byte is followed by the first commit offer, then an armed request one edge later. The saved hint H is therefore the last store edge plus two. The observed hints are 236, 308 and 226. Calibration uses a common scalar successor. The controller receives a prior timestamp as an input and has no access to the live stream's future store or completion log.
+2. At release R, the successor's dimensions, periodic service calendars and pause are available. The successor must honor this descriptor. As in the paired tests, the driver checks it against the actual job. The controller reserves all 16 setup edges even if fewer mask positions are needed. The first decision edge is S = R + 16. Response readiness uses absolute edge S + j for decision step j.
+3. One edge registers a successful result. For a ceiling C, the work allowance is `min(C, max(0, H - S - 1))`. A calculation using W operations becomes visible at S + W + 1. Equality with H is allowed. The controller conservatively requires the whole search to finish by H, even for a later candidate. A missing hint, empty window or failed search keeps the fixed grid.
+4. [TailGate](../src/tail_gate.hpp) evaluates the proposal from the descriptor and hint as a timestamped event. A live request can take the planned edge only if it is armed, the proposal is ready and the same fixed opportunity is still pending. For example, if the observed arm is A and the plan targets T, the live guard requires `A <= T < fixed(A)`, where fixed(A) is the first edge at or after A congruent to 2 modulo 8. An early or late hint can still yield a valid target. A missed target is never replayed later. The original recovery rule restores the grid after an accepted advance.
+
+The C++ simulation computes a prospective schedule before stepping the stream and gates its use by timestamp. This gives a timing model of an independent controller with no contention for datapath resources. Diagnostic work on discarded plans represents prospective demand. It does not measure power or actual activity after an early cancellation.
+
+### What survives the deadline
+
+These are sums of finish-edge differences relative to the untouched fixed grid on 25,200 synthetic pairs, with locked placement, 57 distance bytes, eight reduction bits per edge, timestamp reuse and a 512-operation ceiling. The same first-stream calendars repeat after calibration. The separate calibration cost is excluded. A pair can miss the budget even when its forecast would save zero clocks.
+
+| Response | Release edge | Clocks saved | Faster pairs | Over budget |
+|---|---:|---:|---:|---:|
+| Always ready, separate budget | — | 37,043 | — | 1,077 |
+| Always ready | 0 | 15,693 | 1,288 | 3,639 |
+| Always ready | 64 | 10,080 | 867 | 4,187 |
+| Always ready | 128 | 5,855 | 564 | 4,617 |
+| Every fourth edge, separate budget | — | 35,266 | — | 1,282 |
+| Every fourth edge | 0 | 15,015 | 1,228 | 3,715 |
+| Every fourth edge | 64 | 9,470 | 831 | 4,243 |
+| Every fourth edge | 128 | 5,487 | 536 | 4,654 |
+
+In example A the always-ready calculation takes 274 edges. Release at 17 gives 17 + 16 + 274 + 1 = 308, exactly the hint. The live arm matches at 308, so publication moves from 314 to 311 and the pair finishes at 419 instead of 502. At release 18, the controller is one edge late. For example B, even release zero leaves only 219 operations against 318 required. The 64-clock potential gain disappears. These are simulated results under the stated deadline policy. The work prices and setup reservation have no external RTL or silicon validation.
+
+### Reproduction
+
+Run `make forecast-window-check` with C++17, Python 3 and Node.js. After building `build/slot-rom`, run `python3 -B tests/forecast_window.py --write` to regenerate the embedded data.
+
+* [Window replay](../tests/forecast_window.py) uses the unrestricted query sequence and non-pulse work gaps. Python derives pulse grants and response edges by direct arithmetic. The C++ model runs all 25,200 pairs at release zero for both response modes during the sweep test. The slider groups later releases by response phase, then applies the available-work inequality to each group. The 321 positions represent timing projections. The first example also runs directly in C++ for every release under both patterns.
+* [Tests](../tests/test_forecast_window.py) compare the full matrix calendar, result values and fallback schedule. The stale-hint sweep covers 48 inputs with offsets −10 through +10, including 48 exact matches. An independent replay computes the successor's transfers from the actual launch. The [viewer checks](../tests/forecast_window.cjs) cover both examples and both response modes in a mock DOM.
+* The [batch driver](../tests/commit_batch.cpp) accepts `--window-pair` with the clocked pair format and two additional integers after the response pattern, hint and release. Use −1 for missing history. Both timestamps otherwise range from 0 to 1,000,000. Use delay zero and 0 to 192 setup edges. After the first twelve setup counters the driver writes hint, decision start, allowance, registered ready edge, proposed target, observed arm and a use flag, followed by the existing nine-field pulse records. Absent events read −1.

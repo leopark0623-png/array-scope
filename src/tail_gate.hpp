@@ -20,11 +20,23 @@ public:
         bool single() const { return m<=2 && n<=2; }
         bool valid() const { return m>=1 && m<=4 && k>=1 && k<=5 && n>=1 && n<=5; }
     };
+    // Absolute edges in the first stream. Negative timestamps mean absent.
+    struct Window {
+        int hint, start, allowance, ready=-1, target=-1, observed=-1, used=0;
+    };
     struct Trial {
         int clock, probes=0, events=0, result=0; // -1 exhausted, 0 rejected, 1 accepted
     };
 private:
+    std::optional<Window> window;
     struct Exhausted {};
+
+    bool legal(int clock,int advance) const {
+        const int offset=(clock+advance)%32;
+        // Keep the displaced opportunity in its frame and leave enough
+        // nine-clock intervals to return to the original grid.
+        return advance<=cap && advance<=offset && advance<=6-offset/8;
+    }
     mutable std::vector<Trial> log;
     mutable int remaining=-1;
     bool charging=false, indexed=false, stopped=false;
@@ -558,6 +570,32 @@ public:
         clocked.emplace(std::move(driver));
         return spent;
     }
+    // Event simulation of an independent controller. Its only timing input
+    // from the first stream is a hint supplied before that stream runs.
+    int prepare_window(int units,int advance,int bytes,int policy,int lanes,int reuse,
+                       std::string ready,int hint,int release) {
+        if (delay!=0 || hint < -1 || hint>1000000 || release<0 || release>1000000 ||
+            units<0 || advance<0 || advance>192 || ready.empty())
+            throw std::invalid_argument("forecast window");
+        const int start=release+advance;
+        // Reserve one final register edge. Decision edge zero is absolute
+        // edge start, including for the periodic response channel.
+        const int allowance=std::min(units,std::max(0,hint-start-1));
+        std::rotate(ready.begin(),ready.begin()+start%ready.size(),ready.end());
+        const int spent=prepare_clocked(allowance,advance,bytes,policy,lanes,reuse,ready);
+        window.emplace(Window{hint,start,allowance});
+        if (allowance==0) return spent;
+        for (int t=hint;t%8!=2 && !stopped;++t) {
+            const int advance_by=(10-t%8)%8;
+            if (legal(t,advance_by) && attempt(t,advance_by)) {
+                window->target=t;
+                window->ready=start+(allowance-remaining)+1;
+                break;
+            }
+        }
+        return spent;
+    }
+    const Window& timing() const { return window.value(); }
     const std::vector<ClockedGrants::Query>& queries() const { return clocked.value().trace; }
     const PulsePhase::Counts& phase_counts() const { return phase_stats; }
     const std::array<int,3>& path_counts() const { return answers; }
@@ -585,18 +623,20 @@ public:
             recovery = --early ? clock+9 : -1;
             return true;
         }
+        if (window && terminal_armed && window->observed<0) window->observed=clock;
         if (clock%8==2) return true;
         if (!terminal_armed || delay<0) return false;
         if (armed_at<0) armed_at=clock;
         if (clock-armed_at<delay) return false;
         const int advance=(10-clock%8)%8;
-        const int offset=(clock+advance)%32;
-        // Cannot move before the frame, or leave too few 9-clock
-        // intervals to reach the next frame starting at offset zero.
-        if (advance>cap || advance>offset || advance>6-offset/8) return false;
-        // An advance exposes these extra clocks before the baseline launch.
-        // A cold stream cannot make progress there without an input grant.
-        if (!attempt(clock,advance)) return false;
+        if (!legal(clock,advance)) return false;
+        if (window) {
+            // A stale hint is safe only while this exact opportunity is
+            // still ahead of the first fixed slot for the live request.
+            if (clock!=window->target || window->ready>clock ||
+                clock+advance!=armed_at+(10-armed_at%8)%8) return false;
+            window->used=1;
+        } else if (!attempt(clock,advance)) return false;
         early=advance;
         recovery=clock+9;
         return true;

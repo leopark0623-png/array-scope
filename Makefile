@@ -1839,3 +1839,10 @@ clocked-pair-check: build/slot-rom build/stream-pins
 	node tests/clocked_pair.cjs
 
 check: clocked-pair-check
+
+.PHONY: forecast-window-check
+forecast-window-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_forecast_window.py -v
+	node tests/forecast_window.cjs
+
+check: forecast-window-check

@@ -21,7 +21,9 @@ def cases():
 
 
 def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None, setup=None, lazy=False,
-            advance=None, pool=None, late=False, prices=None, phase=None, response=None):
+            advance=None, pool=None, late=False, prices=None, phase=None, response=None, windows=None):
+    if windows is not None and response is None:
+        raise ValueError('windows require clocked responses')
     if response is not None and (phase is None or not isinstance(response,str) or
                                  not 1<=len(response)<=64 or '1' not in response or set(response)-set('01')):
         raise ValueError('expected a live response pattern in phase mode')
@@ -66,6 +68,11 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
                         spacing += ' '+' '.join(map(str,phase))
                         if response is not None:
                             spacing += ' '+response
+                            if windows is not None:
+                                hint,release = windows[key]
+                                if type(hint)!=int or type(release)!=int:
+                                    raise ValueError('integer timing required')
+                                spacing += f' {hint} {release}'
                     if prices is not None:
                         spacing += ' '+' '.join(map(str,prices))
         blocks.append(f'{pause} {delay} {spacing}\n'+request(a)+request(b))
@@ -82,6 +89,8 @@ def capture(pairs, pause, delay, guard, *, matrix=False, drain=False, work=None,
                     option = '--late-pair' if prices is None else '--priced-pair'
                     if phase is not None:
                         option = '--clocked-pair' if response is not None else '--phase-pair'
+                        if windows is not None:
+                            option = '--window-pair'
     lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')
