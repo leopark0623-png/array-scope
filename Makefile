@@ -1727,3 +1727,10 @@ shape-recovery-check: build/slot-rom build/stream-pins
 	node tests/batch_recovery.cjs
 
 check: shape-recovery-check
+
+.PHONY: drain-check
+drain-check: build/slot-rom build/stream-pins
+	$(PYTHON) -B -m unittest discover -s tests -p test_drain_sweep.py -v
+	node tests/batch_recovery.cjs
+
+check: drain-check

@@ -146,3 +146,49 @@ The [synthetic sweep](../tests/shape_sweep.py) crosses five A configurations, ei
 The [independent Python check](../tests/test_shape_sweep.py) searches candidate clocks and explicitly enumerates displaced opportunities. It finds the next grant from both starting times, reconstructs accepted transfers and releases, and checks event clocks and signed results against C++. The suite also exercises all 100 supported first-product shapes with continuous service and a one-clock selector delay, rejects invalid descriptors and checks both offline examples. Node tests the controls in a mock DOM.
 
 Zero losses apply to this sample. The later two products are fixed, masks repeat, batches share no warm state, and the test stops after draining one reader. The default stream policy is unchanged.
+
+## When the reader finishes last
+
+[Replay the missed grant](../batch-recovery.html#drain). Leave the reader period at 23 and phase at 22. A uses gap 3 and phase 4, followed immediately by three scalar products with continuous input and write grants. The reader holds the first result until it transfers. It is eligible at clocks 321, 344 and 367.
+
+| Absolute event | Fixed | Launch guard | Phase + drain |
+|---|---:|---:|---:|
+| A publishes its last result | 314 | 313 | 314 |
+| B1 publishes | 330 | 322 | 330 |
+| B3 stores four bytes | 350–353 | 342–345 | 350–353 |
+| Reader receives B1 | 344 | 367 | 344 |
+| B3 publishes | 362 | 354 | 362 |
+| Both finished | 362 | 367 | 362 |
+
+The first available reader request in both executions is at 344. With the launch guard, B3 wins the shared port that clock. Fair arbitration protects the next eligible request, which is 23 clocks away. Looking only at B3 would report an eight-clock improvement. The complete pair loses five clocks. Select **Read every clock** to see the same advance save eight clocks.
+
+### Predict the first publication, then compare phases
+
+The [C++ selector](../src/tail_gate.hpp) still enforces the matrix recovery bound and keeps the first read fixed for a multi-tile B1. For a single tile, no other tile can prefetch and no previous reader is active. This permits an exact prediction on the cold one-byte bus.
+
+1. For both the proposed and fixed end of A, find the K(M+N)-th input grant starting one clock after the idle interval. Skip complete mask periods, then scan at most one period.
+2. After the M+K+N−2 wave clocks, take the next 4MN write grants. Round the last store plus two clocks up to the next publication slot, including an exact hit. Recovery has already displaced its last relevant slot before eligibility.
+3. If B1 publishes at the same time, the remaining work starts in the same state. If B1 gains clocks, require the gain to preserve the input, write and reader patterns under cyclic rotation. The publication grid already repeats every eight clocks. B2 and B3 then see the same sequence of grants relative to B1.
+4. The drain variant relaxes only the reader condition. In **both** schedules, all MN reader words must transfer in clocks 0 through 3 relative to B1 publication. Even the smallest B2 needs two input bytes and one compute clock before storing at offset 4. Finishing at offset 4 is too late to use this exception.
+
+This is an optional scheduling experiment. It needs advance knowledge of three periodic masks of up to 64 bits each. The mask scans and divisions have zero modeled decision delay in the main comparison. No area, clock rate or physical latency has been measured. The default stream policy is unchanged.
+
+### Results with variable successors
+
+The [driver](../tests/drain_sweep.py) crosses three A schedules, four single-tile B1 shapes, five B2/B3 shape pairs, seven input masks, five write masks, four reader masks and three idle intervals. The slower readers include one opportunity every 23 clocks and two adjacent opportunities every 42 clocks. These 25,200 synthetic pairs extend the earlier experiment with different successors and reader timing. Each row compares with fixed service on the same pairs. Completion means the later of B3 publication and the last accepted B1 reader word.
+
+| Policy | Slower producers | Faster pairs | Slower pairs | Worst pair loss | Net pair clocks saved |
+|---|---:|---:|---:|---:|---:|
+| Launch guard | 12 | 4,045 | 177 | 41 | 42,555 |
+| Align all three masks | 0 | 175 | 0 | 0 | 1,400 |
+| Align or drain reader | 0 | 180 | 0 | 0 | 1,440 |
+
+In 165 of the 177 losses the producer was on time or early. The conservative check gives up most aggregate savings. Matching indefinitely can reject an advance even if the differing grant would occur after all work has finished. Zero observed losses are specific to this sample.
+
+~~~sh
+make drain-check
+python3 -B tests/drain_sweep.py
+python3 -B tests/drain_page.py --write
+~~~
+
+The [test](../tests/test_drain_sweep.py) uses the full transfer calendar for B1 and searches rotational periods independently. It checks all six publication times, first reads, final stores, signed products and both reader traces. In the [C++ harness](../tests/commit_batch.cpp), `--drain-pair` adds a bar followed by local clock and acceptance pairs for every eligible reader request, including losses. Modes 4 and 5 require B's unrotated reader mask after the two bus masks. The harness rejects a mismatch. Other checks cover 64-bit patterns, delayed decisions, multi-tile fallback and 528 offline captures, one per reader phase for periods 1 through 32. Node exercises the controls with a mock DOM. The last command refreshes only the reader data in the offline page.

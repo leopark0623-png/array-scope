@@ -20,30 +20,46 @@ def cases():
                     yield (gap,phase,period,offset),(a,b)
 
 
-def capture(pairs, pause, delay, guard, *, matrix=False):
+def capture(pairs, pause, delay, guard, *, matrix=False, drain=False):
     blocks = [str(len(pairs))+'\n']
     for a,b in pairs.values():
         if matrix:
             shape = (len(b['a']),len(b['b']),len(b['b'][0]))
             spacing = ' '.join(map(str,(guard,*shape,b['read'],b['write'])))
+            if guard>=4:
+                spacing += ' '+b['reader_ready']
         else:
             spacing = len(b['read']) if guard=='period' else guard
         blocks.append(f'{pause} {delay} {spacing}\n'+request(a)+request(b))
-    lines = subprocess.check_output([EXE,'--shape-pair' if matrix else '--pair'],input=''.join(blocks),text=True).splitlines()
+    option = '--shape-pair' if matrix else '--pair'
+    if drain:
+        if not matrix:
+            raise ValueError('reader trace needs a matrix pair')
+        option = '--drain-pair'
+    lines = subprocess.check_output([EXE,option],input=''.join(blocks),text=True).splitlines()
     if len(lines)!=2*len(pairs):
         raise AssertionError('incomplete pair')
     rows = {}
     for i,(key,pair) in enumerate(pairs.items()):
         events = []
         for j,job in enumerate(pair):
-            start,*raw = map(int,lines[2*i+j].split())
+            line,sep,trace = lines[2*i+j].partition('|')
+            if bool(sep)!=drain:
+                raise AssertionError('reader trace format')
+            start,*raw = map(int,line.split())
             inputs = [(job['a'],job['b']),job['update'],job['replacement']]
             expected = [v for p in inputs+inputs[:1] for r in matmul(*p) for v in r]
             if raw[11:]!=expected or raw[4]!=0:
                 raise AssertionError(('product or reader',key,j))
             if start!=(events[0][2]+1+pause if j else 0):
                 raise AssertionError(('start',key,j,start))
-            events.append(tuple(start+x for x in raw[:4]+raw[5:11]))
+            entry = tuple(start+x for x in raw[:4]+raw[5:11])
+            if drain:
+                values = list(map(int,trace.split()))
+                if not values or len(values)%2:
+                    raise AssertionError('partial reader trace')
+                entry += (tuple((start+t,ok) for t,ok in zip(values[::2],values[1::2])),)
+            events.append(entry)
         rows[key] = tuple(events)
     return rows
 

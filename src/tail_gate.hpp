@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 
@@ -10,6 +11,48 @@ class TailGate {
     int cap, elapsed=0;
     std::string next_reads;
     int pause=0;
+    std::string writes,reader;
+    int loads=0,wave=0,words=0;
+    bool allow_drain=false;
+
+    // Find the count-th grant at or after start. Skip complete periods,
+    // then inspect at most one rotation, including the wrap.
+    static int nth(const std::string& bits, int start, int count) {
+        const int period=int(bits.size());
+        const int grants=int(std::count(bits.begin(),bits.end(),'1'));
+        start+=(count-1)/grants*period;
+        count=(count-1)%grants+1;
+        for (int t=start;t<start+period;++t)
+            if (bits[t%period]=='1' && !--count) return t;
+        throw std::logic_error("missing grant");
+    }
+
+    int publication(int end) const {
+        const int load=nth(next_reads,end+pause+1,loads);
+        const int store=nth(writes,load+wave+1,4*words);
+        const int arm=store+2;
+        return arm+(10-arm%8)%8;
+    }
+
+    static bool repeats(const std::string& bits,int shift) {
+        for (int i=0;i<int(bits.size());++i)
+            if (bits[i]!=bits[(i+shift)%bits.size()]) return false;
+        return true;
+    }
+
+    bool aligned(int end,int advance) const {
+        const int early_pub=publication(end);
+        const int normal_pub=publication(end+advance);
+        const int gain=normal_pub-early_pub;
+        if (!gain) return true;
+        if (gain<0 || !repeats(next_reads,gain) || !repeats(writes,gain)) return false;
+        if (repeats(reader,gain)) return true;
+        // Even a scalar successor needs two input bytes and one wave
+        // before its first store. Both readers must finish before then.
+        return allow_drain && nth(reader,early_pub,words)<early_pub+4 &&
+               nth(reader,normal_pub,words)<normal_pub+4;
+    }
+
     int delay, armed_at=-1, recovery=-1, early=0;
 public:
     explicit TailGate(int clocks, int limit=5) : cap(limit), delay(clocks) {
@@ -47,6 +90,25 @@ public:
         next_reads=bits;
     }
 
+    // Single tile only. Retain the recovery bound so both publication
+    // predictions can use the original eight-clock grid.
+    void align_suffix(int idle,int m,int k,int n,const std::string& r,
+                      const std::string& w,const std::string& u,bool drain) {
+        if (m>2 || n>2 || m<1 || n<1 || k<1 || k>5)
+            throw std::invalid_argument("single tile required");
+        for (const auto* bits : {&w,&u})
+            if (bits->size()>64 || bits->find('1')==std::string::npos ||
+                bits->find_first_not_of("01")!=std::string::npos)
+                throw std::invalid_argument("invalid output calendar");
+        preserve_launch(idle,r);
+        loads=k*(m+n);
+        wave=k+m+n-2;
+        words=m*n;
+        writes=w;
+        reader=u;
+        allow_drain=drain;
+    }
+
     int ticks() const { return elapsed; }
     bool slot(int clock, bool terminal_armed) {
         if (clock!=elapsed) throw std::logic_error("nonconsecutive gate clock");
@@ -67,7 +129,9 @@ public:
         if (advance>cap || advance>offset || advance>6-offset/8) return false;
         // An advance exposes these extra clocks before the baseline launch.
         // A cold stream cannot make progress there without an input grant.
-        if (!next_reads.empty()) {
+        if (loads) {
+            if (!aligned(clock,advance)) return false;
+        } else if (!next_reads.empty()) {
             for (int j=1;j<=advance;++j)
                 if (next_reads[(clock+pause+j)%next_reads.size()]=='1') return false;
         }

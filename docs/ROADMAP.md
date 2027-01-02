@@ -1107,7 +1107,9 @@ The [paired stream probe](TAIL.md#two-batches-on-one-clock) carries recovery thr
 
 [Matrix launch](TAIL.md#matrix-launch-under-stalls) reproduces 642 → 658 even after grid recovery. Protecting the first multi-tile read left 0 of 14,400 pairs slower including reader drain, with 16,424 net clocks saved. Keep both [witnesses](../batch-recovery.html#shape) and `make shape-recovery-check`.
 
-Next, vary the second and third products with a single-tile first launch. Look for a change in reader contention that defeats the shape limit. Preserve the independent reader and sliding-window counterexamples.
+[Reader completion](TAIL.md#when-the-reader-finishes-last) exposes 165 end-to-end regressions hidden from a producer-only check in 25,200 pairs. Keep the [clock 344 conflict](../batch-recovery.html#drain) and `make drain-check`. The conservative phase and drain check keeps only 1,440 of 42,555 net clocks saved.
+
+Next, recover safe advances without requiring identical phases forever. Bound the number of contested reader grants, then compare a finite lookahead with the exact trace. Preserve both producer and reader clocks, the sliding-window examples and the multi-tile fallback.
 
 ## Next experiment — hardware comparison and capture quality
 

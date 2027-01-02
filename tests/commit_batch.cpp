@@ -29,7 +29,7 @@ static void mask(const std::string& m) {
 // actual shape and unrotated masks before accepting the pair.
 struct Contract {
     int m=0,k=0,n=0,mode=0;
-    std::string reads,writes;
+    std::string reads,writes,reader;
 
     static int gap(const std::string& bits) {
         mask(bits);
@@ -44,8 +44,12 @@ struct Contract {
     }
 
     int load(int idle) {
-        if (!(std::cin >> mode >> m >> k >> n >> reads >> writes) || mode<0 || mode>3)
+        if (!(std::cin >> mode >> m >> k >> n >> reads >> writes) || mode<0 || mode>5)
             throw std::invalid_argument("matrix descriptor");
+        if (mode>=4) {
+            if (!(std::cin >> reader)) throw std::invalid_argument("reader descriptor");
+            mask(reader);
+        }
         const int r=gap(reads), w=gap(writes);
         const int cap=TailGate::matrix_limit(idle,m,k,n,r,w);
         if (!mode) return 5;
@@ -74,7 +78,8 @@ int main(int argc, char** argv) {
                 }
             return 0;
         }
-        const bool matrix=argc==2 && std::string(argv[1])=="--shape-pair";
+        const bool drain=argc==2 && std::string(argv[1])=="--drain-pair";
+        const bool matrix=drain || (argc==2 && std::string(argv[1])=="--shape-pair");
         const bool pair=matrix || (argc==2 && std::string(argv[1])=="--pair");
         Contract contract;
         const bool tail=pair || (argc==2 && std::string(argv[1])=="--tail");
@@ -136,8 +141,11 @@ int main(int argc, char** argv) {
             }
             if (tail && !second) {
                 gate.emplace(delay,limit);
-                if (matrix && contract.mode==3 && (contract.m>2 || contract.n>2))
+                if (matrix && contract.mode>=3 && (contract.m>2 || contract.n>2))
                     gate->preserve_launch(pause,contract.reads);
+                else if (matrix && contract.mode>=4)
+                    gate->align_suffix(pause,contract.m,contract.k,contract.n,contract.reads,
+                                       contract.writes,contract.reader,contract.mode==5);
             }
 #endif
             if (!(std::cin >> c.read_ready >> c.write_ready >> c.reader_ready >> c.reader_start >> c.commit_ready)
@@ -149,7 +157,8 @@ int main(int argc, char** argv) {
                 if (c.reader_start || (!(matrix && second) && c.reader_ready!="1"))
                     throw std::invalid_argument("pair expects an eager reader");
                 if (second && matrix &&
-                    (c.read_ready!=contract.reads || c.write_ready!=contract.writes))
+                    (c.read_ready!=contract.reads || c.write_ready!=contract.writes ||
+                     (contract.mode>=4 && c.reader_ready!=contract.reader)))
                     throw std::invalid_argument("mask mismatch");
                 if (second && spacing) {
                     int previous=-128;
@@ -230,6 +239,16 @@ int main(int argc, char** argv) {
             for (const auto& beat : beats)
                 if (beat.ready)
                     for (int v : beat.words) std::cout << ' ' << v;
+#ifdef ARRAYSCOPE_SLOT_ROM
+            if (drain) {
+                std::cout << " |";
+                for (const auto& beat : beats) {
+                    if (beat.source!=0) throw std::logic_error("reader owner changed");
+                    if (c.reader_ready[beat.clock%c.reader_ready.size()]=='1')
+                        std::cout << ' ' << beat.clock << ' ' << int(beat.ready);
+                }
+            }
+#endif
             std::cout << '\n';
         }
         std::string extra;

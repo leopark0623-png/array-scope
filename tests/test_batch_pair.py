@@ -25,7 +25,7 @@ def shifted(arm,pause,delay,spacing):
     raise AssertionError('fixed schedule should be feasible')
 
 
-def model(job,start,select,*,allow_retired=False):
+def model(job,start,select,*,allow_retired=False,drain=False):
     # Request the first eligible edge. The selected service time becomes
     # the new absolute origin for the next job and the eager reader.
     cfg = dict(job,commit='1')
@@ -46,7 +46,13 @@ def model(job,start,select,*,allow_retired=False):
             reader = OutputCalendar(dict(cfg,reader_start=pub),seg)
         if i==1 and not allow_retired and reader.release()>=pub:
             raise AssertionError('late reader')
-    return (*publications,reader.release(),*events)
+    row = (*publications,reader.release(),*events)
+    if drain:
+        denied = {clock for clock,write_won in reader.conflicts if write_won}
+        bits = job['reader_ready']
+        row += (tuple((t,int(t not in denied)) for t in range(publications[0],reader.release()+1)
+                      if bits[t%len(bits)]=='1'),)
+    return row
 
 
 def validate(pairs,pause,delay,results):
